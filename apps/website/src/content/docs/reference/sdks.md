@@ -88,7 +88,7 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
 | --- | --- |
 | `SmImage` | `<img>` with a `srcset` by width (or by density with a fixed `width`), `width` / `height` always set (no layout shift), server crop around the focal point (`aspect`, `fit`), presets (`preset`, `presets`), `loading`, `fetchpriority` or `priority`, `objectFit` to fill a box. Alternative text from `alt` or the media; `decorative` for purely decorative images. |
 | `SmPicture` | `<picture>` with one `<source>` per format enabled on the server (AVIF, WebP) and a JPEG fallback; art direction through `sources` (a crop per media query). |
-| `SmVideo` | The browser's native player with the server's playback `sources`, a sized poster, text tracks, `lazy` loading. No autoplay: `ambient` loops a muted video with a pause button. While the server is preparing a video, it shows its status and a link to the original. |
+| `SmVideo` | The browser's native player with the server's playback `sources`, a sized poster, text tracks, `lazy` loading. No autoplay: `ambient` loops a muted video with a pause button. While the server is preparing a video, it shows its status and a link to the original. Adaptive streaming (HLS) when the server produced one: native in Safari, iOS, Android, Chrome and Edge, hls.js loaded on demand elsewhere (`streaming`: `auto`, `native`, `hlsjs` or `off`). |
 | `SmMedia` | Picks `SmImage` or `SmVideo` from the media kind. |
 | `SmThumbnail` | Square thumbnail cropped around the focal point, video duration, processing badge. |
 | `SmProcessingStatus` | Processing status of a video, with a progress bar and polite announcements for screen readers. |
