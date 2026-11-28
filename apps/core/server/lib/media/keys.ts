@@ -47,3 +47,12 @@ export function trackKey(mediaId: string): string {
 export function renditionKey(mediaId: string, name: string, extension: string): string {
   return `${variantPrefix(mediaId)}rendition-${name}-${randomBytes(12).toString('base64url')}.${extension}`
 }
+
+/**
+ * Dossier d'un paquet de streaming (phase D4) : variants/<mediaId>/hls-Qx7…Kp/ (`1080p.mp4`, `1080p.m3u8`,
+ * `audio.mp4`…). Comme un rendu : hors des préfixes de version, supprimé quand le fichier change (dossier
+ * entier) et à la purge (avec les dérivés). Noms des fichiers fixés par le serveur, jamais tirés de la requête.
+ */
+export function streamPrefix(mediaId: string): string {
+  return `${variantPrefix(mediaId)}hls-${randomBytes(12).toString('base64url')}/`
+}

@@ -1146,7 +1146,7 @@
         "FAILED": "Processing failed"
       },
       "title": "Video processing",
-      "never": "This video has never been processed (uploaded before video processing was enabled, or while it was inactive). Processing checks the file, removes device data tracks, extracts a poster image if one is missing and prepares a compatible version when useful.",
+      "never": "This video has never been processed (uploaded before video processing was enabled, or while it was inactive). Processing checks the file, removes device data tracks, extracts a poster image if one is missing and prepares a compatible version and adaptive streaming when useful.",
       "queued": "The video is in the queue: processing will start as soon as the server can take it.",
       "retryScheduled": "Another attempt is scheduled after a temporary failure.",
       "interrupted": "Processing interrupted: the media item is in the trash. It will resume if the media item is restored.",
@@ -1155,6 +1155,7 @@
         "probe": "Analyzing the file",
         "sanitize": "Removing data tracks",
         "repair": "Repairing the index (WebM)",
+        "hls": "Adaptive streaming (HLS)",
         "transcode": "H.264 conversion",
         "av1": "AV1 conversion",
         "poster": "Extracting the poster image",
@@ -1183,7 +1184,8 @@
       "warnings": {
         "hdr_converted": "HDR colors converted to SDR for the compatible version.",
         "hdr_unconverted": "HDR colors not converted: the conversion filters are missing on the server.",
-        "poster_failed": "The poster image could not be extracted: choose one under “Poster image”."
+        "poster_failed": "The poster image could not be extracted: choose one under “Poster image”.",
+        "streaming_failed": "Adaptive streaming could not be produced: the video still plays without it. Run processing again to retry."
       },
       "renditions": {
         "title": "Compatible versions",

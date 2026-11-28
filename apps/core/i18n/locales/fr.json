@@ -1146,7 +1146,7 @@
         "FAILED": "Échec du traitement"
       },
       "title": "Traitement",
-      "never": "Cette vidéo n'a jamais été traitée (envoyée avant l'activation du traitement des vidéos, ou pendant qu'il était inactif). Le traitement vérifie le fichier, retire les pistes de données de l'appareil, extrait une image d'affiche s'il en manque une et prépare une version compatible quand elle est utile.",
+      "never": "Cette vidéo n'a jamais été traitée (envoyée avant l'activation du traitement des vidéos, ou pendant qu'il était inactif). Le traitement vérifie le fichier, retire les pistes de données de l'appareil, extrait une image d'affiche s'il en manque une et prépare une version compatible et le streaming adaptatif quand ils sont utiles.",
       "queued": "La vidéo est dans la file d'attente : le traitement commencera dès qu'un processus sera disponible.",
       "retryScheduled": "Un nouvel essai est prévu après un échec passager.",
       "interrupted": "Traitement interrompu : le média est dans la corbeille. Il reprendra si le média est restauré.",
@@ -1155,6 +1155,7 @@
         "probe": "Analyse du fichier",
         "sanitize": "Retrait des pistes de données",
         "repair": "Réparation de l'index (WebM)",
+        "hls": "Streaming adaptatif (HLS)",
         "transcode": "Conversion H.264",
         "av1": "Conversion AV1",
         "poster": "Extraction de l'image d'affiche",
@@ -1183,7 +1184,8 @@
       "warnings": {
         "hdr_converted": "Couleurs HDR converties en SDR pour la version compatible.",
         "hdr_unconverted": "Couleurs HDR non converties : les filtres de conversion manquent sur le serveur.",
-        "poster_failed": "L'image d'affiche n'a pas pu être extraite : choisissez-en une dans « Image d'affiche »."
+        "poster_failed": "L'image d'affiche n'a pas pu être extraite : choisissez-en une dans « Image d'affiche ».",
+        "streaming_failed": "Le streaming adaptatif n'a pas pu être produit : la vidéo reste lisible sans lui. Relancez le traitement pour réessayer."
       },
       "renditions": {
         "title": "Versions compatibles",

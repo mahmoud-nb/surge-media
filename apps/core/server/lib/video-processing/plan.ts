@@ -1,14 +1,18 @@
 import { isConvertedContainer, VIDEO_MAX_DIMENSION, type VideoContainer, type VideoMetadata, videoPlayback } from '#shared/utils/video'
 import {
+  type HlsMode,
   JOB_STEPS,
   type JobStep,
   type RenditionMode,
   type RenditionName,
+  type StreamProtocol,
   type VideoJobErrorCode,
   type VideoJobWarning,
 } from '#shared/utils/video-processing'
 import { webmCopyable } from './args'
+import { fitShortSide } from './dimensions'
 import type { ProbeResult } from './ffprobe'
+import { type HlsRung, streamingRungs } from './hls'
 
 /**
  * Plan d'une tâche (phase D3, architecture § 32, DD28 à DD31) : quelles étapes servent, calculé une fois
@@ -16,8 +20,10 @@ import type { ProbeResult } from './ffprobe'
  *   - `sanitize` (MP4/MOV avec pistes de métadonnées de l'appareil) et `repair` (WebM sans durée, aux
  *     codecs que le format WebM peut porter) : réécritures sans perte qui remplacent l'original, faites en
  *     premier (une seule nouvelle version) ;
+ *   - `hls` (phase D4) : échelle du streaming adaptatif seulement s'il sert (NUXT_VIDEO_HLS, hls.ts
+ *     `streamingRungs`), avant le rendu H.264, que le pipeline en tire alors par simple copie ;
  *   - `transcode` : rendu H.264 seulement s'il sert (mode `auto`, § 32.2), `av1` en plus si demandé ;
- *     jamais au-delà de la durée maximale (§ 38) : la tâche finit alors en échec `TOO_LONG`, après les
+ *     réencodages (`hls` compris) jamais au-delà de la durée maximale (§ 38) : la tâche finit alors en échec `TOO_LONG`, après les
  *     autres étapes ;
  *   - `poster` : seulement sans affiche, en dernier (extraite du rendu SDR s'il existe).
  * `probe` est toujours fait avant le plan, `verify` est fait après chaque sortie : ni l'un ni l'autre
@@ -42,13 +48,23 @@ export interface PlanInput {
   duration: number | null
   probe: ProbeResult
   hasPoster: boolean
-  settings: { rendition: RenditionMode, av1: boolean, maxDuration: number }
+  settings: {
+    rendition: RenditionMode
+    av1: boolean
+    maxDuration: number
+    hls: HlsMode
+    hlsMinDuration: number
+    hlsLadder: readonly number[]
+    crf: number
+  }
   capabilities: { hdrFilters: boolean, av1: boolean }
   /**
    * Rendus déjà produits pour ce fichier et qu'il est inutile de refaire (reprise d'une tâche interrompue
    * après l'enregistrement d'un rendu) ; une relance volontaire passe [] pour les remplacer.
    */
   existing: RenditionName[]
+  /** Paquets de streaming déjà produits pour ce fichier (même règle que `existing`). */
+  existingStreams: StreamProtocol[]
 }
 
 export interface VideoJobPlan {
@@ -64,6 +80,8 @@ export interface VideoJobPlan {
   toneMap: boolean
   /** Dimensions affichées des rendus (paires), null sans rendu à produire. */
   target: { width: number, height: number } | null
+  /** Définitions du streaming (étape `hls`), de la plus haute à la plus basse ; null sans streaming à produire. */
+  hls: HlsRung[] | null
   warnings: VideoJobWarning[]
   /**
    * Durée retenue (s) : celle de ffprobe, sinon la durée enregistrée ; null si inconnue. Sert à la limite
@@ -72,18 +90,12 @@ export interface VideoJobPlan {
   duration: number | null
 }
 
-/** Pair inférieur ou égal (≥ 2) : H.264 en 4:2:0 exige des dimensions paires. */
-function even(value: number): number {
-  return Math.max(2, value - (value % 2))
-}
-
 /**
  * Dimensions d'un rendu : petit côté ramené à `maxShort` au plus (jamais agrandi), proportions gardées,
  * dimensions paires (arrondies vers le bas : jamais plus grandes que la source).
  */
 export function scaledDimensions(width: number, height: number, maxShort = RENDITION_MAX_SHORT_SIDE): { width: number, height: number } {
-  const scale = Math.min(1, maxShort / Math.min(width, height))
-  return { width: even(Math.round(width * scale)), height: even(Math.round(height * scale)) }
+  return fitShortSide(width, height, maxShort)
 }
 
 /**
@@ -135,7 +147,7 @@ function knownDuration(value: number | null): number | null {
 }
 
 function failed(failure: VideoJobErrorCode, duration: number | null): VideoJobPlan {
-  return { failure, steps: [], toneMap: false, target: null, warnings: [], duration }
+  return { failure, steps: [], toneMap: false, target: null, hls: null, warnings: [], duration }
 }
 
 export function planVideoJob(input: PlanInput): VideoJobPlan {
@@ -151,6 +163,8 @@ export function planVideoJob(input: PlanInput): VideoJobPlan {
   // ne l'est pas (son rendu, s'il sert, est la version lisible).
   if (container === 'webm' && (metadata?.durationEstimated === true || probe.duration === null)
     && webmCopyable(video.codec, probe.audioStreams.map(stream => stream.codec))) wanted.add('repair')
+  const rungs = input.existingStreams.includes('hls') ? null : streamingRungs(input.settings, video, duration)
+  if (rungs) wanted.add('hls')
   const useful = renditionUseful(input, video)
   if (useful && !input.existing.includes('h264')) wanted.add('transcode')
   if (useful && input.settings.av1 && input.capabilities.av1 && !input.existing.includes('av1')) wanted.add('av1')
@@ -160,23 +174,25 @@ export function planVideoJob(input: PlanInput): VideoJobPlan {
   // et se fait quand même, la tâche finissant ensuite en échec. Durée inconnue : run.ts arrête un
   // encodage dont la sortie dépasse la limite (`maxOutputSeconds`).
   let failure: VideoJobErrorCode | null = null
-  if (duration !== null && duration > input.settings.maxDuration && (wanted.has('transcode') || wanted.has('av1'))) {
+  if (duration !== null && duration > input.settings.maxDuration && (wanted.has('hls') || wanted.has('transcode') || wanted.has('av1'))) {
+    wanted.delete('hls')
     wanted.delete('transcode')
     wanted.delete('av1')
     failure = 'TOO_LONG'
   }
 
   const toneMap = video.hdr !== null && input.capabilities.hdrFilters
-  const encodes = wanted.has('transcode') || wanted.has('av1')
+  const renders = wanted.has('transcode') || wanted.has('av1')
   const warnings: VideoJobWarning[] = []
-  // Avertissements sur le rendu seulement : sans rendu, l'original HDR est servi tel quel.
-  if (encodes && video.hdr !== null) warnings.push(toneMap ? 'hdr_converted' : 'hdr_unconverted')
+  // Avertissements sur les réencodages seulement : sans rendu ni streaming, l'original HDR est servi tel quel.
+  if ((renders || wanted.has('hls')) && video.hdr !== null) warnings.push(toneMap ? 'hdr_converted' : 'hdr_unconverted')
 
   return {
     failure,
     steps: JOB_STEPS.filter(step => wanted.has(step)),
     toneMap,
-    target: encodes ? scaledDimensions(video.width, video.height) : null,
+    target: renders ? scaledDimensions(video.width, video.height) : null,
+    hls: wanted.has('hls') ? rungs : null,
     warnings,
     duration,
   }
