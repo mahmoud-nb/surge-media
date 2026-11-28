@@ -11,6 +11,7 @@ import { alignedExpiry, keyId } from './signing'
  *   /m/<id>/v<n>/hls/master.m3u8                         liste principale, **générée à la demande** (droit `file`)
  *   /m/<id>/hls/<paquet>/<nom>.m3u8 | <nom>.mp4          fichiers du paquet, média public
  *   /m/<id>/hls/<paquet>/<jeton>/<nom>.m3u8 | <nom>.mp4  les mêmes, avec un jeton d'accès dans le chemin
+ *   /m/<id>/hls/<paquet>/[<jeton>/]subs-<piste>.m3u8 | .vtt  sous-titres de D2 déclarés dans la liste principale
  *
  * Les fichiers du paquet sont hors de la version (un changement d'affiche ne coupe pas une lecture) et leurs
  * listes n'ont que des adresses relatives : le jeton placé dans le chemin par la liste principale est repris
@@ -42,13 +43,17 @@ export interface StreamFileTarget {
   id: string
   streamId: string
   token: string | null
-  /** `1080p`… ou `audio` (HLS_FILE_NAME). */
+  /** `1080p`…, `audio`, ou `subs-<piste>` (sous-titres, extensions `m3u8` et `vtt`). */
   name: string
-  extension: 'm3u8' | 'mp4'
+  extension: 'm3u8' | 'mp4' | 'vtt'
 }
+
+/** Préfixe des sous-titres dans les noms de fichiers d'un paquet. */
+export const SUBTITLES_PREFIX = 'subs-'
 
 const ID = /^[a-z0-9]{8,64}$/i
 const FILE = /^(\d{3,4}p|audio)\.(m3u8|mp4)$/
+const SUBTITLE_FILE = /^(subs-[a-z0-9]{8,64})\.(m3u8|vtt)$/
 const TOKEN = /^([sa])\.(\d{1,12})\.([\w-]{8})\.([\w-]{43})$/
 
 /**
@@ -61,7 +66,10 @@ export function parseStreamFile(segments: readonly string[]): StreamFileTarget |
   if (!ID.test(id) || !ID.test(streamId)) return null
   const token = segments.length === 5 ? segments[3]! : null
   if (token !== null && !TOKEN.test(token)) return null
-  const file = FILE.exec(segments.at(-1)!)
+  const last = segments.at(-1)!
+  const subtitles = SUBTITLE_FILE.exec(last)
+  if (subtitles) return { id, streamId, token, name: subtitles[1]!, extension: subtitles[2] as 'm3u8' | 'vtt' }
+  const file = FILE.exec(last)
   if (!file) return null
   return { id, streamId, token, name: file[1]!, extension: file[2] as 'm3u8' | 'mp4' }
 }
@@ -148,16 +156,60 @@ export function masterOrder(videos: readonly StreamVariant[]): StreamVariant[] {
   return [first, ...byHeight.filter(variant => variant !== first)]
 }
 
+/** Piste de texte déclarée dans la liste principale : sous-titres ou sous-titres SME (DD47), jamais chapitres ni descriptions. */
+export interface MasterSubtitle {
+  id: string
+  kind: 'SUBTITLES' | 'CAPTIONS'
+  /** Étiquette BCP 47 (`fr`, `en-GB`). */
+  language: string
+  label: string
+  isDefault: boolean
+}
+
+/** Pistes à déclarer, dans leur ordre : sous-titres et sous-titres SME seulement. */
+export function masterSubtitles(tracks: readonly { id: string, kind: string, language: string, label: string, isDefault: boolean }[]): MasterSubtitle[] {
+  return tracks
+    .filter((track): track is MasterSubtitle => track.kind === 'SUBTITLES' || track.kind === 'CAPTIONS')
+    .map(({ id, kind, language, label, isDefault }) => ({ id, kind, language, label, isDefault }))
+}
+
+/** Valeur entre guillemets d'un attribut HLS : ni guillemet ni saut de ligne (RFC 8216, § 4.2). */
+function quoted(value: string): string {
+  const cleaned = [...value].map((char) => {
+    if (char === '"' || char === '\r' || char === '\n') return '\''
+    const code = char.charCodeAt(0)
+    return code < 0x20 || code === 0x7F ? ' ' : char
+  }).join('')
+  return cleaned.trim() || '-'
+}
+
+/** Caractéristiques Apple d'une piste de sous-titres SME (transcription des dialogues et des sons). */
+const CAPTION_CHARACTERISTICS = 'public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound'
+
 /**
- * Liste principale d'un paquet (DD43) : son en groupe `aud` (stéréo), puis une variante par définition, débits =
- * vidéo + son (pointe et moyenne), codecs, dimensions, cadence. Adresses relatives (`base`) : même origine que la
- * liste principale, quelle que soit l'adresse publique (CDN, mandataire).
+ * Liste principale d'un paquet (DD43) : son en groupe `aud` (stéréo), sous-titres en groupe `subs` (DD47 : le
+ * plein écran d'iOS n'affiche que ceux-là), puis une variante par définition, débits = vidéo + son (pointe et
+ * moyenne), codecs, dimensions, cadence. Adresses relatives (`base`) : même origine que la liste principale,
+ * quelle que soit l'adresse publique (CDN, mandataire).
  */
-export function hlsMasterPlaylist(stream: DeliveryStream, base: string): string {
+export function hlsMasterPlaylist(stream: DeliveryStream, base: string, subtitles: readonly MasterSubtitle[] = []): string {
   const audio = stream.variants.find(variant => variant.type === 'audio' && variant.name === HLS_AUDIO_NAME) ?? null
   const videos = masterOrder(stream.variants.filter(variant => variant.type === 'video' && variant.width && variant.height))
   const lines = ['#EXTM3U', '#EXT-X-VERSION:7', '#EXT-X-INDEPENDENT-SEGMENTS']
   if (audio) lines.push(`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,CHANNELS="2",URI="${base}${audio.name}.m3u8"`)
+  for (const track of subtitles) {
+    lines.push(`#EXT-X-MEDIA:${[
+      'TYPE=SUBTITLES',
+      'GROUP-ID="subs"',
+      `NAME="${quoted(track.label)}"`,
+      `LANGUAGE="${quoted(track.language)}"`,
+      `DEFAULT=${track.isDefault ? 'YES' : 'NO'}`,
+      'AUTOSELECT=YES',
+      'FORCED=NO',
+      ...(track.kind === 'CAPTIONS' ? [`CHARACTERISTICS="${CAPTION_CHARACTERISTICS}"`] : []),
+      `URI="${base}${SUBTITLES_PREFIX}${track.id}.m3u8"`,
+    ].join(',')}`)
+  }
   for (const video of videos) {
     const attributes = [
       `BANDWIDTH=${video.bandwidth + (audio?.bandwidth ?? 0)}`,
@@ -166,11 +218,31 @@ export function hlsMasterPlaylist(stream: DeliveryStream, base: string): string 
       ...(video.frameRate ? [`FRAME-RATE=${video.frameRate.toFixed(3)}`] : []),
       `CODECS="${[video.codecs, ...(audio ? [audio.codecs] : [])].join(',')}"`,
       ...(audio ? ['AUDIO="aud"'] : []),
+      ...(subtitles.length > 0 ? ['SUBTITLES="subs"'] : []),
     ]
     lines.push(`#EXT-X-STREAM-INF:${attributes.join(',')}`, `${base}${video.name}.m3u8`)
   }
   lines.push('')
   return lines.join('\n')
+}
+
+/**
+ * Liste d'une piste de sous-titres (DD47) : un seul segment, le fichier WebVTT entier, sur toute la durée de la
+ * vidéo (permis par la RFC 8216 : durée cible = durée du segment, arrondie).
+ */
+export function subtitlePlaylist(trackId: string, duration: number): string {
+  const length = Number.isFinite(duration) && duration > 0 ? duration : 1
+  return [
+    '#EXTM3U',
+    '#EXT-X-VERSION:3',
+    `#EXT-X-TARGETDURATION:${Math.max(1, Math.ceil(length))}`,
+    '#EXT-X-MEDIA-SEQUENCE:0',
+    '#EXT-X-PLAYLIST-TYPE:VOD',
+    `#EXTINF:${length.toFixed(3)},`,
+    `${SUBTITLES_PREFIX}${trackId}.vtt`,
+    '#EXT-X-ENDLIST',
+    '',
+  ].join('\n')
 }
 
 /** ETag d'une liste principale générée : empreinte de son contenu (le jeton compris). */
@@ -189,7 +261,8 @@ export interface StreamDeliverable {
 }
 
 /** Fichier `<nom>.<ext>` d'un paquet, ou null s'il n'en fait pas partie. Type MIME fixé ici, jamais deviné. */
-export function streamDeliverable(stream: DeliveryStream, name: string, extension: 'm3u8' | 'mp4'): StreamDeliverable | null {
+export function streamDeliverable(stream: DeliveryStream, name: string, extension: 'm3u8' | 'mp4' | 'vtt'): StreamDeliverable | null {
+  if (extension === 'vtt') return null
   const variant = stream.variants.find(candidate => candidate.name === name)
   if (!variant) return null
   if (extension === 'm3u8') {

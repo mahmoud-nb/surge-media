@@ -121,7 +121,7 @@ function listRecord(overrides: Partial<Media> = {}): MediaListRecord {
 }
 
 function detailRecord(overrides: Partial<Media> = {}, relations: Partial<Pick<MediaWithUploader, 'renditions' | 'jobs' | 'textTracks'>> = {}): MediaWithUploader {
-  return { ...listRecord(overrides), renditions: [], jobs: [], textTracks: [], ...relations }
+  return { ...listRecord(overrides), renditions: [], streams: [], jobs: [], textTracks: [], ...relations }
 }
 
 /** Paramètres signés d'une URL relative de l'administration. */
@@ -248,7 +248,7 @@ interface FakePrisma {
   $queryRaw: () => Promise<unknown>
   mediaJob: { count: ReturnType<typeof vi.fn> }
   setting: { findMany: ReturnType<typeof vi.fn> }
-  media: { aggregate: ReturnType<typeof vi.fn> }
+  media: { aggregate: ReturnType<typeof vi.fn>, findMany: ReturnType<typeof vi.fn> }
 }
 
 function fakePrisma(overrides: { database?: boolean, jobs?: () => Promise<number> } = {}): FakePrisma {
@@ -259,7 +259,11 @@ function fakePrisma(overrides: { database?: boolean, jobs?: () => Promise<number
     },
     mediaJob: { count: vi.fn(overrides.jobs ?? (async ({ where }: { where: { status: string } }) => (where.status === 'QUEUED' ? 4 : 1))) },
     setting: { findMany: vi.fn(async () => presenceRows()) },
-    media: { aggregate: vi.fn(async () => ({ _count: { _all: 2 }, _sum: { duration: 90.5 } })) },
+    media: {
+      aggregate: vi.fn(async () => ({ _count: { _all: 2 }, _sum: { duration: 90.5 } })),
+      // Vidéos prêtes sans streaming (phase D4) : une couverte par la règle (1080p, 60 s), une trop courte.
+      findMany: vi.fn(async () => [{ width: 1920, height: 1080, duration: 60 }, { width: 1920, height: 1080, duration: 10 }]),
+    },
   }
 }
 
@@ -332,9 +336,9 @@ describe('GET /api/admin/video-processing', () => {
       halted: false,
       ffmpeg: null,
       jobs: { queued: 4, running: 1, done: 1, failed: 1, cancelled: 1 },
-      backfill: { count: 2, totalDuration: 90.5 },
+      backfill: { count: 2, totalDuration: 90.5, streaming: { count: 1, totalDuration: 60 } },
     })
-    expect(body.settings).toEqual({ concurrency: 2, threads: expect.any(Number), rendition: 'auto', preset: 'veryfast', crf: 26, av1: true, maxDuration: 10_800 })
+    expect(body.settings).toEqual({ concurrency: 2, threads: expect.any(Number), rendition: 'auto', preset: 'veryfast', crf: 26, av1: true, maxDuration: 10_800, hls: 'auto', hlsMinDuration: 30, hlsLadder: [1080, 720, 480, 360] })
     expect(body.workers).toEqual([
       { id: 'box:12:aa', host: 'box', seenAt: expect.any(Date), version: '7.1', concurrency: 2, active: true, halted: false },
       { id: 'box:13:bb', host: 'box', seenAt: expect.any(Date), version: '7.1', concurrency: 1, active: false, halted: true },

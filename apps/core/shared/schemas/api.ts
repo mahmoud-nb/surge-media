@@ -459,6 +459,33 @@ export const apiMediaSourceSchema = z.object({
 })
 export type ApiMediaSource = z.input<typeof apiMediaSourceSchema>
 
+/** Définition proposée par le streaming adaptatif d'une vidéo (phase D4). */
+export const apiStreamVariantSchema = z.object({
+  width: z.number().int().meta(doc('Largeur affichée, en pixels.', 'Displayed width in pixels.')),
+  height: z.number().int().meta(doc('Hauteur affichée, en pixels.', 'Displayed height in pixels.')),
+  bandwidth: z.number().int().meta(doc('Débit de pointe annoncé au lecteur (image et son), en bit/s.', 'Peak bitrate announced to the player (picture and sound), in bit/s.')),
+})
+
+/**
+ * Streaming adaptatif HLS d'une vidéo (phase D4, .claude/architecture-streaming.md) : liste principale servie
+ * par /m/, lue nativement (Safari, iOS, Android, Chrome et Edge récents) ou par hls.js.
+ */
+export const apiHlsStreamSchema = z.object({
+  url: z.url().meta(doc(
+    'URL absolue de la liste principale HLS (`.m3u8`) ; pour un média privé, signée comme `url` (même signature, même échéance). Les fichiers qu\'elle désigne portent leur propre jeton d\'accès, valable pendant toute la lecture.',
+    'Absolute URL of the HLS master playlist (`.m3u8`); for a private media item, signed like `url` (same signature, same expiry). The files it lists carry their own access token, valid for the whole playback.',
+  )),
+  type: z.literal('application/vnd.apple.mpegurl').meta(doc('Type MIME de la liste, pour `canPlayType` ou l\'attribut `type` de `<source>`.', 'MIME type of the playlist, for `canPlayType` or the `type` attribute of `<source>`.')),
+  duration: z.number().meta(doc('Durée en secondes.', 'Duration in seconds.')),
+  variants: z.array(apiStreamVariantSchema).meta(doc('Définitions proposées, de la plus haute à la plus basse ; le lecteur choisit selon le débit et la taille d\'affichage.', 'Renditions offered, from highest to lowest; the player chooses according to bandwidth and display size.')),
+})
+export type ApiHlsStream = z.input<typeof apiHlsStreamSchema>
+
+export const apiMediaStreamingSchema = z.object({
+  hls: apiHlsStreamSchema,
+})
+export type ApiMediaStreaming = z.input<typeof apiMediaStreamingSchema>
+
 /**
  * Traitement d'une vidéo par le serveur (phase D3) : état résumé de sa dernière tâche. Jamais le détail
  * technique d'un échec (messages de ffmpeg, chemins du serveur), seulement son code.
@@ -526,6 +553,10 @@ export const apiMediaSchema = z.object({
   sources: z.array(apiMediaSourceSchema).meta(doc(
     'Sources de lecture d\'une vidéo, par ordre de préférence, à reprendre dans cet ordre en éléments `<source src type>` (le navigateur prend la première qu\'il sait lire) : les rendus produits par le serveur quand ils existent (AV1, puis H.264), sinon le fichier original s\'il est lisible par `<video>`. Vide pour une image, et pour un format converti (MKV, AVI…) tant que son rendu H.264 n\'existe pas.',
     'Playback sources of a video, in order of preference, to use in this order as `<source src type>` elements (the browser takes the first one it can play): the renditions produced by the server when they exist (AV1, then H.264), otherwise the original file when `<video>` can play it. Empty for an image, and for a converted format (MKV, AVI…) until its H.264 rendition exists.',
+  )),
+  streaming: apiMediaStreamingSchema.nullable().meta(doc(
+    'Streaming adaptatif d\'une vidéo (HLS), produit par le serveur après l\'envoi quand il sert (vidéo assez longue, au moins deux définitions) ; `null` pour une image, une vidéo courte, ou tant qu\'il n\'est pas produit. Complète `sources`, qui reste la lecture progressive (repli, téléchargement).',
+    'Adaptive streaming of a video (HLS), produced by the server after the upload when it is useful (long enough video, at least two renditions); `null` for an image, a short video, or until it is produced. Complements `sources`, which remains progressive playback (fallback, download).',
   )),
   previewUrl: z.url().nullable().meta(doc('URL de l\'aperçu (WebP, 480 px) ; signée pour un média privé. Vidéo : tiré de son image d\'affiche, null sans affiche.', 'Preview URL (WebP, 480 px); signed for a private media item. Video: taken from its poster image, null without a poster.')),
   urlTemplate: z.string().nullable().meta(doc(
@@ -683,6 +714,10 @@ export const apiSignedUrlSchema = z.object({
   sources: z.array(apiMediaSourceSchema).optional().meta(doc(
     'Cible `file` d\'une vidéo seulement : ses sources de lecture (`Media.sources`), signées comme `url` jusqu\'à la même échéance (URL permanentes pour un média public) — le droit sur le fichier couvre ses rendus.',
     'Target `file` of a video only: its playback sources (`Media.sources`), signed like `url` until the same expiry (permanent URLs for a public media item) — the right to the file covers its renditions.',
+  )),
+  streaming: apiMediaStreamingSchema.nullable().optional().meta(doc(
+    'Cible `file` d\'une vidéo seulement : son streaming adaptatif (`Media.streaming`), liste principale signée comme `url` jusqu\'à la même échéance ; `null` sans streaming.',
+    'Target `file` of a video only: its adaptive streaming (`Media.streaming`), master playlist signed like `url` until the same expiry; `null` without streaming.',
   )),
 })
 

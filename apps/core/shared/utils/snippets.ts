@@ -89,6 +89,11 @@ export interface VideoSnippetInput {
   poster?: string | null
   /** Pistes de texte (éléments `<track>`) : adresses absolues, signées si le média est privé. */
   tracks?: readonly { src: string, kind: string, srclang: string, label: string, default: boolean }[]
+  /**
+   * Liste principale du streaming adaptatif (phase D4), signée si le média est privé : premier `<source>`, lu
+   * nativement par Safari, iOS, Android, Chrome et Edge récents ; les autres navigateurs passent aux suivantes.
+   */
+  stream?: string | null
 }
 
 /**
@@ -96,7 +101,9 @@ export interface VideoSnippetInput {
  * lecture automatique (WCAG 1.4.2), métadonnées seulement chargées à l'avance, un `<source>` par source
  * dans l'ordre de préférence (le navigateur prend la première qu'il sait lire : AV1, puis H.264), type
  * avec ses codecs pour qu'il sache s'il peut la lire sans la télécharger (un MOV est annoncé
- * `video/mp4`, shared/utils/video.ts). Pure, testée (tests/transforms.test.ts).
+ * `video/mp4`, shared/utils/video.ts). Streaming adaptatif (phase D4) : sa liste principale en premier `<source>`,
+ * et `crossorigin="anonymous"` (Chrome ne lit pas le HLS natif d'un autre domaine sans lui). Pure, testée
+ * (tests/transforms.test.ts).
  */
 export function videoSnippet(input: VideoSnippetInput): string {
   const attributes = [
@@ -105,13 +112,16 @@ export function videoSnippet(input: VideoSnippetInput): string {
     'playsinline',
     ...(input.width && input.height ? [`width="${input.width}"`, `height="${input.height}"`, 'style="max-width: 100%; height: auto"'] : []),
     ...(input.poster ? [`poster="${htmlAttribute(input.poster)}"`] : []),
-    // Pistes servies par un autre domaine que la page : lues seulement en mode CORS.
-    ...(input.tracks?.length ? ['crossorigin="anonymous"'] : []),
+    // Pistes et streaming servis par un autre domaine que la page : lus seulement en mode CORS.
+    ...(input.tracks?.length || input.stream ? ['crossorigin="anonymous"'] : []),
     ...(input.label ? [`aria-label="${htmlAttribute(input.label)}"`] : []),
   ]
   const sources = input.sources?.length ? input.sources : [{ url: input.url, type: videoSourceType(input.mimeType, input.codecs) }]
   const tracks = (input.tracks ?? []).map(track =>
     `\n  <track kind="${htmlAttribute(track.kind)}" srclang="${htmlAttribute(track.srclang)}" label="${htmlAttribute(track.label)}" src="${htmlAttribute(track.src)}"${track.default ? ' default' : ''}>`)
-  const sourceTags = sources.map(source => `\n  <source src="${htmlAttribute(source.url)}" type="${htmlAttribute(source.type)}">`)
+  const sourceTags = [
+    ...(input.stream ? [{ url: input.stream, type: 'application/vnd.apple.mpegurl' }] : []),
+    ...sources,
+  ].map(source => `\n  <source src="${htmlAttribute(source.url)}" type="${htmlAttribute(source.type)}">`)
   return `<video ${attributes.join(' ')}>${sourceTags.join('')}${tracks.join('')}\n</video>`
 }

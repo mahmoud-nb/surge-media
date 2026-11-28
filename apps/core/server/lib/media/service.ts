@@ -27,6 +27,7 @@ import { type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import { carriedTags, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
 import type { ProbeResult } from '../video-processing/ffprobe'
 import { HLS_PLAYLIST_TYPE, parseStreamVariants, type StreamVariant, streamingRungs } from '../video-processing/hls'
+import { findHlsStream } from './streaming'
 import {
   cancelActiveJobs,
   catchUpJobs,
@@ -262,6 +263,38 @@ export function toMediaDetail(media: MediaWithUploader, viewer: TagViewer) {
     })),
     /** Sources du lecteur, par ordre de préférence ; [] : image, ou format converti sans rendu (pas encore lisible). */
     sources: videoSources(media, renditions, name => name ? renditionUrl(name) : paths.url),
+    /** Streaming adaptatif (phase D4), null sans paquet : liste principale signée comme l'original, définitions et son. */
+    streaming: streamingDetail(media, paths.streamUrl),
+  }
+}
+
+/**
+ * Paquet de streaming d'une vidéo pour la fiche (phase D4) : liste principale (lien de l'administration),
+ * durée, date, taille totale, puis chaque fichier (définitions de la plus haute à la plus basse, son en
+ * dernier) avec ses dimensions, codecs, débits et taille. null sans paquet HLS.
+ */
+function streamingDetail(media: Pick<MediaWithUploader, 'streams'>, url: string) {
+  const row = media.streams.find(stream => stream.protocol === 'hls')
+  const stream = row ? findHlsStream({ streams: [row] }) : null
+  if (!row || !stream) return null
+  return {
+    url,
+    duration: stream.duration,
+    segmentDuration: row.segmentDuration,
+    createdAt: row.createdAt,
+    size: stream.variants.reduce((sum, variant) => sum + variant.size, 0),
+    variants: stream.variants.map(variant => ({
+      name: variant.name,
+      type: variant.type,
+      width: variant.width,
+      height: variant.height,
+      frameRate: variant.frameRate,
+      codecs: variant.codecs,
+      bandwidth: variant.bandwidth,
+      averageBandwidth: variant.averageBandwidth,
+      segments: variant.segments,
+      size: variant.size,
+    })),
   }
 }
 
@@ -1236,6 +1269,27 @@ export function streamingMissing(
 ): boolean {
   if (!media.width || !media.height) return false
   return streamingRungs(settings, { width: media.width, height: media.height }, media.duration) !== null
+}
+
+/** Vidéos prêtes lues au plus pour l'estimation de « Réglages » (au-delà : nombre minoré, sans erreur). */
+const STREAMING_ESTIMATE_LIMIT = 50_000
+
+/**
+ * Vidéos prêtes sans paquet que la règle actuelle du streaming couvre (phase D4, `streamingMissing`) : nombre et
+ * durée totale, pour l'estimation de « Traiter les vidéos existantes ». Zéro quand le streaming est désactivé.
+ */
+export async function streamingBackfillCandidates(): Promise<{ count: number, totalDuration: number }> {
+  const settings = useVideoProcessingSettings()
+  if (settings.hls === 'off') return { count: 0, totalDuration: 0 }
+  const prisma = await usePrisma()
+  const rows = await prisma.media.findMany({
+    where: { kind: 'VIDEO', processingState: 'READY', deletedAt: null, streams: { none: {} } },
+    select: { width: true, height: true, duration: true },
+    take: STREAMING_ESTIMATE_LIMIT,
+  })
+  const missing = rows.filter(row => streamingMissing(settings, row))
+  const totalDuration = missing.reduce((sum, row) => sum + (row.duration ?? 0), 0)
+  return { count: missing.length, totalDuration: Math.round(totalDuration * 1000) / 1000 }
 }
 
 /**

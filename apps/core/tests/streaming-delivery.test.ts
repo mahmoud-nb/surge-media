@@ -11,10 +11,12 @@ import {
   hlsMasterPlaylist,
   masterEtag,
   masterOrder,
+  masterSubtitles,
   streamBase,
   streamCacheControl,
   streamDeliverable,
   streamTokenExpiry,
+  subtitlePlaylist,
 } from '../server/lib/media/streaming'
 import { streamMasterPath } from '../server/lib/media/urls'
 import type { StreamVariant } from '../server/lib/video-processing/hls'
@@ -237,5 +239,47 @@ describe('liste principale : relecture, redirection, retenue', () => {
     expect(holdApplies(master(4), held, signed, 'embedded')).toBe(true)
     expect(holdApplies(master(4), held, admin, 'embedded')).toBe(false)
     expect(holdApplies(master(4), held, signed, 'off')).toBe(false)
+  })
+})
+
+describe('sous-titres dans la liste principale (DD47)', () => {
+  const tracks = [
+    { id: 'cmtrackfr001', kind: 'SUBTITLES', language: 'fr', label: 'Français', isDefault: true },
+    { id: 'cmtrackch001', kind: 'CHAPTERS', language: 'fr', label: 'Chapitres', isDefault: false },
+    { id: 'cmtracken001', kind: 'CAPTIONS', language: 'en', label: 'English "SDH"\nline', isDefault: false },
+    { id: 'cmtrackds001', kind: 'DESCRIPTIONS', language: 'en', label: 'Audio description', isDefault: false },
+  ]
+
+  it('chemins : liste et fichier WebVTT d\'une piste, sous le paquet, avec ou sans jeton', () => {
+    expect(parseDeliveryPath(`${id}/hls/${pkg}/subs-cmtrackfr001.m3u8`, options)).toEqual({
+      type: 'stream',
+      target: { id, streamId: pkg, token: null, name: 'subs-cmtrackfr001', extension: 'm3u8' },
+    })
+    const token = buildStreamToken(SECRET, id, pkg, 'file', NOW + 60)
+    expect(parseDeliveryPath(`${id}/hls/${pkg}/${token}/subs-cmtrackfr001.vtt`, options)).toMatchObject({ type: 'stream', target: { token, extension: 'vtt' } })
+    for (const file of ['subs-cmtrackfr001.mp4', 'subs-x.vtt', 'subs-CMTRACK0001.vtt', 'subs-cmtrackfr001.srt', '720p.vtt', 'audio.vtt']) {
+      expect(parseDeliveryPath(`${id}/hls/${pkg}/${file}`, options), file).toBeNull()
+    }
+    expect(streamDeliverable(stream, 'subs-cmtrackfr001', 'vtt')).toBeNull()
+  })
+
+  it('pistes déclarées : sous-titres et sous-titres SME seulement, dans leur ordre', () => {
+    expect(masterSubtitles(tracks).map(track => track.id)).toEqual(['cmtrackfr001', 'cmtracken001'])
+  })
+
+  it('groupe « subs » : langue, nom sans guillemet ni saut de ligne, défaut, caractéristiques SME', () => {
+    const master = hlsMasterPlaylist({ ...stream, variants: [variant('720p'), variant('audio')] }, streamBase(pkg, null), masterSubtitles(tracks))
+    expect(master).toContain(`#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="Français",LANGUAGE="fr",DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,URI="../../hls/${pkg}/subs-cmtrackfr001.m3u8"\n`)
+    expect(master).toContain('NAME="English \'SDH\'\'line",LANGUAGE="en",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound",URI=')
+    expect(master).toMatch(/#EXT-X-STREAM-INF:[^\n]*AUDIO="aud",SUBTITLES="subs"\n/)
+    expect(hlsMasterPlaylist(stream, streamBase(pkg, null), [])).not.toContain('SUBTITLES')
+  })
+
+  it('liste d\'une piste : un segment sur toute la durée de la vidéo, adresse relative', () => {
+    expect(subtitlePlaylist('cmtrackfr001', 40.25)).toBe([
+      '#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:41', '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-PLAYLIST-TYPE:VOD',
+      '#EXTINF:40.250,', 'subs-cmtrackfr001.vtt', '#EXT-X-ENDLIST', '',
+    ].join('\n'))
+    expect(subtitlePlaylist('cmtrackfr001', 0)).toContain('#EXT-X-TARGETDURATION:1\n')
   })
 })

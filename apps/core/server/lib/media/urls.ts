@@ -106,6 +106,8 @@ export interface AdminMediaPaths {
   trackUrls: string[]
   /** Rendus d'une vidéo (phase D3), par nom : seulement ceux demandés (`renditionNames`). */
   renditions: Partial<Record<RenditionName, string>>
+  /** Liste principale du streaming (phase D4), signée comme l'original ; à n'afficher que si la vidéo a un paquet. */
+  streamUrl: string
 }
 
 /**
@@ -140,9 +142,9 @@ export function adminMediaPaths(
     // Retenue possible, quel que soit le mode de traitement (le mode `off` la lève) : un lien signé de
     // trop est sans effet, un lien permanent retenu laisserait le lecteur sur un 503. Le lien permanent
     // revient dès la levée (réécriture du fichier, qui change aussi la version, ou échec définitif).
-    if (!deliveryHeld(media, 'embedded')) return { url, previewUrl, posterUrl, trackUrls, renditions: renditions('') }
+    if (!deliveryHeld(media, 'embedded')) return { url, previewUrl, posterUrl, trackUrls, renditions: renditions(''), streamUrl: streamMasterPath(media) }
     const query = adminQuery(media)
-    return { url: `${url}?${query}`, previewUrl, posterUrl, trackUrls, renditions: renditions(`?${query}`) }
+    return { url: `${url}?${query}`, previewUrl, posterUrl, trackUrls, renditions: renditions(`?${query}`), streamUrl: `${streamMasterPath(media)}?${query}` }
   }
 
   const query = adminQuery(media)
@@ -152,6 +154,7 @@ export function adminMediaPaths(
     posterUrl: posterUrl && `${posterUrl}?${query}`,
     trackUrls: trackUrls.map(path => `${path}?${query}`),
     renditions: renditions(`?${query}`),
+    streamUrl: `${streamMasterPath(media)}?${query}`,
   }
 }
 

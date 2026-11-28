@@ -14,6 +14,9 @@ import {
   apiMediaProcessingSchema,
   apiMediaSchema,
   apiMediaSourceSchema,
+  apiMediaStreamingSchema,
+  apiHlsStreamSchema,
+  apiStreamVariantSchema,
   apiMediaTagsBulkResultSchema,
   apiMediaTagsBulkSchema,
   apiMediaUpdateSchema,
@@ -173,6 +176,15 @@ Les vidéos MP4, WebM et QuickTime (MOV) sont stockées et servies sans réencod
 </video>
 \`\`\`
 
+**Streaming adaptatif** (\`streaming\`) : pour une vidéo assez longue (30 s par défaut) et d'au moins deux définitions, le serveur produit aussi un **streaming HLS** (1080p, 720p, 480p, 360p au plus, son séparé) ; \`streaming.hls.url\` est sa liste principale, \`null\` tant qu'il n'existe pas. Le lecteur choisit la définition selon le débit du spectateur et passe de l'une à l'autre en cours de lecture. Safari, iOS, Android et Chrome ou Edge récents le lisent nativement : mettez-le en premier \`<source>\`, avec \`crossorigin="anonymous"\` sur \`<video>\` (Chrome ne lit pas le HLS natif d'un autre domaine sans lui), les autres navigateurs passent aux sources suivantes ; ailleurs (Firefox), utilisez hls.js, ou les composants \`@surge-media/vue\`, qui font ce choix seuls. Pour un média privé, la liste principale est signée comme \`url\` ; les fichiers qu'elle désigne portent un jeton d'accès dans leur chemin, prolongé pour couvrir toute la lecture (durée de la vidéo + 15 min, 24 h au plus). Ce jeton protège l'accès, pas le contenu : quiconque a l'adresse peut télécharger la vidéo jusqu'à son échéance.
+
+\`\`\`html
+<video controls playsinline preload="metadata" crossorigin="anonymous" poster="…">
+  <source src="https://media.example.com/m/cm…/v4/hls/master.m3u8" type="application/vnd.apple.mpegurl">
+  <source src="https://media.example.com/m/cm…/v4/renditions/h264.mp4" type='video/mp4; codecs="avc1.640028, mp4a.40.2"'>
+</video>
+\`\`\`
+
 Les URL d'une vidéo privée (\`url\`, \`sources\`, pistes) sont signées pour environ une heure et le lecteur les réutilise pendant toute la lecture : pour une longue vidéo, demandez un lien plus durable (\`POST …/signed-url\`, cible \`file\`, \`expiresIn\` au moins égal à la durée, 7 jours au plus), dont la réponse contient aussi \`sources\`, signées jusqu'à la même échéance.
 
 **Attendre le traitement** : aucune notification n'est envoyée (pas de webhook) ; relisez le média (\`GET …/media/{mediaId}\`) avec \`If-None-Match\`, pas plus d'une fois toutes les 5 s, tant que \`processing.status\` vaut \`pending\` ou \`processing\` : \`304\` tant que rien n'a changé, l'\`ETag\` suit l'avancement. À \`ready\`, reprenez \`url\`, \`sources\` et \`poster\` (nouvelles URL si la version a changé). Les listes suivent aussi l'état du traitement, mais le suivi d'une vidéo passe par son média.
@@ -259,6 +271,15 @@ MP4, WebM and QuickTime (MOV) videos are stored and served without re-encoding. 
   <source src="https://media.example.com/m/cm…/v4/renditions/av1.webm" type='video/webm; codecs="av01.0.08M.08, opus"'>
   <source src="https://media.example.com/m/cm…/v4/renditions/h264.mp4" type='video/mp4; codecs="avc1.640028, mp4a.40.2"'>
   <track kind="captions" srclang="en" label="English" src="https://media.example.com/m/cm…/v4/tracks/cm….vtt" default>
+</video>
+\`\`\`
+
+**Adaptive streaming** (\`streaming\`): for a long enough video (30 s by default) with at least two renditions, the server also produces an **HLS stream** (1080p, 720p, 480p, 360p at most, separate audio); \`streaming.hls.url\` is its master playlist, \`null\` until it exists. The player chooses the rendition according to the viewer's bandwidth and switches during playback. Safari, iOS, Android and recent Chrome or Edge play it natively: put it as the first \`<source>\`, with \`crossorigin="anonymous"\` on \`<video>\` (Chrome does not play native HLS from another domain without it), other browsers move on to the next sources; elsewhere (Firefox), use hls.js, or the \`@surge-media/vue\` components, which make this choice on their own. For a private media item, the master playlist is signed like \`url\`; the files it lists carry an access token in their path, extended to cover the whole playback (video duration + 15 min, 24 h at most). The token protects access, not the content: anyone with the address can download the video until it expires.
+
+\`\`\`html
+<video controls playsinline preload="metadata" crossorigin="anonymous" poster="…">
+  <source src="https://media.example.com/m/cm…/v4/hls/master.m3u8" type="application/vnd.apple.mpegurl">
+  <source src="https://media.example.com/m/cm…/v4/renditions/h264.mp4" type='video/mp4; codecs="avc1.640028, mp4a.40.2"'>
 </video>
 \`\`\`
 
@@ -436,6 +457,9 @@ function buildComponents() {
   registry.add(apiMediaSchema, { id: 'Media' })
   registry.add(apiMediaListSchema, { id: 'MediaList' })
   registry.add(apiMediaSourceSchema, { id: 'MediaSource' })
+  registry.add(apiMediaStreamingSchema, { id: 'MediaStreaming' })
+  registry.add(apiHlsStreamSchema, { id: 'HlsStream' })
+  registry.add(apiStreamVariantSchema, { id: 'StreamVariant' })
   registry.add(apiMediaProcessingSchema, { id: 'MediaProcessing' })
   registry.add(apiTextTrackSchema, { id: 'TextTrack' })
   registry.add(apiTextTrackListSchema, { id: 'TextTrackList' })

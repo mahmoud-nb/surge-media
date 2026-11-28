@@ -204,6 +204,9 @@
         "archived": "aucun archivé | {count} archivé | {count} archivés",
         "variants": "Dérivés en cache",
         "variantsSize": "{size} générés à la demande",
+        "videoFiles": "Fichiers vidéo produits",
+        "renditions": "aucune version compatible | {count} version compatible | {count} versions compatibles",
+        "streams": "aucune vidéo en streaming | {count} vidéo en streaming adaptatif | {count} vidéos en streaming adaptatif",
         "users": "Comptes",
         "invitedUsers": "Comptes invités",
         "invited": "aucune invitation en attente | {count} invitation en attente | {count} invitations en attente",
@@ -1193,6 +1196,15 @@
         "definition": "Définition",
         "download": "Télécharger {format}"
       },
+      "streaming": {
+        "title": "Streaming adaptatif (HLS)",
+        "description": "Le lecteur choisit la définition selon le débit du spectateur et en change pendant la lecture. Les fichiers progressifs restent servis pour les navigateurs qui ne lisent pas le HLS.",
+        "summary": "{definitions}, segments de {seconds} s, {size} au total.",
+        "definitions": "aucune définition | une définition | {count} définitions",
+        "listLabel": "Définitions et son du streaming",
+        "audio": "Son",
+        "bitrates": "{peak} au plus, {average} en moyenne"
+      },
       "run": "Traiter la vidéo",
       "rerun": "Relancer le traitement",
       "rerunReadyHint": "Recrée les versions compatibles avec les réglages actuels du serveur ; l'original n'est pas modifié.",
@@ -2142,7 +2154,14 @@
         "av1Unavailable": "Activée, mais impossible avec ce ffmpeg",
         "concurrency": "Tâches simultanées par processus",
         "threads": "Fils de calcul par ffmpeg",
-        "maxDuration": "Durée maximale d'une vidéo"
+        "maxDuration": "Durée maximale d'une vidéo",
+        "hls": "Streaming adaptatif (HLS)",
+        "hlsModes": {
+          "auto": "Pour les vidéos d'au moins {duration} qui donnent au moins deux définitions.",
+          "always": "Pour chaque vidéo.",
+          "off": "Désactivé."
+        },
+        "hlsLadder": "Définitions du streaming"
       },
       "workers": {
         "title": "Processus de travail",
@@ -2175,8 +2194,9 @@
       },
       "backfill": {
         "title": "Traiter les vidéos existantes",
-        "description": "Crée une tâche pour chaque vidéo jamais traitée (envoyée avant l'activation du traitement, ou pendant qu'il était inactif), hors corbeille ; elles passent après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier : leur fichier est remplacé par une copie sans cette piste (nouvelle version, les anciennes adresses redirigent) et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 » (indisponible pour l'instant).",
+        "description": "Crée une tâche pour chaque vidéo jamais traitée (envoyée avant l'activation du traitement, ou pendant qu'il était inactif), hors corbeille ; elles passent après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier : leur fichier est remplacé par une copie sans cette piste (nouvelle version, les anciennes adresses redirigent) et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 » (indisponible pour l'instant). Quand le streaming adaptatif est actif, elle crée aussi une tâche pour chaque vidéo déjà traitée qui n'a pas encore son streaming alors que la règle actuelle en prévoit un : seul le streaming est alors produit.",
         "count": "Aucune vidéo à traiter. | Une vidéo jamais traitée, hors corbeille. | {count} vidéos jamais traitées, hors corbeille.",
+        "streamingCount": "Aucune vidéo déjà traitée à compléter par le streaming adaptatif. | Une vidéo déjà traitée à compléter par le streaming adaptatif. | {count} vidéos déjà traitées à compléter par le streaming adaptatif.",
         "totalDuration": "Durée totale : {duration}.",
         "estimate": "Temps de traitement estimé : jusqu'à environ {duration}.",
         "estimateNote": {
@@ -2184,6 +2204,7 @@
           "always": "Estimation grossière, d'après la durée totale et les réglages d'encodage : chaque vidéo reçoit une version H.264, et la vitesse réelle dépend de la machine.",
           "never": "Estimation grossière : aucune version H.264 n'est produite (vérification, affiche, retrait des pistes de données et réparation des WebM seulement), et la vitesse réelle dépend de la machine."
         },
+        "estimateNoteStreaming": "Le streaming adaptatif demande environ 2,3 fois le calcul d'une version H.264.",
         "estimateShort": "Temps de traitement estimé : moins d'une minute.",
         "button": "Traiter les vidéos existantes",
         "disabledInactive": "Disponible quand le traitement des vidéos est actif.",
@@ -2191,6 +2212,8 @@
         "dialog": {
           "title": "Traiter les vidéos existantes ?",
           "description": "Aucune vidéo à mettre en file. | Une tâche sera créée pour la vidéo jamais traitée, après les nouveaux envois. Si elle contient une piste de données de l'appareil (positions GPS), elle passe en premier, son fichier est remplacé par une copie sans cette piste et, d'ici là, son adresse publique et ses liens temporaires répondent « 503 ». | Une tâche sera créée pour chacune des {count} vidéos jamais traitées, après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier, leur fichier est remplacé par une copie sans cette piste et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 ».",
+          "streaming": "Une vidéo déjà traitée recevra aussi son streaming adaptatif (ses autres fichiers ne sont pas refaits). | {count} vidéos déjà traitées recevront aussi leur streaming adaptatif (leurs autres fichiers ne sont pas refaits).",
+          "streamingOnly": "Aucune vidéo à mettre en file. | Une tâche sera créée pour la vidéo déjà traitée qui n'a pas encore son streaming adaptatif ; seul le streaming sera produit, après les nouveaux envois. | Une tâche sera créée pour chacune des {count} vidéos déjà traitées qui n'ont pas encore leur streaming adaptatif ; seul le streaming sera produit, après les nouveaux envois.",
           "estimate": "Temps estimé : jusqu'à environ {duration} (estimation grossière).",
           "estimateShort": "Temps estimé : moins d'une minute (estimation grossière).",
           "submit": "Ajouter à la file",

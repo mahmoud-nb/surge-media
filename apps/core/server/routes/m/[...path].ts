@@ -32,14 +32,17 @@ import {
   hlsMasterPlaylist,
   MASTER_PLAYLIST,
   masterEtag,
+  masterSubtitles,
   streamBase,
   streamCacheControl,
   streamDeliverable,
   type StreamFileTarget,
   streamTokenExpiry,
+  SUBTITLES_PREFIX,
+  subtitlePlaylist,
 } from '../../lib/media/streaming'
 import { useTransformSettings } from '../../lib/media/transform-settings'
-import { resolveTrackDeliverable } from '../../lib/media/tracks'
+import { listTextTracks, resolveTrackDeliverable } from '../../lib/media/tracks'
 import { resolveDeliverable, type DeliverableObject, type DerivedRequest } from '../../lib/media/variants'
 import { useMediaStorage } from '../../lib/storage'
 import type { ByteRange } from '../../lib/storage/types'
@@ -136,7 +139,7 @@ export default defineEventHandler(async (event) => {
   // révélé) ; jamais mis en cache, lisible par un script (Retry-After exposé).
   if (holdApplies(target, media, access, useVideoProcessingSettings().mode)) throw processingPending(event)
 
-  if (target.kind === 'stream-master') return sendMasterPlaylist(event, media, access, visitorContent)
+  if (target.kind === 'stream-master') return sendMasterPlaylist(event, media, access, visitorContent, masterSubtitles(await listTextTracks(media.id)))
 
   const { object, mutable } = await deliverable(media, target, access, () => {
     if (!generationRateLimited(access) || settings.rateLimit === 0) return
@@ -285,7 +288,7 @@ async function sendStoredFile(event: H3Event, key: string, range?: ByteRange) {
  * couvrir la lecture (DD45), droit « admin » repris d'un lien « admin ». Paquet absent (pas encore produit, ou
  * vidéo sans streaming) : 404, jamais mis en cache.
  */
-function sendMasterPlaylist(event: H3Event, media: DeliveryMedia, access: DeliveryAccess, visitorContent: boolean) {
+function sendMasterPlaylist(event: H3Event, media: DeliveryMedia, access: DeliveryAccess, visitorContent: boolean, subtitles: ReturnType<typeof masterSubtitles>) {
   const stream = findHlsStream(media)
   if (!stream) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
   const now = Math.floor(Date.now() / 1000)
@@ -298,21 +301,22 @@ function sendMasterPlaylist(event: H3Event, media: DeliveryMedia, access: Delive
         access.mode === 'signed' && access.scope === 'admin' ? 'admin' : 'file',
         streamTokenExpiry(now, stream.duration, access.mode === 'signed' ? access.expires : null),
       )
-  const body = hlsMasterPlaylist(stream, streamBase(stream.id, token))
-  const etag = `"${masterEtag(body)}"`
-  setDeliveryHeaders(event, {
-    mimeType: HLS_PLAYLIST_TYPE,
-    etag,
+  const body = hlsMasterPlaylist(stream, streamBase(stream.id, token), subtitles)
+  return sendGeneratedPlaylist(event, body, `"${masterEtag(body)}"`, {
     cacheControl: streamCacheControl('master', access, now),
     disposition: contentDisposition(MASTER_PLAYLIST),
     access,
     visitorContent,
   })
+}
+
+/** Liste générée (liste principale, sous-titres) : en-têtes communs, 304, HEAD, corps toujours entier (200 répond aussi à une plage). */
+function sendGeneratedPlaylist(event: H3Event, body: string, etag: string, headers: Omit<DeliveryHeaders, 'mimeType' | 'etag'>) {
+  setDeliveryHeaders(event, { ...headers, mimeType: HLS_PLAYLIST_TYPE, etag })
   if (getRequestHeader(event, 'if-none-match') === etag) {
     setResponseStatus(event, 304)
     return null
   }
-  // Liste générée : toujours servie en entier (200 est une réponse valable à une demande de plage).
   setResponseHeader(event, 'Content-Length', Buffer.byteLength(body))
   if (event.method === 'HEAD') {
     event.node.res.end()
@@ -336,6 +340,8 @@ async function serveStreamFile(event: H3Event, target: StreamFileTarget) {
   const access = await authorizeStreamDelivery(event, media, stream.id, target.token)
   if (holdApplies({ kind: 'original' }, media, access, useVideoProcessingSettings().mode)) throw processingPending(event)
 
+  if (target.name.startsWith(SUBTITLES_PREFIX)) return serveSubtitles(event, media, stream, target, access, visitorContent)
+
   const file = streamDeliverable(stream, target.name, target.extension)
   if (!file) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
   // Taille enregistrée avec le paquet ; liste d'un paquet antérieur à D4-2 : lue dans le stockage.
@@ -351,6 +357,37 @@ async function serveStreamFile(event: H3Event, target: StreamFileTarget) {
     visitorContent,
   })
   return sendStorageObject(event, file.key, size, etag)
+}
+
+/**
+ * Sous-titres déclarés dans la liste principale (DD47) : liste d'un segment générée, ou le fichier WebVTT de la
+ * piste (le même que `/m/<id>/v<n>/tracks/<piste>.vtt`), sous le paquet et avec le même jeton. Seulement une piste
+ * de sous-titres de ce média ; sinon 404.
+ */
+async function serveSubtitles(
+  event: H3Event,
+  media: DeliveryMedia,
+  stream: NonNullable<ReturnType<typeof findHlsStream>>,
+  target: StreamFileTarget,
+  access: DeliveryAccess,
+  visitorContent: boolean,
+) {
+  const trackId = target.name.slice(SUBTITLES_PREFIX.length)
+  const track = masterSubtitles(await listTextTracks(media.id)).find(candidate => candidate.id === trackId)
+  if (!track) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const cache = streamCacheControl('file', access, Math.floor(Date.now() / 1000))
+  if (target.extension === 'm3u8') {
+    return sendGeneratedPlaylist(event, subtitlePlaylist(track.id, stream.duration), `"${stream.id}-${target.name}-m3u8"`, {
+      cacheControl: cache,
+      disposition: contentDisposition(`${target.name}.m3u8`),
+      access,
+      visitorContent,
+    })
+  }
+  const file = await resolveTrackDeliverable(media, track.id)
+  const etag = `"${file.etag}"`
+  setDeliveryHeaders(event, { mimeType: file.mimeType, etag, cacheControl: cache, disposition: contentDisposition(`${target.name}.vtt`), access, visitorContent })
+  return sendStorageObject(event, file.key, file.size, etag)
 }
 
 // ─── Fichiers des médias ─────────────────────────────────────────────────────
