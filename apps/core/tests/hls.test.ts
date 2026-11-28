@@ -261,12 +261,14 @@ describe('débits annoncés', () => {
 describe('parseStreamVariants', () => {
   const variant = {
     name: '720p', type: 'video', width: 1280, height: 720, frameRate: 30, codecs: 'avc1.64001f', bandwidth: 1_600_000,
-    averageBandwidth: 1_500_000, segments: 15, size: 11_000_000, checksum: 'abc', fileKey: 'variants/m/hls-x/720p.mp4', playlistKey: 'variants/m/hls-x/720p.m3u8',
+    averageBandwidth: 1_500_000, segments: 15, size: 11_000_000, checksum: 'abc', fileKey: 'variants/m/hls-x/720p.mp4', playlistKey: 'variants/m/hls-x/720p.m3u8', playlistSize: 760,
   }
 
   it('définitions enregistrées relues ; entrées invalides ignorées', () => {
     const audio = { ...variant, name: 'audio', type: 'audio', width: null, height: null, frameRate: null, codecs: 'mp4a.40.2' }
     expect(parseStreamVariants([variant, audio])).toEqual([variant, audio])
+    // Paquet antérieur à D4-2 (sans taille de liste) : relu, taille inconnue.
+    expect(parseStreamVariants([{ ...variant, playlistSize: undefined }])).toEqual([{ ...variant, playlistSize: null }])
     expect(parseStreamVariants([{ ...variant, name: '../x' }, { ...variant, type: 'text' }, { ...variant, size: '1' }, null, 3])).toEqual([])
     expect(parseStreamVariants({ variant })).toEqual([])
   })

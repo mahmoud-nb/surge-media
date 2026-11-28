@@ -1556,7 +1556,7 @@ export async function saveStreamPackage(media: Media, lease: JobLease, input: St
       const playlist = Buffer.from(file.playlist, 'utf8')
       await storage.put(playlistKey, Readable.from(playlist), { contentType: HLS_PLAYLIST_TYPE, size: playlist.length })
       const { path: _path, playlist: _playlist, ...fields } = file
-      variants.push({ ...fields, size, checksum, fileKey, playlistKey })
+      variants.push({ ...fields, size, checksum, fileKey, playlistKey, playlistSize: playlist.length })
     }
     const now = new Date()
     outcome = await prisma.$transaction(async (tx): Promise<Saved> => {

@@ -262,6 +262,8 @@ export interface StreamVariant {
   checksum: string
   fileKey: string
   playlistKey: string
+  /** Taille de la liste (octets) ; null pour un paquet antérieur à la phase D4-2 (taille lue dans le stockage). */
+  playlistSize: number | null
 }
 
 function finite(value: unknown): value is number {
@@ -292,6 +294,7 @@ export function parseStreamVariants(value: unknown): StreamVariant[] {
       checksum,
       fileKey,
       playlistKey,
+      playlistSize: finite(item.playlistSize) ? item.playlistSize : null,
     }]
   })
 }

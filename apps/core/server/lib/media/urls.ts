@@ -70,6 +70,14 @@ export function renditionPath(media: Pick<UrlSource, 'id' | 'version'>, name: Re
   return `/m/${media.id}/v${media.version}/renditions/${name}.${RENDITION_FORMATS[name].container}`
 }
 
+/**
+ * Liste principale du streaming adaptatif d'une vidéo (phase D4) : générée à la demande, servie sous la version
+ * courante comme l'original (même droit signé `file`).
+ */
+export function streamMasterPath(media: Pick<UrlSource, 'id' | 'version'>): string {
+  return `/m/${media.id}/v${media.version}/hls/master.m3u8`
+}
+
 /** Affiche d'une vidéo (attribut `poster` de `<video>`, balises `og:image`) : préréglage `full`, en JPEG. */
 export function posterPath(media: UrlSource): string {
   return derivedPath(media, 'full', 'jpg')
