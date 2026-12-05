@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { constants, createWriteStream } from 'node:fs'
-import { access, mkdir, mkdtemp, open, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, open, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline as streamPipeline } from 'node:stream/promises'
@@ -363,17 +363,29 @@ async function checkRangeBoundaries(path: string, list: MediaPlaylist): Promise<
 /**
  * Liste d'une définition écrite par ffmpeg : lue (taille bornée), analysée strictement (hls.ts), plages
  * contenues dans le fichier et bien délimitées. Toute anomalie rejette la sortie (`CONVERSION_FAILED`).
+ * La liste est mesurée et lue par le même descripteur : pas de course entre la vérification de sa taille et sa
+ * lecture, et jamais plus de `MAX_PLAYLIST_BYTES` lus.
  */
 async function readStreamPlaylist(dir: string, name: string): Promise<{ path: string, list: MediaPlaylist }> {
   const listPath = join(dir, `${name}.m3u8`)
   const path = join(dir, `${name}.mp4`)
-  const [listInfo, info] = await Promise.all([stat(listPath).catch(() => null), stat(path).catch(() => null)])
-  if (!listInfo || !info || info.size === 0) throw fail('CONVERSION_FAILED', `Streaming : sortie « ${name} » absente.`)
-  if (listInfo.size > MAX_PLAYLIST_BYTES) throw fail('CONVERSION_FAILED', 'Streaming : liste trop longue.')
-  if (info.size > MAX_OUTPUT_SIZE) throw fail('CONVERSION_FAILED', 'Streaming : fichier trop volumineux (2 Gio au plus).')
+  const [listHandle, info] = await Promise.all([open(listPath, 'r').catch(() => null), stat(path).catch(() => null)])
+  let text: string
+  try {
+    const listInfo = listHandle ? await listHandle.stat() : null
+    if (!listHandle || !listInfo?.isFile() || !info || info.size === 0) throw fail('CONVERSION_FAILED', `Streaming : sortie « ${name} » absente.`)
+    if (listInfo.size > MAX_PLAYLIST_BYTES) throw fail('CONVERSION_FAILED', 'Streaming : liste trop longue.')
+    if (info.size > MAX_OUTPUT_SIZE) throw fail('CONVERSION_FAILED', 'Streaming : fichier trop volumineux (2 Gio au plus).')
+    const buffer = Buffer.alloc(listInfo.size)
+    const { bytesRead } = await listHandle.read(buffer, 0, listInfo.size, 0)
+    text = buffer.toString('utf8', 0, bytesRead)
+  }
+  finally {
+    await listHandle?.close()
+  }
   let list: MediaPlaylist
   try {
-    list = parseMediaPlaylist(await readFile(listPath, 'utf8'), `${name}.mp4`)
+    list = parseMediaPlaylist(text, `${name}.mp4`)
   }
   catch (error) {
     if (error instanceof PlaylistError) throw fail('CONVERSION_FAILED', truncateText(`Streaming : liste « ${name} » refusée (${error.message})`))

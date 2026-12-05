@@ -113,7 +113,8 @@ describe('chemins /m/ du streaming', () => {
 describe('jetons du streaming', () => {
   it('valable pour ce média, ce paquet, ce droit, jusqu\'à son échéance', () => {
     const token = buildStreamToken(SECRET, id, pkg, 'file', NOW + 3600)
-    expect(token).toMatch(new RegExp(`^s\\.${NOW + 3600}\\.${keyId(SECRET).replace(/[-]/g, '\\-')}\\.[\\w-]{43}$`))
+    const kid = keyId(SECRET).replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
+    expect(token).toMatch(new RegExp(`^s\\.${NOW + 3600}\\.${kid}\\.[\\w-]{43}$`))
     expect(checkStreamToken([SECRET], id, pkg, token, NOW)).toEqual({ status: 'valid', scope: 'file', expires: NOW + 3600 })
     expect(checkStreamToken([SECRET], id, pkg, token, NOW + 3600)).toEqual({ status: 'expired' })
     expect(checkStreamToken([SECRET], 'cmautre0001', pkg, token, NOW).status).toBe('invalid')
