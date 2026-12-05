@@ -9,6 +9,7 @@ import {
   type TransformLimits,
 } from '#shared/utils/transforms'
 import { RENDITION_FORMATS, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
+import { MASTER_PLAYLIST, parseStreamFile, STREAM_SEGMENT, type StreamFileTarget } from './streaming'
 
 /**
  * Analyse des chemins de diffusion /m/ (fonction pure, testée dans tests/transforms.test.ts,
@@ -20,6 +21,8 @@ import { RENDITION_FORMATS, RENDITION_NAMES, type RenditionName } from '#shared/
  *   <id>/v<n>/tracks/<piste>.vtt            piste de texte d'une vidéo (phase D2)
  *   <id>/v<n>/renditions/<rendu>.<ext>      rendu d'une vidéo produit par ffmpeg (phase D3) :
  *                                          `h264.mp4` ou `av1.webm`, rien d'autre
+ *   <id>/v<n>/hls/master.m3u8               liste principale du streaming (phase D4), générée à la demande
+ *   <id>/hls/<paquet>/[<jeton>/]<nom>.<ext> fichier d'un paquet de streaming, hors version (streaming.ts)
  *
  * Une transformation ou une extension non canonique donne une redirection (301) vers la forme
  * canonique ; une transformation invalide, une erreur 400 ; tout autre chemin, null (404).
@@ -41,11 +44,14 @@ export type DeliveryTarget
   = | TargetBase & { kind: 'original' }
     | TargetBase & { kind: 'track', trackId: string }
     | TargetBase & { kind: 'rendition', name: RenditionName, container: 'mp4' | 'webm' }
+    | TargetBase & { kind: 'stream-master' }
     | TargetBase & { kind: 'preset', preset: string, format: TransformFormat }
     | TargetBase & { kind: 'transform', transformation: Transformation, canonical: string, format: TransformFormat }
 
 export type DeliveryPathResult
   = | { type: 'target', target: DeliveryTarget }
+  /** Fichier d'un paquet de streaming (hors version, accès propre : streaming.ts). */
+    | { type: 'stream', target: StreamFileTarget }
   /** Chemin canonique (sans « /m/ » ni chaîne de requête). */
     | { type: 'redirect', path: string }
     | { type: 'invalid', message: string }
@@ -67,6 +73,10 @@ function renditionFile(filename: string): { name: RenditionName, container: 'mp4
 
 export function parseDeliveryPath(path: string, options: DeliveryPathOptions): DeliveryPathResult {
   const segments = path.split('/').filter(Boolean)
+  if (segments[1] === STREAM_SEGMENT) {
+    const file = parseStreamFile(segments)
+    return file ? { type: 'stream', target: file } : null
+  }
   if (segments.length < 3 || segments.length > 4) return null
   const [id, versionSegment] = segments as [string, string]
   const version = /^v(\d{1,9})$/.exec(versionSegment)
@@ -84,6 +94,10 @@ export function parseDeliveryPath(path: string, options: DeliveryPathOptions): D
   if (segment === RENDITIONS_SEGMENT) {
     const rendition = renditionFile(base.filename)
     return rendition ? { type: 'target', target: { ...base, kind: 'rendition', ...rendition } } : null
+  }
+  // Liste principale du streaming : « hls » est aussi réservé, un seul nom de fichier.
+  if (segment === STREAM_SEGMENT) {
+    return base.filename === MASTER_PLAYLIST ? { type: 'target', target: { ...base, kind: 'stream-master' } } : null
   }
   if (!isTransformationSegment(segment) && !isPresetName(segment)) return null
 
@@ -117,10 +131,11 @@ export function parseDeliveryPath(path: string, options: DeliveryPathOptions): D
  * préréglage, ou `t:<transformation canonique>` — jamais le format (une signature couvre les
  * sources AVIF, WebP et JPEG d'un même <picture>). Un rendu est la même vidéo que l'original, pour le
  * même public (§ 34) : il en prend le droit (`file`), donc jamais `derived` ni une signature permanente,
- * et un lien signé pour le fichier ouvre aussi ses rendus à la même échéance.
+ * et un lien signé pour le fichier ouvre aussi ses rendus à la même échéance. La liste principale du streaming
+ * (phase D4) aussi : un lien signé du fichier donne le streaming.
  */
 export function deliveryVariant(target: DeliveryTarget): string {
-  if (target.kind === 'original' || target.kind === 'rendition') return 'original'
+  if (target.kind === 'original' || target.kind === 'rendition' || target.kind === 'stream-master') return 'original'
   if (target.kind === 'track') return `track:${target.trackId}`
   if (target.kind === 'preset') return target.preset
   return `t:${target.canonical}`

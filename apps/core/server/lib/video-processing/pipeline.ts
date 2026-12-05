@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
 import { constants, createWriteStream } from 'node:fs'
-import { access, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, open, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline as streamPipeline } from 'node:stream/promises'
 import sharp from 'sharp'
 import { type VideoContainer, VIDEO_CONTAINER_BY_MIME, type VideoHdrTransfer, videoMetadata } from '#shared/utils/video'
 import {
+  HLS_AUDIO_NAME,
+  HLS_SEGMENT_DURATION,
   JOB_HEARTBEAT_MS,
   JOB_PROGRESS_WRITE_MS,
   type JobStep,
@@ -27,13 +29,30 @@ import {
   reapProcessingJobs,
   releaseProcessingJob,
   saveRendition,
+  saveStreamPackage,
   setServerPoster,
+  type StreamPackageFile,
+  type StreamPackageInput,
 } from '../media/service'
 import { probeVideoFile, type VideoProbe, VideoProbeError } from '../media/video/probe'
 import { useMediaStorage } from '../storage'
-import { av1Args, h264Args, isSanitizableContainer, MAX_OUTPUT_SIZE, posterArgs, sanitizeArgs, webmRepairArgs } from './args'
+import { av1Args, h264Args, hlsArgs, isSanitizableContainer, MAX_OUTPUT_SIZE, MAX_RENDITION_FPS, posterArgs, sanitizeArgs, streamRenditionArgs, webmRepairArgs } from './args'
 import { type FfmpegCapabilities, useFfmpegCapabilities } from './ffmpeg'
 import { runFfprobe } from './ffprobe'
+import {
+  alignedSegments,
+  averageBitrate,
+  HLS_AUDIO_CODECS,
+  type HlsRung,
+  MAX_PLAYLIST_BYTES,
+  type MediaPlaylist,
+  parseMediaPlaylist,
+  peakBitrate,
+  PlaylistError,
+  playlistDuration,
+  playlistEnd,
+  writeMediaPlaylist,
+} from './hls'
 import { expireLease, type JobFailure, type JobLease, JobLost, type JobResult, progressData, renewLease } from './jobs'
 import { frameLuminance, planVideoJob, POSTER_DARK_LUMINANCE, posterTimes, type VideoJobPlan } from './plan'
 import { createJobRunner, type JobRunner, RunnerHalt, RunnerStopping } from './runner'
@@ -47,7 +66,8 @@ import { parseWorkerId, useWorkerId } from './worker-id'
  *   2. fichier source lu en place (stockage local) ou copié dans le dossier temporaire de la tâche (S3 :
  *      ffmpeg doit pouvoir se déplacer dans le fichier, `moov` en fin) ;
  *   3. `probe` (ffprobe) → résultat enregistré (formats convertis : dimensions, durée, codecs) → plan
- *      (plan.ts, fonction pure) → étapes dans l'ordre, chacune sautée quand elle ne sert à rien ;
+ *      (plan.ts, fonction pure) → étapes dans l'ordre, chacune sautée quand elle ne sert à rien ; le
+ *      streaming (`hls`, phase D4) passe avant le rendu H.264, qui en est alors tiré par simple copie ;
  *   4. **chaque sortie est vérifiée par le lecteur de D1** (codec, dimensions, durée ± 0,5 s ou 2 %, taille)
  *      avant d'être enregistrée ; sinon elle est jetée (`CONVERSION_FAILED`) ;
  *   5. fin : média « prêt » (avertissements dans `result`) ou « en échec » (code + résumé sans chemin).
@@ -313,6 +333,154 @@ async function verifyOutput(path: string, mimeType: string, expect: Expectation)
   return probe
 }
 
+// ─── Streaming (phase D4) ────────────────────────────────────────────────────
+
+/** Boîtes ISO BMFF par lesquelles peut commencer un segment CMAF (`styp` facultatif, index `sidx`, fragment `moof`). */
+const SEGMENT_START_BOXES = new Set(['styp', 'sidx', 'moof'])
+
+/**
+ * Bornes des plages vérifiées dans le fichier : en-tête d'initialisation au début (`ftyp`), chaque segment au
+ * début d'une boîte de segment. Lecture de 8 octets par plage, sans charger le fichier.
+ */
+async function checkRangeBoundaries(path: string, list: MediaPlaylist): Promise<void> {
+  const handle = await open(path, 'r')
+  try {
+    const header = Buffer.alloc(8)
+    const boxAt = async (offset: number): Promise<string> => {
+      const { bytesRead } = await handle.read(header, 0, 8, offset)
+      return bytesRead === 8 ? header.toString('latin1', 4, 8) : ''
+    }
+    if (await boxAt(list.map.offset) !== 'ftyp') throw fail('CONVERSION_FAILED', 'En-tête d\'initialisation inattendu dans le streaming.')
+    for (const segment of list.segments) {
+      if (!SEGMENT_START_BOXES.has(await boxAt(segment.range.offset))) throw fail('CONVERSION_FAILED', 'Segment du streaming mal délimité.')
+    }
+  }
+  finally {
+    await handle.close()
+  }
+}
+
+/**
+ * Liste d'une définition écrite par ffmpeg : lue (taille bornée), analysée strictement (hls.ts), plages
+ * contenues dans le fichier et bien délimitées. Toute anomalie rejette la sortie (`CONVERSION_FAILED`).
+ * La liste est mesurée et lue par le même descripteur : pas de course entre la vérification de sa taille et sa
+ * lecture, et jamais plus de `MAX_PLAYLIST_BYTES` lus.
+ */
+async function readStreamPlaylist(dir: string, name: string): Promise<{ path: string, list: MediaPlaylist }> {
+  const listPath = join(dir, `${name}.m3u8`)
+  const path = join(dir, `${name}.mp4`)
+  const [listHandle, info] = await Promise.all([open(listPath, 'r').catch(() => null), stat(path).catch(() => null)])
+  let text: string
+  try {
+    const listInfo = listHandle ? await listHandle.stat() : null
+    if (!listHandle || !listInfo?.isFile() || !info || info.size === 0) throw fail('CONVERSION_FAILED', `Streaming : sortie « ${name} » absente.`)
+    if (listInfo.size > MAX_PLAYLIST_BYTES) throw fail('CONVERSION_FAILED', 'Streaming : liste trop longue.')
+    if (info.size > MAX_OUTPUT_SIZE) throw fail('CONVERSION_FAILED', 'Streaming : fichier trop volumineux (2 Gio au plus).')
+    const buffer = Buffer.alloc(listInfo.size)
+    const { bytesRead } = await listHandle.read(buffer, 0, listInfo.size, 0)
+    text = buffer.toString('utf8', 0, bytesRead)
+  }
+  finally {
+    await listHandle?.close()
+  }
+  let list: MediaPlaylist
+  try {
+    list = parseMediaPlaylist(text, `${name}.mp4`)
+  }
+  catch (error) {
+    if (error instanceof PlaylistError) throw fail('CONVERSION_FAILED', truncateText(`Streaming : liste « ${name} » refusée (${error.message})`))
+    throw error
+  }
+  if (playlistEnd(list) > info.size) throw fail('CONVERSION_FAILED', 'Streaming : plages au-delà de la fin du fichier.')
+  await checkRangeBoundaries(path, list)
+  return { path, list }
+}
+
+/** Durée des segments d'une liste comparée à la durée de référence (même tolérance que les rendus). */
+function checkStreamDuration(list: MediaPlaylist, reference: number | null, estimated: boolean): void {
+  if (reference === null) return
+  const duration = playlistDuration(list)
+  if (Math.abs(duration - reference) > durationTolerance(reference, estimated)) {
+    throw fail('CONVERSION_FAILED', `Durée du streaming inattendue (${Math.round(duration * 1000) / 1000} s au lieu de ${reference} s).`)
+  }
+}
+
+/** Paquet vérifié, prêt à enregistrer, et ses fichiers locaux (rendu H.264 tiré par copie, affiche). */
+interface BuiltStream {
+  input: StreamPackageInput
+  top: { path: string, width: number, height: number }
+  audio: string | null
+}
+
+/**
+ * Vérification de la sortie du streaming (DD50) avant tout enregistrement : pour chaque définition, liste
+ * analysée et réécrite (hls.ts), fichier relu par le lecteur de D1 (H.264, dimensions exactes, sans son),
+ * durée ; segments alignés entre les définitions ; son relu par ffprobe (AAC seul, sans image). Débits
+ * calculés d'après les plages.
+ */
+async function buildStreamPackage(
+  settings: VideoProcessingSettings,
+  dir: string,
+  rungs: readonly HlsRung[],
+  expect: { audio: boolean, duration: number | null, estimated: boolean, fps: number | null },
+  signal: AbortSignal,
+): Promise<BuiltStream> {
+  const frameRate = expect.fps !== null && expect.fps > 0 ? Math.round(Math.min(expect.fps, MAX_RENDITION_FPS) * 1000) / 1000 : null
+  const files: StreamPackageFile[] = []
+  const lists: MediaPlaylist[] = []
+  for (const rung of rungs) {
+    const { path, list } = await readStreamPlaylist(dir, rung.name)
+    const checked = await verifyOutput(path, 'video/mp4', { codec: 'avc1', size: { width: rung.width, height: rung.height }, audio: false, duration: null, estimated: expect.estimated })
+    const codecs = checked.metadata.codecs
+    if (!codecs || !/^avc1.[0-9a-f]{6}$/i.test(codecs)) throw fail('CONVERSION_FAILED', 'Streaming : codec de la vidéo non identifié.')
+    checkStreamDuration(list, expect.duration, expect.estimated)
+    lists.push(list)
+    files.push({
+      name: rung.name,
+      type: 'video',
+      path,
+      playlist: writeMediaPlaylist(list, `${rung.name}.mp4`),
+      width: checked.width,
+      height: checked.height,
+      frameRate,
+      codecs,
+      bandwidth: peakBitrate(list),
+      averageBandwidth: averageBitrate(list),
+      segments: list.segments.length,
+    })
+  }
+  if (!alignedSegments(lists)) throw fail('CONVERSION_FAILED', 'Streaming : segments non alignés entre les définitions.')
+
+  let audio: string | null = null
+  if (expect.audio) {
+    const { path, list } = await readStreamPlaylist(dir, HLS_AUDIO_NAME)
+    const probe = await runFfprobe(settings, 'mp4', path, signal)
+    if (probe.video || probe.audio?.codec !== 'mp4a' || probe.audioStreams.length !== 1) throw fail('CONVERSION_FAILED', 'Streaming : son inattendu.')
+    checkStreamDuration(list, expect.duration, expect.estimated)
+    files.push({
+      name: HLS_AUDIO_NAME,
+      type: 'audio',
+      path,
+      playlist: writeMediaPlaylist(list, `${HLS_AUDIO_NAME}.mp4`),
+      width: null,
+      height: null,
+      frameRate: null,
+      codecs: HLS_AUDIO_CODECS,
+      bandwidth: peakBitrate(list),
+      averageBandwidth: averageBitrate(list),
+      segments: list.segments.length,
+    })
+    audio = path
+  }
+
+  const top = rungs[0]!
+  return {
+    input: { protocol: 'hls', duration: Math.round(playlistDuration(lists[0]!) * 1000) / 1000, segmentDuration: HLS_SEGMENT_DURATION, files },
+    top: { path: files[0]!.path, width: top.width, height: top.height },
+    audio,
+  }
+}
+
 // ─── Affiche ─────────────────────────────────────────────────────────────────
 
 interface PosterSource {
@@ -406,6 +574,7 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
     settings,
     capabilities,
     existing: lease.result.renditions,
+    existingStreams: lease.result.streams,
   })
   for (const warning of plan.warnings) addWarning(lease.result, warning)
   if (plan.failure && plan.steps.length === 0) throw fail(plan.failure, planFailureDetail(plan, settings))
@@ -415,6 +584,8 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
   let estimated = probe.duration === null
   const hdr = probe.video!.hdr
   let h264: { path: string, width: number, height: number } | null = null
+  /** Paquet de streaming produit par cet essai : source du rendu H.264 (copie) et de l'affiche. */
+  let stream: BuiltStream | null = null
 
   /** Après une réécriture : nouvelle source (même contenu) et nouvelle analyse (index des flux changés). */
   const rewritten = async (output: string): Promise<void> => {
@@ -451,11 +622,65 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
         await rewritten(output)
         break
       }
+      case 'hls': {
+        const rungs = plan.hls!
+        const outputDir = join(dir, 'hls')
+        await mkdir(outputDir, { recursive: true })
+        const audio = probe.audio?.index ?? null
+        const args = hlsArgs({
+          input: source,
+          container,
+          outputDir,
+          threads: settings.threads,
+          streams: { video: video.index, audio },
+          rungs,
+          fps: video.fps,
+          toneMap: plan.toneMap ? video.hdr : null,
+          preset: settings.preset,
+        })
+        try {
+          await ffmpeg(settings, args, {
+            timeoutMs: encodeTimeoutMs(reference, settings.maxDuration),
+            maxOutputSeconds: settings.maxDuration,
+            signal,
+            onProgress: (seconds) => {
+              if (reference) progress.progress(seconds / reference)
+            },
+          })
+          progress.step('verify')
+          const built = await buildStreamPackage(settings, outputDir, rungs, { audio: audio !== null, duration: reference, estimated, fps: video.fps }, signal)
+          media = await saveStreamPackage(media, lease, built.input)
+          stream = built
+        }
+        catch (error) {
+          // Le streaming s'ajoute à la lecture progressive de D3 : un échec **déterministe** (sortie refusée par la
+          // vérification, définition au-delà de 2 Gio, ffmpeg qui refuse le fichier) devient une remarque et la tâche
+          // continue (rendu, affiche), au lieu de priver la vidéo de tout le reste. Arrêt, bail perdu, ffmpeg
+          // absent ou erreur passagère : remontés tels quels (nouvel essai de toute la tâche).
+          if (signal.aborted || !(error instanceof StepFailure) || error.failure.retryable) throw error
+          console.warn(`[surge-media] Streaming du média ${lease.mediaId} non produit : ${error.failure.code} — ${error.failure.detail}`)
+          addWarning(lease.result, 'streaming_failed')
+          await rm(outputDir, { recursive: true, force: true }).catch(() => {})
+          continue
+        }
+        break
+      }
       case 'transcode':
       case 'av1': {
         const name: RenditionName = step === 'transcode' ? 'h264' : 'av1'
         const target = plan.target!
         const output = join(dir, name === 'h264' ? 'h264.mp4' : 'av1.webm')
+        // Rendu H.264 tiré du streaming de cet essai (DD41) : copie de la meilleure définition et du son,
+        // aux mêmes dimensions que le rendu attendu ; sinon (échelle sans 1080p, reprise après un arrêt),
+        // encodage comme en D3.
+        if (name === 'h264' && stream && stream.top.width === target.width && stream.top.height === target.height) {
+          await ffmpeg(settings, streamRenditionArgs({ video: stream.top.path, audio: stream.audio, output }), { timeoutMs: REMUX_TIMEOUT_MS, signal })
+          progress.step('verify')
+          const copied = await verifyOutput(output, 'video/mp4', { codec: 'avc1', size: target, audio: probe.audio !== null, duration: reference, estimated })
+          media = await saveRendition(media, lease, name, output, copied)
+          h264 = { path: output, width: target.width, height: target.height }
+          break
+        }
         const encode = {
           input: source,
           container,
@@ -488,9 +713,11 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
         break
       }
       case 'poster': {
-        // Depuis le rendu H.264 quand il existe (couleurs SDR déjà converties), sinon depuis la source.
-        const posterSource: PosterSource = h264
-          ? { input: h264.path, container: 'mp4', video: 0, width: h264.width, height: h264.height, toneMap: null }
+        // Depuis le rendu H.264 quand il existe (couleurs SDR déjà converties), sinon depuis la meilleure
+        // définition du streaming (SDR aussi), sinon depuis la source.
+        const sdr = h264 ?? stream?.top ?? null
+        const posterSource: PosterSource = sdr
+          ? { input: sdr.path, container: 'mp4', video: 0, width: sdr.width, height: sdr.height, toneMap: null }
           : { input: source, container, video: video.index, width: video.width, height: video.height, toneMap: plan.toneMap ? video.hdr : null }
         try {
           const picked = await extractPoster(settings, posterSource, reference, dir, signal)
