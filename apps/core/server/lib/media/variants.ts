@@ -8,6 +8,7 @@ import {
   type TransformFormat,
   type Transformation,
 } from '#shared/utils/transforms'
+import { hasPosterImage } from '#shared/utils/media'
 import type { Media } from '../../generated/prisma/client'
 import { useMediaStorage } from '../storage'
 import { variantCache } from './cache'
@@ -68,9 +69,9 @@ export function previewRequest(): DerivedRequest {
   return { transformation: builtinPresetTransformation('preview')!, format: 'webp', free: false }
 }
 
-/** Ce média produit-il des dérivés (transformations, aperçu) ? Image, ou vidéo avec une affiche. */
+/** Ce média produit-il des dérivés (transformations, aperçu) ? Image, ou vidéo et son avec une affiche. */
 export function hasDerivedFiles(media: Pick<Media, 'kind' | 'posterKey'>): boolean {
-  if (media.kind === 'VIDEO') return Boolean(media.posterKey)
+  if (hasPosterImage(media.kind)) return Boolean(media.posterKey)
   return Boolean(handlerFor(media.kind)?.transform)
 }
 
@@ -86,7 +87,7 @@ interface DerivedSource {
 
 function derivedSource(media: Media): DerivedSource | null {
   const focal = mediaFocalPoint(media)
-  if (media.kind === 'VIDEO') {
+  if (hasPosterImage(media.kind)) {
     if (!media.posterKey || !media.posterWidth || !media.posterHeight) return null
     return {
       key: media.posterKey,

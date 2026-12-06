@@ -5,6 +5,7 @@ import { findApiMedia } from '../../../../../../../lib/api/queries'
 import { apiLinkExpiry, toApiTextTrack } from '../../../../../../../lib/api/serializers'
 import { toTrackInput } from '../../../../../../../lib/api/tracks'
 import { TEXT_TRACK_MAX_SIZE } from '../../../../../../../lib/media/text-track'
+import { textTrackKindsFor } from '#shared/utils/text-tracks'
 import { addTextTrack } from '../../../../../../../lib/media/tracks'
 import { receiveSmallUpload } from '../../../../../../../lib/media/upload'
 import { mediaBaseUrl } from '../../../../../../../lib/media/urls'
@@ -13,8 +14,8 @@ defineRouteMeta({
   openAPI: {
     'operationId': 'createTextTrack',
     'tags': ['media'],
-    'summary': 'Ajouter une piste de texte à une vidéo',
-    'description': 'Fichier WebVTT ou SubRip (SRT, converti), 1 Mio au plus, en UTF-8, UTF-16 avec BOM ou Windows-1252 : vérifié puis réécrit en WebVTT normalisé (commentaires `NOTE` retirés). Un fichier refusé l\'est avec le numéro de la ligne en cause (`INVALID_TEXT_TRACK`). 20 pistes au plus par vidéo. Avec un jeton délégué : ne compte pas dans `maxFiles` et n\'est pas soumise à `types`.',
+    'summary': 'Ajouter une piste de texte à une vidéo ou à un son',
+    'description': 'Fichier WebVTT ou SubRip (SRT, converti), 1 Mio au plus, en UTF-8, UTF-16 avec BOM ou Windows-1252 : vérifié puis réécrit en WebVTT normalisé (commentaires `NOTE` retirés). Un fichier refusé l\'est avec le numéro de la ligne en cause (`INVALID_TEXT_TRACK`). 20 pistes au plus par média. Son : sous-titres, sous-titres SME et chapitres (pas de `descriptions`, refusé avec `KIND_MISMATCH`). Avec un jeton délégué : ne compte pas dans `maxFiles` et n\'est pas soumise à `types`.',
     'x-scopes': ['media:write'],
     'x-credentials': ['secret', 'personal', 'delegated'],
     'x-errors': [
@@ -34,8 +35,8 @@ defineRouteMeta({
     'responses': { 201: { $ref: '#/components/responses/TextTrackCreated' } },
     'x-i18n': {
       en: {
-        summary: 'Add a text track to a video',
-        description: 'WebVTT or SubRip (SRT, converted) file, 1 MiB at most, in UTF-8, UTF-16 with BOM or Windows-1252: checked then rewritten as normalised WebVTT (`NOTE` comments removed). A rejected file is reported with the offending line number (`INVALID_TEXT_TRACK`). 20 tracks at most per video. With a delegated token: not counted in `maxFiles` and not subject to `types`.',
+        summary: 'Add a text track to a video or audio file',
+        description: 'WebVTT or SubRip (SRT, converted) file, 1 MiB at most, in UTF-8, UTF-16 with BOM or Windows-1252: checked then rewritten as normalised WebVTT (`NOTE` comments removed). A rejected file is reported with the offending line number (`INVALID_TEXT_TRACK`). 20 tracks at most per media item. Audio: subtitles, captions and chapters (no `descriptions`, rejected with `KIND_MISMATCH`). With a delegated token: not counted in `maxFiles` and not subject to `types`.',
       },
     },
   },
@@ -49,7 +50,7 @@ export default defineApiHandler(async (event, principal) => {
   const { project } = await requireApiProject(event, principal, 'media:write')
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
-  if (media.kind !== 'VIDEO') throw apiProblem('KIND_MISMATCH', 'Only videos have text tracks.')
+  if (textTrackKindsFor(media.kind).length === 0) throw apiProblem('KIND_MISMATCH', 'Only videos and audio files have text tracks.')
   requireUploadAllowance(event, principal)
 
   const file = await receiveSmallUpload(event, TEXT_TRACK_MAX_SIZE)

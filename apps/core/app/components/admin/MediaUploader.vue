@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Envoi de médias (images, vidéos) : bouton « Choisir des fichiers » (champ natif, utilisable au
+ * Envoi de médias (images, vidéos, sons) : bouton « Choisir des fichiers » (champ natif, utilisable au
  * clavier et par les lecteurs d'écran) et glisser-déposer en complément. Envois un par un avec
  * progression ; chaque résultat est annoncé (role="status"). Formats et taille maximale indiqués par
  * genre ; quitter la page pendant un envoi demande une confirmation (envoi de vidéo long). Vidéo
@@ -8,6 +8,8 @@
  * (phase D2) ; si le navigateur ne sait pas décoder la vidéo, elle reste sans affiche.
  * Traitement des vidéos actif (phase D3) : les formats convertis après l'envoi (MKV, AVI…) ont leur
  * propre ligne d'aide et leurs extensions dans `accept` ; inactif, rien ne change.
+ * Son (A1-3) : pas de capture ; sa pochette devient son affiche côté serveur (A1-2). Un MP4 ou un WebM sans
+ * piste vidéo devient un son : la capture ne trouve aucune image et rien n'est joint.
  *
  *   création     : <AdminMediaUploader :rules="rules" @uploaded="refresh" />
  *   remplacement : <AdminMediaUploader :rules="rules" :endpoint="`/api/admin/media/${id}/file`" method="PUT" :multiple="false" :kinds="[kind]" />
@@ -126,8 +128,9 @@ async function enqueue(files: File[]) {
       const fields: Record<string, string> = { ...destination, ...(props.withVisibility ? { visibility: visibility.value } : {}) }
       const result = await send(endpoint, file, fields, { method: props.method, onProgress: percent => (item.progress = percent) })
       if (result.status >= 200 && result.status < 300) {
-        let media = (result.body as { media: { id: string, originalName: string } }).media
-        if (poster) media = await attachPoster(media, poster)
+        let media = (result.body as { media: { id: string, originalName: string, kind?: string } }).media
+        // Seulement pour une vidéo : un son a déjà sa pochette pour affiche, s'il en avait une.
+        if (poster && media.kind === 'VIDEO') media = await attachPoster(media, poster)
         Object.assign(item, { status: 'done', progress: 100 })
         announcement.value = t('media.upload.succeeded', { name: item.name })
         emit('uploaded', media)

@@ -31,11 +31,11 @@ export const DEFAULT_WIDTHS: readonly number[] = [320, 480, 640, 768, 1024, 1280
 export const DEFAULT_DENSITIES: readonly number[] = [1, 2, 3]
 
 /**
- * Dimensions de l'image d'où partent les dérivés : l'image elle-même, ou l'affiche d'une vidéo ; null
- * si elles sont inconnues.
+ * Dimensions de l'image d'où partent les dérivés : l'image elle-même, ou l'affiche d'une vidéo ou la pochette d'un
+ * son ; null si elles sont inconnues.
  */
 export function derivedSourceSize(media: Pick<Media, 'kind' | 'width' | 'height' | 'poster'>): { width: number, height: number } | null {
-  if (media.kind === 'video') return media.poster ? { width: media.poster.width, height: media.poster.height } : null
+  if (media.kind !== 'image') return media.poster ? { width: media.poster.width, height: media.poster.height } : null
   return media.width && media.height ? { width: media.width, height: media.height } : null
 }
 

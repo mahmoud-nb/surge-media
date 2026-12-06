@@ -1,7 +1,7 @@
 /**
  * @surge-media/client — client TypeScript sans framework de SurgeMedia : API v1 (lectures en cache ETag,
- * clé publique ou jetons délégués renouvelés, erreurs traduites), construction des URL d'images et de
- * vidéos (transformations canoniques, srcset, `<picture>`, point d'intérêt) et envoi de fichiers (règles
+ * clé publique ou jetons délégués renouvelés, erreurs traduites), construction des URL d'images, de
+ * vidéos et de sons (transformations canoniques, srcset, `<picture>`, point d'intérêt) et envoi de fichiers (règles
  * du serveur, file d'envoi avec progression, affiche capturée). Logique des composants commune à toutes les
  * librairies (Vue, React, Svelte…) : textes fr / en, icônes, attributs et styles en ligne, états. Thème
  * facultatif : `@surge-media/client/style.css`. Côté serveur : `@surge-media/client/server`.
@@ -22,6 +22,26 @@ export { isProcessing, watchMedia } from './processing'
 export type { WatchMediaOptions } from './processing'
 export { DEFAULT_REFRESH_BEFORE_MS, refreshDelay } from './refresh'
 export type * from './types'
+export {
+  activeCueIndex,
+  AUDIO_FRAME_STYLE,
+  AUDIO_MAIN_STYLE,
+  AUDIO_PLAYER_STYLE,
+  audioCoverSource,
+  audioCoverStyle,
+  audioSources,
+  bindTranscript,
+  cueSpeaker,
+  cueText,
+  initialTranscriptTrack,
+  revealActiveCue,
+  TRANSCRIPT_LIST_STYLE,
+  TRANSCRIPT_TIME_STYLE,
+  transcriptCue,
+  transcriptCueStyle,
+  transcriptTracks,
+} from './ui/audio'
+export type { TranscriptBinding, TranscriptCallbacks, TranscriptCue } from './ui/audio'
 export { DEV_MODE } from './ui/dev'
 export { COMPONENT_MESSAGES, createTranslate } from './ui/i18n'
 export type { ComponentMessages, DeepPartial, Translate } from './ui/i18n'
@@ -46,6 +66,7 @@ export { cssText, VISUALLY_HIDDEN } from './ui/styles'
 export {
   kindIcon,
   kindLabelKey,
+  thumbnailBadge,
   thumbnailFrameStyle,
   thumbnailIconSizes,
   thumbnailImageStyle,
@@ -87,7 +108,7 @@ export {
   whenNearViewport,
 } from './ui/video'
 export type { VideoPosterOptions } from './ui/video'
-export { fileExtension, typeLabels, UPLOAD_FILE_TYPES } from './upload/file-types'
+export { fileExtension, possibleTypes, typeLabels, UPLOAD_FILE_TYPES } from './upload/file-types'
 export { createUploadQueue } from './upload/queue'
 export type { UploadItem, UploadQueue, UploadQueueOptions, UploadStatus } from './upload/queue'
 export type { UploadProgress } from './upload/request'

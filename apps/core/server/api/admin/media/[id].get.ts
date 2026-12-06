@@ -1,6 +1,6 @@
 import { apiStreaming } from '../../../lib/api/serializers'
 import { findMedia, toMediaDetail } from '../../../lib/media/service'
-import { videoSources } from '../../../lib/media/sources'
+import { playbackSources } from '../../../lib/media/sources'
 import { mediaBaseUrl, mediaPath, posterPath, renditionPath, trackPath } from '../../../lib/media/urls'
 import { hasDerivedFiles } from '../../../lib/media/variants'
 import { spaceTransformOptions } from '../../../lib/transforms/service'
@@ -23,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const publicUrl = isPublic ? `${base}${mediaPath(media)}` : null
   const publicPosterUrl = isPublic && media.posterKey ? `${base}${posterPath(media)}` : null
   const publicTrackUrls = isPublic ? media.textTracks.map(track => ({ id: track.id, url: `${base}${trackPath(media, track.id)}` })) : []
-  const publicSources = isPublic ? videoSources(media, media.renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}`) : []
+  const publicSources = isPublic ? playbackSources(media, media.renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}`) : []
   const publicStreaming = isPublic && media.kind === 'VIDEO' ? apiStreaming(media, media.streams, base, '') : null
   const transforms = hasDerivedFiles(media) ? await spaceTransformOptions(media.projectId) : null
   return { media: toMediaDetail(media, await sessionTagViewer(event)), publicUrl, publicPosterUrl, publicTrackUrls, publicSources, publicStreaming, transforms, ...describeAccess(access) }

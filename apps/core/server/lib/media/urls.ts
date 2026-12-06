@@ -158,9 +158,12 @@ export function adminMediaPaths(
   }
 }
 
-/** Paramètres du lien signé « admin » (sans « ? ») : 1 h par quart d'heure, 6 h par heure pour une vidéo. */
+/**
+ * Paramètres du lien signé « admin » (sans « ? ») : 1 h par quart d'heure, 6 h par heure pour une vidéo ou un son
+ * (un long podcast privé ne doit pas s'interrompre).
+ */
 function adminQuery(media: { id: string, version: number, kind: string }): string {
-  const video = media.kind === 'VIDEO'
+  const video = media.kind === 'VIDEO' || media.kind === 'AUDIO'
   const expires = alignedExpiry(
     Math.floor(Date.now() / 1000),
     video ? ADMIN_VIDEO_LINK_TTL : ADMIN_LINK_TTL,

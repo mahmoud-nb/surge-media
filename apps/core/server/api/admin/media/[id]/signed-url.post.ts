@@ -2,7 +2,7 @@ import { signedUrlSchema } from '#shared/schemas/media'
 import { mediaError } from '../../../../lib/media/errors'
 import { findMedia } from '../../../../lib/media/service'
 import { signMediaAccess } from '../../../../lib/media/signing'
-import { videoSources } from '../../../../lib/media/sources'
+import { playbackSources } from '../../../../lib/media/sources'
 import { apiStreaming } from '../../../../lib/api/serializers'
 import { mediaBaseUrl, mediaPath, posterPath, renditionPath, signedMediaPath, trackPath } from '../../../../lib/media/urls'
 
@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
     expiresAt,
     posterUrl: media.posterKey ? link(posterPath(media), 'full') : null,
     tracks: media.textTracks.map(track => ({ id: track.id, url: link(trackPath(media, track.id), `track:${track.id}`) })),
-    sources: videoSources(media, media.renditions, name => link(name ? renditionPath(media, name) : mediaPath(media), 'original')),
+    sources: playbackSources(media, media.renditions, name => link(name ? renditionPath(media, name) : mediaPath(media), 'original')),
     streaming: media.kind === 'VIDEO' ? apiStreaming(media, media.streams, base, expires === null ? '' : `?${signMediaAccess(media, { variant: 'original' }, expires)}`) : null,
   }
 })

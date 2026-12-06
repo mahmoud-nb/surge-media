@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArchiveRestore, ArrowLeft, Camera, Copy, Download, Film, FolderInput, ImageUp, Link2, Trash2 } from '@lucide/vue'
+import { ArchiveRestore, ArrowLeft, AudioLines, Camera, Copy, Download, Film, FolderInput, ImageUp, Link2, Trash2 } from '@lucide/vue'
 import { type ProcessingSnapshot, processingInProgress, useProcessingPoll } from '~/composables/useProcessingPoll'
 import type { TagOption } from '~/composables/useTagLabels'
 import { processingNeedsReload } from '~/utils/processing-view'
 import { MEDIA_TEXT_MAX_LENGTH, mediaMetadataSchema } from '#shared/schemas/media'
-import { videoSnippet } from '#shared/utils/snippets'
+import { type AudioMetadata, audioMetadata } from '#shared/utils/audio'
+import { audioSnippet, videoSnippet } from '#shared/utils/snippets'
 import { htmlTrackKind } from '#shared/utils/text-tracks'
 import { codecLabel, videoMetadata } from '#shared/utils/video'
 import { deliveryHeld } from '#shared/utils/video-processing'
@@ -39,7 +40,14 @@ const inTrash = computed(() => Boolean(media.value?.deletedAt))
 
 const isVideo = computed(() => media.value?.kind === 'VIDEO')
 const video = computed(() => (isVideo.value ? videoMetadata(media.value?.metadata) : null))
-const videoDescriptionId = useId()
+const playerDescriptionId = useId()
+
+// ─── Son (A1 : original préparé à l'envoi, .claude/architecture-audio.md § 11) ───
+
+const isAudio = computed(() => media.value?.kind === 'AUDIO')
+const audio = computed(() => (isAudio.value ? audioMetadata(media.value?.metadata) : null))
+/** Vidéo ou son : lecteur, fond neutre, durée, affiche (la pochette d'un son), pistes de texte. */
+const isTimed = computed(() => isVideo.value || isAudio.value)
 /** Tâche en attente ou en cours (avancement suivi, « Optimiser » masqué, avertissements adaptés). */
 const processingRunning = computed(() => isVideo.value && processingInProgress(media.value?.processingState))
 /**
@@ -62,7 +70,7 @@ const h264Expected = computed(() => {
   return duration === null || duration <= config.maxDuration
 })
 
-const player = useTemplateRef<HTMLVideoElement>('player')
+const player = useTemplateRef<HTMLMediaElement>('player')
 /**
  * Lecteur : `<source>` dans l'ordre de `sources` (rendus AV1 puis H.264, ou l'original lisible). Clé =
  * leurs adresses : le lecteur n'est recréé que si elles changent (rendu prêt, nouvelle version), pas à
@@ -131,8 +139,14 @@ const showProcessing = computed(() => {
 const preparable = computed(() => video.value?.container === 'mp4' || video.value?.container === 'mov')
 const preparation = computed<readonly string[]>(() => rules.value?.videoPreparation ?? [])
 
-/** État de la préparation : jamais examinée, rien à faire, ou opérations faites. */
+/** État de la préparation : jamais examinée, rien à faire (ou impossible, pour un son), ou opérations faites. */
 const preparationLabel = computed(() => {
+  if (audio.value) {
+    const done = audio.value.prepared
+    if (done === null) return t('media.audio.preparationValues.none')
+    if (done.length === 0) return audio.value.metadataKept ? t('media.audio.preparationValues.kept') : t('media.audio.preparationValues.unchanged')
+    return done.map(operation => t(`media.audio.preparationValues.${operation}`)).join(' · ')
+  }
   const prepared = video.value?.prepared
   if (prepared === null || prepared === undefined) return t('media.detail.preparationValues.none')
   if (prepared.length === 0) return t('media.detail.preparationValues.unchanged')
@@ -156,7 +170,7 @@ const codecLines = computed(() => {
   ]
 })
 
-interface VideoNotice {
+interface MediaNotice {
   key: string
   variant: 'info' | 'warning'
   title: string
@@ -171,8 +185,8 @@ const videoNotices = computed(() => {
   const meta = video.value
   const value = media.value
   if (!meta || !value) return []
-  const notices: VideoNotice[] = []
-  const add = (key: string, variant: VideoNotice['variant'], title: string, text: string) => notices.push({ key, variant, title, text })
+  const notices: MediaNotice[] = []
+  const add = (key: string, variant: MediaNotice['variant'], title: string, text: string) => notices.push({ key, variant, title, text })
   const codec = codecLabel(meta.videoCodec)
   // Format converti (MKV, AVI…) : jamais lu tel quel, seulement par son rendu H.264.
   if (meta.playback === 'none' && !hasH264.value) {
@@ -222,11 +236,65 @@ const videoNotices = computed(() => {
   return notices
 })
 
-/** Source de l'aperçu et des dérivés : l'image elle-même, ou l'affiche d'une vidéo. */
+/**
+ * Navigateurs concernés par un son lu « selon le navigateur » (§ 2 de l'étude) : Safari pour l'Ogg (avant la 18.4)
+ * et le WebM, Safari seul pour l'ALAC, presque aucun pour un WAV qui n'est pas en PCM entier.
+ */
+function variableReason(meta: AudioMetadata): 'ogg' | 'webm' | 'alac' | 'wav' | 'other' {
+  if (meta.container === 'ogg' || meta.container === 'webm') return meta.container
+  if (meta.audioCodec === 'alac') return 'alac'
+  return meta.container === 'wav' ? 'wav' : 'other'
+}
+
+/**
+ * Points d'attention d'un son (§ 11) : compatibilité, métadonnées laissées dans le fichier (préparation
+ * impossible, ou désactivée à l'envoi), transcription absente (WCAG 1.2.1), durée estimée.
+ */
+const audioNotices = computed(() => {
+  const meta = audio.value
+  const value = media.value
+  if (!meta || !value) return []
+  const notices: MediaNotice[] = []
+  const add = (key: string, variant: MediaNotice['variant'], title: string, text: string) => notices.push({ key, variant, title, text })
+  if (meta.playback === 'variable') {
+    add('variable', 'warning', t('media.audio.notices.variable.title'), t(`media.audio.notices.variable.${variableReason(meta)}`, { codec: codecLabel(meta.audioCodec) }))
+  }
+  // Métadonnées publiées avec le fichier : avertissement pour un son public, information sinon.
+  const exposed = value.visibility === 'PUBLIC' && !inTrash.value ? 'warning' : 'info'
+  if (meta.metadataKept) add('metadataKept', exposed, t('media.audio.notices.metadataKept.title'), t('media.audio.notices.metadataKept.text'))
+  else if (meta.prepared === null && (meta.hasTags || meta.hasPicture)) {
+    add('unprepared', exposed, t('media.audio.notices.metadataKept.title'), canPrepare.value ? t('media.audio.notices.metadataKept.unpreparedCanPrepare') : t('media.audio.notices.metadataKept.unprepared'))
+  }
+  if (!value.textTracks.some(track => track.kind === 'SUBTITLES' || track.kind === 'CAPTIONS')) {
+    add('transcript', 'info', t('media.audio.notices.transcript.title'), t('media.audio.notices.transcript.text'))
+  }
+  if (value.duration !== null && meta.durationEstimated) add('estimated', 'info', t('media.audio.notices.estimated.title'), t('media.audio.notices.estimated.text'))
+  return notices
+})
+
+const notices = computed(() => (isAudio.value ? audioNotices.value : videoNotices.value))
+/** Durée absente du fichier, estimée à l'analyse. */
+const durationEstimated = computed(() => Boolean(video.value?.durationEstimated || audio.value?.durationEstimated))
+/** Débit moyen d'une vidéo ou d'un son. */
+const bitrate = computed(() => video.value?.bitrate ?? audio.value?.bitrate ?? null)
+/** Fréquence d'échantillonnage (« 44,1 kHz », « 48 kHz »). */
+const sampleRateLabel = computed(() => {
+  const rate = audio.value?.sampleRate
+  return rate ? t('media.detail.sampleRateValue', { rate: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 3 }).format(rate / 1000) }) : null
+})
+/** Canaux (« Mono », « Stéréo », « 6 canaux »). */
+const channelsLabel = computed(() => {
+  const channels = audio.value?.channels
+  if (!channels) return null
+  if (channels === 1) return t('media.detail.channelValues.mono')
+  return channels === 2 ? t('media.detail.channelValues.stereo') : t('media.detail.channelValues.many', { count: channels })
+})
+
+/** Source de l'aperçu et des dérivés : l'image elle-même, ou l'affiche d'une vidéo ou d'un son (sa pochette). */
 const derivedSize = computed(() => {
   const value = media.value
   if (!value) return null
-  if (value.kind === 'VIDEO') return value.poster ? { width: value.poster.width, height: value.poster.height } : null
+  if (hasPosterImage(value.kind)) return value.poster ? { width: value.poster.width, height: value.poster.height } : null
   return value.width && value.height ? { width: value.width, height: value.height } : null
 })
 
@@ -249,9 +317,13 @@ const canDelete = computed(() => scopes.value.includes('media:delete'))
 /**
  * « Optimiser » : vidéo MP4/MOV jamais examinée (envoyée avant D2), préparation activée sur le serveur.
  * Masqué pendant un traitement : le nouveau fichier annulerait la tâche en cours.
+ * « Préparer le son » (A1-3) : son jamais examiné (préparation désactivée à l'envoi), préparation active depuis.
  */
-const canPrepare = computed(() => canWrite.value && !inTrash.value && preparable.value && preparation.value.length > 0
-  && video.value?.prepared === null && !processingRunning.value)
+const canPrepare = computed(() => {
+  if (!canWrite.value || inTrash.value) return false
+  if (audio.value) return Boolean(rules.value?.audioPreparation) && audio.value.prepared === null
+  return preparable.value && preparation.value.length > 0 && video.value?.prepared === null && !processingRunning.value
+})
 const spaceLabel = computed(() => (project.value ? t('space.project', { name: project.value.name }) : t('space.library')))
 
 /**
@@ -381,26 +453,36 @@ async function generateLink() {
 }
 
 /**
- * Sources de l'extrait <video> : permanentes (public) ou signées avec le lien temporaire (privé) ; null
- * tant que le lien n'est pas créé. [] : aucune source lisible (format converti sans rendu).
+ * Sources de l'extrait <video> ou <audio> : permanentes (public) ou signées avec le lien temporaire (privé) ;
+ * null tant que le lien n'est pas créé. [] : aucune source lisible (format converti sans rendu).
  */
 const snippetSources = computed(() => {
   const value = media.value
-  if (!value || !video.value) return null
+  if (!value || !(video.value || audio.value)) return null
   return value.visibility === 'PUBLIC' ? (publicUrl.value ? data.value?.publicSources ?? [] : null) : link.value?.sources ?? null
 })
 
-/** Extrait <video> : adresse publique, ou lien temporaire une fois créé (média privé). */
+/** Extrait <video> ou <audio> : adresse publique, ou lien temporaire une fois créé (média privé). */
 const snippet = computed(() => {
   const value = media.value
   const sources = snippetSources.value
   // Sans source lisible, l'extrait proposerait l'original (MKV…) qu'aucun navigateur ne lit.
-  if (!value || !video.value || !sources?.length) return null
+  if (!value || !sources?.length) return null
   const isPublic = value.visibility === 'PUBLIC'
   const url = isPublic ? publicUrl.value : link.value?.url
   if (!url) return null
   // Adresses absolues des pistes : permanentes (public) ou signées avec le lien temporaire (privé).
   const trackUrls = new Map((isPublic ? data.value?.publicTrackUrls : link.value?.tracks)?.map(track => [track.id, track.url]) ?? [])
+  const tracks = value.textTracks.filter(track => trackUrls.has(track.id)).map(track => ({
+    src: trackUrls.get(track.id)!,
+    kind: htmlTrackKind(track.kind),
+    srclang: track.language,
+    label: track.label,
+    default: track.isDefault,
+  }))
+  const label = value.altText || value.title || ''
+  if (audio.value) return audioSnippet({ url, mimeType: value.mimeType, codecs: audio.value.codecs, sources, label, tracks })
+  if (!video.value) return null
   return videoSnippet({
     url,
     mimeType: value.mimeType,
@@ -409,15 +491,9 @@ const snippet = computed(() => {
     stream: isPublic ? data.value?.publicStreaming?.hls.url ?? null : link.value?.stream ?? null,
     width: value.width,
     height: value.height,
-    label: value.altText || value.title || '',
+    label,
     poster: isPublic ? data.value?.publicPosterUrl : link.value?.posterUrl,
-    tracks: value.textTracks.filter(track => trackUrls.has(track.id)).map(track => ({
-      src: trackUrls.get(track.id)!,
-      kind: htmlTrackKind(track.kind),
-      srclang: track.language,
-      label: track.label,
-      default: track.isDefault,
-    })),
+    tracks,
   })
 })
 
@@ -430,7 +506,12 @@ async function onFocalSaved() {
   link.value = null
 }
 
-// ─── Image d'affiche (vidéos, phase D2) ──────────────────────────────────────
+// ─── Image d'affiche (vidéos, phase D2) ou pochette (sons, A1-3) ─────────────
+
+/** Textes de la section : « Image d'affiche » d'une vidéo, « Pochette » d'un son. */
+function posterText(key: 'title' | 'description' | 'none' | 'hint' | 'remove' | 'removeTitle' | 'removeDescription' | 'removeConfirm' | 'saved' | 'removed'): string {
+  return isAudio.value ? t(`media.audio.cover.${key}`) : t(`media.poster.${key}`)
+}
 
 const posterInput = useTemplateRef<HTMLInputElement>('posterInput')
 const posterStatusEl = useTemplateRef<HTMLElement>('posterStatusEl')
@@ -481,10 +562,10 @@ async function sendPoster(blob: Blob, filename: string, time: number | null) {
 /** Image affichée par le lecteur (mis en pause à l'endroit voulu). */
 function useDisplayedFrame() {
   return posterAction('capture', async () => {
-    const frame = player.value ? await captureCurrentFrame(player.value) : null
+    const frame = player.value instanceof HTMLVideoElement ? await captureCurrentFrame(player.value) : null
     if (!frame) throw new PosterError(t('media.poster.captureFailed'))
     await sendPoster(frame.blob, 'poster.jpg', frame.time)
-    return t('media.poster.saved')
+    return posterText('saved')
   })
 }
 
@@ -495,7 +576,7 @@ function onPosterFile(event: Event) {
   if (!chosen) return
   posterAction('upload', async () => {
     await sendPoster(chosen, chosen.name, null)
-    return t('media.poster.saved')
+    return posterText('saved')
   })
 }
 
@@ -503,7 +584,7 @@ function removePoster() {
   removePosterOpen.value = false
   posterAction('remove', async () => {
     await $api(`/api/admin/media/${mediaId.value}/poster`, { method: 'DELETE' })
-    return t('media.poster.removed')
+    return posterText('removed')
   })
 }
 
@@ -513,13 +594,22 @@ async function onTracksChanged() {
   link.value = null
 }
 
-// ─── Préparation d'une vidéo envoyée avant D2 ────────────────────────────────
+// ─── Préparation d'une vidéo envoyée avant D2, ou d'un son envoyé sans préparation ───
 
 const prepareStatus = ref<StatusMessage | null>(null)
 const preparing = ref(false)
 const prepareStatusEl = useTemplateRef<HTMLElement>('prepareStatusEl')
 
-async function prepareVideo() {
+/** Résultat de « Préparer » : fichier inchangé (rien à retirer, ou préparation impossible pour un son) ou nouvelle version. */
+function prepareMessage(version: number, before: number | undefined): string {
+  if (isAudio.value) {
+    if (version !== before) return t('media.audio.prepare.done', { version })
+    return audio.value?.metadataKept ? t('media.audio.prepare.kept') : t('media.audio.prepare.unchanged')
+  }
+  return version === before ? t('media.video.prepare.unchanged') : t('media.video.prepare.done', { version })
+}
+
+async function prepareMedia() {
   prepareStatus.value = null
   preparing.value = true
   const before = media.value?.version
@@ -527,15 +617,14 @@ async function prepareVideo() {
     const result = await $api(`/api/admin/media/${mediaId.value}/prepare`, { method: 'POST' })
     await refresh()
     link.value = null
-    const version = result.media.version
-    prepareStatus.value = { variant: 'success', message: version === before ? t('media.video.prepare.unchanged') : t('media.video.prepare.done', { version }) }
+    prepareStatus.value = { variant: 'success', message: prepareMessage(result.media.version, before) }
   }
   catch (error) {
     prepareStatus.value = { variant: 'error', message: errorFallback(error) }
   }
   finally {
     preparing.value = false
-    // Le bouton utilisé a pu disparaître (vidéo préparée) : le focus va au message de résultat.
+    // Le bouton utilisé a pu disparaître (média préparé) : le focus va au message de résultat.
     await nextTick()
     prepareStatusEl.value?.focus()
   }
@@ -844,7 +933,7 @@ const pageFlash = flash.consume()
         <!-- Aperçu et informations -->
         <div class="grid content-start gap-6">
           <!-- Focusable par programme : cible du focus quand le lien « Télécharger l'original » laisse place au lecteur. -->
-          <figure :tabindex="isVideo ? -1 : undefined" :class="cn('overflow-hidden rounded-xl border border-border', isVideo ? 'bg-muted' : 'bg-checker')">
+          <figure :tabindex="isTimed ? -1 : undefined" :class="cn('overflow-hidden rounded-xl border border-border', isTimed ? 'bg-muted' : 'bg-checker')">
             <!-- Lecteur natif : commandes au clavier, jamais de lecture automatique (WCAG 1.4.2), métadonnées seules chargées. -->
             <video
               v-if="isVideo && playable"
@@ -857,7 +946,7 @@ const pageFlash = flash.consume()
               :width="media.width ?? undefined"
               :height="media.height ?? undefined"
               :aria-label="displayName"
-              :aria-describedby="media.altText ? videoDescriptionId : undefined"
+              :aria-describedby="media.altText ? playerDescriptionId : undefined"
               class="mx-auto block h-auto max-h-[28rem] w-auto max-w-full"
               @loadedmetadata="onPlayerMetadata"
               @pause="syncPlayerSources"
@@ -890,6 +979,57 @@ const pageFlash = flash.consume()
                 {{ t('media.video.downloadOriginal') }}
               </a>
             </div>
+            <!-- Son : pochette à côté du lecteur natif ; jamais de lecture automatique ni en boucle (WCAG 1.4.2). -->
+            <div v-else-if="isAudio" class="flex flex-col items-center gap-4 p-5 sm:flex-row">
+              <img
+                v-if="media.poster && media.previewUrl"
+                :src="media.previewUrl"
+                alt=""
+                class="size-28 shrink-0 rounded-lg border border-border bg-surface object-contain"
+              >
+              <div v-else class="flex size-28 shrink-0 items-center justify-center rounded-lg border border-border bg-surface">
+                <AudioLines class="size-10 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <!-- Pistes sans `default` : leur mode est réglé par l'aperçu de la transcription (`data-track-id`). -->
+              <audio
+                v-if="playable"
+                :key="sourcesKey"
+                ref="player"
+                controls
+                preload="metadata"
+                :aria-label="displayName"
+                :aria-describedby="media.altText ? playerDescriptionId : undefined"
+                class="w-full min-w-0"
+                @loadedmetadata="onPlayerMetadata"
+                @pause="syncPlayerSources"
+                @ended="syncPlayerSources"
+                @focusout="syncPlayerSources"
+              >
+                <source v-for="source in playerSources" :key="source.url" :src="source.url" :type="source.type">
+                <track
+                  v-for="track in media.textTracks"
+                  :key="track.id"
+                  :data-track-id="track.id"
+                  :kind="htmlTrackKind(track.kind)"
+                  :srclang="track.language"
+                  :label="track.label"
+                  :src="track.url"
+                >
+                <p class="text-sm text-foreground">
+                  {{ t('media.audio.fallback') }}
+                  <a :href="media.url" class="text-primary underline underline-offset-4">{{ t('media.video.download') }}</a>
+                </p>
+              </audio>
+              <div v-else class="grid justify-items-center gap-2 text-center sm:justify-items-start sm:text-left">
+                <p class="text-sm text-foreground">
+                  {{ t('media.audio.unplayable') }}
+                </p>
+                <a :href="media.url" class="inline-flex min-h-6 items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline underline-offset-4">
+                  <Download class="size-4" aria-hidden="true" />
+                  {{ t('media.video.downloadOriginal') }}
+                </a>
+              </div>
+            </div>
             <img
               v-else
               :src="media.url"
@@ -898,13 +1038,16 @@ const pageFlash = flash.consume()
               :height="media.height ?? undefined"
               class="mx-auto max-h-[28rem] w-auto object-contain"
             >
-            <p v-if="isVideo && media.altText" :id="videoDescriptionId" class="sr-only">
+            <p v-if="isTimed && media.altText" :id="playerDescriptionId" class="sr-only">
               {{ media.altText }}
             </p>
           </figure>
 
-          <div v-if="videoNotices.length > 0 || prepareStatus" class="grid gap-3">
-            <UiAlert v-for="notice in videoNotices" :key="notice.key" :variant="notice.variant" :title="notice.title">
+          <!-- Transcription d'un son (§ 9) : répliques lues dans la piste, la lecture placée au début de chacune. -->
+          <AdminAudioTranscript v-if="isAudio && playable" :player="player" :tracks="media.textTracks" />
+
+          <div v-if="notices.length > 0 || prepareStatus" class="grid gap-3">
+            <UiAlert v-for="notice in notices" :key="notice.key" :variant="notice.variant" :title="notice.title">
               {{ notice.text }}
             </UiAlert>
             <div v-if="prepareStatus" ref="prepareStatusEl" tabindex="-1" class="rounded-lg">
@@ -930,14 +1073,14 @@ const pageFlash = flash.consume()
             @stale="onProcessingStale"
           />
 
-          <!-- Image d'affiche : vignette, attribut poster, source des dérivés de la vidéo. -->
-          <section v-if="isVideo && !inTrash" aria-labelledby="poster-title" class="grid gap-4 rounded-xl border border-border bg-surface p-5 shadow-xs">
+          <!-- Image d'affiche (vignette, attribut poster, source des dérivés de la vidéo) ou pochette d'un son. -->
+          <section v-if="isTimed && !inTrash" aria-labelledby="poster-title" class="grid gap-4 rounded-xl border border-border bg-surface p-5 shadow-xs">
             <div>
               <h2 id="poster-title" class="text-base font-semibold text-foreground">
-                {{ t('media.poster.title') }}
+                {{ posterText('title') }}
               </h2>
               <p class="mt-1 text-sm text-muted-foreground">
-                {{ t('media.poster.description') }}
+                {{ posterText('description') }}
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-4">
@@ -948,11 +1091,14 @@ const pageFlash = flash.consume()
                 class="h-24 w-auto max-w-40 rounded-md border border-border bg-muted object-contain"
               >
               <div v-else class="flex h-24 w-40 items-center justify-center rounded-md border border-dashed border-input bg-muted px-2 text-center text-xs text-muted-foreground">
-                {{ t('media.poster.none') }}
+                {{ posterText('none') }}
               </div>
+              <!-- Son : la pochette vient du fichier ou d'un envoi, sans moment de capture ; seules ses dimensions. -->
               <p v-if="media.poster" class="text-sm text-foreground">
-                {{ media.poster.time === null ? t('media.poster.uploaded') : t('media.poster.captured', { time: formatClock(Math.floor(media.poster.time)) }) }}
-                <span class="block text-muted-foreground">{{ t('media.dimensions', { width: media.poster.width, height: media.poster.height }) }}</span>
+                <template v-if="isVideo">
+                  {{ media.poster.time === null ? t('media.poster.uploaded') : t('media.poster.captured', { time: formatClock(Math.floor(media.poster.time)) }) }}
+                </template>
+                <span :class="cn('block', isVideo && 'text-muted-foreground')">{{ t('media.dimensions', { width: media.poster.width, height: media.poster.height }) }}</span>
               </p>
             </div>
             <div v-if="posterStatus" ref="posterStatusEl" tabindex="-1" class="rounded-lg">
@@ -962,8 +1108,8 @@ const pageFlash = flash.consume()
             </div>
             <template v-if="canWrite">
               <div class="flex flex-wrap gap-2">
-                <!-- Capture : seulement avec un lecteur (format converti sans rendu : rien à afficher). -->
-                <UiButton v-if="playable" variant="secondary" :loading="posterBusy === 'capture'" :disabled="posterBusy !== null" @click="useDisplayedFrame">
+                <!-- Capture : seulement avec un lecteur vidéo (format converti sans rendu : rien à afficher). -->
+                <UiButton v-if="isVideo && playable" variant="secondary" :loading="posterBusy === 'capture'" :disabled="posterBusy !== null" @click="useDisplayedFrame">
                   <Camera aria-hidden="true" />
                   {{ t('media.poster.capture') }}
                 </UiButton>
@@ -973,14 +1119,14 @@ const pageFlash = flash.consume()
                 </UiButton>
                 <UiButton v-if="media.poster" variant="outline" :loading="posterBusy === 'remove'" :disabled="posterBusy !== null" @click="removePosterOpen = true">
                   <Trash2 aria-hidden="true" />
-                  {{ t('media.poster.remove') }}
+                  {{ posterText('remove') }}
                 </UiButton>
               </div>
               <input ref="posterInput" type="file" class="hidden" :accept="posterAccept" @change="onPosterFile">
               <!-- Vidéo pas encore lisible : la capture viendra avec sa version compatible, si la tâche la prépare. -->
               <p class="text-xs text-muted-foreground">
-                <template v-if="playable">
-                  {{ t('media.poster.hint') }}
+                <template v-if="isAudio || playable">
+                  {{ posterText('hint') }}
                 </template>
                 <template v-else>
                   {{ t('media.video.posterHintUnplayable') }}
@@ -992,20 +1138,20 @@ const pageFlash = flash.consume()
             </template>
           </section>
 
-          <!-- Sous-titres et pistes de texte (WCAG 1.2.2). -->
-          <AdminTextTracksPanel v-if="isVideo && !inTrash" :media-id="media.id" :tracks="media.textTracks" :can-write="canWrite" @changed="onTracksChanged" />
+          <!-- Sous-titres et pistes de texte (vidéo, WCAG 1.2.2) ; transcription et pistes de texte (son, WCAG 1.2.1). -->
+          <AdminTextTracksPanel v-if="isTimed && !inTrash" :media-id="media.id" :media-kind="media.kind" :tracks="media.textTracks" :can-write="canWrite" @changed="onTracksChanged" />
 
-          <!-- Vidéo envoyée avant la préparation automatique : même traitement à la demande. -->
+          <!-- Vidéo envoyée avant la préparation automatique, son envoyé sans préparation : même traitement à la demande. -->
           <section v-if="canPrepare" aria-labelledby="prepare-title" class="grid gap-3 rounded-xl border border-border bg-surface p-5 shadow-xs">
             <h2 id="prepare-title" class="text-base font-semibold text-foreground">
-              {{ t('media.video.prepare.title') }}
+              {{ isAudio ? t('media.audio.prepare.title') : t('media.video.prepare.title') }}
             </h2>
             <p class="text-sm text-muted-foreground">
-              {{ t('media.video.prepare.description') }}
+              {{ isAudio ? t('media.audio.prepare.description') : t('media.video.prepare.description') }}
             </p>
             <div>
-              <UiButton variant="secondary" :loading="preparing" @click="prepareVideo">
-                {{ t('media.video.prepare.button') }}
+              <UiButton variant="secondary" :loading="preparing" @click="prepareMedia">
+                {{ isAudio ? t('media.audio.prepare.button') : t('media.video.prepare.button') }}
               </UiButton>
             </div>
           </section>
@@ -1065,14 +1211,14 @@ const pageFlash = flash.consume()
                   {{ t('media.dimensions', { width: media.width, height: media.height }) }}
                 </dd>
               </div>
-              <div v-if="isVideo" class="grid gap-0.5">
+              <div v-if="isTimed" class="grid gap-0.5">
                 <dt class="text-muted-foreground">
                   {{ t('media.detail.duration') }}
                 </dt>
                 <dd class="font-medium text-foreground">
                   <template v-if="media.duration !== null">
-                    <span aria-hidden="true">{{ video?.durationEstimated ? t('media.detail.estimatedDuration', { duration: formatClock(media.duration) }) : formatClock(media.duration) }}</span>
-                    <span class="sr-only">{{ video?.durationEstimated ? t('media.detail.estimatedDuration', { duration: formatDuration(media.duration, locale) }) : formatDuration(media.duration, locale) }}</span>
+                    <span aria-hidden="true">{{ durationEstimated ? t('media.detail.estimatedDuration', { duration: formatClock(media.duration) }) : formatClock(media.duration) }}</span>
+                    <span class="sr-only">{{ durationEstimated ? t('media.detail.estimatedDuration', { duration: formatDuration(media.duration, locale) }) : formatDuration(media.duration, locale) }}</span>
                   </template>
                   <template v-else>
                     {{ t('media.detail.unknownDuration') }}
@@ -1087,7 +1233,42 @@ const pageFlash = flash.consume()
                   <span v-for="line in codecLines" :key="line" class="block">{{ line }}</span>
                 </dd>
               </div>
-              <div v-if="preparable" class="grid gap-0.5 sm:col-span-2">
+              <!-- Son : codec, fréquence, canaux, profondeur (FLAC, WAV, ALAC). -->
+              <template v-if="audio">
+                <div class="grid gap-0.5">
+                  <dt class="text-muted-foreground">
+                    {{ t('media.detail.codec') }}
+                  </dt>
+                  <dd class="font-medium text-foreground">
+                    {{ codecLabel(audio.audioCodec) }}
+                  </dd>
+                </div>
+                <div v-if="sampleRateLabel" class="grid gap-0.5">
+                  <dt class="text-muted-foreground">
+                    {{ t('media.detail.sampleRate') }}
+                  </dt>
+                  <dd class="font-medium text-foreground">
+                    {{ sampleRateLabel }}
+                  </dd>
+                </div>
+                <div v-if="channelsLabel" class="grid gap-0.5">
+                  <dt class="text-muted-foreground">
+                    {{ t('media.detail.channels') }}
+                  </dt>
+                  <dd class="font-medium text-foreground">
+                    {{ channelsLabel }}
+                  </dd>
+                </div>
+                <div v-if="audio.bitsPerSample" class="grid gap-0.5">
+                  <dt class="text-muted-foreground">
+                    {{ t('media.detail.bitDepth') }}
+                  </dt>
+                  <dd class="font-medium text-foreground">
+                    {{ t('media.detail.bitDepthValue', { bits: audio.bitsPerSample }) }}
+                  </dd>
+                </div>
+              </template>
+              <div v-if="preparable || audio" class="grid gap-0.5 sm:col-span-2">
                 <dt class="text-muted-foreground">
                   {{ t('media.detail.preparation') }}
                 </dt>
@@ -1095,12 +1276,12 @@ const pageFlash = flash.consume()
                   {{ preparationLabel }}
                 </dd>
               </div>
-              <div v-if="video?.bitrate" class="grid gap-0.5">
+              <div v-if="bitrate" class="grid gap-0.5">
                 <dt class="text-muted-foreground">
                   {{ t('media.detail.bitrate') }}
                 </dt>
                 <dd class="font-medium text-foreground">
-                  {{ formatBitrate(video.bitrate, locale) }}
+                  {{ formatBitrate(bitrate, locale) }}
                 </dd>
               </div>
               <div class="grid gap-0.5">
@@ -1190,7 +1371,7 @@ const pageFlash = flash.consume()
               </div>
               <div class="grid gap-0.5">
                 <dt class="text-muted-foreground">
-                  {{ isVideo ? t('media.fields.videoDescription') : t('media.fields.altText') }}
+                  {{ isTimed ? t('media.fields.videoDescription') : t('media.fields.altText') }}
                 </dt>
                 <dd class="font-medium break-words text-foreground">
                   {{ media.altText || '—' }}
@@ -1228,8 +1409,8 @@ const pageFlash = flash.consume()
               <UiFormField
                 :id="FIELD_IDS.altText"
                 v-slot="field"
-                :label="isVideo ? t('media.fields.videoDescription') : t('media.fields.altText')"
-                :hint="isVideo ? t('media.fields.videoDescriptionHint') : t('media.fields.altTextHint')"
+                :label="isTimed ? t('media.fields.videoDescription') : t('media.fields.altText')"
+                :hint="isAudio ? t('media.fields.audioDescriptionHint') : isVideo ? t('media.fields.videoDescriptionHint') : t('media.fields.altTextHint')"
                 :error="message('altText')"
               >
                 <UiInput v-bind="field" v-model="form.altText" name="altText" autocomplete="off" :maxlength="MEDIA_TEXT_MAX_LENGTH" @input="clear('altText')" />
@@ -1263,7 +1444,7 @@ const pageFlash = flash.consume()
             </form>
           </section>
 
-          <!-- Point d'intérêt (images, affiche d'une vidéo) : sa modification crée une nouvelle version. -->
+          <!-- Point d'intérêt (images, affiche d'une vidéo, pochette d'un son) : sa modification crée une nouvelle version. -->
           <AdminFocalPointEditor
             v-if="!inTrash && media.previewUrl && derivedSize"
             :media-id="media.id"
@@ -1335,14 +1516,14 @@ const pageFlash = flash.consume()
             <div v-if="snippet" class="mt-5 grid gap-2 border-t border-border pt-5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-semibold text-foreground">
-                  {{ t('media.video.snippet.title') }}
+                  {{ isAudio ? t('media.audio.snippet.title') : t('media.video.snippet.title') }}
                 </h3>
-                <UiCopyButton :value="snippet" :label="t('media.video.snippet.copy')" />
+                <UiCopyButton :value="snippet" :label="isAudio ? t('media.audio.snippet.copy') : t('media.video.snippet.copy')" />
               </div>
               <p class="text-sm text-muted-foreground">
-                {{ t('media.video.snippet.description') }}
+                {{ isAudio ? t('media.audio.snippet.description') : t('media.video.snippet.description') }}
                 <template v-if="media.visibility === 'PRIVATE'">
-                  {{ t('media.video.snippet.privateNote') }}
+                  {{ isAudio ? t('media.audio.snippet.privateNote') : t('media.video.snippet.privateNote') }}
                 </template>
               </p>
               <pre class="rounded-lg border border-border bg-muted p-3 font-mono text-xs break-all whitespace-pre-wrap text-foreground"><code>{{ snippet }}</code></pre>
@@ -1442,15 +1623,15 @@ const pageFlash = flash.consume()
 
       <UiDialog
         v-model:open="removePosterOpen"
-        :title="t('media.poster.removeTitle')"
-        :description="t('media.poster.removeDescription')"
+        :title="posterText('removeTitle')"
+        :description="posterText('removeDescription')"
       >
         <template #actions>
           <UiButton variant="outline" autofocus @click="removePosterOpen = false">
             {{ t('common.cancel') }}
           </UiButton>
           <UiButton variant="destructive" @click="removePoster">
-            {{ t('media.poster.removeConfirm') }}
+            {{ posterText('removeConfirm') }}
           </UiButton>
         </template>
       </UiDialog>

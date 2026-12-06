@@ -7,7 +7,7 @@ import { typeLabels } from '../src/upload/file-types'
 import { createUploadQueue, type UploadItem } from '../src/upload/queue'
 import { abortError } from '../src/upload/request'
 import { acceptAttribute, acceptedExtensions, checkFile, fileKind, matchFileType, maxSizeFor, uploadKinds } from '../src/upload/rules'
-import { delegatedToken, imageMedia, videoMedia } from './fixtures'
+import { audioMedia, delegatedToken, imageMedia, videoMedia } from './fixtures'
 
 /**
  * Envoi (architecture phase E, § 12.3) : règles et pré-contrôle, messages précis, requête multipart
@@ -73,6 +73,45 @@ describe('règles d\'envoi et pré-contrôle', () => {
     expect(checkFile(file('VIDEO0001', '', 4000), rules)).toBeNull()
     expect(checkFile(file('VIDEO0001', '', 6000), rules)?.extensions.maxSize).toBe(5000)
     expect(checkFile(file('a.png', 'image/png'), { ...rules, types: [] })?.code).toBe('UNSUPPORTED_TYPE')
+  })
+
+  it('sons : alias, extensions, reclassement des MP4 et WebM (pré-contrôle et accept), plus grande des limites', () => {
+    const audioRules: UploadRules = {
+      ...rules,
+      types: [
+        { mimeType: 'video/mp4', extension: 'mp4', kind: 'video', maxSize: 5000, converted: false },
+        { mimeType: 'video/webm', extension: 'webm', kind: 'video', maxSize: 5000, converted: false },
+        { mimeType: 'audio/mpeg', extension: 'mp3', kind: 'audio', maxSize: 3000, converted: false },
+        { mimeType: 'audio/mp4', extension: 'm4a', kind: 'audio', maxSize: 3000, converted: false },
+        { mimeType: 'audio/ogg', extension: 'ogg', kind: 'audio', maxSize: 3000, converted: false },
+        { mimeType: 'audio/webm', extension: 'webm', kind: 'audio', maxSize: 3000, converted: false },
+        { mimeType: 'audio/wav', extension: 'wav', kind: 'audio', maxSize: 3000, converted: false },
+        { mimeType: 'audio/flac', extension: 'flac', kind: 'audio', maxSize: 3000, converted: false },
+      ],
+    }
+    expect(uploadKinds(audioRules)).toEqual(['video', 'audio'])
+    expect(matchFileType(file('a.mp3', 'audio/mp3'), audioRules)?.mimeType).toBe('audio/mpeg')
+    expect(matchFileType(file('a.wav', 'audio/x-wav'), audioRules)?.mimeType).toBe('audio/wav')
+    expect(matchFileType(file('a.opus', ''), audioRules)?.mimeType).toBe('audio/ogg')
+    expect(matchFileType(file('livre.m4b', ''), audioRules)?.mimeType).toBe('audio/mp4')
+    expect(fileKind(file('a.flac', 'audio/x-flac'))).toBe('audio')
+    expect(fileKind(file('memo.m4a', ''))).toBe('audio')
+    expect(fileKind(file('a.aiff', 'audio/aiff'))).toBe('audio')
+    expect(typeLabels(['audio/mpeg', 'audio/webm', 'video/webm'])).toBe('MP3, WEBM')
+
+    // Enregistrement WebM annoncé `video/webm`, seuls les sons demandés : accepté, comme le fera le serveur.
+    const audioOnly = acceptAttribute(audioRules, ['audio']).split(',')
+    expect(audioOnly).toEqual(expect.arrayContaining(['audio/webm', 'video/webm', 'video/mp4', 'audio/mp3', '.mp4', '.m4b', '.opus']))
+    expect(audioOnly).not.toContain('video/quicktime')
+    expect(matchFileType(file('memo.webm', 'video/webm'), audioRules, ['audio'])?.mimeType).toBe('audio/webm')
+    expect(checkFile(file('memo.webm', 'video/webm', 2000), audioRules, ['audio'])).toBeNull()
+    expect(checkFile(file('memo.webm', 'video/webm', 4000), audioRules, ['audio'])?.extensions.maxSize).toBe(3000)
+    // Les deux genres demandés : le genre annoncé, avec la plus grande des limites possibles.
+    expect(matchFileType(file('a.m4a', 'audio/mp4'), audioRules)?.kind).toBe('audio')
+    expect(checkFile(file('a.m4a', 'audio/mp4', 4000), audioRules)).toBeNull()
+    expect(checkFile(file('a.m4a', 'audio/mp4', 6000), audioRules)?.extensions.maxSize).toBe(5000)
+    // Sans sons dans les règles : refusés.
+    expect(checkFile(file('a.mp3', 'audio/mpeg'), rules)?.code).toBe('UNSUPPORTED_TYPE')
   })
 
   it('messages précis dans la langue demandée', () => {
@@ -403,6 +442,26 @@ describe('file d\'envoi', () => {
     uploads[2]!.resolve({ ...videoMedia, id: 'cmvideo0003', poster: null })
     await flush()
     expect([other.items[0]!.status, posters]).toEqual(['done', [{ id: 'cmvideo0002', time: 2.5 }]])
+  })
+
+  it('son envoyé en WebM (annoncé `video/webm`) : capture tentée, jamais d\'affiche envoyée pour un son', async () => {
+    const { client, uploads, posters } = fakeClient()
+    const frame = { blob: new Blob([new Uint8Array(3)], { type: 'image/jpeg' }), time: 0 }
+    const webmRules: UploadRules = {
+      ...rules,
+      types: [
+        ...rules.types,
+        { mimeType: 'video/webm', extension: 'webm', kind: 'video', maxSize: 5000, converted: false },
+        { mimeType: 'audio/webm', extension: 'webm', kind: 'audio', maxSize: 5000, converted: false },
+      ],
+    }
+    const captureFrame = vi.fn(async () => frame)
+    const queue = createUploadQueue({ client, rules: webmRules, captureFrame })
+    queue.add([file('memo.webm', 'video/webm')])
+    expect([queue.items[0]!.kind, captureFrame.mock.calls.length]).toEqual(['video', 1])
+    uploads[0]!.resolve({ ...audioMedia, id: 'cmaudio0002', poster: null })
+    await flush()
+    expect([queue.items[0]!.status, queue.items[0]!.media?.kind, posters]).toEqual(['done', 'audio', []])
   })
 
   it('destruction : envois interrompus, abonnés oubliés', async () => {

@@ -436,7 +436,7 @@ export const fr = {
   'import.plan.nothing': 'Aucun fichier importable dans {path}.',
   'import.plan.types': 'Types reconnus d\'après le contenu : {types}.',
   'import.plan.rejected': '{count} fichier(s) écarté(s) (type non accepté, vide, illisible) : liste dans {path}.',
-  'import.plan.overLimit': '{count} fichier(s) dépassent la limite d\'envoi par défaut : ils seront refusés si le serveur ne l\'a pas relevée (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE).',
+  'import.plan.overLimit': '{count} fichier(s) dépassent la limite d\'envoi par défaut : ils seront refusés si le serveur ne l\'a pas relevée (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE, NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE).',
   'import.plan.converted': '{count} vidéo(s) dans un format converti (MKV, AVI…) : acceptées seulement si le traitement des vidéos est actif sur le serveur.',
   'import.plan.foldersDropped': '{count} fichier(s) proposés hors dossier : leur chemin ne fait pas un dossier valable (trop profond ou nom refusé).',
   'import.plan.skipped': 'Ignorés : {symlinks} lien(s) symbolique(s), {hidden} fichier(s) ou dossier(s) caché(s), {special} fichier(s) spécial(aux).',
