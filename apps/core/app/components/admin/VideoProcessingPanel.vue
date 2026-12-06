@@ -2,7 +2,8 @@
 /**
  * Traitement d'une vidéo par ffmpeg (phase D3, architecture § 32 et § 37) : état du média, étape en
  * cours et son avancement (barre native + pourcentage écrit), essais, dates, erreur traduite, remarques,
- * rendus produits (téléchargement) et « Traiter » / « Relancer ». L'avancement est relu par la page
+ * rendus produits (téléchargement), streaming adaptatif (phase D4 : définitions, débits, tailles) et « Traiter » /
+ * « Relancer ». L'avancement est relu par la page
  * (useProcessingPoll) ; ce panneau n'annonce que les changements d'état (début, fin, échec, nouvel
  * essai) dans une région `role="status"` masquée, jamais chaque progression. Après « Relancer », le
  * focus va au message de résultat (le bouton disparaît : la tâche est en file).
@@ -26,12 +27,33 @@ interface Rendition {
   url: string
 }
 
+/** Fichier d'un paquet de streaming (définition ou son), tel que la fiche le reçoit. */
+interface StreamVariantView {
+  name: string
+  type: string
+  width: number | null
+  height: number | null
+  codecs: string
+  bandwidth: number
+  averageBandwidth: number
+  size: number
+}
+
+/** Streaming adaptatif d'une vidéo (phase D4). */
+interface StreamingView {
+  segmentDuration: number
+  size: number
+  variants: readonly StreamVariantView[]
+}
+
 const props = defineProps<{
   mediaId: string
   /** État du média (et non le statut de la tâche) ; null = jamais traitée. */
   state: ProcessingStateValue | null
   processing: ProcessingJobView | null
   renditions: readonly Rendition[]
+  /** Streaming adaptatif produit, null sans paquet. */
+  streaming: StreamingView | null
   canWrite: boolean
   inTrash: boolean
   /** Traitement actif sur le serveur (mode `embedded`, ou `external` avec un processus de travail vu). */
@@ -128,6 +150,16 @@ function formatLabel(rendition: Rendition): string {
 }
 
 const renditionItems = computed(() => props.renditions.map(rendition => ({ ...rendition, format: formatLabel(rendition) })))
+
+// ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────
+
+/** Définitions (de la plus haute à la plus basse) puis le son, avec le nom de leur codec. */
+const streamItems = computed(() => (props.streaming?.variants ?? []).map(variant => ({
+  ...variant,
+  codec: codecLabel(variant.codecs.split('.')[0] ?? '') || variant.codecs,
+  audio: variant.type === 'audio',
+})))
+const streamDefinitions = computed(() => streamItems.value.filter(item => !item.audio).length)
 
 // ─── Traiter, relancer ───────────────────────────────────────────────────────
 
@@ -379,6 +411,37 @@ watch(
               </i18n-t>
             </UiButton>
           </div>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Streaming adaptatif : définitions servies selon le débit du spectateur (contrat `streaming`). -->
+    <div v-if="streaming && streamItems.length > 0" class="grid gap-3 border-t border-border pt-4">
+      <div>
+        <h3 class="text-sm font-semibold text-foreground">
+          {{ t('media.processing.streaming.title') }}
+        </h3>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {{ t('media.processing.streaming.description') }}
+        </p>
+        <p class="mt-1 text-sm text-foreground">
+          {{ t('media.processing.streaming.summary', {
+            definitions: t('media.processing.streaming.definitions', { count: streamDefinitions }, streamDefinitions),
+            seconds: streaming.segmentDuration,
+            size: formatBytes(streaming.size, locale),
+          }) }}
+        </p>
+      </div>
+      <ul class="grid gap-2" :aria-label="t('media.processing.streaming.listLabel')">
+        <li v-for="item in streamItems" :key="item.name" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-3 py-2 text-sm">
+          <span class="font-medium text-foreground">
+            {{ item.audio ? t('media.processing.streaming.audio') : t('media.dimensions', { width: item.width, height: item.height }) }}
+            <span class="font-normal text-muted-foreground">· {{ item.codec }}</span>
+          </span>
+          <span class="text-muted-foreground">
+            {{ t('media.processing.streaming.bitrates', { peak: formatBitrate(item.bandwidth, locale), average: formatBitrate(item.averageBandwidth, locale) }) }}
+            · {{ formatBytes(item.size, locale) }}
+          </span>
         </li>
       </ul>
     </div>

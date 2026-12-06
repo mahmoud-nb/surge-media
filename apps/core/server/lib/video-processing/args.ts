@@ -1,6 +1,7 @@
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { VIDEO_MAX_DIMENSION, type VideoContainer, type VideoHdrTransfer } from '#shared/utils/video'
-import type { X264Preset } from '#shared/utils/video-processing'
+import { HLS_AUDIO_NAME, HLS_SEGMENT_DURATION, type X264Preset } from '#shared/utils/video-processing'
+import type { HlsRung } from './hls'
 
 /**
  * Arguments de ffmpeg et ffprobe (phase D3, sécurité : architecture § 36, DD35). **Seul endroit** qui
@@ -266,6 +267,107 @@ export function av1Args(options: EncodeOptions): string[] {
       : ['-c:a', 'libopus', '-b:a', AV1_AUDIO_BITRATE, '-ac', AUDIO_CHANNELS, '-ar', AUDIO_SAMPLE_RATE]),
     '-progress', 'pipe:1', '-nostats',
     ...outputArgs('webm', options.output),
+  ]
+}
+
+// ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────
+
+export interface HlsEncodeOptions {
+  input: string
+  container: VideoContainer
+  /** Dossier (absolu) des sorties : `<définition>.mp4`, `<définition>.m3u8`, `audio.mp4`, `audio.m3u8`. */
+  outputDir: string
+  threads: number
+  streams: StreamSelection
+  /** Définitions, de la plus haute à la plus basse (hls.ts, `hlsRungs`). */
+  rungs: readonly HlsRung[]
+  fps: number | null
+  toneMap: VideoHdrTransfer | null
+  preset: X264Preset
+}
+
+/**
+ * Graphe de filtres du streaming : désentrelacement, cadence plafonnée, mise à la taille de la **meilleure**
+ * définition, conversion HDR **une seule fois** à cette taille (moins de pixels qu'une source 4K, aucune
+ * conversion répétée par définition), 8 bits 4:2:0, puis séparation et réduction des autres définitions. Sorties
+ * nommées `[r0]`, `[r1]`… dans l'ordre de `rungs`.
+ */
+export function hlsFilterGraph(options: Pick<HlsEncodeOptions, 'rungs' | 'fps' | 'toneMap'> & { video: number }): string {
+  const [top, ...others] = options.rungs
+  if (!top) throw new Error('At least one HLS rung is required.')
+  const chain = [DEINTERLACE_FILTER]
+  if (options.fps !== null && options.fps > MAX_RENDITION_FPS) chain.push(`fps=${MAX_RENDITION_FPS}`)
+  chain.push(`scale=${top.width}:${top.height}`, 'setsar=1', options.toneMap ? toneMapFilter(options.toneMap) : 'format=yuv420p')
+  if (others.length === 0) return `[0:${options.video}]${chain.join(',')}[r0]`
+  const branches = others.map((_, index) => `[s${index + 1}]`).join('')
+  const graph = [`[0:${options.video}]${chain.join(',')},split=${options.rungs.length}[r0]${branches}`]
+  others.forEach((rung, index) => graph.push(`[s${index + 1}]scale=${rung.width}:${rung.height},setsar=1[r${index + 1}]`))
+  return graph.join(';')
+}
+
+/**
+ * Échelle du streaming en **un seul passage** (DD38, DD39) : une source décodée une fois, chaque définition
+ * en H.264 High 8 bits (CRF plafonné par `maxrate` / `bufsize`), images clés toutes les 2 s alignées entre
+ * les définitions (aucune image clé sur changement de plan, intervalle fixe), son AAC 128 kbit/s stéréo
+ * séparé. Multiplexeur HLS : CMAF fMP4, **un fichier par définition** (`single_file`, segments en plages
+ * d'octets), segments de 4 s, listes VOD ; aucune liste principale (écrite à la demande par le serveur),
+ * noms de fichiers fixés ici (`-var_stream_map`). Progression sur la sortie standard.
+ */
+export function hlsArgs(options: HlsEncodeOptions): string[] {
+  if (!isAbsolute(options.outputDir)) throw new Error('ffmpeg paths must be absolute.')
+  const threads = boundedThreads(options.threads)
+  const output = Math.min(options.fps !== null && options.fps > 0 ? options.fps : MAX_RENDITION_FPS, MAX_RENDITION_FPS)
+  const gop = String(Math.max(1, Math.round(output * KEYFRAME_INTERVAL)))
+  const maps = options.rungs.flatMap((_, index) => ['-map', `[r${index}]`])
+  if (options.streams.audio !== null) maps.push('-map', `0:${options.streams.audio}`)
+  const perRung = options.rungs.flatMap((rung, index) => [
+    `-crf:v:${index}`, String(rung.crf),
+    `-maxrate:v:${index}`, String(rung.maxrate),
+    `-bufsize:v:${index}`, String(rung.bufsize),
+  ])
+  const variants = options.rungs.map((rung, index) => `v:${index},name:${rung.name}`)
+  if (options.streams.audio !== null) variants.push(`a:0,name:${HLS_AUDIO_NAME}`)
+  return [
+    ...globalArgs(threads),
+    ...inputArgs(options.container, options.input, { threads }),
+    '-filter_complex', hlsFilterGraph({ ...options, video: options.streams.video }),
+    ...maps,
+    '-map_metadata', '-1', '-map_chapters', '-1', '-sn', '-dn',
+    '-c:v', 'libx264', '-preset', options.preset, '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+    ...cadenceArgs(options.fps),
+    '-keyint_min', gop, '-sc_threshold', '0',
+    ...perRung,
+    ...colorArgs(options.toneMap),
+    '-threads', String(threads),
+    ...(options.streams.audio === null
+      ? ['-an']
+      : ['-c:a', 'aac', '-b:a', H264_AUDIO_BITRATE, '-ac', AUDIO_CHANNELS, '-ar', AUDIO_SAMPLE_RATE]),
+    '-hls_time', String(HLS_SEGMENT_DURATION),
+    '-hls_playlist_type', 'vod',
+    '-hls_segment_type', 'fmp4',
+    '-hls_flags', 'single_file+independent_segments',
+    '-var_stream_map', variants.join(' '),
+    '-hls_fmp4_init_filename', '%v.mp4',
+    '-hls_segment_filename', fileUrl(join(options.outputDir, '%v.mp4')),
+    '-progress', 'pipe:1', '-nostats',
+    ...outputArgs('hls', join(options.outputDir, '%v.m3u8')),
+  ]
+}
+
+/**
+ * Rendu H.264 de D3 tiré du streaming (DD41) : la meilleure définition et le son, **copiés sans réencodage**
+ * dans un MP4 « faststart » ordinaire (non fragmenté). Les entrées sont des sorties de ffmpeg de la même tâche,
+ * ouvertes quand même avec les règles d'un fichier hostile (format imposé, protocole `file`).
+ */
+export function streamRenditionArgs(options: { video: string, audio: string | null, output: string }): string[] {
+  return [
+    ...globalArgs(1),
+    ...inputArgs('mp4', options.video, { threads: 1 }),
+    ...(options.audio === null ? [] : inputArgs('mp4', options.audio, { threads: 1 })),
+    '-map', '0:v:0', ...(options.audio === null ? [] : ['-map', '1:a:0']),
+    '-c', 'copy', '-map_metadata', '-1', '-map_chapters', '-1', '-sn', '-dn',
+    '-movflags', '+faststart',
+    ...outputArgs('mp4', options.output),
   ]
 }
 

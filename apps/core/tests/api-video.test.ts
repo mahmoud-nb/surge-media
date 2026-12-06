@@ -50,7 +50,7 @@ function video(overrides: Partial<ApiMediaRecord> = {}): ApiMediaRecord {
     posterKey: null, posterWidth: null, posterHeight: null, posterSize: null, posterTime: null, processingState: null,
     uploadedById: null, uploadedByTokenId: null, uploadSubject: null, duplicatedFromId: null,
     createdAt: new Date('2026-10-08T10:00:00Z'), updatedAt: new Date('2026-10-08T11:00:00Z'), deletedAt: null,
-    textTracks: [], renditions: [], jobs: [],
+    textTracks: [], renditions: [], streams: [], jobs: [],
     ...overrides,
   } as unknown as ApiMediaRecord
 }
@@ -221,12 +221,14 @@ describe('liens signés de l\'original d\'une vidéo', () => {
       query: '',
       expiresAt: null,
       sources: [expect.objectContaining({ url: 'https://media.example.com/m/cmvideo0001/v4/renditions/h264.mp4', rendition: 'h264' })],
+      streaming: null,
     })
     // Format converti pas encore prêt : liste vide, mais présente (cible `file` d'une vidéo).
     const mkv = video({ mimeType: 'video/x-matroska', originalName: 'Clip.mkv', metadata: { ...MP4_METADATA, container: 'mkv', playback: 'none' } })
     expect((await issueSignedUrl(mkv, { target: 'file' }, options)).sources).toEqual([])
     const image = await issueSignedUrl(video({ kind: 'IMAGE', mimeType: 'image/png', originalName: 'a.png', metadata: null }), { target: 'file' }, options)
     expect(image).not.toHaveProperty('sources')
+    expect(image).not.toHaveProperty('streaming')
     const track = { id: 'cmtrack0001', kind: 'CAPTIONS', language: 'fr', label: 'Français', isDefault: true, storageKey: 'k', size: 1, checksum: 'c', cueCount: 1, sourceFormat: 'vtt', createdAt: new Date(0) }
     const trackLink = await issueSignedUrl(video({ visibility: 'PRIVATE', textTracks: [track] as never }), { target: 'track', trackId: 'cmtrack0001' }, options)
     expect(trackLink).not.toHaveProperty('sources')
@@ -259,5 +261,53 @@ describe('jetons délégués et formats convertis', () => {
     const problem = toProblem(error)
     expect([problem.code, problem.status]).toEqual(['UNSUPPORTED_TYPE', 415])
     expect(problem.options.detail).toContain('video processing')
+  })
+})
+
+// ─── Streaming adaptatif (phase D4-3) ────────────────────────────────────────
+
+/** Paquet HLS enregistré (ligne `MediaStream`) : deux définitions et le son. */
+function stream() {
+  const variant = (name: string, width: number | null, height: number | null, bandwidth: number) => ({
+    name, type: name === 'audio' ? 'audio' : 'video', width, height, frameRate: name === 'audio' ? null : 30,
+    codecs: name === 'audio' ? 'mp4a.40.2' : 'avc1.64001f', bandwidth, averageBandwidth: bandwidth - 1000, segments: 4, size: 1_000_000,
+    checksum: 'c'.repeat(64), fileKey: `variants/cmvideo0001/hls-zz/${name}.mp4`, playlistKey: `variants/cmvideo0001/hls-zz/${name}.m3u8`, playlistSize: 700,
+  })
+  return {
+    id: 'cmstream0001', mediaId: 'cmvideo0001', protocol: 'hls', duration: 12.5, segmentDuration: 4, storagePrefix: 'variants/cmvideo0001/hls-zz/',
+    createdAt: new Date('2026-10-08T11:00:00Z'),
+    variants: [variant('720p', 1280, 720, 1_500_000), variant('1080p', 1920, 1080, 4_000_000), variant('audio', null, null, 120_000)],
+  }
+}
+
+describe('streaming v1', () => {
+  it('média public : liste principale permanente, définitions de la plus haute à la plus basse, débit image + son', () => {
+    const result = toApiMedia(video({ streams: [stream()] as never }), BASE, EXPIRES)
+    expect(apiMediaSchema.parse(result)).toBeTruthy()
+    expect(result.streaming).toEqual({
+      hls: {
+        url: 'https://media.example.com/m/cmvideo0001/v4/hls/master.m3u8',
+        type: 'application/vnd.apple.mpegurl',
+        duration: 12.5,
+        variants: [{ width: 1920, height: 1080, bandwidth: 4_120_000 }, { width: 1280, height: 720, bandwidth: 1_620_000 }],
+      },
+    })
+  })
+
+  it('média privé : liste principale signée comme `url` (droit `file`) ; sans paquet ou image : null', () => {
+    const result = toApiMedia(video({ visibility: 'PRIVATE', streams: [stream()] as never }), BASE, EXPIRES)
+    expect(queryOf(result.streaming!.hls.url)).toBe(queryOf(result.url))
+    const params = Object.fromEntries(new URLSearchParams(queryOf(result.streaming!.hls.url)))
+    expect(checkSignature([SECRET], { mediaId: 'cmvideo0001', version: 4, variant: 'original' }, params, NOW)).toMatchObject({ status: 'valid' })
+    expect(toApiMedia(video(), BASE, EXPIRES).streaming).toBeNull()
+    expect(toApiMedia(video({ streams: [{ ...stream(), protocol: 'dash' }] as never }), BASE, EXPIRES).streaming).toBeNull()
+    expect(toApiMedia(video({ streams: [{ ...stream(), variants: [] }] as never }), BASE, EXPIRES).streaming).toBeNull()
+  })
+
+  it('lien signé de l\'original (cible `file`) : streaming signé à la même échéance', async () => {
+    const options = { base: BASE, policy: 'OPEN' as const, delegated: false, expires: EXPIRES }
+    const result = await issueSignedUrl(video({ visibility: 'PRIVATE', streams: [stream()] as never }), { target: 'file' }, options)
+    expect(apiSignedUrlSchema.parse(result)).toBeTruthy()
+    expect(result.streaming?.hls.url).toBe(`https://media.example.com/m/cmvideo0001/v4/hls/master.m3u8?${result.query}`)
   })
 })

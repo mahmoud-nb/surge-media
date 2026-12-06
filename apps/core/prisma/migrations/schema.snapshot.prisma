@@ -471,6 +471,7 @@ model Media {
   textTracks      MediaTextTrack[]
   jobs            MediaJob[]
   renditions      MediaRendition[]
+  streams         MediaStream[]
   tags            MediaTag[]
 
   @@index([projectId, deletedAt, createdAt])
@@ -664,4 +665,28 @@ model MediaRendition {
   media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@unique([mediaId, name])
+}
+
+/// Paquet de streaming adaptatif d'une vidéo (phase D4) : une définition par fichier fMP4 (CMAF, segments
+/// adressés par plages d'octets), son séparé, une liste HLS par fichier. Lié au fichier de la vidéo, pas à
+/// sa version, comme un rendu : supprimé quand le fichier change. L'identifiant figure dans les URL.
+model MediaStream {
+  id              String   @id @default(cuid())
+  mediaId         String
+  /// hls
+  protocol        String
+  /// Durée (s) : celle des segments de la meilleure définition
+  duration        Float
+  /// Durée visée d'un segment (s)
+  segmentDuration Float
+  /// Définitions et son : [{ name, type, width, height, frameRate, codecs, bandwidth, averageBandwidth, size,
+  /// checksum, fileKey, playlistKey }], de la plus haute à la plus basse, le son en dernier
+  variants        Json
+  /// Dossier des fichiers (variants/<média>/hls-<aléa>/), indépendant de la version du média
+  storagePrefix   String   @unique
+  createdAt       DateTime @default(now())
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, protocol])
 }

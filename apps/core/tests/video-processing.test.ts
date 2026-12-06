@@ -69,6 +69,9 @@ describe('resolveVideoProcessingSettings', () => {
       av1: false,
       maxDuration: 10_800,
       memoryLimit: 4096 * 1024 * 1024,
+      hls: 'auto',
+      hlsMinDuration: 30,
+      hlsLadder: [1080, 720, 480, 360],
     })
     expect(warnings).toEqual([])
     expect(resolveVideoProcessingSettings({}, 1).threads).toBe(1)
@@ -732,23 +735,38 @@ const sounds = (...codecs: string[]): Pick<ProbeResult, 'audio' | 'audioStreams'
   return { audio: audioStreams[0] ?? null, audioStreams, audioIndexes: audioStreams.map(stream => stream.index) }
 }
 
-function plan(overrides: Partial<PlanInput> = {}, probe: Partial<ProbeResult> = {}, video: Partial<NonNullable<ProbeResult['video']>> = {}) {
+/** Réglages du plan : ceux de D3, streaming désactivé (ses règles sont testées dans hls.test.ts et plus bas). */
+const PLAN_SETTINGS: PlanInput['settings'] = {
+  rendition: 'auto',
+  av1: false,
+  maxDuration: 10_800,
+  hls: 'off',
+  hlsMinDuration: 30,
+  hlsLadder: [1080, 720, 480, 360],
+  crf: 23,
+}
+
+type PlanOverrides = Omit<Partial<PlanInput>, 'settings'> & { settings?: Partial<PlanInput['settings']> }
+
+function plan(overrides: PlanOverrides = {}, probe: Partial<ProbeResult> = {}, video: Partial<NonNullable<ProbeResult['video']>> = {}) {
+  const { settings, ...rest } = overrides
   return planVideoJob({
     container: 'mp4',
     metadata: metadataOf({}),
     duration: null,
     probe: { ...H264_1080, ...probe, video: probe.video === null ? null : { ...H264_1080.video!, ...video } },
     hasPoster: true,
-    settings: { rendition: 'auto', av1: false, maxDuration: 10_800 },
+    settings: { ...PLAN_SETTINGS, ...settings },
     capabilities: { hdrFilters: true, av1: true },
     existing: [],
-    ...overrides,
+    existingStreams: [],
+    ...rest,
   })
 }
 
 describe('planVideoJob', () => {
   it('H.264 1080p raisonnable, avec affiche : rien à faire', () => {
-    expect(plan()).toEqual({ failure: null, steps: [], toneMap: false, target: null, warnings: [], duration: 60 })
+    expect(plan()).toEqual({ failure: null, steps: [], toneMap: false, target: null, hls: null, warnings: [], duration: 60 })
   })
 
   it('sans affiche : affiche seulement', () => {
@@ -779,7 +797,7 @@ describe('planVideoJob', () => {
   it('modes always et never', () => {
     expect(plan({ settings: { rendition: 'always', av1: false, maxDuration: 10_800 } }).steps).toEqual(['transcode'])
     expect(plan({ hasPoster: false, settings: { rendition: 'never', av1: false, maxDuration: 10_800 } }, {}, { codec: 'hvc1', width: 3840, height: 2160 })).toEqual({
-      failure: null, steps: ['poster'], toneMap: false, target: null, warnings: [], duration: 60,
+      failure: null, steps: ['poster'], toneMap: false, target: null, hls: null, warnings: [], duration: 60,
     })
   })
 
@@ -846,14 +864,14 @@ describe('planVideoJob', () => {
   })
 
   it('échecs immédiats : pas de vidéo, dimensions absurdes', () => {
-    expect(plan({}, { video: null })).toEqual({ failure: 'NO_VIDEO_TRACK', steps: [], toneMap: false, target: null, warnings: [], duration: 60 })
+    expect(plan({}, { video: null })).toEqual({ failure: 'NO_VIDEO_TRACK', steps: [], toneMap: false, target: null, hls: null, warnings: [], duration: 60 })
     expect(plan({}, {}, { width: 20_000 }).failure).toBe('UNREADABLE')
   })
 
   it('trop long (rendu utile au-delà de la durée maximale) : pas de réencodage, mais retrait des pistes de données et affiche, puis échec TOO_LONG', () => {
     const long = { duration: 4 * 3600 }
     expect(plan({ ...HEVC, hasPoster: false }, long, { codec: 'hvc1', hdr: 'hlg' })).toEqual({
-      failure: 'TOO_LONG', steps: ['poster'], toneMap: true, target: null, warnings: [], duration: 4 * 3600,
+      failure: 'TOO_LONG', steps: ['poster'], toneMap: true, target: null, hls: null, warnings: [], duration: 4 * 3600,
     })
     expect(plan({ ...HEVC }, long, { codec: 'hvc1' })).toMatchObject({ failure: 'TOO_LONG', steps: [] })
     // Positions GPS d'une vidéo 4K de 12 min (limite à 10 min) : retirées malgré l'échec du rendu.

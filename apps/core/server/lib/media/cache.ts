@@ -1,11 +1,12 @@
-import type { Media, MediaRendition } from '../../generated/prisma/client'
+import type { Media, MediaRendition, MediaStream } from '../../generated/prisma/client'
 import type { Space } from '../../utils/access'
 import { createLruCache } from '../cache/lru'
 import { bumpRevision } from '../cache/revisions'
 
 /**
  * Caches des médias (architecture § 9.2–9.3) :
- *   - métadonnées de diffusion (/m/) : ~10 000 médias avec leurs rendus (phase D3), 60 s, invalidées
+ *   - métadonnées de diffusion (/m/) : ~10 000 médias avec leurs rendus (phase D3) et leurs paquets de
+ *     streaming (phase D4), 60 s, invalidées
  *     localement à chaque écriture (les autres instances, et le serveur web pour les écritures d'un
  *     processus de travail séparé, voient le changement au plus 60 s après, ou dès qu'une URL plus
  *     récente que le cache est demandée : `reloadDeliveryMedia`) ;
@@ -13,8 +14,11 @@ import { bumpRevision } from '../cache/revisions'
  *     chaque affichage (une nouvelle version change la transformation, donc la clé).
  */
 
-/** Média servi par /m/ : la ligne et ses rendus (une ligne par rendu, indépendante de la version). */
-export type DeliveryMedia = Media & { renditions: MediaRendition[] }
+/**
+ * Média servi par /m/ : la ligne, ses rendus et ses paquets de streaming (une ligne par rendu ou par paquet,
+ * indépendante de la version).
+ */
+export type DeliveryMedia = Media & { renditions: MediaRendition[], streams: MediaStream[] }
 
 interface DeliveryEntry {
   media: DeliveryMedia | null
@@ -41,12 +45,12 @@ export const variantCache = createLruCache<CachedVariant>({ max: 20_000, ttlMs: 
 
 async function loadDeliveryMedia(id: string): Promise<DeliveryMedia | null> {
   const prisma = await usePrisma()
-  const media = await prisma.media.findUnique({ where: { id }, include: { renditions: true } })
+  const media = await prisma.media.findUnique({ where: { id }, include: { renditions: true, streams: true } })
   mediaCache.set(id, { media, loadedAt: Date.now() }, media ? undefined : MISSING_TTL_MS)
   return media
 }
 
-/** Média par identifiant (corbeille comprise) pour la diffusion, avec ses rendus, via le cache. */
+/** Média par identifiant (corbeille comprise) pour la diffusion, avec ses rendus et paquets, via le cache. */
 export async function findDeliveryMedia(id: string): Promise<DeliveryMedia | null> {
   const cached = mediaCache.get(id)
   if (cached !== undefined) return cached.media

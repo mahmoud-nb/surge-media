@@ -2,7 +2,8 @@
 /**
  * Traitement des vidéos (phase D3, § 37) pour la page « Réglages » : état en lecture seule — mode,
  * traitement actif ou non, ffmpeg détecté, réglages d'encodage, processus de travail, tâches par statut —
- * et « Traiter les vidéos existantes » (confirmation avec le nombre de vidéos et une estimation du temps).
+ * et « Traiter les vidéos existantes » (confirmation avec le nombre de vidéos et une estimation du temps ; phase
+ * D4 : aussi les vidéos prêtes à compléter par le streaming adaptatif).
  * Tout se règle par les variables d'environnement du serveur (NUXT_VIDEO_*) : rien n'est modifiable ici,
  * et aucune valeur sensible n'est affichée (l'API ne renvoie ni chemins des binaires ni limite mémoire).
  * Pas de rafraîchissement automatique (aucun contenu qui bouge seul, WCAG 2.2.2) : bouton « Actualiser ».
@@ -144,6 +145,13 @@ const PRESET_COST: Readonly<Record<string, number>> = {
 const H264_COST = 2
 const AV1_COST = 3
 const OVERHEAD_PER_VIDEO = 1
+/**
+ * Streaming adaptatif (phase D4) : l'échelle de quatre définitions coûte ≈ 2,3 × le rendu H.264 seul (mesuré,
+ * architecture-streaming.md § 3.1) ; quand le streaming est produit, le rendu H.264 en est tiré par copie (aucun
+ * encodage de plus). Une vidéo jamais traitée compte donc pour le plus coûteux des deux ; une vidéo prête à
+ * compléter, pour le streaming seul.
+ */
+const HLS_FACTOR = 2.3
 
 function estimateSeconds(state: ProcessingState): number {
   const { settings, backfill } = state
@@ -151,8 +159,13 @@ function estimateSeconds(state: ProcessingState): number {
     ? Math.max(1, state.workers.filter(worker => worker.active).reduce((sum, worker) => sum + Math.max(1, worker.concurrency), 0))
     : Math.max(1, settings.concurrency)
   const av1 = settings.av1 && (state.ffmpeg?.av1 ?? true)
-  const cost = settings.rendition === 'never' ? 0 : H264_COST * (PRESET_COST[settings.preset] ?? 1) + (av1 ? AV1_COST : 0)
-  return backfill.count * OVERHEAD_PER_VIDEO + (backfill.totalDuration * cost) / (Math.max(1, settings.threads) * parallel)
+  const preset = PRESET_COST[settings.preset] ?? 1
+  const h264 = settings.rendition === 'never' ? 0 : H264_COST * preset
+  const ladder = settings.hls === 'off' ? 0 : H264_COST * preset * HLS_FACTOR
+  const cost = Math.max(h264, ladder) + (av1 ? AV1_COST : 0)
+  const { streaming } = backfill
+  const work = backfill.totalDuration * cost + streaming.totalDuration * ladder
+  return (backfill.count + streaming.count) * OVERHEAD_PER_VIDEO + work / (Math.max(1, settings.threads) * parallel)
 }
 
 /**
@@ -167,23 +180,35 @@ function roughDuration(seconds: number): string | null {
 
 const demo = useDemoInfo()
 
+/** Durée totale arrondie à la minute (à la seconde sous la minute), null si elle est nulle. */
+function totalDurationText(seconds: number): string | null {
+  return seconds > 0 ? formatDuration(seconds < 60 ? seconds : Math.round(seconds / 60) * 60, locale.value) : null
+}
+
 const backfill = computed(() => {
   const state = data.value
   if (!state) return null
-  const { count, totalDuration } = state.backfill
+  const { count, streaming } = state.backfill
+  const total = count + streaming.count
   return {
     count,
-    totalDuration: totalDuration > 0 ? formatDuration(totalDuration < 60 ? totalDuration : Math.round(totalDuration / 60) * 60, locale.value) : null,
+    /** Vidéos prêtes sans streaming que la règle actuelle couvre (phase D4). */
+    streamingCount: streaming.count,
+    total,
+    totalDuration: totalDurationText(state.backfill.totalDuration + streaming.totalDuration),
     /** Estimation (vidéos à traiter seulement) ; `duration` null : moins d'une minute. */
-    estimate: count > 0 ? { duration: roughDuration(estimateSeconds(state)) } : null,
+    estimate: total > 0 ? { duration: roughDuration(estimateSeconds(state)) } : null,
     /** Raison pour laquelle le bouton est désactivé, ou null. */
     disabledReason: demo.value
       ? t('demo.readOnly')
       : !state.active
           ? t('settings.videoProcessing.backfill.disabledInactive')
-          : count === 0 ? t('settings.videoProcessing.backfill.disabledEmpty') : null,
+          : total === 0 ? t('settings.videoProcessing.backfill.disabledEmpty') : null,
   }
 })
+
+/** Définitions du streaming (`1080p, 720p…`) et mode, pour la section des réglages d'encodage. */
+const hlsLadder = computed(() => (data.value?.settings.hlsLadder ?? []).map(side => `${side}p`).join(', '))
 
 const confirmOpen = ref(false)
 const confirmReturnFocus = ref(true)
@@ -437,6 +462,22 @@ async function reload() {
           </div>
           <div class="grid gap-0.5">
             <dt class="text-muted-foreground">
+              {{ t('settings.videoProcessing.encoding.hls') }}
+            </dt>
+            <dd class="text-foreground">
+              {{ t(`settings.videoProcessing.encoding.hlsModes.${data.settings.hls}`, { duration: formatDuration(data.settings.hlsMinDuration, locale) }) }}
+            </dd>
+          </div>
+          <div v-if="data.settings.hls !== 'off'" class="grid gap-0.5">
+            <dt class="text-muted-foreground">
+              {{ t('settings.videoProcessing.encoding.hlsLadder') }}
+            </dt>
+            <dd class="font-medium text-foreground">
+              {{ hlsLadder }}
+            </dd>
+          </div>
+          <div class="grid gap-0.5">
+            <dt class="text-muted-foreground">
               {{ t('settings.videoProcessing.encoding.concurrency') }}
             </dt>
             <dd class="font-medium text-foreground">
@@ -539,7 +580,10 @@ async function reload() {
         <p class="font-medium">
           {{ t('settings.videoProcessing.backfill.count', { count: backfill.count }, backfill.count) }}
         </p>
-        <p v-if="backfill.count > 0 && backfill.totalDuration">
+        <p v-if="data.settings.hls !== 'off'" class="font-medium">
+          {{ t('settings.videoProcessing.backfill.streamingCount', { count: backfill.streamingCount }, backfill.streamingCount) }}
+        </p>
+        <p v-if="backfill.total > 0 && backfill.totalDuration">
           {{ t('settings.videoProcessing.backfill.totalDuration', { duration: backfill.totalDuration }) }}
         </p>
         <template v-if="backfill.estimate">
@@ -551,6 +595,9 @@ async function reload() {
           <!-- Selon NUXT_VIDEO_RENDITION : vidéos compatibles non réencodées (auto), toutes (always), aucune (never). -->
           <p class="text-muted-foreground">
             {{ t(`settings.videoProcessing.backfill.estimateNote.${data.settings.rendition}`) }}
+            <template v-if="data.settings.hls !== 'off'">
+              {{ t('settings.videoProcessing.backfill.estimateNoteStreaming') }}
+            </template>
           </p>
         </template>
       </div>
@@ -578,10 +625,15 @@ async function reload() {
       v-if="backfill"
       v-model:open="confirmOpen"
       :title="t('settings.videoProcessing.backfill.dialog.title')"
-      :description="t('settings.videoProcessing.backfill.dialog.description', { count: backfill.count }, backfill.count)"
+      :description="backfill.count > 0 || backfill.streamingCount === 0
+        ? t('settings.videoProcessing.backfill.dialog.description', { count: backfill.count }, backfill.count)
+        : t('settings.videoProcessing.backfill.dialog.streamingOnly', { count: backfill.streamingCount }, backfill.streamingCount)"
       :return-focus="confirmReturnFocus"
     >
       <div class="grid gap-3 text-sm">
+        <p v-if="backfill.count > 0 && backfill.streamingCount > 0" class="text-foreground">
+          {{ t('settings.videoProcessing.backfill.dialog.streaming', { count: backfill.streamingCount }, backfill.streamingCount) }}
+        </p>
         <p v-if="backfill.estimate" class="text-foreground">
           {{ backfill.estimate.duration
             ? t('settings.videoProcessing.backfill.dialog.estimate', { duration: backfill.estimate.duration })
