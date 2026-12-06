@@ -15,6 +15,7 @@ The official packages cover Vue; React and Svelte are planned (see [SDKs and com
 | The attributes of an image from a complete request | `imageSourceSet(request)`, `transformMode(policy, media)`, `imageFormat()`, `pictureFormats()` |
 | A CSS crop around the focal point | `focalObjectPosition()`, `objectPosition()`, `focusPosition()` |
 | Video poster, sources and tracks | `posterUrl()`, `media.sources`, `media.textTracks` |
+| Adaptive streaming (HLS): playback choice, hls.js on demand | `media.streaming`, `streamingPlayback()`, `streamingEnvironment()`, `attachHlsStreaming()` |
 | Follow a video the server is preparing | `isProcessing(media)`, `watchMedia(client, media, options)` |
 | Upload files: rules, checks, queue with progress, poster capture | `client.uploadRules()`, `checkFile()`, `acceptAttribute()`, `createUploadQueue()`, `captureVideoFrame()` |
 | Delegated tokens issued by your server | `createDelegatedToken()`, `UPLOAD_SCOPES` (`@surge-media/client/server`) |
@@ -414,6 +415,7 @@ A video plays in the browser's native player, using data from the server. Whatev
     crossorigin="anonymous" width="1920" height="1080"
     poster="https://media.example.com/m/…/w_1280/visit.webp"
     aria-label="Visit" style="display: block; max-width: 100%; height: auto">
+    <source src="…/hls/master.m3u8" type="application/vnd.apple.mpegurl">
     <source src="…/renditions/av1.webm" type='video/webm; codecs="…"'>
     <source src="…/renditions/h264.mp4" type='video/mp4; codecs="…"'>
     <track kind="captions" srclang="en" label="English"
@@ -423,9 +425,10 @@ A video plays in the browser's native player, using data from the server. Whatev
 </div>
 ```
 
+- When `media.streaming` is not `null`, its master playlist (`streaming.hls.url`, type `application/vnd.apple.mpegurl`) comes first, with `crossorigin="anonymous"` on `<video>`: Chrome does not play native HLS from another domain without it. On mount, `streamingPlayback(media, 'auto', streamingEnvironment(video))` returns `native` (the browser plays it: nothing more to do), `hlsjs` (call `attachHlsStreaming(video, url, { onFatal })`, which loads hls.js on demand, drop the HLS `<source>`, and on a fatal error go back to the progressive sources with `video.load()`; detach it on unmount) or `progressive`.
 - One `<source>` per item of `media.sources`, **in the server's order** (`url`, `type`): the browser plays the first one it supports.
 - `poster` comes from `videoPoster(media, { posterWidth }, settings)`: a derivative of 1,280 px at most, or the poster as is when only presets are allowed. `width` and `height` come from `videoSize(media)`, to reserve the space; `aria-label` from `videoLabel(media, label)` (the title, or else the alternative text); the inline styles from `VIDEO_FRAME_STYLE` and `VIDEO_PLAYER_STYLE`.
-- One `<track>` per item of `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), in which case add `crossorigin="anonymous"`: the tracks are served from SurgeMedia's domain. The fallback text is `t('video.unsupported')`.
+- One `<track>` per item of `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), in which case add `crossorigin="anonymous"`: the tracks are served from SurgeMedia's domain. Keep them with a stream too: native HLS in Chrome does not show the subtitles of the playlist. The fallback text is `t('video.unsupported')`.
 - No `sources` yet (a converted format is being prepared): instead of the player, show the message `t(videoMessageKey(media))`, the processing status when `processingVisible(media.processing)` is true, and a `t('video.download')` link to `media.url`, in a `videoEmptyStyle(width, height)` frame. Call `followProcessing()` to get the updated media when it is ready.
 - Error on the last `<source>`: `heldVideoDelay(url)` (a `HEAD` request) tells whether the server is holding the video (503 `PROCESSING_PENDING`) and how many milliseconds to wait before retrying with `video.load()`. Retry at most `VIDEO_RETRY_LIMIT` times, announcing `t('video.held')` (`role="status"`). If it returns `null`, the video cannot be played: show `t(videoMessageKey(media, true))`.
 - Ambient video (muted, looping): it starts automatically only when `prefersReducedMotion()` is false, and has a visible pause button (`t('video.pause')`, `pause` icon). `whenNearViewport()` delays loading a video that is far from the screen.
@@ -457,7 +460,7 @@ What the official packages guarantee, and your integration should too:
 - **Alternative text**: `resolveAltText()` returns an explicit `alt`, or else the media's `altText`; it is empty only with `decorative`, for a purely decorative image. An image without alternative text is reported in development.
 - **Fallback**: `nextImageStage()` goes from the derivative to `media.url`, then to the alternative text shown in place of the image (`imageErrorFrameStyle()`). Reset it when the media changes.
 - **Text**: nothing hard-coded. Labels, announcements and `aria-label` go through `t()`: French by default, English, and your own languages as overrides.
-- **Videos**: sources in the server's order, no autoplay. A muted looping video needs a visible pause button (WCAG 2.2.2) and respects `prefersReducedMotion()`.
+- **Videos**: the stream first, then the sources in the server's order, no autoplay. A muted looping video needs a visible pause button (WCAG 2.2.2) and respects `prefersReducedMotion()`.
 - **Status**: announce processing changes politely (`role="status"`, text hidden with `VISUALLY_HIDDEN`), only on transitions: `processingAnnouncementKey(next, previous)`. Static icons, never animated.
 - **Private media**: their URLs are signed until `urlExpiresAt`; read the media again before that time if the page stays open (`followExpiry()`, from `refreshDelay()`).
 - **Theme**: the `sm-*` classes of the official packages, so that `@surge-media/client/style.css` applies; without it, inline styles keep sizes and aspect ratios correct.

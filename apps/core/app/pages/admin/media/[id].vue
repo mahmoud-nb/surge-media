@@ -72,7 +72,19 @@ const player = useTemplateRef<HTMLVideoElement>('player')
  * vidéo (même contenu : copie sans perte ou rendu) ; la lecture n'est pas coupée, le focus pas perdu.
  * Autre média, ou plus aucune source lisible : tout de suite.
  */
-const playerSources = shallowRef(media.value?.sources ?? [])
+/** Type MIME d'une liste HLS (source du streaming adaptatif, phase D4). */
+const HLS_TYPE = 'application/vnd.apple.mpegurl'
+
+/**
+ * Sources du lecteur : la liste principale du streaming en premier quand la vidéo en a une (lue nativement par
+ * Safari, Chrome et Edge récents ; Firefox passe aux suivantes), puis les sources progressives.
+ */
+function playerSourceList(value: { sources: readonly { url: string, type: string }[], streaming: { url: string } | null } | null | undefined) {
+  if (!value) return []
+  return value.streaming ? [{ url: value.streaming.url, type: HLS_TYPE }, ...value.sources] : [...value.sources]
+}
+
+const playerSources = shallowRef(playerSourceList(media.value))
 let playerMediaId = media.value?.id
 /** Moment de la vidéo à reprendre dans le lecteur recréé (s), ou 0. */
 let resumeAt = 0
@@ -88,7 +100,7 @@ function sourcesSignature(sources: readonly { url: string }[]): string {
 
 function syncPlayerSources() {
   const value = media.value
-  const next = value?.sources ?? []
+  const next = playerSourceList(value)
   const sameMedia = value?.id === playerMediaId
   // Mêmes adresses : lecteur gardé tel quel.
   if (sameMedia && sourcesSignature(next) === sourcesSignature(playerSources.value)) return
@@ -97,7 +109,7 @@ function syncPlayerSources() {
   playerMediaId = value?.id
   playerSources.value = next
 }
-watch(() => media.value?.sources, syncPlayerSources)
+watch(() => [media.value?.sources, media.value?.streaming?.url], syncPlayerSources)
 
 function onPlayerMetadata() {
   if (resumeAt > 0 && player.value) player.value.currentTime = resumeAt
@@ -113,7 +125,7 @@ const playable = computed(() => playerSources.value.length > 0)
 const showProcessing = computed(() => {
   const value = media.value
   if (!isVideo.value || !value) return false
-  return value.processingState !== null || value.renditions.length > 0 || (processingEnabled.value && canWrite.value && !inTrash.value)
+  return value.processingState !== null || value.renditions.length > 0 || value.streaming !== null || (processingEnabled.value && canWrite.value && !inTrash.value)
 })
 /** MP4/MOV : seuls formats préparés (index en tête, métadonnées d'origine retirées). */
 const preparable = computed(() => video.value?.container === 'mp4' || video.value?.container === 'mov')
@@ -341,6 +353,8 @@ const link = ref<{
   posterUrl: string | null
   tracks: { id: string, url: string }[]
   sources: { url: string, type: string }[]
+  /** Liste principale du streaming signée jusqu'à la même échéance (phase D4), null sans streaming. */
+  stream: string | null
 } | null>(null)
 const linkError = ref<string>()
 const generating = ref(false)
@@ -356,7 +370,7 @@ async function generateLink() {
   generating.value = true
   try {
     const result = await $api(`/api/admin/media/${mediaId.value}/signed-url`, { method: 'POST', body: { expiresIn: Number(duration.value) } })
-    link.value = { url: result.url, expiresAt: String(result.expiresAt), posterUrl: result.posterUrl, tracks: result.tracks, sources: result.sources }
+    link.value = { url: result.url, expiresAt: String(result.expiresAt), posterUrl: result.posterUrl, tracks: result.tracks, sources: result.sources, stream: result.streaming?.hls.url ?? null }
   }
   catch {
     linkError.value = t('common.unexpectedError')
@@ -392,6 +406,7 @@ const snippet = computed(() => {
     mimeType: value.mimeType,
     codecs: video.value.codecs,
     sources,
+    stream: isPublic ? data.value?.publicStreaming?.hls.url ?? null : link.value?.stream ?? null,
     width: value.width,
     height: value.height,
     label: value.altText || value.title || '',
@@ -906,6 +921,7 @@ const pageFlash = flash.consume()
             :state="media.processingState"
             :processing="media.processing"
             :renditions="media.renditions"
+            :streaming="media.streaming"
             :can-write="canWrite"
             :in-trash="inTrash"
             :active="processingEnabled"

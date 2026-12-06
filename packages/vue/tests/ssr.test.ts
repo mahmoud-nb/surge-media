@@ -53,7 +53,11 @@ describe('rendu serveur', () => {
 
   it('SmVideo : sources dans l\'ordre, sous-titres, affiche, aucune lecture automatique', async () => {
     const html = await render(SmVideo, { media: videoMedia })
-    expect(html).toMatch(/<source src="[^"]*av1\.webm" type="video\/webm; codecs=&quot;av01\.0\.08M\.08, opus&quot;">\s*<source src="[^"]*h264\.mp4"/)
+    // Streaming (phase D4) : liste principale en premier, puis les sources progressives.
+    expect(html).toMatch(/<source src="[^"]*hls\/master\.m3u8" type="application\/vnd\.apple\.mpegurl">\s*(?:<!--\[-->)?\s*<source src="[^"]*av1\.webm" type="video\/webm; codecs=&quot;av01\.0\.08M\.08, opus&quot;">\s*<source src="[^"]*h264\.mp4"/)
+    expect(await render(SmVideo, { media: videoMedia, streaming: 'off' })).not.toContain('master.m3u8')
+    expect(await render(SmVideo, { media: { ...videoMedia, textTracks: [] } })).toContain('crossorigin="anonymous"')
+    expect(await render(SmVideo, { media: { ...videoMedia, textTracks: [], streaming: null } })).not.toContain('crossorigin')
     expect(html).toContain('<track kind="captions" srclang="fr" label="Français" src="https://media.example.com/m/cmvideo0001/v2/tracks/cmtrack0001.vtt" default>')
     expect(html).toContain('crossorigin="anonymous"')
     expect(html).toContain('poster="https://media.example.com/m/cmvideo0001/v2/w_1280/visite.webp"')
@@ -64,7 +68,7 @@ describe('rendu serveur', () => {
   })
 
   it('SmVideo : sans source lisible, état du traitement et lien vers l\'original ; en anglais', async () => {
-    const pending = { ...videoMedia, sources: [], processing: { status: 'processing' as const, progress: 0.25, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
+    const pending = { ...videoMedia, sources: [], streaming: null, processing: { status: 'processing' as const, progress: 0.25, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
     const html = await render(SmVideo, { media: pending, lazy: true }, { locale: 'en' })
     expect(html).toContain('This video will play here as soon as its compatible version is ready.')
     expect(html).toContain('Processing')

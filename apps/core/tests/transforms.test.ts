@@ -496,6 +496,21 @@ describe('extrait <video>', () => {
       '</video>',
     ])
   })
+
+  it('streaming (phase D4) : liste principale en premier <source>, `crossorigin` même sans piste', () => {
+    const code = videoSnippet({
+      ...base,
+      stream: '/m/v1d/v2/hls/master.m3u8?exp=1&kid=k&sig=s',
+      sources: [{ url: '/m/v1d/v2/renditions/h264.mp4?exp=1&kid=k&sig=s', type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"' }],
+    }).split('\n')
+    expect(code).toEqual([
+      '<video controls preload="metadata" playsinline crossorigin="anonymous">',
+      '  <source src="/m/v1d/v2/hls/master.m3u8?exp=1&amp;kid=k&amp;sig=s" type="application/vnd.apple.mpegurl">',
+      '  <source src="/m/v1d/v2/renditions/h264.mp4?exp=1&amp;kid=k&amp;sig=s" type="video/mp4; codecs=&quot;avc1.640028, mp4a.40.2&quot;">',
+      '</video>',
+    ])
+    expect(videoSnippet({ ...base, stream: null })).not.toContain('crossorigin')
+  })
 })
 
 describe('zone de recadrage et densité du générateur', () => {

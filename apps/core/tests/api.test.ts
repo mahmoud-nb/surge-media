@@ -190,7 +190,7 @@ describe('contrat Media v1', () => {
     version: 3, originalName: 'Affiche été.jpg', mimeType: 'image/jpeg', size: 1234, checksum: 'a'.repeat(64), width: 800, height: 600,
     duration: null, title: 'Affiche été', altText: 'Plage', searchTitle: null, searchName: '', searchAlt: null, metadata: null, focalX: null, focalY: null,
     posterKey: null, posterWidth: null, posterHeight: null, posterSize: null, posterTime: null, textTracks: [],
-    processingState: null, renditions: [], jobs: [],
+    processingState: null, renditions: [], streams: [], jobs: [],
     uploadedById: null, duplicatedFromId: null, createdAt: new Date('2026-09-29T10:00:00Z'), updatedAt: new Date('2026-09-29T11:00:00Z'), deletedAt: null,
   } as const
 

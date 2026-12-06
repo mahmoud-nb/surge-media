@@ -90,6 +90,28 @@ export interface MediaSource {
   rendition: RenditionName | null
 }
 
+/** Définition proposée par le streaming adaptatif. */
+export interface StreamVariant {
+  width: number
+  height: number
+  /** Débit de pointe annoncé (image et son), en bit/s. */
+  bandwidth: number
+}
+
+/** Streaming HLS d'une vidéo : liste principale (signée comme `url` pour un média privé). */
+export interface HlsStream {
+  url: string
+  type: 'application/vnd.apple.mpegurl'
+  duration: number
+  /** De la plus haute à la plus basse définition. */
+  variants: StreamVariant[]
+}
+
+/** Streaming adaptatif d'une vidéo (phase D4 du serveur). */
+export interface MediaStreaming {
+  hls: HlsStream
+}
+
 /** Traitement d'une vidéo par le serveur : état de sa dernière tâche. */
 export interface MediaProcessing {
   status: ProcessingStatus
@@ -123,6 +145,11 @@ export interface Media {
   /** Fichier original ; signé (temporaire) pour un média privé. */
   url: string
   sources: MediaSource[]
+  /**
+   * Streaming adaptatif (HLS), null pour une image, une vidéo courte ou tant qu'il n'est pas produit (absent
+   * d'un serveur antérieur à la phase D4 : le lire avec `streamingUrl`).
+   */
+  streaming: MediaStreaming | null
   previewUrl: string | null
   /** Gabarit des dérivés : `{transform}` et `{format}` à remplacer ; null sans dérivé possible. */
   urlTemplate: string | null

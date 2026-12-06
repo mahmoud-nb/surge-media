@@ -1,3 +1,4 @@
+import { streamingBackfillCandidates } from '../../../lib/media/service'
 import { useFfmpegCapabilities } from '../../../lib/video-processing/ffmpeg'
 import { useVideoProcessingSettings } from '../../../lib/video-processing/settings'
 import { backfillCandidates, jobCounts, listWorkers, videoProcessingActive, videoProcessingHalted } from '../../../lib/video-processing/status'
@@ -12,20 +13,22 @@ import { backfillCandidates, jobCounts, listWorkers, videoProcessingActive, vide
  *   - `ffmpeg` : capacités détectées par ce processus, null quand il ne lance jamais ffmpeg (mode `off`,
  *     ou serveur web en mode `external` : voir alors `workers[].version`) ;
  *   - `workers` : processus de travail connus (présences de moins d'un jour), les plus récents d'abord ;
- *   - `jobs` : tâches par statut ; `backfill` : vidéos jamais traitées (nombre, durée totale en s), pour
- *     « Traiter les vidéos existantes ».
+ *   - `jobs` : tâches par statut ; `backfill` : vidéos jamais traitées (nombre, durée totale en s) et, dans
+ *     `backfill.streaming`, vidéos prêtes sans streaming que la règle actuelle couvre (phase D4), pour « Traiter
+ *     les vidéos existantes ».
  * Jamais mis en cache.
  */
 export default defineEventHandler(async (event) => {
   await requireAuth(event, 'settings:manage')
   const settings = useVideoProcessingSettings()
   const runsFfmpeg = settings.mode === 'embedded' || (settings.mode === 'external' && settings.role === 'worker')
-  const [active, capabilities, workers, jobs, backfill] = await Promise.all([
+  const [active, capabilities, workers, jobs, backfill, streaming] = await Promise.all([
     videoProcessingActive(),
     runsFfmpeg ? useFfmpegCapabilities() : null,
     listWorkers(),
     jobCounts(),
     backfillCandidates(),
+    streamingBackfillCandidates(),
   ])
   setResponseHeader(event, 'Cache-Control', 'no-store')
   return {
@@ -41,6 +44,9 @@ export default defineEventHandler(async (event) => {
       crf: settings.crf,
       av1: settings.av1,
       maxDuration: settings.maxDuration,
+      hls: settings.hls,
+      hlsMinDuration: settings.hlsMinDuration,
+      hlsLadder: settings.hlsLadder,
     },
     ffmpeg: capabilities && {
       ok: capabilities.ok,
@@ -61,6 +67,6 @@ export default defineEventHandler(async (event) => {
       halted: worker.halted,
     })),
     jobs,
-    backfill,
+    backfill: { ...backfill, streaming },
   }
 })

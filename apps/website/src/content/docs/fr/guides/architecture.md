@@ -144,7 +144,7 @@ Chaque environnement d’une application utilise le **même projet** avec ses pr
 
 ### 5. Des vidéos qui se lisent, tout simplement
 
-Envoyez un MP4 ou un MOV : SurgeMedia place l’index en tête du fichier pour une lecture immédiate, retire les pistes de localisation GPS, extrait une image d’affiche et accepte des sous-titres WebVTT ou SRT. Avec FFmpeg activé, il produit aussi des rendus H.264 et AV1, renvoyés dans le tableau `sources` du média, prêts pour un élément `<video>`.
+Envoyez un MP4 ou un MOV : SurgeMedia place l’index en tête du fichier pour une lecture immédiate, retire les pistes de localisation GPS, extrait une image d’affiche et accepte des sous-titres WebVTT ou SRT. Avec FFmpeg activé, il produit aussi des rendus H.264 et AV1, renvoyés dans le tableau `sources` du média, prêts pour un élément `<video>`, et un streaming adaptatif HLS (`streaming`) dont le lecteur change de définition selon le débit.
 
 ## Performances et montée en charge
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createSurgeMedia, SmImage, SmProcessingStatus, SmVideo } from '../src'
 import { imageMedia, videoMedia } from '../../client/tests/fixtures'
+import { hlsInstances } from './fake-hls'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -97,6 +98,9 @@ describe('SmProcessingStatus', () => {
   })
 })
 
+/** Vidéo sans streaming (lecture progressive seule, comportement d'avant la phase D4). */
+const progressiveVideo: Media = { ...videoMedia, streaming: null }
+
 describe('SmVideo', () => {
   it('mode ambiant : muet, en boucle, sans commandes, bouton pause nommé ; rien si les animations sont limitées', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
@@ -124,7 +128,7 @@ describe('SmVideo', () => {
     const fetch = vi.fn(async () => new Response(null, { status: 503, headers: { 'retry-after': '6' } }))
     vi.stubGlobal('fetch', fetch)
     const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
-    const wrapper = mount(SmVideo, { props: { media: videoMedia } })
+    const wrapper = mount(SmVideo, { props: { media: progressiveVideo } })
     const sources = wrapper.findAll('source')
     await sources[0]!.trigger('error')
     expect(fetch).not.toHaveBeenCalled()
@@ -139,7 +143,7 @@ describe('SmVideo', () => {
 
   it('source illisible : état « indisponible » et lien vers l\'original', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 200 })))
-    const wrapper = mount(SmVideo, { props: { media: videoMedia } })
+    const wrapper = mount(SmVideo, { props: { media: progressiveVideo } })
     await wrapper.findAll('source')[1]!.trigger('error')
     await flushPromises()
     expect(wrapper.find('video').exists()).toBe(false)
@@ -150,8 +154,8 @@ describe('SmVideo', () => {
 
   it('suit le traitement avec le client et affiche les sources dès qu\'elles existent', async () => {
     vi.useFakeTimers()
-    const pending: Media = { ...videoMedia, sources: [], processing: { status: 'processing', progress: 0.5, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
-    const get = vi.fn(async () => videoMedia)
+    const pending: Media = { ...videoMedia, sources: [], streaming: null, processing: { status: 'processing', progress: 0.5, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
+    const get = vi.fn(async () => progressiveVideo)
     const client = { media: { get }, project: vi.fn(), presets: vi.fn() } as unknown as SurgeClient
     const wrapper = mount(SmVideo, { props: { media: pending }, global: { plugins: [createSurgeMedia({ client, loadProject: false })] } })
     expect(wrapper.find('video').exists()).toBe(false)
@@ -159,6 +163,65 @@ describe('SmVideo', () => {
     await flushPromises()
     expect(get).toHaveBeenCalledWith(videoMedia.id, expect.anything())
     expect(wrapper.findAll('source')).toHaveLength(2)
-    expect(wrapper.emitted('update')).toEqual([[videoMedia]])
+    expect(wrapper.emitted('update')).toEqual([[progressiveVideo]])
+  })
+})
+
+// ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────
+
+describe('SmVideo : streaming adaptatif', () => {
+  afterEach(() => {
+    hlsInstances.length = 0
+  })
+
+  it('lecture native (Safari, Chrome récent) : liste principale en premier <source>, sans hls.js', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation(type => (type === 'application/vnd.apple.mpegurl' ? 'maybe' : ''))
+    const wrapper = mount(SmVideo, { props: { media: videoMedia } })
+    await flushPromises()
+    const sources = wrapper.findAll('source')
+    expect(sources.map(source => source.attributes('type'))).toEqual(['application/vnd.apple.mpegurl', videoMedia.sources[0]!.type, videoMedia.sources[1]!.type])
+    expect(sources[0]!.attributes('src')).toBe(videoMedia.streaming!.hls.url)
+    expect(wrapper.find('video').attributes('crossorigin')).toBe('anonymous')
+    expect(hlsInstances).toHaveLength(0)
+  })
+
+  it('sans lecture native (Firefox) : hls.js chargé à la demande, puis détaché au démontage', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('')
+    vi.stubGlobal('MediaSource', function MediaSource() {})
+    const wrapper = mount(SmVideo, { props: { media: videoMedia } })
+    await flushPromises()
+    expect(hlsInstances).toHaveLength(1)
+    expect(hlsInstances[0]!.config).toMatchObject({ enableWebVTT: false })
+    expect(hlsInstances[0]!.calls).toEqual([`load ${videoMedia.streaming!.hls.url}`, 'attach'])
+    // hls.js tient le lecteur : plus de <source> HLS ; les sources progressives et les pistes restent.
+    expect(wrapper.findAll('source').map(source => source.attributes('type'))).toEqual(videoMedia.sources.map(source => source.type))
+    expect(wrapper.findAll('track')).toHaveLength(1)
+    wrapper.unmount()
+    expect(hlsInstances[0]!.calls).toContain('destroy')
+  })
+
+  it('erreur fatale de hls.js : retour aux sources progressives', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('')
+    vi.stubGlobal('MediaSource', function MediaSource() {})
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    const wrapper = mount(SmVideo, { props: { media: videoMedia } })
+    await flushPromises()
+    hlsInstances[0]!.fail()
+    await flushPromises()
+    expect(hlsInstances[0]!.calls).toContain('destroy')
+    expect(wrapper.findAll('source').map(source => source.attributes('type'))).toEqual(videoMedia.sources.map(source => source.type))
+    expect(load).toHaveBeenCalled()
+  })
+
+  it('streaming: off, ou navigateur sans HLS ni Media Source Extensions : lecture progressive', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockReturnValue('')
+    const off = mount(SmVideo, { props: { media: videoMedia, streaming: 'off' } })
+    await flushPromises()
+    expect(off.findAll('source')).toHaveLength(2)
+    const none = mount(SmVideo, { props: { media: videoMedia } })
+    await flushPromises()
+    expect(hlsInstances).toHaveLength(0)
+    // Le <source> HLS reste : un navigateur qui ne le lit pas passe aux suivants.
+    expect(none.findAll('source')[0]!.attributes('type')).toBe('application/vnd.apple.mpegurl')
   })
 })

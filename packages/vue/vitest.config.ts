@@ -9,7 +9,11 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [vue()],
   resolve: {
-    alias: { '@surge-media/client': fileURLToPath(new URL('../client/src/index.ts', import.meta.url)) },
+    alias: {
+      '@surge-media/client': fileURLToPath(new URL('../client/src/index.ts', import.meta.url)),
+      // hls.js, chargé à la demande par le client : remplacé par un faux qui enregistre ses appels.
+      'hls.js': fileURLToPath(new URL('./tests/fake-hls.ts', import.meta.url)),
+    },
   },
   test: {
     include: ['tests/**/*.test.ts'],
