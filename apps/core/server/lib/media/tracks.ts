@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import type { TextTrackInput, TextTrackUpdate } from '#shared/schemas/media'
-import { TEXT_TRACK_KINDS, TEXT_TRACKS_MAX, textTrackGroup, type TextTrackKind } from '#shared/utils/text-tracks'
+import { TEXT_TRACK_KINDS, TEXT_TRACKS_MAX, textTrackGroup, type TextTrackKind, textTrackKindsFor } from '#shared/utils/text-tracks'
 import type { Media, MediaTextTrack, Prisma } from '../../generated/prisma/client'
 import { useMediaStorage } from '../storage'
 import { mediaChanged } from './cache'
@@ -11,7 +11,7 @@ import { parseTextTrack, type ParsedTextTrack, TextTrackError } from './text-tra
 import type { DeliverableObject } from './variants'
 
 /**
- * Pistes de texte des vidéos (phase D2, architecture § 20) : fichier WebVTT normalisé
+ * Pistes de texte des vidéos (phase D2, architecture § 20) et des sons (A1-2, DA8 : pas de description audio) : fichier WebVTT normalisé
  * (`variants/<média>/track-<aléa>.vtt`, supprimé avec le média à la purge) et ligne `MediaTextTrack`.
  * Le fichier d'une piste est immuable : le remplacer crée une nouvelle piste (nouvelle URL) ; type,
  * langue, libellé et « par défaut » se modifient sans toucher au fichier. Toute modification met à jour
@@ -28,9 +28,16 @@ export interface TextTrackFile {
   filename: string
 }
 
-function requireVideo(media: Media): void {
-  if (media.kind !== 'VIDEO') throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos have text tracks.' })
+function requireTrackTarget(media: Media): void {
+  if (textTrackKindsFor(media.kind).length === 0) throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos and audio files have text tracks.' })
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
+}
+
+/** Type de piste admis pour ce média (son : pas de DESCRIPTIONS) ; 422 KIND_MISMATCH sinon. */
+function requireTrackKind(media: Media, kind: TextTrackKind): void {
+  if (!textTrackKindsFor(media.kind).includes(kind)) {
+    throw mediaError(422, 'KIND_MISMATCH', { detail: `${kind} tracks are not accepted for ${media.kind === 'AUDIO' ? 'audio files' : 'this media item'}.` })
+  }
 }
 
 /** Fichier analysé et réécrit ; 422 INVALID_TEXT_TRACK (avec la ligne en cause) s'il est refusé. */
@@ -92,9 +99,10 @@ export async function listTextTracks(mediaId: string): Promise<MediaTextTrack[]>
   return prisma.mediaTextTrack.findMany({ where: { mediaId }, ...TEXT_TRACK_ORDER })
 }
 
-/** Ajoute une piste à une vidéo (20 au plus : 409 TRACK_LIMIT_REACHED). */
+/** Ajoute une piste à une vidéo ou à un son (20 au plus : 409 TRACK_LIMIT_REACHED). */
 export async function addTextTrack(media: Media, file: TextTrackFile, input: TextTrackInput): Promise<MediaTextTrack> {
-  requireVideo(media)
+  requireTrackTarget(media)
+  requireTrackKind(media, input.kind)
   const prisma = await usePrisma()
   if (await prisma.mediaTextTrack.count({ where: { mediaId: media.id } }) >= TEXT_TRACKS_MAX) throw mediaError(409, 'TRACK_LIMIT_REACHED')
   const parsed = parseFile(file)
@@ -129,7 +137,8 @@ export async function addTextTrack(media: Media, file: TextTrackFile, input: Tex
 
 /** Type, langue, libellé, « par défaut » : le fichier et son URL ne changent pas. */
 export async function updateTextTrack(media: Media, trackId: string, update: TextTrackUpdate): Promise<MediaTextTrack> {
-  requireVideo(media)
+  requireTrackTarget(media)
+  if (update.kind) requireTrackKind(media, update.kind)
   const track = await findTrack(media, trackId)
   const kind = update.kind ?? track.kind
   const isDefault = update.isDefault ?? track.isDefault
@@ -149,7 +158,7 @@ export async function updateTextTrack(media: Media, trackId: string, update: Tex
  * langue, libellé et « par défaut », l'ancienne est supprimée.
  */
 export async function replaceTextTrackFile(media: Media, trackId: string, file: TextTrackFile): Promise<MediaTextTrack> {
-  requireVideo(media)
+  requireTrackTarget(media)
   const track = await findTrack(media, trackId)
   const parsed = parseFile(file)
   const stored = await storeTrack(media.id, parsed)
@@ -186,7 +195,7 @@ export async function replaceTextTrackFile(media: Media, trackId: string, file: 
 }
 
 export async function deleteTextTrack(media: Media, trackId: string): Promise<void> {
-  requireVideo(media)
+  requireTrackTarget(media)
   const track = await findTrack(media, trackId)
   const prisma = await usePrisma()
   await prisma.$transaction(async (tx) => {
@@ -198,7 +207,7 @@ export async function deleteTextTrack(media: Media, trackId: string): Promise<vo
   await mediaChanged([media.id], spaceOfMedia(media))
 }
 
-/** Copie les pistes d'une vidéo vers sa copie (duplication) ; un échec est seulement journalisé. */
+/** Copie les pistes d'une vidéo ou d'un son vers sa copie (duplication) ; un échec est seulement journalisé. */
 export async function copyTextTracks(source: Pick<Media, 'id'>, copyId: string): Promise<void> {
   const storage = await useMediaStorage()
   const prisma = await usePrisma()

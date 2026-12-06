@@ -3,6 +3,7 @@ import { useSurgeMedia } from '@surge-media/vue'
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { usePlaygroundText } from './messages'
 import FallbacksPage from './pages/FallbacksPage.vue'
+import AudioPage from './pages/AudioPage.vue'
 import ImagesPage from './pages/ImagesPage.vue'
 import PrivatePage from './pages/PrivatePage.vue'
 import PublicPage from './pages/PublicPage.vue'
@@ -12,7 +13,7 @@ import { configured, locale, theme } from './state'
 
 const t = usePlaygroundText(locale)
 const { project } = useSurgeMedia()
-const PAGES = { images: ImagesPage, videos: VideosPage, private: PrivatePage, public: PublicPage, fallbacks: FallbacksPage, upload: UploadPage } as const
+const PAGES = { images: ImagesPage, videos: VideosPage, audio: AudioPage, private: PrivatePage, public: PublicPage, fallbacks: FallbacksPage, upload: UploadPage } as const
 type Page = keyof typeof PAGES
 
 const current = ref<Page>('images')
@@ -152,6 +153,12 @@ select:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 1.5rem;
+}
+
+.playground-stack {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 48rem;
 }
 
 figure {

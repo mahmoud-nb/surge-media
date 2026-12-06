@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Vignette carrée d'un média (galeries, sélecteurs) : image recadrée sur son point d'intérêt, affiche d'une
- * vidéo, sinon icône du genre ; durée d'une vidéo (visible, et en toutes lettres pour les lecteurs
- * d'écran) ; état du traitement (en attente, en cours, échec). Toute la logique est dans le client
- * (`thumbnailSource`, `kindIcon`, styles en ligne).
+ * vidéo ou pochette d'un son (avec une pastille : lecture, ondes), sinon icône du genre ; durée d'une vidéo ou
+ * d'un son (visible, et en toutes lettres pour les lecteurs d'écran) ; état du traitement (en attente, en cours,
+ * échec). Toute la logique est dans le client (`thumbnailSource`, `kindIcon`, `thumbnailBadge`, styles en ligne).
  */
 import {
   formatClock,
@@ -12,6 +12,7 @@ import {
   kindLabelKey,
   type Media,
   processingVisible,
+  thumbnailBadge,
   thumbnailFrameStyle,
   thumbnailIconSizes,
   thumbnailImageStyle,
@@ -20,7 +21,7 @@ import {
 } from '@surge-media/client'
 import { computed, type CSSProperties, ref } from 'vue'
 import { useDisplaySettings, useSurgeMedia } from '../context'
-import { ICON_COMPONENTS, IconPlay } from '../icons'
+import { ICON_COMPONENTS } from '../icons'
 import SmProcessingStatus from './SmProcessingStatus.vue'
 
 const props = withDefaults(defineProps<{
@@ -47,6 +48,10 @@ const imageStyle = computed<CSSProperties>(() => thumbnailImageStyle(props.media
 const iconSizes = computed(() => thumbnailIconSizes(props.size))
 const icon = computed(() => ICON_COMPONENTS[kindIcon(props.media.kind)])
 const kindLabel = computed(() => t(kindLabelKey(props.media.kind)))
+const badge = computed(() => {
+  const name = thumbnailBadge(props.media.kind)
+  return name ? ICON_COMPONENTS[name] : null
+})
 const alt = computed(() => props.alt ?? props.media.altText ?? '')
 const showStatus = computed(() => processingVisible(props.media.processing))
 </script>
@@ -69,8 +74,8 @@ const showStatus = computed(() => processingVisible(props.media.processing))
     <span v-else class="sm-thumbnail__placeholder" role="img" :aria-label="alt || kindLabel">
       <component :is="icon" :size="iconSizes.kind" />
     </span>
-    <span v-if="props.media.kind === 'video' && hasImage" class="sm-thumbnail__play" aria-hidden="true">
-      <IconPlay :size="iconSizes.play" />
+    <span v-if="badge && hasImage" class="sm-thumbnail__play" aria-hidden="true">
+      <component :is="badge" :size="iconSizes.play" />
     </span>
     <template v-if="props.media.duration">
       <span class="sm-thumbnail__duration" aria-hidden="true">{{ formatClock(props.media.duration) }}</span>

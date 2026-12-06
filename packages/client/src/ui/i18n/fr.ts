@@ -14,6 +14,27 @@ export const fr = {
     pause: 'Mettre la vidéo en pause',
     play: 'Lire la vidéo',
   },
+  audio: {
+    unsupported: 'Votre navigateur ne peut pas lire ce son.',
+    unavailable: 'Ce son ne peut pas être lu ici.',
+    download: 'Télécharger le fichier audio original',
+    transcript: {
+      title: 'Transcription',
+      choose: 'Piste affichée',
+      option: '{label} · {kind}',
+      kinds: {
+        captions: 'Transcription',
+        subtitles: 'Traduction',
+      },
+      download: 'Télécharger (.vtt)',
+      downloadOf: ' : {label}',
+      loading: 'Chargement de la transcription…',
+      error: 'La transcription n\'a pas pu être chargée.',
+      empty: 'Cette piste ne contient aucune réplique.',
+      seek: 'Écouter à partir de {time} :',
+      speaker: '{name} :',
+    },
+  },
   processing: {
     states: {
       pending: 'En attente de traitement',
@@ -42,6 +63,7 @@ export const fr = {
     kinds: {
       image: 'Image',
       video: 'Vidéo',
+      audio: 'Audio',
       other: 'Fichier',
     },
   },
@@ -56,6 +78,7 @@ export const fr = {
     help: {
       image: 'Images : {types}, {max} au plus.',
       video: 'Vidéos : {types}, {max} au plus.',
+      audio: 'Audio : {types}, {max} au plus.',
       converted: 'Vidéos converties après l\'envoi : {types}.',
       remaining: 'Envois restants : {count}.',
     },

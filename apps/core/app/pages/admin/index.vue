@@ -52,6 +52,7 @@ const cards = computed<Card[]>(() => {
         formatBytes(d.media.size, locale.value),
         plural('admin.dashboard.stats.images', d.media.kinds.IMAGE.count),
         plural('admin.dashboard.stats.videos', d.media.kinds.VIDEO.count),
+        plural('admin.dashboard.stats.audio', d.media.kinds.AUDIO.count),
         plural('admin.dashboard.stats.private', d.media.private),
       ].join(' · '),
       to: can('library:read') ? '/admin/media' : '/admin/projects',

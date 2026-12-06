@@ -46,9 +46,10 @@ services:
       NUXT_DEMO_LEGAL_HOST_ADDRESS: ${NUXT_DEMO_LEGAL_HOST_ADDRESS:-}
       NUXT_DEMO_LEGAL_HOST_PHONE: ${NUXT_DEMO_LEGAL_HOST_PHONE:-}
       NUXT_DEMO_LEGAL_LOG_RETENTION_DAYS: ${NUXT_DEMO_LEGAL_LOG_RETENTION_DAYS:-30}
-      # Envois plafonnés : images 5 Mo, vidéos 50 Mo, 1 Gio par cycle (une adresse IP : le quart).
+      # Envois plafonnés : images 5 Mo, vidéos et sons 50 Mo, 1 Gio par cycle (une adresse IP : le quart).
       NUXT_MEDIA_MAX_UPLOAD_SIZE: "5242880"
       NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE: "52428800"
+      NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE: "52428800"
       NUXT_DEMO_UPLOAD_QUOTA: "1073741824"
       # Traitement des vidéos mesuré : une tâche à la fois, 2 minutes au plus, mémoire de ffmpeg limitée.
       NUXT_VIDEO_PROCESSING: embedded

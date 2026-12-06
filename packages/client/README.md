@@ -7,8 +7,8 @@
 [![Runtimes: browser, Node.js, edge](https://img.shields.io/badge/runtimes-browser%20%C2%B7%20Node.js%20%C2%B7%20edge-555)](https://github.com/mahmoud-nb/surge-media/tree/main/packages/client)
 
 Framework-free TypeScript client for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), the self-hosted media
-platform: read the API v1 from a browser, Node.js or an edge runtime, build responsive image and video URLs, and
-upload files.
+platform: read the API v1 from a browser, Node.js or an edge runtime, build responsive image, video and audio URLs,
+and upload files.
 
 - **Credentials**: a publishable key (`sm_pk_…`, public media) or delegated tokens (`sm_dt_…`) issued by your
   back end, renewed automatically before they expire. Secret keys never belong in a browser.
@@ -23,7 +23,8 @@ upload files.
 - **Component logic** shared by every component library (Vue today, React and Svelte next, or your own): French
   (default) and English strings (`createTranslate()`), icon paths (`ICONS`), image attributes and inline styles
   (`imageSource()`, `pictureSources()`, `thumbnailSource()`, `imageStyle()`), alternative text and fallback steps,
-  video poster and retry after a `503`, processing status, upload help and actions. Inline styles are camelCase
+  video poster and retry after a `503`, audio sources, cover and synchronized transcript (`bindTranscript()`),
+  processing status, upload help and actions. Inline styles are camelCase
   objects (Vue and React) or text with `cssText()`.
 - **Optional theme** `@surge-media/client/style.css`: `--sm-*` tokens (light and dark, WCAG 2.2 AA contrast) and the
   styles of the stable `sm-*` classes, in a CSS layer your own styles always override.

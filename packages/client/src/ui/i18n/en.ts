@@ -11,6 +11,27 @@ export const en: ComponentMessages = {
     pause: 'Pause the video',
     play: 'Play the video',
   },
+  audio: {
+    unsupported: 'Your browser cannot play this audio.',
+    unavailable: 'This audio cannot be played here.',
+    download: 'Download the original audio file',
+    transcript: {
+      title: 'Transcript',
+      choose: 'Track shown',
+      option: '{label} · {kind}',
+      kinds: {
+        captions: 'Transcript',
+        subtitles: 'Translation',
+      },
+      download: 'Download (.vtt)',
+      downloadOf: ': {label}',
+      loading: 'Loading the transcript…',
+      error: 'The transcript could not be loaded.',
+      empty: 'This track contains no cues.',
+      seek: 'Play from {time}:',
+      speaker: '{name}:',
+    },
+  },
   processing: {
     states: {
       pending: 'Waiting for processing',
@@ -39,6 +60,7 @@ export const en: ComponentMessages = {
     kinds: {
       image: 'Image',
       video: 'Video',
+      audio: 'Audio',
       other: 'File',
     },
   },
@@ -53,6 +75,7 @@ export const en: ComponentMessages = {
     help: {
       image: 'Images: {types}, {max} at most.',
       video: 'Videos: {types}, {max} at most.',
+      audio: 'Audio: {types}, {max} at most.',
       converted: 'Videos converted after upload: {types}.',
       remaining: 'Uploads left: {count}.',
     },

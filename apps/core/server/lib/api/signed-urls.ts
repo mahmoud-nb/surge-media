@@ -5,7 +5,7 @@ import { apiProblem } from './problem'
 import { mediaError } from '../media/errors'
 import { signMediaAccess } from '../media/signing'
 import { derivedPath, mediaPath, trackPath } from '../media/urls'
-import { apiStreaming, apiVideoSources, type ApiMediaRecord } from './serializers'
+import { apiStreaming, apiPlaybackSources, type ApiMediaRecord } from './serializers'
 import { hasDerivedFiles } from '../media/variants'
 import { resolveTransformRequest } from '../transforms/service'
 import { signaturePlan, type SignedFile } from './signature-plan'
@@ -87,8 +87,8 @@ export async function issueSignedUrl(media: ApiMediaRecord, request: SignedUrlRe
     query,
     expiresAt: plan.type === 'expiring' ? new Date(options.expires * 1000).toISOString() : null,
   }
-  if (file.kind === 'file' && media.kind === 'VIDEO') {
-    result.sources = apiVideoSources(media, media.renditions, options.base, query ? `?${query}` : '')
+  if (file.kind === 'file' && (media.kind === 'VIDEO' || media.kind === 'AUDIO')) {
+    result.sources = apiPlaybackSources(media, media.renditions, options.base, query ? `?${query}` : '')
     result.streaming = apiStreaming(media, media.streams, options.base, query ? `?${query}` : '')
   }
   return result

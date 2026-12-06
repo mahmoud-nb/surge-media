@@ -11,13 +11,13 @@ import type { Translate } from './i18n'
  * fichier, texte de son état, résumé de fin de file.
  */
 
-/** Genres proposés : ceux que les règles acceptent parmi `kinds` ; sans règles, `kinds` (images et vidéos par défaut). */
+/** Genres proposés : ceux que les règles acceptent parmi `kinds` ; sans règles, `kinds` (images, vidéos et sons par défaut). */
 export function uploaderKinds(rules: UploadRules | null | undefined, kinds?: readonly MediaKind[]): MediaKind[] {
   if (rules) return uploadKinds(rules, kinds)
-  return kinds ? [...kinds] : ['image', 'video']
+  return kinds ? [...kinds] : ['image', 'video', 'audio']
 }
 
-/** Attribut `accept` du champ de fichier : types et extensions des règles, sinon `image/*,video/*`. */
+/** Attribut `accept` du champ de fichier : types et extensions des règles, sinon `image/*,video/*,audio/*`. */
 export function uploaderAccept(rules: UploadRules | null | undefined, kinds?: readonly MediaKind[]): string {
   return rules ? acceptAttribute(rules, kinds) : uploaderKinds(null, kinds).map(kind => `${kind}/*`).join(',')
 }

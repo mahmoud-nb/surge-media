@@ -1,6 +1,6 @@
 import { SurgeApiError } from '../errors'
 import type { MediaKind, UploadRules, UploadTypeRule } from '../types'
-import { EXTENSION_ALIASES, extensionsOf, FILE_TYPE_ALIASES, fileExtension, UPLOAD_FILE_TYPES } from './file-types'
+import { EXTENSION_ALIASES, extensionsOf, FILE_TYPE_ALIASES, fileExtension, possibleTypes, RECLASSIFIABLE_TYPES, UPLOAD_FILE_TYPES } from './file-types'
 
 /**
  * Règles d'envoi côté navigateur (`GET /me`, champ `upload`) : pré-contrôle d'un fichier, attribut `accept`
@@ -42,26 +42,35 @@ export function acceptedExtensions(rules: UploadRules, kinds?: readonly MediaKin
 }
 
 /**
- * Valeur de l'attribut `accept` d'un champ de fichier : types MIME acceptés et leurs alias, puis les
- * extensions (les sélecteurs ne rattachent pas toujours un type aux formats convertis, `.mts`, `.ts`…).
+ * Valeur de l'attribut `accept` d'un champ de fichier : types MIME acceptés, ceux qui peuvent le devenir après
+ * l'analyse du serveur (`video/webm` annoncé pour un son en WebM quand seuls les sons sont demandés) et leurs
+ * alias, puis les extensions (les sélecteurs ne rattachent pas toujours un type aux formats convertis, `.mts`,
+ * `.ts`…).
  */
 export function acceptAttribute(rules: UploadRules, kinds?: readonly MediaKind[]): string {
   const types = rulesTypes(rules, kinds)
-  const mimeTypes = types.map(type => type.mimeType)
+  const accepted = types.map(type => type.mimeType)
+  const reclassified = Object.keys(RECLASSIFIABLE_TYPES).filter(type => !accepted.includes(type) && possibleTypes(type).some(other => accepted.includes(other)))
+  const mimeTypes = [...accepted, ...reclassified]
   const aliases = Object.entries(FILE_TYPE_ALIASES).filter(([, target]) => mimeTypes.includes(target)).map(([alias]) => alias)
-  const extensions = types.flatMap(type => [type.extension, ...(EXTENSION_ALIASES[type.mimeType] ?? [])]).map(extension => `.${extension}`)
+  const extensions = [
+    ...types.flatMap(type => [type.extension, ...(EXTENSION_ALIASES[type.mimeType] ?? [])]),
+    ...reclassified.flatMap(extensionsOf),
+  ].map(extension => `.${extension}`)
   return [...new Set([...mimeTypes, ...aliases, ...extensions])].join(',')
 }
 
 /**
- * Type des règles qui correspond à un fichier : son type annoncé (ou l'alias de celui-ci), sinon son
- * extension — seulement pour un type annoncé vide ou générique, ou pour un format converti (les systèmes
- * annoncent pour eux des types fantaisistes : « text/vnd.trolltech.linguist » pour un `.ts`). null sinon.
+ * Type des règles qui correspond à un fichier : son type annoncé (ou l'alias de celui-ci), ou un type qu'il peut
+ * devenir après l'analyse du serveur (`video/webm` → `audio/webm`), sinon son extension — seulement pour un type
+ * annoncé vide ou générique, ou pour un format converti (les systèmes annoncent pour eux des types fantaisistes :
+ * « text/vnd.trolltech.linguist » pour un `.ts`). null sinon.
  */
 export function matchFileType(file: FileLike, rules: UploadRules, kinds?: readonly MediaKind[]): UploadTypeRule | null {
   const types = rulesTypes(rules, kinds)
   const announced = FILE_TYPE_ALIASES[file.type] ?? file.type
-  const byType = types.find(type => type.mimeType === announced)
+  const candidates = possibleTypes(announced)
+  const byType = types.find(type => type.mimeType === announced) ?? types.find(type => candidates.includes(type.mimeType))
   if (byType) return byType
   const extension = fileExtension(file.name ?? '')
   const byExtension = extension ? types.find(type => extensionsOf(type.mimeType).includes(extension)) : undefined
@@ -78,6 +87,7 @@ export function fileKind(file: FileLike, rules?: UploadRules | null): MediaKind 
   if (known) return known.kind
   if (announced.startsWith('image/')) return 'image'
   if (announced.startsWith('video/')) return 'video'
+  if (announced.startsWith('audio/')) return 'audio'
   const extension = fileExtension(file.name ?? '')
   const byExtension = Object.keys(UPLOAD_FILE_TYPES).find(type => extensionsOf(type).includes(extension))
   return byExtension ? UPLOAD_FILE_TYPES[byExtension]!.kind : null
@@ -94,15 +104,20 @@ function tooLarge(maxSize: number): SurgeApiError {
 /**
  * Contrôle d'un fichier avant l'envoi : null s'il peut partir, sinon l'erreur que le serveur rendrait
  * (`NO_FILE`, `UNSUPPORTED_TYPE` avec les types acceptés, `FILE_TOO_LARGE` avec la taille maximale), avec un
- * statut 0 (erreur du client). Un fichier de type inconnu du système, sans extension connue, part avec la
- * plus grande limite : le serveur reconnaîtra son contenu.
+ * statut 0 (erreur du client). Un MP4 ou un WebM, classé par le serveur après l'analyse (vidéo ou son), a la plus
+ * grande des limites possibles. Un fichier de type inconnu du système, sans extension connue, part avec la plus
+ * grande limite : le serveur reconnaîtra son contenu.
  */
 export function checkFile(file: FileLike, rules: UploadRules, kinds?: readonly MediaKind[]): SurgeApiError | null {
   if (file.size === 0) return new SurgeApiError({ status: 0, code: 'NO_FILE' })
   const types = rulesTypes(rules, kinds)
   if (types.length === 0) return unsupported(types)
   const matched = matchFileType(file, rules, kinds)
-  if (matched) return file.size > matched.maxSize ? tooLarge(matched.maxSize) : null
+  if (matched) {
+    const others = possibleTypes(matched.mimeType)
+    const limit = Math.max(matched.maxSize, ...types.filter(type => others.includes(type.mimeType)).map(type => type.maxSize))
+    return file.size > limit ? tooLarge(limit) : null
+  }
   // Type annoncé précis, ou extension d'un type que SurgeMedia connaît mais que ces règles refusent.
   const extension = fileExtension(file.name ?? '')
   const knownExtension = Object.keys(UPLOAD_FILE_TYPES).some(type => extensionsOf(type).includes(extension))

@@ -5,9 +5,11 @@
  * téléchargement, suppression. Le serveur vérifie et réécrit chaque fichier ; un fichier refusé l'est
  * avec le numéro de la ligne en cause. Après chaque action, le parent recharge le média (`changed`) et
  * le focus va au message de résultat (le bouton utilisé a pu disparaître).
+ * Son (A1-3, .claude/architecture-audio.md § 9) : section « Transcription et pistes de texte », types sans
+ * « Descriptions » (`textTrackKindsFor`, refusé par le serveur), transcription (`CAPTIONS`) proposée d'abord.
  */
 import { Download, FileText, Pencil, Plus, RefreshCw, Trash2 } from '@lucide/vue'
-import { canonicalLanguage, TEXT_TRACK_KINDS, TEXT_TRACK_LABEL_MAX_LENGTH, TEXT_TRACKS_MAX, type TextTrackKind } from '#shared/utils/text-tracks'
+import { canonicalLanguage, TEXT_TRACK_LABEL_MAX_LENGTH, TEXT_TRACKS_MAX, type TextTrackKind, textTrackKindsFor } from '#shared/utils/text-tracks'
 
 interface Track {
   id: string
@@ -19,11 +21,13 @@ interface Track {
   url: string
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   mediaId: string
+  /** Genre du média (`VIDEO`, `AUDIO`) : types de piste proposés et textes. */
+  mediaKind?: MediaKind
   tracks: readonly Track[]
   canWrite: boolean
-}>()
+}>(), { mediaKind: 'VIDEO' })
 
 const emit = defineEmits<{ changed: [] }>()
 
@@ -49,7 +53,14 @@ function nativeName(code: string): string {
   return name.charAt(0).toLocaleUpperCase(code) + name.slice(1)
 }
 
-const kindOptions = computed(() => TEXT_TRACK_KINDS.map(kind => ({ value: kind, label: t(`media.tracks.kinds.${kind}`) })))
+const isAudio = computed(() => props.mediaKind === 'AUDIO')
+/** Libellé d'un type : pour un son, « Transcription » plutôt que « Sous-titres pour sourds et malentendants ». */
+function kindLabel(kind: TextTrackKind): string {
+  return isAudio.value ? t(`media.tracks.audioKinds.${kind}`) : t(`media.tracks.kinds.${kind}`)
+}
+const kindOptions = computed(() => textTrackKindsFor(props.mediaKind).map(kind => ({ value: kind, label: kindLabel(kind) })))
+/** Type proposé à l'ajout : la transcription pour un son, les sous-titres pour une vidéo. */
+const defaultKind = computed<TextTrackKind>(() => (isAudio.value ? 'CAPTIONS' : 'SUBTITLES'))
 const languageOptions = computed(() => [
   ...COMMON_LANGUAGES.map(code => ({ value: code, label: languageName(code) })).sort((a, b) => a.label.localeCompare(b.label, locale.value)),
   { value: OTHER, label: t('media.tracks.fields.otherLanguage') },
@@ -98,7 +109,7 @@ watch(languageCode, (code) => {
 
 function openAdd() {
   editing.value = null
-  Object.assign(form, { kind: 'SUBTITLES', language: (COMMON_LANGUAGES as readonly string[]).includes(locale.value) ? locale.value : 'fr', otherLanguage: '', isDefault: props.tracks.length === 0 })
+  Object.assign(form, { kind: defaultKind.value, language: (COMMON_LANGUAGES as readonly string[]).includes(locale.value) ? locale.value : 'fr', otherLanguage: '', isDefault: props.tracks.length === 0 })
   form.label = nativeName(form.language)
   file.value = null
   labelEdited.value = false
@@ -210,10 +221,10 @@ async function remove() {
   <section aria-labelledby="tracks-title" class="grid gap-4 rounded-xl border border-border bg-surface p-6 shadow-xs">
     <div>
       <h2 id="tracks-title" class="text-lg font-semibold text-foreground">
-        {{ t('media.tracks.title') }}
+        {{ isAudio ? t('media.tracks.audioTitle') : t('media.tracks.title') }}
       </h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        {{ t('media.tracks.description', { max: TEXT_TRACKS_MAX }) }}
+        {{ isAudio ? t('media.tracks.audioDescription', { max: TEXT_TRACKS_MAX }) : t('media.tracks.description', { max: TEXT_TRACKS_MAX }) }}
       </p>
     </div>
 
@@ -228,7 +239,7 @@ async function remove() {
             </UiBadge>
           </p>
           <p class="text-xs text-muted-foreground">
-            {{ t(`media.tracks.kinds.${track.kind}`) }} · {{ languageName(track.language) }} ({{ track.language }}) · {{ t('media.tracks.cues', { count: track.cueCount }, track.cueCount) }}
+            {{ kindLabel(track.kind) }} · {{ languageName(track.language) }} ({{ track.language }}) · {{ t('media.tracks.cues', { count: track.cueCount }, track.cueCount) }}
           </p>
         </div>
         <div class="flex flex-wrap gap-1">
@@ -286,7 +297,7 @@ async function remove() {
             @change="onFile"
           >
         </UiFormField>
-        <UiFormField v-slot="field" :label="t('media.tracks.fields.kind')" :hint="t(`media.tracks.kindHints.${form.kind}`)">
+        <UiFormField v-slot="field" :label="t('media.tracks.fields.kind')" :hint="isAudio ? t(`media.tracks.audioKindHints.${form.kind}`) : t(`media.tracks.kindHints.${form.kind}`)">
           <UiSelect v-bind="field" v-model="form.kind" :options="kindOptions" />
         </UiFormField>
         <UiFormField v-slot="field" :label="t('media.tracks.fields.language')" :error="form.language === OTHER ? undefined : errors.language">
@@ -298,7 +309,7 @@ async function remove() {
         <UiFormField v-slot="field" :label="t('media.tracks.fields.label')" :hint="t('media.tracks.fields.labelHint')" :error="errors.label" required>
           <UiInput v-bind="field" v-model="form.label" autocomplete="off" :maxlength="TEXT_TRACK_LABEL_MAX_LENGTH" @input="labelEdited = true" />
         </UiFormField>
-        <UiSwitch v-model="form.isDefault" :label="t('media.tracks.fields.default')" :description="t('media.tracks.fields.defaultHint')" />
+        <UiSwitch v-model="form.isDefault" :label="t('media.tracks.fields.default')" :description="isAudio ? t('media.tracks.fields.audioDefaultHint') : t('media.tracks.fields.defaultHint')" />
       </form>
       <template #actions>
         <UiButton variant="outline" @click="dialogOpen = false">

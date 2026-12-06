@@ -435,7 +435,7 @@ export const en: Record<MessageKey, string> = {
   'import.plan.nothing': 'No importable file in {path}.',
   'import.plan.types': 'Types detected from the contents: {types}.',
   'import.plan.rejected': '{count} file(s) left out (type not accepted, empty, unreadable): listed in {path}.',
-  'import.plan.overLimit': '{count} file(s) exceed the default upload limit: they will be refused unless the server raised it (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE).',
+  'import.plan.overLimit': '{count} file(s) exceed the default upload limit: they will be refused unless the server raised it (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE, NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE).',
   'import.plan.converted': '{count} video(s) in a converted format (MKV, AVI…): accepted only while video processing is active on the server.',
   'import.plan.foldersDropped': '{count} file(s) proposed outside any folder: their path does not make a valid folder (too deep or name refused).',
   'import.plan.skipped': 'Skipped: {symlinks} symbolic link(s), {hidden} hidden file(s) or directories, {special} special file(s).',

@@ -1,3 +1,4 @@
+import { audioSourceType } from './audio'
 import type { TransformFormat } from './transforms'
 import { videoSourceType } from './video'
 
@@ -69,6 +70,24 @@ export function imageSnippets(input: ImageSnippetInput): { kind: ImageSnippetKin
   return snippets
 }
 
+/** Piste de texte d'un extrait (élément `<track>`) : adresse absolue, signée si le média est privé. */
+export interface SnippetTrack {
+  src: string
+  kind: string
+  srclang: string
+  label: string
+  default: boolean
+}
+
+function trackTags(tracks: readonly SnippetTrack[] | undefined): string {
+  return (tracks ?? []).map(track =>
+    `\n  <track kind="${htmlAttribute(track.kind)}" srclang="${htmlAttribute(track.srclang)}" label="${htmlAttribute(track.label)}" src="${htmlAttribute(track.src)}"${track.default ? ' default' : ''}>`).join('')
+}
+
+function sourceTags(sources: readonly { url: string, type: string }[]): string {
+  return sources.map(source => `\n  <source src="${htmlAttribute(source.url)}" type="${htmlAttribute(source.type)}">`).join('')
+}
+
 export interface VideoSnippetInput {
   /** Adresse du fichier (signée si le média est privé). */
   url: string
@@ -88,7 +107,7 @@ export interface VideoSnippetInput {
   /** Image d'affiche (attribut `poster`), absente = aucune. */
   poster?: string | null
   /** Pistes de texte (éléments `<track>`) : adresses absolues, signées si le média est privé. */
-  tracks?: readonly { src: string, kind: string, srclang: string, label: string, default: boolean }[]
+  tracks?: readonly SnippetTrack[]
   /**
    * Liste principale du streaming adaptatif (phase D4), signée si le média est privé : premier `<source>`, lu
    * nativement par Safari, iOS, Android, Chrome et Edge récents ; les autres navigateurs passent aux suivantes.
@@ -117,11 +136,39 @@ export function videoSnippet(input: VideoSnippetInput): string {
     ...(input.label ? [`aria-label="${htmlAttribute(input.label)}"`] : []),
   ]
   const sources = input.sources?.length ? input.sources : [{ url: input.url, type: videoSourceType(input.mimeType, input.codecs) }]
-  const tracks = (input.tracks ?? []).map(track =>
-    `\n  <track kind="${htmlAttribute(track.kind)}" srclang="${htmlAttribute(track.srclang)}" label="${htmlAttribute(track.label)}" src="${htmlAttribute(track.src)}"${track.default ? ' default' : ''}>`)
-  const sourceTags = [
-    ...(input.stream ? [{ url: input.stream, type: 'application/vnd.apple.mpegurl' }] : []),
-    ...sources,
-  ].map(source => `\n  <source src="${htmlAttribute(source.url)}" type="${htmlAttribute(source.type)}">`)
-  return `<video ${attributes.join(' ')}>${sourceTags.join('')}${tracks.join('')}\n</video>`
+  const all = [...(input.stream ? [{ url: input.stream, type: 'application/vnd.apple.mpegurl' }] : []), ...sources]
+  return `<video ${attributes.join(' ')}>${sourceTags(all)}${trackTags(input.tracks)}\n</video>`
+}
+
+export interface AudioSnippetInput {
+  /** Adresse du fichier (signée si le média est privé). */
+  url: string
+  mimeType: string
+  /** Chaîne RFC 6381 des codecs, si elle est connue (type de la source). */
+  codecs: string | null
+  /** Sources par ordre de préférence (l'original en A1, des rendus en A2) ; absentes ou vides = l'original seul. */
+  sources?: readonly { url: string, type: string }[]
+  /** Nom accessible du lecteur (description courte ou titre), vide = aucun. */
+  label: string
+  /** Pistes de texte (transcription, traductions, chapitres). */
+  tracks?: readonly SnippetTrack[]
+}
+
+/**
+ * Extrait HTML d'intégration d'un son (.claude/architecture-audio.md § 9 et § 11) : lecteur natif avec ses
+ * commandes, jamais de lecture automatique ni en boucle (WCAG 1.4.2), métadonnées seules chargées à l'avance, un
+ * `<source>` par source avec son type (`audioSourceType`). Les navigateurs n'affichent pas les répliques d'un
+ * `<audio>` : ses pistes servent à un script qui les lit (`track.cues`) pour afficher la transcription, d'où
+ * `crossorigin="anonymous"` dès qu'il y en a une (fichiers servis par un autre domaine que la page). Pure, testée
+ * (tests/transforms.test.ts).
+ */
+export function audioSnippet(input: AudioSnippetInput): string {
+  const attributes = [
+    'controls',
+    'preload="metadata"',
+    ...(input.tracks?.length ? ['crossorigin="anonymous"'] : []),
+    ...(input.label ? [`aria-label="${htmlAttribute(input.label)}"`] : []),
+  ]
+  const sources = input.sources?.length ? input.sources : [{ url: input.url, type: audioSourceType(input.mimeType, input.codecs) }]
+  return `<audio ${attributes.join(' ')}>${sourceTags(sources)}${trackTags(input.tracks)}\n</audio>`
 }

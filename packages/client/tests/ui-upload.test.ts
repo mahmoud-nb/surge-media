@@ -62,8 +62,8 @@ function item(status: UploadStatus, extra: Partial<UploadItem> = {}): UploadItem
 const error = (code: string) => new SurgeApiError({ status: 0, code })
 
 describe('genres, accept, champs', () => {
-  it('genres : ceux des règles parmi ceux demandés ; sans règles, ceux demandés ou images et vidéos', () => {
-    expect(uploaderKinds(null)).toEqual(['image', 'video'])
+  it('genres : ceux des règles parmi ceux demandés ; sans règles, ceux demandés ou images, vidéos et sons', () => {
+    expect(uploaderKinds(null)).toEqual(['image', 'video', 'audio'])
     expect(uploaderKinds(null, ['video'])).toEqual(['video'])
     expect(uploaderKinds(rules, ['video'])).toEqual(['video'])
     expect(uploaderKinds({ ...rules, types: rules.types.slice(0, 2) })).toEqual(['image'])
@@ -71,7 +71,7 @@ describe('genres, accept, champs', () => {
 
   it('accept : types et extensions des règles, sinon les genres', () => {
     expect(uploaderAccept(rules, ['image'])).toBe(acceptAttribute(rules, ['image']))
-    expect(uploaderAccept(null)).toBe('image/*,video/*')
+    expect(uploaderAccept(null)).toBe('image/*,video/*,audio/*')
     expect(uploaderAccept(undefined, ['video'])).toBe('video/*')
   })
 

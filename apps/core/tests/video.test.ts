@@ -153,11 +153,12 @@ describe('detectMimeType', () => {
     expect(detectMimeType(ebmlHeader('webm'))).toBe('video/webm')
   })
 
-  it('garde l\'AVIF et refuse HEIF, audio seul, marques inconnues', () => {
+  it('garde l\'AVIF et refuse HEIF et les marques inconnues ; M4A : son', () => {
     expect(detectMimeType(ftyp('avif', 'mif1', 'miaf'))).toBe('image/avif')
     expect(detectMimeType(ftyp('mif1', 'avif', 'miaf'))).toBe('image/avif')
     expect(detectMimeType(ftyp('heic', 'mif1', 'heic'))).toBeUndefined()
-    expect(detectMimeType(ftyp('M4A ', 'M4A ', 'mp42', 'isom'))).toBeUndefined()
+    // Son (audio, A1-1) : marque M4A.
+    expect(detectMimeType(ftyp('M4A ', 'M4A ', 'mp42', 'isom'))).toBe('audio/mp4')
     expect(detectMimeType(ftyp('abcd', 'efgh'))).toBeUndefined()
     expect(detectMimeType(ebmlHeader('webvtt'))).toBeUndefined()
   })
@@ -227,7 +228,8 @@ describe('detectMimeType — formats convertis (D3)', () => {
     expect(detectMimeType(ebmlHeader('matroska'))).toBe('video/x-matroska')
     expect(detectMimeType(webm({ docType: 'matroska' }))).toBe('video/x-matroska')
     expect(detectMimeType(aviHeader())).toBe('video/x-msvideo')
-    expect(detectMimeType(aviHeader('WAVE'))).toBeUndefined()
+    // RIFF WAVE : son (audio, A1-1).
+    expect(detectMimeType(aviHeader('WAVE'))).toBe('audio/wav')
     expect(detectMimeType(aviHeader('AVIX'))).toBeUndefined()
     expect(detectMimeType(asfHeader())).toBe('video/x-ms-wmv')
     const almost = asfHeader()
@@ -235,17 +237,17 @@ describe('detectMimeType — formats convertis (D3)', () => {
     expect(detectMimeType(almost)).toBeUndefined()
   })
 
-  it('Ogg : seulement avec un flux Theora parmi les pages de début', () => {
+  it('Ogg : vidéo seulement avec un flux Theora parmi les pages de début', () => {
     expect(detectMimeType(Buffer.concat([oggPage(THEORA_HEADER), oggPage(VORBIS_HEADER, { serial: 2 })]))).toBe('video/ogg')
     // Squelette en tête (ffmpeg2theora), puis Theora et Vorbis.
     const skeleton = Buffer.concat([oggPage(SKELETON_HEADER), oggPage(THEORA_HEADER, { serial: 2 }), oggPage(VORBIS_HEADER, { serial: 3 })])
     expect(detectMimeType(skeleton)).toBe('video/ogg')
     // Paquet de plus de 255 octets : table de segments de plusieurs entrées.
     expect(detectMimeType(Buffer.concat([oggPage(Buffer.concat([SKELETON_HEADER, Buffer.alloc(300)])), oggPage(THEORA_HEADER, { serial: 2 })]))).toBe('video/ogg')
-    // Audio seul (Vorbis, Opus) : non reconnu, même si une page suivante (hors début de flux) contient « \x80theora ».
-    expect(detectMimeType(oggPage(VORBIS_HEADER))).toBeUndefined()
-    expect(detectMimeType(oggPage(OPUS_HEADER))).toBeUndefined()
-    expect(detectMimeType(Buffer.concat([oggPage(VORBIS_HEADER), oggPage(THEORA_HEADER, { bos: false })]))).toBeUndefined()
+    // Audio seul (Vorbis, Opus) : son (A1-1), même si une page suivante (hors début de flux) contient « \x80theora ».
+    expect(detectMimeType(oggPage(VORBIS_HEADER))).toBe('audio/ogg')
+    expect(detectMimeType(oggPage(OPUS_HEADER))).toBe('audio/ogg')
+    expect(detectMimeType(Buffer.concat([oggPage(VORBIS_HEADER), oggPage(THEORA_HEADER, { bos: false })]))).toBe('audio/ogg')
     // Page tronquée, ou dont la table de segments dépasse l'en-tête examiné.
     expect(detectMimeType(oggPage(THEORA_HEADER).subarray(0, 30))).toBeUndefined()
     expect(detectMimeType(Buffer.concat([text('OggS'), u8(0, 2), Buffer.alloc(20), u8(255), Buffer.alloc(10)]))).toBeUndefined()
@@ -616,10 +618,10 @@ describe('probeVideoFile', () => {
 describe('limites d\'envoi par genre', () => {
   it('défauts, valeurs invalides, plafond', () => {
     const warnings: string[] = []
-    expect(resolveUploadSizes({})).toEqual({ IMAGE: 25 * 1024 * 1024, VIDEO: 512 * 1024 * 1024 })
-    expect(resolveUploadSizes({ IMAGE: 1000, VIDEO: '2000' })).toEqual({ IMAGE: 1000, VIDEO: 2000 })
-    expect(resolveUploadSizes({ IMAGE: -5, VIDEO: 4 * 1024 ** 3 }, message => warnings.push(message))).toEqual({ IMAGE: 25 * 1024 * 1024, VIDEO: 2_147_483_647 })
-    expect(warnings).toHaveLength(2)
+    expect(resolveUploadSizes({})).toEqual({ IMAGE: 25 * 1024 * 1024, VIDEO: 512 * 1024 * 1024, AUDIO: 512 * 1024 * 1024 })
+    expect(resolveUploadSizes({ IMAGE: 1000, VIDEO: '2000', AUDIO: 3000 })).toEqual({ IMAGE: 1000, VIDEO: 2000, AUDIO: 3000 })
+    expect(resolveUploadSizes({ IMAGE: -5, VIDEO: 4 * 1024 ** 3, AUDIO: 'x' }, message => warnings.push(message))).toEqual({ IMAGE: 25 * 1024 * 1024, VIDEO: 2_147_483_647, AUDIO: 512 * 1024 * 1024 })
+    expect(warnings).toHaveLength(3)
   })
 
   it('taille selon le type, plafond d\'un jeton délégué, plus grande limite', () => {
@@ -657,7 +659,7 @@ describe('limites d\'envoi par genre', () => {
   })
 
   it('règles de l\'installation : limites configurées, types de base transmis', () => {
-    vi.stubGlobal('useRuntimeConfig', () => ({ media: { maxUploadSize: 100, maxVideoUploadSize: 1000 } }))
+    vi.stubGlobal('useRuntimeConfig', () => ({ media: { maxUploadSize: 100, maxVideoUploadSize: 1000, maxAudioUploadSize: 300 } }))
     const active = uploadRules(['image/png', 'video/x-ms-wmv', 'application/pdf'], 800, acceptedMimeTypes(true))
     expect(active.acceptedTypes).toEqual(['image/png', 'video/x-ms-wmv'])
     expect(active.maxSizeFor('video/x-ms-wmv')).toBe(800)
@@ -665,6 +667,7 @@ describe('limites d\'envoi par genre', () => {
     expect(uploadRules(['image/png', 'video/x-ms-wmv']).acceptedTypes).toEqual(['image/png'])
     expect(uploadRules().acceptedTypes).toEqual(ACCEPTED_MIME_TYPES)
     expect(largestSize(uploadRules(undefined, undefined, acceptedMimeTypes(true)))).toBe(1000)
+    expect(uploadRules().maxSizeFor('audio/flac')).toBe(300)
   })
 
   it('réception sans type admis : 415 d\'emblée, jamais un 413 « 0 octet » (D3)', async () => {
