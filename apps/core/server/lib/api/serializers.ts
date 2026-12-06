@@ -8,7 +8,7 @@ import { API_TAG_VIEWER, type TagColor, tagLevel, visibleTags } from '#shared/ut
 import { apiProcessingStatus, VIDEO_JOB_ERROR_CODES, type VideoJobErrorCode } from '#shared/utils/video-processing'
 import type { Media, MediaJob, MediaStream, MediaTextTrack, Tag } from '../../generated/prisma/client'
 import { alignedExpiry, signMediaAccess, type SignedAccess } from '../media/signing'
-import { PROCESSING_INCLUDE, type ProcessingRelations, type SourceMedia, type SourceRendition, videoSources } from '../media/sources'
+import { PROCESSING_INCLUDE, type ProcessingRelations, type SourceMedia, type SourceRendition, playbackSources } from '../media/sources'
 import { findHlsStream } from '../media/streaming'
 import { HLS_PLAYLIST_TYPE } from '../video-processing/hls'
 import { TEXT_TRACK_ORDER } from '../media/tracks'
@@ -98,7 +98,7 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
     folderId: media.folderId,
     tags: toApiTags(media.tags),
     url: `${base}${mediaPath(media)}${fileQuery}`,
-    sources: apiVideoSources(media, media.renditions, base, fileQuery),
+    sources: apiPlaybackSources(media, media.renditions, base, fileQuery),
     streaming: apiStreaming(media, media.streams, base, fileQuery),
     previewUrl: hasPreview ? `${base}${mediaPath(media, 'preview')}${signature({ variant: 'preview' })}` : null,
     urlTemplate: hasPreview ? `${base}${derivedPathTemplate(media)}${signature({ scope: 'derived' })}` : null,
@@ -116,17 +116,17 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
 }
 
 /**
- * Sources de lecture v1 d'une vidéo (ordre et règle : server/lib/media/sources.ts), URL absolues ;
+ * Sources de lecture v1 d'une vidéo ou d'un son (ordre et règle : server/lib/media/sources.ts), URL absolues ;
  * `fileQuery` : suffixe de signature de l'original (`?…`, vide sans signature), repris tel quel par
  * chaque entrée. `[]` pour une image.
  */
-export function apiVideoSources(
+export function apiPlaybackSources(
   media: SourceMedia & UrlSource,
   renditions: readonly SourceRendition[],
   base: string,
   fileQuery: string,
 ): ApiMediaSource[] {
-  return videoSources(media, renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}${fileQuery}`)
+  return playbackSources(media, renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}${fileQuery}`)
 }
 
 /**

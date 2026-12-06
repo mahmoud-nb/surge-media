@@ -1,10 +1,11 @@
 import { open } from 'node:fs/promises'
+import { id3Header, isAdtsHeader, mpegFrameHeader, sameMpegStream } from './audio/mpeg-frame'
 
 /**
  * Détection du type réel d'un fichier d'après ses premiers octets (« signature »), jamais
  * d'après le nom ou le type annoncés par le client. Liste d'autorisation : seuls les formats
  * reconnus ici peuvent être acceptés ; le gestionnaire du genre vérifie ensuite que le
- * contenu est réellement lisible (sharp pour les images, lecteur d'en-têtes pour les vidéos ;
+ * contenu est réellement lisible (sharp pour les images, lecteur d'en-têtes pour les vidéos et les sons ;
  * ffprobe, dans la tâche de traitement, pour les vidéos converties).
  *
  * `detectMimeType` est pure (testée) : elle sert aussi pendant la réception d'un envoi, dès que
@@ -14,6 +15,10 @@ import { open } from 'node:fs/promises'
  * (MKV, AVI, 3GP, MPEG-TS, OGV, WMV : phase D3, DD32) sont toujours reconnus ici, mais acceptés
  * seulement quand le traitement est actif (`acceptedMimeTypes`, règles d'envoi de limits.ts). Leur
  * type détecté fixe aussi le format d'entrée imposé à ffmpeg, qui ne devine jamais seul.
+ *
+ * Un MP4 ou un WebM peut être une vidéo ou un son : le type rendu ici (`video/mp4`, `video/webm` pour les
+ * marques courantes) n'est que le premier candidat, le gestionnaire tranche après l'analyse des pistes
+ * (`possibleMimeTypes`, .claude/architecture-audio.md § 4.1).
  *
  * Ajouter un format = ajouter sa signature ci-dessous et le déclarer dans ACCEPTED_MEDIA_TYPES, ou dans
  * CONVERTED_VIDEO_TYPES pour une vidéo lue seulement par ffmpeg (shared/utils/media.ts).
@@ -40,8 +45,9 @@ function isoBrands(header: Buffer): string[] {
 
 /** Images HEIF (dont celles des téléphones) : jamais prises pour des vidéos. */
 const HEIF_IMAGE_BRANDS = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1', 'avci', 'avcs'])
-/** Audio seul (iTunes, Flash) : genre AUDIO, pas encore accepté. */
-const AUDIO_BRANDS = new Set(['M4A ', 'M4B ', 'M4P ', 'F4A ', 'F4B '])
+/** Audio seul : M4A et livres audio M4B acceptés ; M4P (protégé par FairPlay) et Flash audio refusés. */
+const AUDIO_BRANDS = new Set(['M4A ', 'M4B '])
+const REFUSED_AUDIO_BRANDS = new Set(['M4P ', 'F4A ', 'F4B '])
 /** Marques des fichiers MP4 vidéo courants (appareils, logiciels de montage, navigateurs, DASH/CMAF). */
 const MP4_VIDEO_BRANDS = new Set([
   'isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'iso7', 'iso8', 'iso9', 'mp41', 'mp42', 'mp71', 'avc1',
@@ -54,13 +60,14 @@ function isoBmffType(header: Buffer): string | undefined {
   // AVIF (image ou séquence d'images) reconnu avant tout conteneur vidéo.
   if (brands.some(brand => brand === 'avif' || brand === 'avis')) return 'image/avif'
   const major = brands[0]!
-  if (HEIF_IMAGE_BRANDS.has(major) || AUDIO_BRANDS.has(major)) return undefined
+  if (HEIF_IMAGE_BRANDS.has(major) || REFUSED_AUDIO_BRANDS.has(major)) return undefined
+  if (AUDIO_BRANDS.has(major)) return 'audio/mp4'
   // 3GPP (`3gp4`, `3gp5`, `3ge6`…) et 3GPP2 (`3g2a`…) des anciens téléphones : convertis (phase D3), d'après
   // la marque principale seulement (un MP4 courant cite souvent `3gp4` parmi ses marques compatibles).
   if (major.startsWith('3g2')) return 'video/3gpp2'
   if (major.startsWith('3g')) return 'video/3gpp'
   if (major === 'qt  ') return 'video/quicktime'
-  // Le gestionnaire vidéo vérifie ensuite la présence d'une piste vidéo (sinon 415).
+  // Le gestionnaire vidéo vérifie ensuite la présence d'une piste vidéo (sinon : son, `audio/mp4`).
   return brands.some(brand => MP4_VIDEO_BRANDS.has(brand)) ? 'video/mp4' : undefined
 }
 
@@ -102,24 +109,62 @@ function ebmlType(header: Buffer): string | undefined {
 /** Objet d'en-tête ASF (WMV, WMA) : GUID 75B22630-668E-11CF-A6D9-00AA0062CE6C, octets dans l'ordre du fichier. */
 const ASF_HEADER_GUID = Buffer.from('3026B2758E66CF11A6D900AA0062CE6C', 'hex')
 
+/** Paquets d'identification des flux audio acceptés dans un Ogg : Opus, Vorbis, FLAC. */
+const OGG_AUDIO_HEADERS = ['OpusHead', '\x01vorbis', '\x7FFLAC']
+
 /**
- * Ogg Theora : les pages de début de flux (drapeau BOS) ouvrent le fichier, une par flux multiplexé ; l'une
- * d'elles doit commencer par le paquet d'identification Theora (`\x80theora`). Un squelette (Ogg Skeleton)
- * peut la précéder. Ogg sans vidéo (Vorbis, Opus, FLAC) : non reconnu.
+ * Ogg : les pages de début de flux (drapeau BOS) ouvrent le fichier, une par flux multiplexé. Un flux Theora
+ * (`\x80theora`) en fait une vidéo convertie ; sinon un flux Opus, Vorbis ou FLAC en fait un son. Un squelette
+ * (Ogg Skeleton) peut les précéder. Autre flux seul (Speex…) : non reconnu. Un flux Theora annoncé au-delà des
+ * octets examinés est trouvé par le gestionnaire audio, qui réaffecte le fichier à `video/ogg`.
  */
 function oggType(header: Buffer): string | undefined {
+  let audio = false
   for (let offset = 0; offset + 27 <= header.length && ascii(header, offset, 4) === 'OggS';) {
     // En-tête de page (RFC 3533) : drapeaux à l'octet 5, nombre de segments à l'octet 26, puis la table des segments.
-    if (!(header[offset + 5]! & 0x02)) return undefined
+    if (!(header[offset + 5]! & 0x02)) break
     const segments = header[offset + 26]!
     const body = offset + 27 + segments
-    if (body > header.length) return undefined
+    if (body > header.length) break
     if (ascii(header, body, 7) === '\x80theora') return 'video/ogg'
+    if (OGG_AUDIO_HEADERS.some(signature => ascii(header, body, signature.length) === signature)) audio = true
     let length = 0
     for (let i = 0; i < segments; i++) length += header[offset + 27 + i]!
     offset = body + length
   }
-  return undefined
+  return audio ? 'audio/ogg' : undefined
+}
+
+/**
+ * Balise ID3v2 en tête : MP3 le plus souvent, FLAC parfois (l'ID3 est alors retiré à la préparation). Quand la
+ * fin de la balise tient dans les octets examinés, ce qui suit tranche : `fLaC` → FLAC ; flux ADTS (AAC brut)
+ * ou trame MPEG des couches I et II → non reconnu. Sinon (grosse pochette dans la balise), le gestionnaire
+ * audio cherche les trames et réaffecte un FLAC à `audio/flac`.
+ */
+function id3Type(header: Buffer): string | undefined {
+  const tag = id3Header(header)
+  if (!tag) return undefined
+  const end = tag.length
+  if (end + 4 <= header.length) {
+    if (ascii(header, end, 4) === 'fLaC') return 'audio/flac'
+    if (isAdtsHeader(header, end)) return undefined
+    const frame = mpegFrameHeader(header, end)
+    if (frame && frame.layer !== 3) return undefined
+  }
+  return 'audio/mpeg'
+}
+
+/**
+ * MP3 sans balise ID3 : trame MPEG de couche III valide au début, suivie d'une deuxième trame du même flux à la
+ * distance calculée quand elle tient dans les octets examinés. Examiné en dernier : heuristique (le gestionnaire
+ * exige ensuite quatre trames consécutives). Un JPEG (`FF D8`) n'a pas les 11 bits de synchronisation.
+ */
+function isMpegAudio(header: Buffer): boolean {
+  const first = mpegFrameHeader(header)
+  if (!first || first.layer !== 3) return false
+  if (first.length + 4 > header.length) return true
+  const second = mpegFrameHeader(header, first.length)
+  return second !== null && sameMpegStream(first, second)
 }
 
 /**
@@ -155,7 +200,13 @@ const SIGNATURES: { mimeType: string | ((header: Buffer) => string | undefined),
   { mimeType: 'video/x-msvideo', matches: h => ascii(h, 0, 4) === 'RIFF' && ascii(h, 8, 4) === 'AVI ' },
   { mimeType: 'video/x-ms-wmv', matches: h => h.subarray(0, 16).equals(ASF_HEADER_GUID) },
   { mimeType: oggType, matches: h => ascii(h, 0, 4) === 'OggS' },
+  // Audio (.claude/architecture-audio.md § 4).
+  { mimeType: 'audio/wav', matches: h => ascii(h, 0, 4) === 'RIFF' && ascii(h, 8, 4) === 'WAVE' },
+  { mimeType: 'audio/flac', matches: h => ascii(h, 0, 4) === 'fLaC' },
+  { mimeType: id3Type, matches: h => ascii(h, 0, 3) === 'ID3' },
   { mimeType: 'video/mp2t', matches: isTransportStream },
+  // En dernier : heuristique sans signature fixe.
+  { mimeType: 'audio/mpeg', matches: isMpegAudio },
 ]
 
 /** Type MIME reconnu d'après les premiers octets (`SNIFF_HEADER_BYTES` au plus), ou undefined. */

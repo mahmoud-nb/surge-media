@@ -212,6 +212,15 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 
 **Sous-titres** (\`POST …/media/{mediaId}/tracks\`) : fichiers WebVTT ou SRT (convertis), vérifiés puis réécrits en WebVTT ; \`textTracks\` donne pour chacun \`kind\`, \`language\`, \`label\`, \`default\` et \`url\`, à reprendre dans des éléments \`<track>\`. Si les fichiers viennent d'un autre domaine que la page, ajoutez \`crossorigin="anonymous"\` à \`<video>\` (la diffusion autorise toutes les origines). Une piste privée se lit par son URL signée, ou par un lien plus durable (\`POST …/signed-url\`, cible \`track\`).
 
+## Sons
+Les sons MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV et FLAC sont stockés et servis sans réencodage (\`kind: "audio"\`). Le type est reconnu d'après le contenu : un MP4 ou un WebM sans piste vidéo est un son (\`audio/mp4\`, \`audio/webm\`), classé après sa réception complète. \`duration\` est la durée en secondes ; \`width\` et \`height\` valent \`null\`. Lecture : un élément \`<audio>\` avec les \`sources\` (l'original, avec ses codecs quand ils sont utiles), sans lecture automatique ; la diffusion accepte les requêtes partielles. L'Ogg et le WebM ne sont pas lus par Safari avant la version 18.4. Refusés (\`415 UNSUPPORTED_TYPE\`) : AIFF, CAF, WMA, AMR, AAC brut (ADTS), MPEG couches I et II, M4A protégés.
+
+\`\`\`html
+<audio controls preload="metadata">
+  <source src="https://media.example.com/m/cm…/v1/episode.ogg" type='audio/ogg; codecs="opus"'>
+</audio>
+\`\`\`
+
 ## Transformations d'images
 Chaque image se décline par son URL de diffusion, dont \`urlTemplate\` donne le gabarit :
 
@@ -309,6 +318,15 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 \`\`\`
 
 **Subtitles** (\`POST …/media/{mediaId}/tracks\`): WebVTT or SRT files (converted), checked then rewritten as WebVTT; \`textTracks\` gives for each one \`kind\`, \`language\`, \`label\`, \`default\` and \`url\`, to use in \`<track>\` elements. If the files come from another domain than the page, add \`crossorigin="anonymous"\` to \`<video>\` (delivery allows any origin). A private track is read through its signed URL, or a longer-lived link (\`POST …/signed-url\`, target \`track\`).
+
+## Audio
+MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV and FLAC audio files are stored and served without re-encoding (\`kind: "audio"\`). The type is detected from the contents: an MP4 or WebM file without a video track is audio (\`audio/mp4\`, \`audio/webm\`), classified once it has been fully received. \`duration\` is the duration in seconds; \`width\` and \`height\` are \`null\`. Playback: an \`<audio>\` element with the \`sources\` (the original, with its codecs when they help), without autoplay; delivery accepts partial requests. Safari plays Ogg and WebM only from version 18.4. Rejected (\`415 UNSUPPORTED_TYPE\`): AIFF, CAF, WMA, AMR, raw AAC (ADTS), MPEG layers I and II, protected M4A.
+
+\`\`\`html
+<audio controls preload="metadata">
+  <source src="https://media.example.com/m/cm…/v1/episode.ogg" type='audio/ogg; codecs="opus"'>
+</audio>
+\`\`\`
 
 ## Image transformations
 Every image can be derived through its delivery URL, whose template is given by \`urlTemplate\`:

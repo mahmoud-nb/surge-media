@@ -5,7 +5,8 @@
  *  1. déclarer ses types MIME dans ACCEPTED_MEDIA_TYPES et sa limite d'envoi par défaut ;
  *  2. reconnaître sa signature (server/lib/media/sniff.ts) ;
  *  3. écrire son gestionnaire côté serveur (server/lib/media/handlers/) et l'inscrire au registre.
- * Le schéma Prisma prévoit déjà les genres AUDIO et DOCUMENT. Vidéos : phase D (architecture-phase-d.md).
+ * Le schéma Prisma prévoit déjà le genre DOCUMENT. Vidéos : phase D (architecture-phase-d.md) ; audio :
+ * architecture-audio.md.
  */
 
 export const MEDIA_KINDS = ['IMAGE', 'VIDEO', 'AUDIO', 'DOCUMENT', 'OTHER'] as const
@@ -18,7 +19,8 @@ export type MediaVisibility = (typeof MEDIA_VISIBILITIES)[number]
  * Types acceptés par genre : type MIME (détecté d'après le contenu, jamais d'après le nom)
  * → extension canonique. SVG exclu (peut contenir du script). Vidéos (phase D1) : MP4, WebM et
  * QuickTime, stockées et servies telles qu'envoyées (MKV, AVI, 3GP, MPEG-TS… refusés : lecture
- * impossible ou aléatoire dans les navigateurs sans transcodage).
+ * impossible ou aléatoire dans les navigateurs sans transcodage). Audio (A1) : MP3, M4A, Ogg (Opus, Vorbis,
+ * FLAC), WebM, WAV et FLAC, servis tels qu'envoyés ; extension `ogg` pour tout Ogg audio, Opus compris.
  */
 export const ACCEPTED_MEDIA_TYPES: Partial<Record<MediaKind, Readonly<Record<string, string>>>> = {
   IMAGE: {
@@ -32,6 +34,14 @@ export const ACCEPTED_MEDIA_TYPES: Partial<Record<MediaKind, Readonly<Record<str
     'video/mp4': 'mp4',
     'video/webm': 'webm',
     'video/quicktime': 'mov',
+  },
+  AUDIO: {
+    'audio/mpeg': 'mp3',
+    'audio/mp4': 'm4a',
+    'audio/ogg': 'ogg',
+    'audio/webm': 'webm',
+    'audio/wav': 'wav',
+    'audio/flac': 'flac',
   },
 }
 
@@ -65,10 +75,15 @@ export function acceptedMimeTypes(videoProcessingActive: boolean): readonly stri
  */
 export const MEDIA_SIZE_CEILING = 2_147_483_647
 
-/** Limites d'envoi par défaut, par genre (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE). */
+/**
+ * Limites d'envoi par défaut, par genre (NUXT_MEDIA_MAX_UPLOAD_SIZE, NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE,
+ * NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE). Audio égal aux vidéos : un MP4 ou un WebM n'est classé qu'après la
+ * réception (`possibleMimeTypes`), sans refus tardif tant que les deux limites restent égales.
+ */
 export const DEFAULT_UPLOAD_SIZES: Readonly<Partial<Record<MediaKind, number>>> = {
   IMAGE: 25 * 1024 * 1024,
   VIDEO: 512 * 1024 * 1024,
+  AUDIO: 512 * 1024 * 1024,
 }
 
 /** Limite d'envoi par genre activé. */
@@ -85,6 +100,27 @@ export function extensionForMime(mimeType: string): string | undefined {
   if (mimeType in CONVERTED_VIDEO_TYPES) return CONVERTED_VIDEO_TYPES[mimeType]
   const kind = mediaKindForMime(mimeType)
   return kind ? ACCEPTED_MEDIA_TYPES[kind]?.[mimeType] : undefined
+}
+
+/**
+ * Types qu'un type reconnu d'après les premiers octets peut encore devenir après l'analyse
+ * (.claude/architecture-audio.md § 4.1) : un MP4 ou un WebM est une vidéo s'il porte une piste vidéo, sinon un
+ * son (et un M4A avec une piste vidéo est une vidéo) ; un Ogg audio dont un flux Theora apparaît plus loin est
+ * une vidéo convertie ; un fichier qui commence par une balise ID3 peut être un FLAC. Le gestionnaire du genre
+ * tranche (`MediaTypeChange`) ; jamais vers un autre type que ceux-ci.
+ */
+const RECLASSIFIABLE_TYPES: Readonly<Record<string, readonly string[]>> = {
+  'video/mp4': ['audio/mp4'],
+  'audio/mp4': ['video/mp4'],
+  'video/webm': ['audio/webm'],
+  'audio/ogg': ['video/ogg'],
+  'audio/mpeg': ['audio/flac'],
+}
+
+/** Le type reconnu, puis ceux qu'il peut devenir après l'analyse (pure). */
+export function possibleMimeTypes(mimeType: string): readonly string[] {
+  const others = Object.hasOwn(RECLASSIFIABLE_TYPES, mimeType) ? RECLASSIFIABLE_TYPES[mimeType]! : []
+  return [mimeType, ...others]
 }
 
 /** Durées proposées pour les liens temporaires vers un média privé (secondes). */

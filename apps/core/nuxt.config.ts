@@ -133,6 +133,7 @@ export default defineNuxtConfig({
     media: {
       maxUploadSize: 25 * 1024 * 1024, // images, octets — NUXT_MEDIA_MAX_UPLOAD_SIZE
       maxVideoUploadSize: 512 * 1024 * 1024, // vidéos, octets, 2 147 483 647 au plus — NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE
+      maxAudioUploadSize: 512 * 1024 * 1024, // sons, octets, 2 147 483 647 au plus — NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE
       // Délai (s) pour recevoir une requête entière (envois longs) ; Node coupe sinon à 300 s — NUXT_MEDIA_UPLOAD_TIMEOUT
       uploadTimeout: 3600,
       // Préparation des MP4/MOV à l'envoi : index en tête, métadonnées d'origine (lieu, appareil) retirées ;

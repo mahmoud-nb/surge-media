@@ -436,8 +436,8 @@ export const apiPosterSchema = z.object({
 })
 
 /**
- * Source de lecture d'une vidéo (phase D3) : élément `<source src type>`, rendu produit par le serveur ou
- * fichier original (server/lib/media/sources.ts).
+ * Source de lecture d'une vidéo (phase D3) ou d'un son (architecture-audio.md § 10) : élément `<source src type>`,
+ * rendu produit par le serveur ou fichier original (server/lib/media/sources.ts).
  */
 export const apiMediaSourceSchema = z.object({
   url: z.url().meta(doc(
@@ -445,11 +445,11 @@ export const apiMediaSourceSchema = z.object({
     'Absolute URL of the file; for a private media item, signed like the URL of the original it comes with (same signature, same expiry).',
   )),
   type: z.string().meta(doc(
-    'Type MIME avec ses codecs (RFC 6381 : `video/mp4; codecs="avc1.640028, mp4a.40.2"`) pour l\'attribut `type` de `<source>` : le navigateur passe sans la télécharger une source qu\'il ne sait pas lire. Un MOV est annoncé `video/mp4` (même famille de fichiers, lue quand ses codecs le sont).',
-    'MIME type with its codecs (RFC 6381: `video/mp4; codecs="avc1.640028, mp4a.40.2"`) for the `type` attribute of `<source>`: the browser skips a source it cannot play without downloading it. A MOV file is announced as `video/mp4` (same file family, played when its codecs are).',
+    'Type MIME avec ses codecs (RFC 6381 : `video/mp4; codecs="avc1.640028, mp4a.40.2"`, `audio/ogg; codecs="opus"`) pour l\'attribut `type` de `<source>` : le navigateur passe sans la télécharger une source qu\'il ne sait pas lire. Un MOV est annoncé `video/mp4` (même famille de fichiers, lue quand ses codecs le sont) ; un MP3, un WAV ou un FLAC, sans codecs.',
+    'MIME type with its codecs (RFC 6381: `video/mp4; codecs="avc1.640028, mp4a.40.2"`, `audio/ogg; codecs="opus"`) for the `type` attribute of `<source>`: the browser skips a source it cannot play without downloading it. A MOV file is announced as `video/mp4` (same file family, played when its codecs are); an MP3, WAV or FLAC file, without codecs.',
   )),
-  width: z.number().int().nullable().meta(doc('Largeur affichée, en pixels ; null si elle est inconnue.', 'Displayed width in pixels; null when unknown.')),
-  height: z.number().int().nullable().meta(doc('Hauteur affichée, en pixels ; null si elle est inconnue.', 'Displayed height in pixels; null when unknown.')),
+  width: z.number().int().nullable().meta(doc('Largeur affichée, en pixels ; null pour un son, ou si elle est inconnue.', 'Displayed width in pixels; null for audio, or when unknown.')),
+  height: z.number().int().nullable().meta(doc('Hauteur affichée, en pixels ; null pour un son, ou si elle est inconnue.', 'Displayed height in pixels; null for audio, or when unknown.')),
   bitrate: z.number().int().nullable().meta(doc('Débit moyen, en bit/s ; null s\'il est inconnu.', 'Average bitrate in bit/s; null when unknown.')),
   size: z.number().int().meta(doc('Taille du fichier, en octets.', 'File size in bytes.')),
   rendition: z.enum(RENDITION_NAMES).nullable().meta(doc(
@@ -535,7 +535,10 @@ export const apiMediaTagsBulkResultSchema = z.object({
 export const apiMediaSchema = z.object({
   id: z.string(),
   projectId: z.string().nullable().meta(doc('Projet du média ; null = bibliothèque de l\'organisation (copie créée par duplication).', 'Project of the media item; null = organization library (copy created by duplication).')),
-  kind: z.enum(API_MEDIA_KINDS),
+  kind: z.enum(API_MEDIA_KINDS).meta(doc(
+    'Genre du média : `image`, `video` ou `audio`. D\'autres genres pourront s\'ajouter (documents) : un client qui traite chaque genre doit prévoir une valeur inconnue.',
+    'Kind of the media item: `image`, `video` or `audio`. More kinds may be added (documents): a client that handles each kind must expect an unknown value.',
+  )),
   visibility: z.enum(API_VISIBILITIES),
   title: z.string().nullable(),
   altText: z.string().nullable(),
@@ -543,16 +546,16 @@ export const apiMediaSchema = z.object({
   mimeType: z.string(),
   extension: z.string().nullable(),
   size: z.number().int().meta(doc('Taille en octets.', 'Size in bytes.')),
-  width: z.number().int().nullable().meta(doc('Largeur affichée, en pixels (orientation EXIF d\'une image, rotation d\'une vidéo appliquées) ; null pour une vidéo d\'un format converti tant que le traitement ne l\'a pas analysée.', 'Displayed width in pixels (EXIF orientation of an image, rotation of a video applied); null for a video in a converted format until processing has analysed it.')),
-  height: z.number().int().nullable().meta(doc('Hauteur affichée, en pixels.', 'Displayed height in pixels.')),
-  duration: z.number().nullable().meta(doc('Durée d\'une vidéo en secondes (3 décimales) ; null pour une image, si le fichier ne l\'indique pas, ou pour un format converti tant que le traitement ne l\'a pas analysé.', 'Duration of a video in seconds (3 decimals); null for an image, when the file does not say, or for a converted format until processing has analysed it.')),
+  width: z.number().int().nullable().meta(doc('Largeur affichée, en pixels (orientation EXIF d\'une image, rotation d\'une vidéo appliquées) ; null pour un son, et pour une vidéo d\'un format converti tant que le traitement ne l\'a pas analysée.', 'Displayed width in pixels (EXIF orientation of an image, rotation of a video applied); null for audio, and for a video in a converted format until processing has analysed it.')),
+  height: z.number().int().nullable().meta(doc('Hauteur affichée, en pixels ; null pour un son.', 'Displayed height in pixels; null for audio.')),
+  duration: z.number().nullable().meta(doc('Durée d\'une vidéo ou d\'un son en secondes (3 décimales) ; null pour une image, si le fichier ne l\'indique pas (Ogg enchaîné), ou pour un format converti tant que le traitement ne l\'a pas analysé.', 'Duration of a video or audio file in seconds (3 decimals); null for an image, when the file does not say (chained Ogg), or for a converted format until processing has analysed it.')),
   version: z.number().int().meta(doc('Incrémentée à chaque remplacement du fichier, de l\'image d\'affiche ou d\'un rendu vidéo, à chaque réécriture du fichier par le traitement des vidéos, ou changement du point d\'intérêt ; fait partie des URL.', 'Incremented each time the file, the poster image or a video rendition is replaced, each time video processing rewrites the file, or when the focal point changes; part of the URLs.')),
   folderId: z.string().nullable(),
   tags: z.array(apiTagRefSchema).meta(doc('Étiquettes du média : globales puis du projet, par nom.', 'Tags of the media item: global ones then those of the project, by name.')),
-  url: z.url().meta(doc('URL absolue du fichier original ; signée (temporaire) pour un média privé. Vidéo : pour la lecture, préférez `sources` ; l\'original d\'un format converti (MKV, AVI…) est servi en téléchargement (`Content-Disposition: attachment`). Requêtes partielles acceptées.', 'Absolute URL of the original file; signed (temporary) for a private media item. Video: for playback, prefer `sources`; the original of a converted format (MKV, AVI…) is served as a download (`Content-Disposition: attachment`). Partial requests accepted.')),
+  url: z.url().meta(doc('URL absolue du fichier original ; signée (temporaire) pour un média privé. Vidéo et son : pour la lecture, préférez `sources` ; l\'original d\'un format converti (MKV, AVI…) est servi en téléchargement (`Content-Disposition: attachment`). Requêtes partielles acceptées. Un long son ou une longue vidéo privés : lien signé d\'une durée au moins égale à la leur (`POST …/signed-url`).', 'Absolute URL of the original file; signed (temporary) for a private media item. Video and audio: for playback, prefer `sources`; the original of a converted format (MKV, AVI…) is served as a download (`Content-Disposition: attachment`). Partial requests accepted. Long private audio or video: signed link lasting at least as long as the media (`POST …/signed-url`).')),
   sources: z.array(apiMediaSourceSchema).meta(doc(
-    'Sources de lecture d\'une vidéo, par ordre de préférence, à reprendre dans cet ordre en éléments `<source src type>` (le navigateur prend la première qu\'il sait lire) : les rendus produits par le serveur quand ils existent (AV1, puis H.264), sinon le fichier original s\'il est lisible par `<video>`. Vide pour une image, et pour un format converti (MKV, AVI…) tant que son rendu H.264 n\'existe pas.',
-    'Playback sources of a video, in order of preference, to use in this order as `<source src type>` elements (the browser takes the first one it can play): the renditions produced by the server when they exist (AV1, then H.264), otherwise the original file when `<video>` can play it. Empty for an image, and for a converted format (MKV, AVI…) until its H.264 rendition exists.',
+    'Sources de lecture d\'une vidéo ou d\'un son, par ordre de préférence, à reprendre dans cet ordre en éléments `<source src type>` de `<video>` ou d\'`<audio>` (le navigateur prend la première qu\'il sait lire) : les rendus produits par le serveur quand ils existent (AV1, puis H.264), sinon le fichier original s\'il est lisible par `<video>`. Son : le fichier original. Vide pour une image, et pour un format converti (MKV, AVI…) tant que son rendu H.264 n\'existe pas.',
+    'Playback sources of a video or audio file, in order of preference, to use in this order as `<source src type>` elements of `<video>` or `<audio>` (the browser takes the first one it can play): the renditions produced by the server when they exist (AV1, then H.264), otherwise the original file when `<video>` can play it. Audio: the original file. Empty for an image, and for a converted format (MKV, AVI…) until its H.264 rendition exists.',
   )),
   streaming: apiMediaStreamingSchema.nullable().meta(doc(
     'Streaming adaptatif d\'une vidéo (HLS), produit par le serveur après l\'envoi quand il sert (vidéo assez longue, au moins deux définitions) ; `null` pour une image, une vidéo courte, ou tant qu\'il n\'est pas produit. Complète `sources`, qui reste la lecture progressive (repli, téléchargement).',
@@ -651,9 +654,12 @@ const projectRef = z.object({ id: z.string(), name: z.string(), slug: z.string()
 export const apiUploadRulesSchema = z.object({
   types: z.array(z.object({
     mimeType: z.string().meta(doc('Type MIME, reconnu d\'après le contenu du fichier.', 'MIME type, detected from the file contents.')),
-    extension: z.string().meta(doc('Extension canonique (`jpg`, `mp4`…).', 'Canonical extension (`jpg`, `mp4`…).')),
+    extension: z.string().meta(doc('Extension canonique (`jpg`, `mp4`, `m4a`…).', 'Canonical extension (`jpg`, `mp4`, `m4a`…).')),
     kind: z.enum(API_MEDIA_KINDS),
-    maxSize: z.number().int().meta(doc('Taille maximale d\'un fichier de ce type, en octets.', 'Maximum size of a file of this type, in bytes.')),
+    maxSize: z.number().int().meta(doc(
+      'Taille maximale d\'un fichier de ce type, en octets. Un MP4 ou un WebM sans piste vidéo est un son (`audio/mp4`, `audio/webm`) : son genre, donc sa limite, n\'est connu qu\'après sa réception complète.',
+      'Maximum size of a file of this type, in bytes. An MP4 or WebM file without a video track is audio (`audio/mp4`, `audio/webm`): its kind, hence its limit, is known only once it has been fully received.',
+    )),
     converted: z.boolean().meta(doc(
       'Format vidéo lu par son rendu H.264 (MKV, AVI…), accepté seulement pendant que le traitement des vidéos est actif.',
       'Video format played through its H.264 rendition (MKV, AVI…), accepted only while video processing is active.',
@@ -712,8 +718,8 @@ export const apiSignedUrlSchema = z.object({
   )),
   expiresAt: isoDate.nullable().meta(doc('Échéance du lien ; `null` : URL permanente.', 'Expiry of the link; `null`: permanent URL.')),
   sources: z.array(apiMediaSourceSchema).optional().meta(doc(
-    'Cible `file` d\'une vidéo seulement : ses sources de lecture (`Media.sources`), signées comme `url` jusqu\'à la même échéance (URL permanentes pour un média public) — le droit sur le fichier couvre ses rendus.',
-    'Target `file` of a video only: its playback sources (`Media.sources`), signed like `url` until the same expiry (permanent URLs for a public media item) — the right to the file covers its renditions.',
+    'Cible `file` d\'une vidéo ou d\'un son seulement : ses sources de lecture (`Media.sources`), signées comme `url` jusqu\'à la même échéance (URL permanentes pour un média public) — le droit sur le fichier couvre ses rendus.',
+    'Target `file` of a video or audio file only: its playback sources (`Media.sources`), signed like `url` until the same expiry (permanent URLs for a public media item) — the right to the file covers its renditions.',
   )),
   streaming: apiMediaStreamingSchema.nullable().optional().meta(doc(
     'Cible `file` d\'une vidéo seulement : son streaming adaptatif (`Media.streaming`), liste principale signée comme `url` jusqu\'à la même échéance ; `null` sans streaming.',

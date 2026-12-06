@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import type { MediaListQuery, MediaMetadataInput } from '#shared/schemas/media'
 import { MEDIA_PAGE_SIZE } from '#shared/schemas/media'
-import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind } from '#shared/utils/media'
+import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes } from '#shared/utils/media'
 import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
@@ -55,14 +55,14 @@ import { useVideoProcessingSettings } from '../video-processing/settings'
 import { videoProcessingActive } from '../video-processing/status'
 import { mediaChanged } from './cache'
 import { mediaError } from './errors'
-import { handlerFor, type InspectedMedia } from './handlers'
+import { handlerFor, type InspectedMedia, MediaTypeChange } from './handlers'
 import { imageHandler, normalizePoster } from './handlers/image'
 import type { PreparedMedia } from './handlers/types'
 import { originalKey, posterKey, renditionKey, streamPrefix, variantPrefix } from './keys'
 import { sniffMimeType } from './sniff'
 import { mediaSpacesWhere, type ReadableSpaces, spaceMediaCounts, tagSpacesWhere, toSpaceSummaries } from './spaces'
 import { runProcessing } from './processing'
-import { PROCESSING_INCLUDE, type ProcessingRelations, videoSources } from './sources'
+import { PROCESSING_INCLUDE, type ProcessingRelations, playbackSources } from './sources'
 import { type ReceivedUpload, temporaryCopy } from './upload'
 import { copyTextTracks, TEXT_TRACK_ORDER } from './tracks'
 import { adminMediaPaths, type AdminMediaPaths } from './urls'
@@ -142,9 +142,13 @@ export interface MediaProvenance {
   sourceRef?: string | null
 }
 
-/** Options d'analyse d'un fichier reçu : types restreints (contrainte d'un jeton délégué). */
+/**
+ * Options d'analyse d'un fichier reçu : types restreints (contrainte d'un jeton délégué) ; limite de taille du
+ * type définitif (règles de la réception : un MP4 ou un WebM, vidéo ou son, n'est classé qu'après l'analyse).
+ */
 export interface UploadOptions {
   acceptedTypes?: readonly string[]
+  maxSizeFor?: (mimeType: string) => number
 }
 
 function provenanceData(provenance: MediaProvenance) {
@@ -262,7 +266,7 @@ export function toMediaDetail(media: MediaWithUploader, viewer: TagViewer) {
       url: renditionUrl(rendition.name),
     })),
     /** Sources du lecteur, par ordre de préférence ; [] : image, ou format converti sans rendu (pas encore lisible). */
-    sources: videoSources(media, renditions, name => name ? renditionUrl(name) : paths.url),
+    sources: playbackSources(media, renditions, name => name ? renditionUrl(name) : paths.url),
     /** Streaming adaptatif (phase D4), null sans paquet : liste principale signée comme l'original, définitions et son. */
     streaming: streamingDetail(media, paths.streamUrl),
   }
@@ -401,7 +405,7 @@ async function pageOfMedia(where: Prisma.MediaWhereInput, query: MediaListQuery,
 
 // ─── Écriture ────────────────────────────────────────────────────────────────
 
-interface AnalyzedUpload {
+export interface AnalyzedUpload {
   kind: MediaKind
   mimeType: string
   extension: string
@@ -414,27 +418,51 @@ interface AnalyzedUpload {
  * la file bornée des traitements, 503 SERVER_BUSY si elle est pleine ; vidéos : lecture d'en-têtes,
  * hors file). Types acceptés par défaut : ceux de l'installation en ce moment (formats convertis — MKV,
  * AVI… — seulement quand le traitement des vidéos est actif, DD32), la même liste que la réception.
+ *
+ * Genre fixé après l'analyse (.claude/architecture-audio.md § 4.1) : le gestionnaire peut réaffecter le fichier
+ * à un autre des types possibles du type reconnu (`MediaTypeChange` : MP4 ou WebM sans vidéo → son, M4A avec
+ * une vidéo → vidéo…), puis le type définitif doit être accepté (une restriction n'est jamais élargie) et
+ * respecter la limite de son genre (`options.maxSizeFor` : 413 après la réception complète).
  */
-async function analyze(upload: ReceivedUpload, options: UploadOptions = {}): Promise<AnalyzedUpload> {
-  const mimeType = await sniffMimeType(upload.path)
-  const kind = mimeType ? mediaKindForMime(mimeType) : undefined
-  const handler = kind ? handlerFor(kind) : undefined
+export async function analyzeUpload(upload: ReceivedUpload, options: UploadOptions = {}): Promise<AnalyzedUpload> {
+  const sniffed = await sniffMimeType(upload.path)
   const accepted = options.acceptedTypes ?? acceptedMimeTypes(await videoProcessingActive())
-  if (!mimeType || !kind || !handler || !accepted.includes(mimeType)) {
-    throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted })
+  const possible = sniffed ? possibleMimeTypes(sniffed) : []
+  if (!possible.some(type => accepted.includes(type))) throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted })
+
+  let mimeType = sniffed!
+  const tried = new Set<string>()
+  for (;;) {
+    tried.add(mimeType)
+    const kind = mediaKindForMime(mimeType)
+    const handler = kind ? handlerFor(kind) : undefined
+    if (!kind || !handler) throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted })
+    const type = mimeType
+    const inspect = () => handler.inspect(upload.path, type)
+    let inspected: InspectedMedia
+    try {
+      inspected = await (handler.queued === false ? inspect() : runProcessing(inspect))
+    }
+    catch (error) {
+      if (error instanceof MediaTypeChange) {
+        // Réaffectation bornée aux types possibles du type reconnu, chacun essayé une fois, et aux types
+        // acceptés : un type refusé n'est pas analysé (ffprobe épargné pour un Ogg Theora sans traitement).
+        if (!possible.includes(error.mimeType) || tried.has(error.mimeType) || !accepted.includes(error.mimeType)) {
+          throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted, detail: error.message })
+        }
+        mimeType = error.mimeType
+        continue
+      }
+      // Contenu refusé par le gestionnaire (MOV sans piste vidéo, AAC brut…) : même réponse qu'un type inconnu.
+      const data = (error as { data?: { code?: string, detail?: string } } | null)?.data
+      if (data?.code === 'UNSUPPORTED_TYPE') throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted, detail: data.detail })
+      throw error
+    }
+    if (!accepted.includes(mimeType)) throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted })
+    const maxSize = options.maxSizeFor?.(mimeType)
+    if (maxSize !== undefined && upload.size > maxSize) throw mediaError(413, 'FILE_TOO_LARGE', { maxSize })
+    return { kind, mimeType, extension: extensionForMime(mimeType)!, inspected }
   }
-  const inspect = () => handler.inspect(upload.path, mimeType)
-  let inspected: InspectedMedia
-  try {
-    inspected = await (handler.queued === false ? inspect() : runProcessing(inspect))
-  }
-  catch (error) {
-    // Contenu refusé par le gestionnaire (vidéo sans piste vidéo) : même réponse qu'un type inconnu.
-    const data = (error as { data?: { code?: string, detail?: string } } | null)?.data
-    if (data?.code === 'UNSUPPORTED_TYPE') throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted, detail: data.detail })
-    throw error
-  }
-  return { kind, mimeType, extension: extensionForMime(mimeType)!, inspected }
 }
 
 /** Préparation du gestionnaire (vidéos), ou fichier reçu stocké tel quel. */
@@ -563,7 +591,7 @@ export async function createMedia(
     const existing = await findMediaBySourceRef(space, sourceRef)
     if (existing) throw mediaError(409, 'SOURCE_REF_EXISTS', { mediaId: existing.id })
   }
-  const analyzed = await analyze(upload, options)
+  const analyzed = await analyzeUpload(upload, options)
   const storage = await useMediaStorage()
   const stored = await storeOriginal(upload, analyzed)
   try {
@@ -608,7 +636,7 @@ export async function createMedia(
  */
 export async function replaceMediaFile(media: Media, upload: ReceivedUpload, options: UploadOptions = {}): Promise<MediaWithUploader> {
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
-  const analyzed = await analyze(upload, options)
+  const analyzed = await analyzeUpload(upload, options)
   if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
   const stored = await storeOriginal(upload, analyzed)
   return commitNewFile(media, fileData(upload, analyzed, stored))
@@ -749,7 +777,7 @@ export async function prepareStoredMedia(media: Media): Promise<MediaWithUploade
   const upload = await temporaryCopy(await storage.getStream(media.storageKey), media.originalName)
   const previous = videoMetadata(media.metadata)
   try {
-    const analyzed = await analyze(upload)
+    const analyzed = await analyzeUpload(upload)
     if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
     const prepared = await prepareOriginal(upload, analyzed)
     if (prepared.file) {
@@ -1466,7 +1494,7 @@ export async function commitRewrittenFile(
   const { lease } = options
   const upload = await localUpload(outputPath, media.originalName)
   // Même type que l'original (ffmpeg écrit le même conteneur) : tout autre résultat est une sortie fautive.
-  const analyzed = await analyze(upload, { acceptedTypes: [media.mimeType] })
+  const analyzed = await analyzeUpload(upload, { acceptedTypes: [media.mimeType] })
   if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
   const prepared = await prepareOriginal(upload, analyzed)
   const stored = await storeOriginal(upload, analyzed, prepared)

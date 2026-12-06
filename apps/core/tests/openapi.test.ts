@@ -171,6 +171,23 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(en.info.description).toMatch(/`SERVER_BUSY` \(503\), `PROCESSING_PENDING` \(503/)
   })
 
+  it('sons (A1-1) : genre audio, types publiés et section « Sons », sans « tel qu\'envoyé »', () => {
+    for (const document of [fr, en]) {
+      expect(document.components.schemas.UploadConstraints.properties.types.items.enum).toEqual(expect.arrayContaining(['audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/webm', 'audio/wav', 'audio/flac']))
+    }
+    for (const [document, heading] of [[fr, '## Sons'], [en, '## Audio']] as const) {
+      const info = document.info.description as string
+      const start = info.indexOf(heading)
+      expect(start, heading).toBeGreaterThan(info.indexOf('## Vid'))
+      const section = info.slice(start, info.indexOf('\n## ', start + 1))
+      for (const text of ['`kind: "audio"`', '`audio/mp4`', '`audio/webm`', '`duration`', '`sources`', '<audio controls', '18.4', '`415 UNSUPPORTED_TYPE`', 'ADTS']) {
+        expect(section, `${heading} : ${text}`).toContain(text)
+      }
+      // Les métadonnées seront retirées à l'envoi (A1-2) : jamais « tel qu'envoyé ».
+      expect(section).not.toMatch(/tel(le)?s? qu'envoyée?s?|as uploaded/)
+    }
+  })
+
   it('signale une route non décrite, une traduction manquante et une référence pendante', () => {
     const extra: RouteMetaEntry[] = [
       { route: '/api/v1/widgets', method: 'get', meta: null },

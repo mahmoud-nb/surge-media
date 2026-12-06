@@ -1,8 +1,10 @@
 import type { MediaKind } from '#shared/utils/media'
+import { audioHandler } from './audio'
 import { imageHandler } from './image'
 import { videoHandler } from './video'
 import type { MediaTypeHandler } from './types'
 
+export { MediaTypeChange } from './types'
 export type { InspectedMedia, MediaTypeHandler, RenderedVariant } from './types'
 
 /**
@@ -12,6 +14,7 @@ export type { InspectedMedia, MediaTypeHandler, RenderedVariant } from './types'
 const HANDLERS: Partial<Record<MediaKind, MediaTypeHandler>> = {
   IMAGE: imageHandler,
   VIDEO: videoHandler,
+  AUDIO: audioHandler,
 }
 
 export function handlerFor(kind: MediaKind): MediaTypeHandler | undefined {

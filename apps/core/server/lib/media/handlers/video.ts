@@ -2,7 +2,7 @@ import { mediaError } from '../errors'
 import { parseVideoPreparation, type PreparationOptions, preparedStream, prepareVideo } from '../video/prepare'
 import { convertedContainerFor, convertedVideoMetadata, probeVideoFile, VideoProbeError } from '../video/probe'
 import { withFileSource } from '../video/source'
-import type { MediaTypeHandler } from './types'
+import { MediaTypeChange, type MediaTypeHandler } from './types'
 
 /**
  * Vidéos (phase D) : pas de transformation ni d'aperçu (pas de `transform`). L'analyse ne lit que les
@@ -26,6 +26,9 @@ export function useVideoPreparation(): PreparationOptions {
   return preparation
 }
 
+/** Type d'un MP4 ou d'un WebM sans piste vidéo (.claude/architecture-audio.md § 4.1). */
+const AUDIO_TYPE_OF_VIDEO: Readonly<Record<string, string>> = { 'video/mp4': 'audio/mp4', 'video/webm': 'audio/webm' }
+
 /** Raisons de garder un fichier tel quel qui ne méritent pas d'être signalées. */
 const EXPECTED_SKIPS = new Set(['not an ISO BMFF file', 'fragmented file'])
 
@@ -42,8 +45,13 @@ export const videoHandler: MediaTypeHandler = {
     }
     catch (error) {
       if (!(error instanceof VideoProbeError)) throw error
-      // Pas de piste vidéo (audio seul) : type non accepté ; sinon fichier illisible.
-      if (error.reason === 'no-video') throw mediaError(415, 'UNSUPPORTED_TYPE', { detail: error.message })
+      // Pas de piste vidéo : un MP4 ou un WebM est un son (le gestionnaire audio reprend l'analyse) ; un MOV
+      // sans vidéo n'est pas accepté. Sinon, fichier illisible.
+      if (error.reason === 'no-video') {
+        const audio = AUDIO_TYPE_OF_VIDEO[mimeType]
+        if (audio) throw new MediaTypeChange(audio, error.message)
+        throw mediaError(415, 'UNSUPPORTED_TYPE', { detail: error.message })
+      }
       throw mediaError(422, 'UNREADABLE_FILE', { detail: error.message })
     }
   },

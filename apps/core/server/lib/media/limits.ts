@@ -12,10 +12,12 @@ import {
 
 /**
  * Limites d'envoi par genre (architecture phase D, DD4) : images `NUXT_MEDIA_MAX_UPLOAD_SIZE` (25 Mio),
- * vidéos `NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE` (512 Mio), toutes plafonnées à `MEDIA_SIZE_CEILING`
- * (2 Gio − 1 : colonne `Media.size` en entier 32 bits). Le genre est connu dès les premiers octets
- * reçus : la limite s'applique pendant la réception (upload.ts). Les vidéos converties (MKV, AVI…,
- * phase D3) ont la limite des vidéos.
+ * vidéos `NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE` (512 Mio), sons `NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE` (512 Mio),
+ * toutes plafonnées à `MEDIA_SIZE_CEILING` (2 Gio − 1 : colonne `Media.size` en entier 32 bits). Le genre
+ * est connu dès les premiers octets reçus : la limite s'applique pendant la réception (upload.ts). Les vidéos
+ * converties (MKV, AVI…, phase D3) ont la limite des vidéos. Un MP4 ou un WebM, vidéo ou son, reçoit la plus
+ * grande des limites de ses genres possibles ; celle de son genre définitif est vérifiée après l'analyse
+ * (`UploadOptions.maxSizeFor`, .claude/architecture-audio.md § 4.1).
  *
  * Types acceptés : ceux de l'installation (`baseTypes` : `ACCEPTED_MIME_TYPES`, ou
  * `acceptedMimeTypes(traitement actif)` pour un envoi de média), restreints par ceux d'un jeton délégué
@@ -84,11 +86,14 @@ export function largestSize(rules: UploadRules): number {
   return Math.max(0, ...rules.acceptedTypes.map(type => rules.maxSizeFor(type)))
 }
 
+/** Genres publiés par `GET /api/v1/me` (champ `upload.types[].kind`). */
+const UPLOAD_RULE_KINDS = { IMAGE: 'image', VIDEO: 'video', AUDIO: 'audio' } as const
+
 /** Type accepté par des règles d'envoi, tel que publié par `GET /api/v1/me` (champ `upload.types`). */
 export interface UploadTypeRule {
   mimeType: string
   extension: string
-  kind: 'image' | 'video'
+  kind: (typeof UPLOAD_RULE_KINDS)[keyof typeof UPLOAD_RULE_KINDS]
   maxSize: number
   /** Format vidéo lu par son rendu H.264 (MKV, AVI…). */
   converted: boolean
@@ -103,8 +108,8 @@ export function uploadTypeRules(rules: UploadRules): UploadTypeRule[] {
     const kind = mediaKindForMime(mimeType)
     const extension = extensionForMime(mimeType)
     const maxSize = rules.maxSizeFor(mimeType)
-    if ((kind !== 'IMAGE' && kind !== 'VIDEO') || !extension || maxSize <= 0) return []
-    return [{ mimeType, extension, kind: kind === 'IMAGE' ? 'image' as const : 'video' as const, maxSize, converted: CONVERTED_MIME_TYPES.includes(mimeType) }]
+    if (!kind || !Object.hasOwn(UPLOAD_RULE_KINDS, kind) || !extension || maxSize <= 0) return []
+    return [{ mimeType, extension, kind: UPLOAD_RULE_KINDS[kind as keyof typeof UPLOAD_RULE_KINDS], maxSize, converted: CONVERTED_MIME_TYPES.includes(mimeType) }]
   })
 }
 
@@ -115,7 +120,7 @@ export function useUploadSizes(): UploadSizes {
   if (!cached) {
     const media = useRuntimeConfig().media as Record<string, unknown>
     cached = resolveUploadSizes(
-      { IMAGE: media.maxUploadSize, VIDEO: media.maxVideoUploadSize },
+      { IMAGE: media.maxUploadSize, VIDEO: media.maxVideoUploadSize, AUDIO: media.maxAudioUploadSize },
       message => console.warn(`[surge-media] ${message}`),
     )
   }
