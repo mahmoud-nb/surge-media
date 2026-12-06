@@ -199,6 +199,7 @@
         "media": "Media",
         "images": "no images | {count} image | {count} images",
         "videos": "no videos | {count} video | {count} videos",
+        "audio": "no audio files | {count} audio file | {count} audio files",
         "private": "none private | {count} private | {count} private",
         "projects": "Active projects",
         "archived": "none archived | {count} archived | {count} archived",
@@ -592,7 +593,8 @@
     "dimensions": "{width} × {height} px",
     "kinds": {
       "IMAGE": "Images",
-      "VIDEO": "Videos"
+      "VIDEO": "Videos",
+      "AUDIO": "Audio"
     },
     "durationLabel": "Duration: {duration}",
     "visibility": {
@@ -695,7 +697,8 @@
       "chooseSingle": "Choose a file",
       "constraintsByKind": {
         "IMAGE": "Images: {types}, up to {max} per file.",
-        "VIDEO": "Videos: {types}, up to {max} per file."
+        "VIDEO": "Videos: {types}, up to {max} per file.",
+        "AUDIO": "Audio: {types}, up to {max} per file."
       },
       "converted": "{types}: also accepted, with the same maximum size, and converted after upload so that every browser can play them.",
       "visibility": "Visibility of uploaded files",
@@ -730,6 +733,17 @@
       "duration": "Duration",
       "unknownDuration": "Unknown",
       "codecs": "Codecs",
+      "codec": "Codec",
+      "sampleRate": "Sample rate",
+      "sampleRateValue": "{rate} kHz",
+      "channels": "Channels",
+      "channelValues": {
+        "mono": "Mono",
+        "stereo": "Stereo",
+        "many": "{count} channels"
+      },
+      "bitDepth": "Bit depth",
+      "bitDepthValue": "{bits}-bit",
       "videoTrack": "Video: {codec}",
       "audioTrack": "Sound: {codec}",
       "noAudio": "No sound",
@@ -771,6 +785,7 @@
       "altTextHint": "Describe what the image shows for people who cannot see it (about 125 characters). Leave empty if the image is purely decorative.",
       "videoDescription": "Short description",
       "videoDescriptionHint": "Identifies the video for people who cannot see it (subject and context, about 125 characters). It is attached to the video player.",
+      "audioDescriptionHint": "Introduces the audio in one sentence (subject and context, about 125 characters). It is attached to the audio player and read by screen readers.",
       "visibility": "Visibility",
       "tags": "Tags",
       "tagsHint": "Choose among the global tags and those of the space."
@@ -856,6 +871,79 @@
         "button": "Optimize the video",
         "done": "Video optimized: version {version}.",
         "unchanged": "Nothing to change: the video is already ready for online playback."
+      }
+    },
+    "audio": {
+      "fallback": "Your browser cannot play this audio.",
+      "unplayable": "This audio cannot be played here: its format could not be analyzed.",
+      "preparationValues": {
+        "none": "Not prepared",
+        "unchanged": "No change needed",
+        "kept": "Not possible safely: metadata kept",
+        "metadata": "Descriptive metadata removed (title, artist, album and chapters kept)",
+        "poster": "Embedded cover art reused as the poster image",
+        "faststart": "Index moved to the start of the file"
+      },
+      "notices": {
+        "variable": {
+          "title": "Playback varies across browsers",
+          "ogg": "Ogg format ({codec}): Safari only plays it since version 18.4 (macOS 15.4, iOS 18.4), and older Apple devices will not play this audio. To play everywhere, upload it as MP3 or M4A (AAC).",
+          "webm": "WebM format ({codec}): Safari may not play this audio, on Mac as well as on iPhone and iPad. To play everywhere, upload it as MP3 or M4A (AAC).",
+          "alac": "ALAC codec: only Safari plays it; Chrome, Edge and Firefox will not play this audio. To play everywhere, upload it as MP3, M4A (AAC) or FLAC.",
+          "wav": "WAV in {codec}: only integer PCM WAV plays in every browser, and this file may not. To play everywhere, upload it as 16- or 24-bit PCM, FLAC or MP3.",
+          "other": "{codec} codec: some browsers or devices will not play this audio. To play everywhere, upload it as MP3 or M4A (AAC)."
+        },
+        "metadataKept": {
+          "title": "Metadata kept",
+          "text": "Preparation could not safely remove this file's metadata (chained Ogg, fragmented MP4 or unusual structure): it is served with its original tags (software, comments…) and any cover art. Remove them before uploading if they must not be published.",
+          "unprepared": "This audio was uploaded while preparation was turned off: it keeps its original metadata (tags, software, comments) and any cover art.",
+          "unpreparedCanPrepare": "This audio was uploaded while preparation was turned off: it keeps its original metadata (tags, software, comments) and any cover art. “Prepare the audio” removes them."
+        },
+        "transcript": {
+          "title": "No transcript",
+          "text": "This audio has no transcript: add one (below, “Transcript” type) for deaf and hard-of-hearing people (WCAG 1.2.1). It is shown below the player."
+        },
+        "estimated": {
+          "title": "Estimated duration",
+          "text": "The file does not state its exact duration (MP3 without a duration header, recording made in a browser): it was estimated. The player may show a slightly different duration."
+        }
+      },
+      "cover": {
+        "title": "Cover art",
+        "description": "Shown next to the player and used as the thumbnail (library, API). On upload, the cover art embedded in the file is reused automatically. Replacing or removing it creates a new version: old addresses redirect to the new one.",
+        "none": "No cover art",
+        "hint": "Upload a JPEG, PNG, WebP, AVIF or GIF image, preferably square. It is stored as JPEG, without its metadata.",
+        "remove": "Remove the cover art",
+        "removeTitle": "Remove the cover art?",
+        "removeDescription": "The audio will no longer have a thumbnail or an image next to the player. A new version is created.",
+        "removeConfirm": "Remove the cover art",
+        "saved": "Cover art saved.",
+        "removed": "Cover art removed."
+      },
+      "prepare": {
+        "title": "Prepare the audio",
+        "description": "Removes the original descriptive metadata (software, comments, personal tags) while keeping the title, artist, album and chapters; the embedded cover art becomes the poster image if the audio has none. No re-encoding or quality loss. Creates a new version: old addresses redirect to the new one.",
+        "button": "Prepare the audio",
+        "done": "Audio prepared: version {version}.",
+        "unchanged": "Nothing to change: the audio contains no metadata to remove.",
+        "kept": "File unchanged: preparation could not safely remove its metadata (see the warning)."
+      },
+      "snippet": {
+        "title": "Embed the audio",
+        "description": "Example for a web page: native player with its controls, no autoplay; only the metadata is loaded in advance. Browsers do not display the tracks of an audio player: a script can read them to show the transcript.",
+        "copy": "Copy the audio player example",
+        "privateNote": "Example built with the temporary link: the audio will no longer play after it expires."
+      },
+      "transcript": {
+        "title": "Transcript",
+        "choose": "Track shown",
+        "option": "{label} · {kind}",
+        "download": "Download (.vtt)",
+        "loading": "Loading the transcript…",
+        "error": "The transcript could not be loaded.",
+        "empty": "This track contains no cues.",
+        "seek": "Play from {time}:",
+        "speaker": "{name}:"
       }
     },
     "links": {
@@ -1088,6 +1176,8 @@
     "tracks": {
       "title": "Subtitles and text tracks",
       "description": "Tracks offered by the player (captions button): WebVTT or SRT files (1 MB max), up to {max} tracks. Each file is checked then rewritten as WebVTT.",
+      "audioTitle": "Transcript and text tracks",
+      "audioDescription": "Transcript shown below the player, translations and chapters: WebVTT or SRT files (1 MB max), up to {max} tracks. Each file is checked then rewritten as WebVTT.",
       "none": "No track yet.",
       "default": "Default",
       "cues": "{count} cue | {count} cue | {count} cues",
@@ -1111,11 +1201,23 @@
         "DESCRIPTIONS": "Descriptions",
         "CHAPTERS": "Chapters"
       },
+      "audioKinds": {
+        "SUBTITLES": "Translation",
+        "CAPTIONS": "Transcript",
+        "DESCRIPTIONS": "Descriptions",
+        "CHAPTERS": "Chapters"
+      },
       "kindHints": {
         "SUBTITLES": "Translation or transcription of the dialogue, for viewers who hear the sound.",
         "CAPTIONS": "Dialogue and meaningful sounds (music, noises, speakers), for viewers who do not hear the sound.",
         "DESCRIPTIONS": "Text description of the images, for viewers who do not see them.",
         "CHAPTERS": "Titles of the parts of the video, to navigate through it."
+      },
+      "audioKindHints": {
+        "SUBTITLES": "Translation of the speech into another language, offered below the player.",
+        "CAPTIONS": "Speech, meaningful sounds and speakers, for people who do not hear the sound (WCAG 1.2.1).",
+        "DESCRIPTIONS": "Text description of the images, for viewers who do not see them.",
+        "CHAPTERS": "Titles of the parts of the audio, to navigate through it."
       },
       "fields": {
         "file": "File",
@@ -1128,7 +1230,8 @@
         "label": "Label",
         "labelHint": "Name offered by the player, preferably in the language of the track.",
         "default": "Default track",
-        "defaultHint": "Shown without any user action (one per group: subtitles, descriptions, chapters)."
+        "defaultHint": "Shown without any user action (one per group: subtitles, descriptions, chapters).",
+        "audioDefaultHint": "Shown first below the player (one per group: transcripts and translations, chapters)."
       },
       "errors": {
         "fileRequired": "Choose a file.",

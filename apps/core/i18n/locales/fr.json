@@ -199,6 +199,7 @@
         "media": "Médias",
         "images": "aucune image | {count} image | {count} images",
         "videos": "aucune vidéo | {count} vidéo | {count} vidéos",
+        "audio": "aucun fichier audio | {count} fichier audio | {count} fichiers audio",
         "private": "aucun privé | {count} privé | {count} privés",
         "projects": "Projets actifs",
         "archived": "aucun archivé | {count} archivé | {count} archivés",
@@ -592,7 +593,8 @@
     "dimensions": "{width} × {height} px",
     "kinds": {
       "IMAGE": "Images",
-      "VIDEO": "Vidéos"
+      "VIDEO": "Vidéos",
+      "AUDIO": "Audio"
     },
     "durationLabel": "Durée : {duration}",
     "visibility": {
@@ -695,7 +697,8 @@
       "chooseSingle": "Choisir un fichier",
       "constraintsByKind": {
         "IMAGE": "Images : {types}, {max} au plus par fichier.",
-        "VIDEO": "Vidéos : {types}, {max} au plus par fichier."
+        "VIDEO": "Vidéos : {types}, {max} au plus par fichier.",
+        "AUDIO": "Audio : {types}, {max} au plus par fichier."
       },
       "converted": "{types} : acceptés aussi, avec la même taille maximale, et convertis après l'envoi pour être lus dans tous les navigateurs.",
       "visibility": "Visibilité des fichiers envoyés",
@@ -730,6 +733,17 @@
       "duration": "Durée",
       "unknownDuration": "Inconnue",
       "codecs": "Codecs",
+      "codec": "Codec",
+      "sampleRate": "Fréquence d'échantillonnage",
+      "sampleRateValue": "{rate} kHz",
+      "channels": "Canaux",
+      "channelValues": {
+        "mono": "Mono",
+        "stereo": "Stéréo",
+        "many": "{count} canaux"
+      },
+      "bitDepth": "Profondeur",
+      "bitDepthValue": "{bits} bits",
       "videoTrack": "Vidéo : {codec}",
       "audioTrack": "Son : {codec}",
       "noAudio": "Sans son",
@@ -771,6 +785,7 @@
       "altTextHint": "Décrivez ce que montre l'image pour les personnes qui ne la voient pas (125 caractères environ). Laissez vide si l'image est purement décorative.",
       "videoDescription": "Description courte",
       "videoDescriptionHint": "Identifie la vidéo pour les personnes qui ne la voient pas (sujet et contexte, 125 caractères environ). Elle est associée au lecteur vidéo.",
+      "audioDescriptionHint": "Présente le son en une phrase (sujet et contexte, 125 caractères environ). Elle est associée au lecteur audio et lue par les lecteurs d'écran.",
       "visibility": "Visibilité",
       "tags": "Étiquettes",
       "tagsHint": "Choisissez parmi les étiquettes globales et celles de l'espace."
@@ -856,6 +871,79 @@
         "button": "Optimiser la vidéo",
         "done": "Vidéo optimisée : version {version}.",
         "unchanged": "Rien à modifier : la vidéo est déjà prête pour la lecture en ligne."
+      }
+    },
+    "audio": {
+      "fallback": "Votre navigateur ne peut pas lire ce son.",
+      "unplayable": "Ce son ne peut pas être lu ici : son format n'a pas pu être analysé.",
+      "preparationValues": {
+        "none": "Non préparé",
+        "unchanged": "Aucune modification nécessaire",
+        "kept": "Impossible sans risque : métadonnées conservées",
+        "metadata": "Métadonnées descriptives retirées (titre, artiste, album et chapitres gardés)",
+        "poster": "Pochette du fichier reprise comme image d'affiche",
+        "faststart": "Index placé en tête du fichier"
+      },
+      "notices": {
+        "variable": {
+          "title": "Lecture variable selon les navigateurs",
+          "ogg": "Format Ogg ({codec}) : Safari ne le lit que depuis la version 18.4 (macOS 15.4, iOS 18.4), et les appareils Apple plus anciens ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC).",
+          "webm": "Format WebM ({codec}) : Safari peut ne pas lire ce son, sur Mac comme sur iPhone et iPad. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC).",
+          "alac": "Codec ALAC : seul Safari le lit ; Chrome, Edge et Firefox ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3, en M4A (AAC) ou en FLAC.",
+          "wav": "WAV en {codec} : seul le WAV en PCM entier est lu par tous les navigateurs, celui-ci peut ne pas l'être. Pour une lecture partout, envoyez-le en PCM 16 ou 24 bits, en FLAC ou en MP3.",
+          "other": "Codec {codec} : certains navigateurs ou appareils ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC)."
+        },
+        "metadataKept": {
+          "title": "Métadonnées conservées",
+          "text": "La préparation n'a pas pu retirer sans risque les métadonnées de ce fichier (Ogg chaîné, MP4 fragmenté ou structure inhabituelle) : il est servi avec ses balises d'origine (logiciel, commentaires…) et son éventuelle pochette. Retirez-les avant l'envoi si elles ne doivent pas être publiées.",
+          "unprepared": "Ce son a été envoyé alors que la préparation était désactivée : il garde ses métadonnées d'origine (balises, logiciel, commentaires) et son éventuelle pochette.",
+          "unpreparedCanPrepare": "Ce son a été envoyé alors que la préparation était désactivée : il garde ses métadonnées d'origine (balises, logiciel, commentaires) et son éventuelle pochette. « Préparer le son » les retire."
+        },
+        "transcript": {
+          "title": "Pas de transcription",
+          "text": "Ce son n'a aucune transcription : ajoutez-en une (ci-dessous, type « Transcription ») pour les personnes sourdes ou malentendantes (WCAG 1.2.1). Elle s'affiche sous le lecteur."
+        },
+        "estimated": {
+          "title": "Durée estimée",
+          "text": "Le fichier n'indique pas sa durée exacte (MP3 sans en-tête de durée, enregistrement fait dans un navigateur) : elle a été estimée. Le lecteur peut afficher une durée un peu différente."
+        }
+      },
+      "cover": {
+        "title": "Pochette",
+        "description": "Affichée à côté du lecteur et utilisée comme vignette (médiathèque, API). À l'envoi, la pochette intégrée au fichier est reprise automatiquement. La remplacer ou la retirer crée une nouvelle version : les anciennes adresses redirigent vers la nouvelle.",
+        "none": "Aucune pochette",
+        "hint": "Envoyez une image JPEG, PNG, WebP, AVIF ou GIF, carrée de préférence. Elle est enregistrée en JPEG, sans ses métadonnées.",
+        "remove": "Retirer la pochette",
+        "removeTitle": "Retirer la pochette ?",
+        "removeDescription": "Le son n'aura plus de vignette ni d'image à côté du lecteur. Une nouvelle version est créée.",
+        "removeConfirm": "Retirer la pochette",
+        "saved": "Pochette enregistrée.",
+        "removed": "Pochette retirée."
+      },
+      "prepare": {
+        "title": "Préparer le son",
+        "description": "Retire les métadonnées descriptives d'origine (logiciel, commentaires, balises personnelles) en gardant le titre, l'artiste, l'album et les chapitres ; la pochette intégrée devient l'image d'affiche si le son n'en a pas. Sans réencodage ni perte de qualité. Crée une nouvelle version : les anciennes adresses redirigent vers la nouvelle.",
+        "button": "Préparer le son",
+        "done": "Son préparé : version {version}.",
+        "unchanged": "Rien à modifier : le son ne contient aucune métadonnée à retirer.",
+        "kept": "Fichier inchangé : la préparation n'a pas pu retirer ses métadonnées sans risque (voir l'avertissement)."
+      },
+      "snippet": {
+        "title": "Intégrer le son",
+        "description": "Exemple pour une page web : lecteur natif avec ses commandes, sans lecture automatique ; seules les métadonnées sont chargées à l'avance. Les navigateurs n'affichent pas les pistes d'un lecteur audio : un script peut les lire pour montrer la transcription.",
+        "copy": "Copier l'exemple de lecteur audio",
+        "privateNote": "Exemple construit avec le lien temporaire : le son ne sera plus lu après son échéance."
+      },
+      "transcript": {
+        "title": "Transcription",
+        "choose": "Piste affichée",
+        "option": "{label} · {kind}",
+        "download": "Télécharger (.vtt)",
+        "loading": "Chargement de la transcription…",
+        "error": "La transcription n'a pas pu être chargée.",
+        "empty": "Cette piste ne contient aucune réplique.",
+        "seek": "Écouter à partir de {time} :",
+        "speaker": "{name} :"
       }
     },
     "links": {
@@ -1088,6 +1176,8 @@
     "tracks": {
       "title": "Sous-titres et pistes de texte",
       "description": "Pistes proposées par le lecteur (bouton des sous-titres) : fichiers WebVTT ou SRT, 1 Mo au plus, {max} pistes au plus. Chaque fichier est vérifié puis réécrit en WebVTT.",
+      "audioTitle": "Transcription et pistes de texte",
+      "audioDescription": "Transcription affichée sous le lecteur, traductions et chapitres : fichiers WebVTT ou SRT, 1 Mo au plus, {max} pistes au plus. Chaque fichier est vérifié puis réécrit en WebVTT.",
       "none": "Aucune piste pour l'instant.",
       "default": "Par défaut",
       "cues": "{count} réplique | {count} réplique | {count} répliques",
@@ -1111,11 +1201,23 @@
         "DESCRIPTIONS": "Descriptions",
         "CHAPTERS": "Chapitres"
       },
+      "audioKinds": {
+        "SUBTITLES": "Traduction",
+        "CAPTIONS": "Transcription",
+        "DESCRIPTIONS": "Descriptions",
+        "CHAPTERS": "Chapitres"
+      },
       "kindHints": {
         "SUBTITLES": "Traduction ou transcription des paroles, pour qui entend le son.",
         "CAPTIONS": "Paroles et sons utiles (musique, bruits, intervenants), pour qui n'entend pas le son.",
         "DESCRIPTIONS": "Description textuelle des images, pour qui ne les voit pas.",
         "CHAPTERS": "Titres des parties de la vidéo, pour s'y déplacer."
+      },
+      "audioKindHints": {
+        "SUBTITLES": "Traduction des paroles dans une autre langue, proposée au choix sous le lecteur.",
+        "CAPTIONS": "Paroles, sons utiles et intervenants, pour qui n'entend pas le son (WCAG 1.2.1).",
+        "DESCRIPTIONS": "Description textuelle des images, pour qui ne les voit pas.",
+        "CHAPTERS": "Titres des parties du son, pour s'y déplacer."
       },
       "fields": {
         "file": "Fichier",
@@ -1128,7 +1230,8 @@
         "label": "Libellé",
         "labelHint": "Nom proposé par le lecteur, dans la langue de la piste de préférence.",
         "default": "Piste par défaut",
-        "defaultHint": "Affichée sans action de l'utilisateur (une seule par groupe : sous-titres, descriptions, chapitres)."
+        "defaultHint": "Affichée sans action de l'utilisateur (une seule par groupe : sous-titres, descriptions, chapitres).",
+        "audioDefaultHint": "Montrée en premier sous le lecteur (une seule par groupe : transcriptions et traductions, chapitres)."
       },
       "errors": {
         "fileRequired": "Choisissez un fichier.",

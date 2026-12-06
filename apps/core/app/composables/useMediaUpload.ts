@@ -6,7 +6,7 @@ export interface MediaUploadResult {
 export interface MediaRules {
   /** Plus grande limite (compatibilité). */
   maxUploadSize: number
-  /** Limite par genre (IMAGE, VIDEO). */
+  /** Limite par genre (IMAGE, VIDEO, AUDIO). */
   maxUploadSizes?: Partial<Record<string, number>>
   acceptedTypes: Partial<Record<string, Record<string, string>>>
   /**
@@ -14,6 +14,8 @@ export interface MediaRules {
    * formats convertis après l'envoi, dont `convertedTypes` donne les extensions (mkv, avi…).
    */
   videoProcessing?: { mode: string, active: boolean, convertedTypes: readonly string[] }
+  /** Préparation des sons (A1-2) : métadonnées descriptives et pochette retirées, sauf `NUXT_MEDIA_AUDIO_PREPARE=none`. */
+  audioPreparation?: boolean
 }
 
 /**
@@ -29,6 +31,14 @@ const CLIENT_TYPE_ALIASES: Record<string, string> = {
   'video/avi': 'video/x-msvideo',
   'video/msvideo': 'video/x-msvideo',
   'video/x-ms-asf': 'video/x-ms-wmv',
+  // Sons (A1-3) : variantes annoncées selon le système et le navigateur ; .opus est un Ogg.
+  'audio/mp3': 'audio/mpeg',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/vnd.wave': 'audio/wav',
+  'audio/x-flac': 'audio/flac',
+  'audio/opus': 'audio/ogg',
 }
 
 /**
@@ -86,11 +96,26 @@ export function useMediaUpload() {
     return Object.keys(rules.acceptedTypes).filter(kind => !kinds || kinds.includes(kind))
   }
 
-  /** Types acceptés, pour l'attribut `accept` et les textes d'aide. */
+  /**
+   * Genres retenus qui peuvent recevoir un fichier de ce type : un MP4 ou un WebM devient un son s'il n'a pas de
+   * piste vidéo (`possibleMimeTypes`, .claude/architecture-audio.md § 4.1), le serveur tranche après l'analyse.
+   */
+  function kindsForType(type: string, rules: MediaRules, kinds?: readonly string[]): string[] {
+    const candidates = possibleMimeTypes(type)
+    return kindsOf(rules, kinds).filter(kind => candidates.some(candidate => candidate in (rules.acceptedTypes[kind] ?? {})))
+  }
+
+  /**
+   * Types acceptés, pour l'attribut `accept` et les textes d'aide, avec ceux qui peuvent en devenir un après
+   * l'analyse (remplacement d'un son par un WebM sans vidéo, que le sélecteur annonce en `video/webm`).
+   */
   function acceptedMimeTypes(rules: MediaRules, kinds?: readonly string[]): string[] {
     const types = kindsOf(rules, kinds).flatMap(kind => Object.keys(rules.acceptedTypes[kind] ?? {}))
-    const aliases = Object.entries(CLIENT_TYPE_ALIASES).filter(([, type]) => types.includes(type)).map(([alias]) => alias)
-    return [...types, ...aliases]
+    const others = Object.values(rules.acceptedTypes).flatMap(accepted => Object.keys(accepted ?? {}))
+      .filter(type => !types.includes(type) && possibleMimeTypes(type).some(candidate => types.includes(candidate)))
+    const known = [...types, ...new Set(others)]
+    const aliases = Object.entries(CLIENT_TYPE_ALIASES).filter(([, type]) => known.includes(type)).map(([alias]) => alias)
+    return [...known, ...aliases]
   }
 
   /**
@@ -135,11 +160,12 @@ export function useMediaUpload() {
   function precheck(file: File, rules: MediaRules, kinds?: readonly string[]): string | null {
     const type = CLIENT_TYPE_ALIASES[file.type] ?? file.type
     const allowed = kindsOf(rules, kinds)
-    const kind = (type ? allowed.find(candidate => type in (rules.acceptedTypes[candidate] ?? {})) : undefined)
-      ?? (convertedExtensions(rules, kinds).includes(fileExtension(file.name)) ? 'VIDEO' : undefined)
-    if (type && !kind) return t('media.errors.UNSUPPORTED_TYPE', { types: acceptedExtensions(rules, kinds) })
-    // Type inconnu du navigateur : la plus grande limite (le serveur appliquera celle du genre reconnu).
-    const max = kind ? maxSizeFor(rules, kind) : Math.max(0, ...allowed.map(candidate => maxSizeFor(rules, candidate)))
+    const matching = type ? kindsForType(type, rules, kinds) : []
+    if (!matching.length && convertedExtensions(rules, kinds).includes(fileExtension(file.name))) matching.push('VIDEO')
+    if (type && !matching.length) return t('media.errors.UNSUPPORTED_TYPE', { types: acceptedExtensions(rules, kinds) })
+    // Type inconnu du navigateur, ou MP4 / WebM qui peut être une vidéo ou un son : la plus grande des limites
+    // possibles (le serveur appliquera celle du genre reconnu).
+    const max = Math.max(0, ...(matching.length ? matching : allowed).map(candidate => maxSizeFor(rules, candidate)))
     if (file.size > max) return t('media.errors.FILE_TOO_LARGE', { max: formatBytes(max, locale.value) })
     return null
   }
