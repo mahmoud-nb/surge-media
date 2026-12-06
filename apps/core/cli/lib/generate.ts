@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { DATABASE_PROVIDERS, type DatabaseProvider } from '../../shared/database'
+import { readTextIfExists } from './fs'
 import { runPrisma } from './prisma'
 import { SCHEMA_FILE } from './project'
 import { setSchemaProvider } from './schema'
@@ -61,8 +62,7 @@ export async function generateClients(
     schemas: createHash('sha256').update(schemas.map(schema => schema.text).join('\0')).digest('hex'),
   })
   const stampPath = join(root, STAMP_FILE)
-  const upToDate = existsSync(stampPath)
-    && readFileSync(stampPath, 'utf8') === stamp
+  const upToDate = readTextIfExists(stampPath) === stamp
     && schemas.every(({ provider }) => existsSync(join(root, CLIENTS_DIR, provider, 'client.ts')))
   if (upToDate && !options.force) return { generated: false }
 

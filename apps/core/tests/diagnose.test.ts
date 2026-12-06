@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { createTranslator } from '../cli/i18n'
 import { en } from '../cli/i18n/en'
 import { fr } from '../cli/i18n/fr'
-import { displayVariable, healthUrl } from '../cli/lib/diagnose/collect'
+import { displayVariable, healthUrl, tailLines } from '../cli/lib/diagnose/collect'
 import { APP_SECRET_MIN_LENGTH, computeFindings } from '../cli/lib/diagnose/findings'
-import { renameLegacySecrets, renameLegacySecretsInFile } from '../cli/lib/env-file'
+import { readEnvFile, renameLegacySecrets, renameLegacySecretsInFile, updateEnvFile } from '../cli/lib/env-file'
+import { readTextIfExists } from '../cli/lib/fs'
 import { anonymizeHost, maskConnectionUrl, redactLines } from '../cli/lib/diagnose/redact'
 import { renderJson, renderMarkdown } from '../cli/lib/diagnose/render'
 import type { DatabaseInfo, DiagnoseReport } from '../cli/lib/diagnose/report'
@@ -302,6 +303,36 @@ describe('secret racine : NUXT_SESSION_PASSWORD renommé en NUXT_APP_SECRET dans
 
       // Autre erreur de lecture qu'une absence (ici un dossier) : remontée, pas ignorée.
       expect(() => renameLegacySecretsInFile(directory)).toThrow()
+    }
+    finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('fichiers lus sans contrôle d\'existence préalable (CodeQL js/file-system-race)', () => {
+  it('.env : lu, créé depuis le modèle, sinon vide ; dernières lignes du journal lues sur le descripteur', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'surge-media-fs-race-test-'))
+    try {
+      expect(readEnvFile(join(directory, 'absent.env'))).toEqual({})
+      const template = join(directory, '.env.example')
+      writeFileSync(template, '# modèle\nPORT=3000\n')
+      const env = join(directory, '.env')
+      updateEnvFile(env, { HOST: '0.0.0.0' }, template)
+      expect(readFileSync(env, 'utf8')).toBe('# modèle\nPORT=3000\nHOST="0.0.0.0"\n')
+      expect(readEnvFile(env)).toEqual({ PORT: '3000', HOST: '0.0.0.0' })
+      const bare = join(directory, 'bare.env')
+      updateEnvFile(bare, { PORT: '8080' }, join(directory, 'absent.example'))
+      expect(readFileSync(bare, 'utf8')).toBe('PORT="8080"\n')
+      expect(readTextIfExists(join(directory, 'absent'))).toBeUndefined()
+      expect(() => readTextIfExists(directory)).toThrow()
+
+      const log = join(directory, 'jobs.log')
+      writeFileSync(log, 'un\ndeux\ntrois\n')
+      expect(tailLines(log, 2)).toEqual({ lines: ['deux', 'trois'], total: 3 })
+      // Plus de 4 Mio : la première ligne, coupée, est écartée.
+      writeFileSync(log, `${'x'.repeat(5 * 1024 * 1024)}\nfin\n`)
+      expect(tailLines(log, 5)).toEqual({ lines: ['fin'], total: 1 })
     }
     finally {
       rmSync(directory, { recursive: true, force: true })
