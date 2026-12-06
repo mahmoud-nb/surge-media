@@ -17,10 +17,10 @@
 [![WCAG 2.2 AA](https://img.shields.io/badge/WCAG_2.2-AA-005a9c)](https://www.w3.org/TR/WCAG22/)
 [![Conventional Commits](https://img.shields.io/badge/Conventional_Commits-1.0.0-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
 
-**Self-hosted media platform**: store, transform and deliver your images and videos from your own servers, under
-your own domain, through one secure headless API. It provides an administration interface for your teams and a REST
-API for your applications, with on-the-fly image transformations and video processing, no per-transformation bill and
-no media leaving your infrastructure.
+**Self-hosted media platform**: store, transform and deliver your images, videos and audio from your own servers,
+under your own domain, through one secure headless API. It provides an administration interface for your teams and a
+REST API for your applications, with on-the-fly image transformations and video processing, no per-transformation
+bill and no media leaving your infrastructure.
 
 [Website and documentation](https://mahmoud-nb.github.io/surge-media/) ·
 [Live demo](https://demo.usesurgemedia.com) ·
@@ -39,6 +39,8 @@ no media leaving your infrastructure.
   presets, signed URLs for private media, metadata (EXIF, GPS) always stripped.
 - **Videos**: direct delivery, posters and subtitles; optional ffmpeg processing (H.264 and AV1 renditions) in
   workers, outside the request path.
+- **Audio**: MP3, M4A, Ogg, WebM, WAV and FLAC delivered without re-encoding, metadata stripped, embedded cover as
+  poster, transcripts synchronized with playback in the Vue component.
 - **Your infrastructure**: SQLite, PostgreSQL or MySQL/MariaDB; local disk or any S3-compatible storage; npm
   package or Docker image (amd64, arm64); nothing is ever sent to the publisher.
 - **Operations**: a `surge-media` command line to set up, migrate and diagnose an installation (`surge-media
@@ -49,8 +51,8 @@ no media leaving your infrastructure.
 | Package | Content | License |
 | --- | --- | --- |
 | [`@surge-media/core`](apps/core) | The platform: administration, API, image and video processing (npm package and Docker image `ghcr.io/mahmoud-nb/surge-media`) | BUSL-1.1 |
-| [`@surge-media/client`](packages/client) | Framework-free TypeScript client: API, responsive image and video URLs, uploads, shared component logic and theme | MIT |
-| [`@surge-media/vue`](packages/vue) | Vue 3 components: images, `<picture>`, videos, uploads, processing status | MIT |
+| [`@surge-media/client`](packages/client) | Framework-free TypeScript client: API, responsive image, video and audio URLs, uploads, shared component logic and theme | MIT |
+| [`@surge-media/vue`](packages/vue) | Vue 3 components: images, `<picture>`, videos, audio with transcript, uploads, processing status | MIT |
 | [`apps/website`](apps/website) | Public website and documentation (Astro Starlight, English and French) | — |
 | [`apps/playground`](apps/playground) | Example application built with the libraries | — |
 

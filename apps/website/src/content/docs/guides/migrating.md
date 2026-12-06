@@ -1,6 +1,6 @@
 ---
 title: Migrate to SurgeMedia
-description: Bring your existing images and videos into SurgeMedia from a directory, an S3 bucket or a list of URLs, rewrite the URLs stored in your database and redirect the old addresses.
+description: Bring your existing images, videos and audio files into SurgeMedia from a directory, an S3 bucket or a list of URLs, rewrite the URLs stored in your database and redirect the old addresses.
 ---
 
 You already have media: in an `uploads` directory on your server, in an S3 bucket, or behind URLs listed in your database. SurgeMedia only serves the media it has recorded, so these files are **imported once** with the `surge-media import` command. The import is free, resumable and safe to run again: it never creates the same media item twice.

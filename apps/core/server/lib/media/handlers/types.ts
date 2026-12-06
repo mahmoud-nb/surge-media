@@ -25,6 +25,24 @@ export interface PreparedMedia {
   inspected: InspectedMedia
   /** null : le fichier reçu est stocké tel quel. */
   file: PreparedFile | null
+  /**
+   * Image intégrée retirée du fichier (pochette d'un son, A1-2) : le métier en fait l'image d'affiche du média
+   * s'il n'en a pas, par la chaîne des images. Absente : rien à reprendre.
+   */
+  cover?: Buffer | null
+}
+
+/**
+ * Levée par `inspect` quand le fichier est d'un autre type que celui reconnu d'après ses premiers octets
+ * (.claude/architecture-audio.md § 4.1) : MP4 ou WebM sans piste vidéo (son), M4A avec une piste vidéo, Ogg
+ * avec un flux Theora, FLAC derrière une balise ID3. Le métier refait l'analyse avec le gestionnaire du nouveau
+ * type, s'il fait partie des types possibles du type reconnu (`possibleMimeTypes`) ; sinon, 415.
+ */
+export class MediaTypeChange extends Error {
+  constructor(readonly mimeType: string, detail: string) {
+    super(detail)
+    this.name = 'MediaTypeChange'
+  }
 }
 
 /** Dérivé produit par un gestionnaire (préréglage ou transformation libre). */

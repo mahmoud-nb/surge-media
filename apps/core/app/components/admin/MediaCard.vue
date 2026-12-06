@@ -5,6 +5,8 @@
  * L'aperçu est décoratif (alt vide) : le titre, juste en dessous, identifie le média.
  * Vidéo : aperçu tiré de son image d'affiche (phase D2) et pastille « vidéo », sinon une icône ; la
  * durée ; jamais d'élément <video> dans la grille (chaque carte chargerait les métadonnées du fichier).
+ * Son (A1-3) : sa pochette (son affiche) et une pastille « son », sinon l'icône `AudioLines` sur fond neutre ;
+ * la durée ; jamais d'élément <audio> dans la grille non plus.
  * En mode sélection (`selectable`), une case à cocher passe au-dessus du lien étiré.
  * Traitement d'une vidéo (phase D3, § 37) : pastille de texte à côté de « Privé » tant qu'il est en
  * attente ou en cours, ou en échec ; icône fixe (aucune animation continue, WCAG 2.2.2) ; rien une fois
@@ -12,7 +14,7 @@
  * « en cours » y serait faux (la restauration la relance), seul l'échec reste signalé.
  * Étiquettes (architecture-tags.md) : les 3 premières, puis « +n » dont le texte nomme les autres.
  */
-import { Film, Folders, Lock, PencilOff, Play } from '@lucide/vue'
+import { AudioLines, Film, Folders, Lock, PencilOff, Play } from '@lucide/vue'
 import { processingInProgress } from '~/composables/useProcessingPoll'
 
 const props = defineProps<{
@@ -50,6 +52,9 @@ const selected = defineModel<boolean>('selected', { default: false })
 const { t, locale } = useI18n()
 const name = computed(() => props.media.title || props.media.originalName)
 const isVideo = computed(() => props.media.kind === 'VIDEO')
+const isAudio = computed(() => props.media.kind === 'AUDIO')
+/** Vidéo ou son : fond neutre (pas de damier), pastille de durée. */
+const isTimed = computed(() => isVideo.value || isAudio.value)
 /** Durée : compacte à l'écran (« 1:23 »), en toutes lettres pour les lecteurs d'écran. */
 const duration = computed(() => (props.media.duration === null
   ? null
@@ -80,19 +85,20 @@ const processing = computed<ProcessingStateValue | null>(() => {
     )"
   >
     <!-- Image en position absolue : un aspect-ratio seul se laisserait étirer par une image haute. -->
-    <div :class="cn('relative aspect-[4/3] overflow-hidden border-b border-border', isVideo ? 'bg-muted' : 'bg-checker')">
+    <div :class="cn('relative aspect-[4/3] overflow-hidden border-b border-border', isTimed ? 'bg-muted' : 'bg-checker')">
       <img v-if="media.previewUrl" :src="media.previewUrl" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-contain">
-      <div v-else-if="isVideo" class="absolute inset-0 flex items-center justify-center">
-        <Film class="size-10 text-muted-foreground" aria-hidden="true" />
+      <div v-else-if="isTimed" class="absolute inset-0 flex items-center justify-center">
+        <AudioLines v-if="isAudio" class="size-10 text-muted-foreground" aria-hidden="true" />
+        <Film v-else class="size-10 text-muted-foreground" aria-hidden="true" />
       </div>
-      <!-- Vidéo avec affiche : la vignette seule ressemblerait à une image. -->
+      <!-- Vidéo ou son avec affiche : la vignette seule ressemblerait à une image. -->
       <span
-        v-if="isVideo && media.previewUrl"
+        v-if="isTimed && media.previewUrl"
         class="absolute bottom-2 left-2 flex rounded-md border border-border bg-surface p-1 text-foreground shadow-xs"
         aria-hidden="true"
-      ><Play class="size-3.5" /></span>
+      ><AudioLines v-if="isAudio" class="size-3.5" /><Play v-else class="size-3.5" /></span>
       <span
-        v-if="isVideo && duration"
+        v-if="isTimed && duration"
         class="absolute right-2 bottom-2 rounded-md border border-border bg-surface px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums shadow-xs"
         aria-hidden="true"
       >{{ duration.clock }}</span>

@@ -146,6 +146,12 @@ Chaque environnement d’une application utilise le **même projet** avec ses pr
 
 Envoyez un MP4 ou un MOV : SurgeMedia place l’index en tête du fichier pour une lecture immédiate, retire les pistes de localisation GPS, extrait une image d’affiche et accepte des sous-titres WebVTT ou SRT. Avec FFmpeg activé, il produit aussi des rendus H.264 et AV1, renvoyés dans le tableau `sources` du média, prêts pour un élément `<video>`, et un streaming adaptatif HLS (`streaming`) dont le lecteur change de définition selon le débit.
 
+### 6. Des podcasts avec leur transcription
+
+Envoyez un fichier MP3, M4A, Ogg, WebM, WAV ou FLAC : SurgeMedia le reconnaît d’après son contenu, lit sa durée et son codec sans FFmpeg, retire les balises personnelles (informations d’achat, logiciel, dates) et fait de la pochette intégrée une image d’affiche. Ajoutez une transcription WebVTT ou SRT : `SmAudio` l’affiche sous le lecteur natif, synchronisée avec la lecture. La réplique en cours est mise en évidence, et un clic sur une réplique y place la lecture.
+
+**Impact métier :** les épisodes respectent le critère WCAG 1.2.1 sans page de transcription à part, et les fichiers sont servis sans réencodage, sans file de conversion à faire tourner.
+
 ## Performances et montée en charge
 
 - **Généré une fois, servi pour toujours** : une transformation s’exécute à la première requête, puis le fichier est conservé et servi avec un cache immuable. Les demandes équivalentes partagent le même fichier.

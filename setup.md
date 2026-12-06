@@ -355,8 +355,10 @@ afterwards.
 | --- | --- | --- |
 | `NUXT_MEDIA_MAX_UPLOAD_SIZE` | `26214400` (25 MiB) | Maximum size of an uploaded image, in bytes |
 | `NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded video, in bytes (`2147483647` at most) |
+| `NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded audio file, in bytes (`2147483647` at most) |
 | `NUXT_MEDIA_UPLOAD_TIMEOUT` | `3600` | Seconds allowed to receive a whole upload. An upload with no data for 60 s is stopped in any case |
 | `NUXT_MEDIA_VIDEO_PREPARE` | `faststart,metadata` | MP4/MOV preparation at upload, without re-encoding: `faststart` (index at the start, faster playback), `metadata` (location and device data removed), both, or `none` |
+| `NUXT_MEDIA_AUDIO_PREPARE` | `metadata` | Audio preparation at upload, without re-encoding: `metadata` (descriptive metadata removed except title, artist, album, track and disc numbers, genre, comment, copyright and chapters; embedded cover art removed from the file and used as the poster image) or `none` (file kept as uploaded) |
 | `NUXT_MEDIA_PROCESSING_CONCURRENCY` | `0` (= CPU cores) | Simultaneous image operations (upload analysis, previews) |
 | `NUXT_MEDIA_PROCESSING_QUEUE` | `100` | Waiting image operations beyond that; a full queue answers 503 `SERVER_BUSY` with `Retry-After` |
 | `NUXT_MEDIA_TRANSFORM_MAX_DIMENSION` | `4096` | Maximum width and height of a transformed image |
@@ -505,7 +507,7 @@ its own volume and port 3001.
 ```bash
 docker compose -f docker/compose.demo.yaml --profile prepare up -d prepare
 # Sign in at http://localhost:3001 (bootstrap administrator), create the demo accounts, projects, media you own
-# the rights to, processed videos, keys… then capture:
+# the rights to, processed videos, a royalty-free sound with its cover and transcript, keys… then capture:
 docker compose -f docker/compose.demo.yaml exec prepare \
   node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --yes
 docker compose -f docker/compose.demo.yaml up -d demo
@@ -669,6 +671,11 @@ check the result before loading it (`nginx -t`, `caddy validate`, `apachectl con
 Without video processing (default `off`), MP4, WebM and QuickTime files are stored and delivered as uploaded;
 MP4 and MOV files are only prepared for streaming (index at the start, location and device data removed),
 without re-encoding.
+
+Audio files (MP3, M4A, Ogg, WebM audio, WAV, FLAC) never go through ffmpeg, whatever the mode: they are recognised
+and analysed by the web server, their metadata is removed at upload (`NUXT_MEDIA_AUDIO_PREPARE`, § 7.5), their
+embedded cover becomes the poster image, and they are delivered without re-encoding. An MP4 or WebM file without a
+video track is stored as audio.
 
 With processing enabled, SurgeMedia uses the system's ffmpeg, outside the request path, to remove GPS data
 tracks, repair browser-recorded WebM files, extract a poster, produce an H.264 rendition when the original is

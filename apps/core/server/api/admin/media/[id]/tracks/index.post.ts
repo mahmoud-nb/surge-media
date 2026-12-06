@@ -7,8 +7,8 @@ import { receiveSmallUpload } from '../../../../../lib/media/upload'
 /**
  * POST /api/admin/media/:id/tracks — multipart/form-data `file` (WebVTT ou SRT, 1 Mio au plus) et champs
  * `kind` (SUBTITLES, CAPTIONS, DESCRIPTIONS, CHAPTERS), `language` (BCP 47), `label`, `isDefault` :
- * ajoute une piste de texte à une vidéo (architecture phase D, § 20). Mêmes droits que la modification du
- * média (portée media:write). → { media } · 400 champs invalides · 409 TRACK_LIMIT_REACHED, IN_TRASH ·
+ * ajoute une piste de texte à une vidéo (architecture phase D, § 20) ou à un son (pas de DESCRIPTIONS).
+ * Mêmes droits que la modification du média (portée media:write). → { media } · 400 champs invalides · 409 TRACK_LIMIT_REACHED, IN_TRASH ·
  * 413 · 422 INVALID_TEXT_TRACK (`data.line`), KIND_MISMATCH.
  */
 export default defineEventHandler(async (event) => {

@@ -2,8 +2,8 @@ import type { Media, SurgeClient } from '@surge-media/client'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { createSurgeMedia, SmImage, SmProcessingStatus, SmVideo } from '../src'
-import { imageMedia, videoMedia } from '../../client/tests/fixtures'
+import { createSurgeMedia, SmAudio, SmImage, SmProcessingStatus, SmVideo } from '../src'
+import { audioMedia, imageMedia, videoMedia } from '../../client/tests/fixtures'
 import { hlsInstances } from './fake-hls'
 
 afterEach(() => {
@@ -164,6 +164,108 @@ describe('SmVideo', () => {
     expect(get).toHaveBeenCalledWith(videoMedia.id, expect.anything())
     expect(wrapper.findAll('source')).toHaveLength(2)
     expect(wrapper.emitted('update')).toEqual([[progressiveVideo]])
+  })
+})
+
+// ─── Son et transcription (A1-4) ─────────────────────────────────────────────
+
+describe('SmAudio', () => {
+  // happy-dom rend un nouvel objet TextTrack à chaque lecture de `track` (un navigateur rend toujours le même) et
+  // refuse le mode `hidden` : objet gardé par élément, mode `hidden` admis.
+  beforeEach(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLTrackElement.prototype, 'track')!
+    const tracks = new WeakMap<HTMLTrackElement, TextTrack>()
+    vi.spyOn(HTMLTrackElement.prototype, 'track', 'get').mockImplementation(function (this: HTMLTrackElement) {
+      if (!tracks.has(this)) {
+        const track = descriptor.get!.call(this) as TextTrack
+        const symbol = Object.getOwnPropertySymbols(track).find(key => key.description === 'mode')!
+        const store = track as unknown as Record<symbol, TextTrackMode>
+        Object.defineProperty(track, 'mode', { configurable: true, get: () => store[symbol], set: (mode: TextTrackMode) => { store[symbol] = mode } })
+        tracks.set(this, track)
+      }
+      return tracks.get(this)!
+    })
+  })
+
+  /** Charge des répliques dans la piste `<track>` d'un identifiant, puis signale son chargement. */
+  function loadTrack(audio: HTMLMediaElement, id: string, cues: [number, number, string][]) {
+    const element = audio.querySelector<HTMLTrackElement>(`track[data-track-id="${id}"]`)!
+    for (const [start, end, text] of cues) element.track.addCue(new VTTCue(start, end, text))
+    element.dispatchEvent(new Event('load'))
+    return element.track
+  }
+
+  function setActive(track: TextTrack, cues: TextTrackCue[]) {
+    Object.defineProperty(track, 'activeCues', { configurable: true, get: () => cues })
+    track.dispatchEvent(new Event('cuechange'))
+  }
+
+  it('transcription : piste en mode hidden, répliques en boutons, réplique en cours, clic sans lecture, changement de piste', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const wrapper = mount(SmAudio, { props: { media: audioMedia }, attachTo: document.body })
+    const audio = wrapper.find('audio').element as HTMLAudioElement
+    await nextTick()
+    expect(wrapper.find('.sm-audio__state').text()).toBe('Chargement de la transcription…')
+    const captions = loadTrack(audio, 'cmtrack0002', [[0, 9, '<v Marie>Bonjour à tous'], [9, 12.5, 'Merci d\'être là'], [12.5, 20, '<v Paul>Commençons']])
+    await nextTick()
+    expect(captions.mode).toBe('hidden')
+    expect(audio.querySelector<HTMLTrackElement>('track[data-track-id="cmtrack0003"]')!.track.mode).toBe('disabled')
+    const buttons = wrapper.findAll('button.sm-audio__cue')
+    expect(buttons).toHaveLength(3)
+    // Espaces entre le texte réservé aux lecteurs d'écran, l'intervenant et la réplique (nom accessible lisible).
+    expect(buttons[0]!.find('.sm-audio__text').text()).toMatch(/^Écouter à partir de 0\sseconde : +Marie : +\S/)
+    expect(buttons[0]!.text()).toContain('Bonjour à tous')
+    expect(buttons[2]!.find('.sm-audio__time').text()).toBe('0:12')
+    // Langue de la piste sur le texte seulement (« Écouter à partir de… » reste dans la langue de la page).
+    expect(wrapper.find('ol').attributes('lang')).toBeUndefined()
+    expect(buttons[0]!.find('[lang]').attributes('lang')).toBe('fr')
+    // happy-dom garde les balises dans getCueAsHTML() (un navigateur les interprète).
+    expect(buttons[0]!.find('[lang]').text()).toContain('Bonjour à tous')
+
+    // Limite exacte (9 s) : la réplique qui commence l'emporte.
+    setActive(captions, [captions.cues![0]!, captions.cues![1]!])
+    await nextTick()
+    expect(wrapper.findAll('button.sm-audio__cue').map(button => button.attributes('aria-current'))).toEqual([undefined, 'true', undefined])
+
+    await buttons[2]!.trigger('click')
+    expect(audio.currentTime).toBe(12.5)
+    expect(play).not.toHaveBeenCalled()
+
+    // Traduction choisie : seule elle est chargée, la transcription est désactivée.
+    await wrapper.find('select').setValue('cmtrack0003')
+    await nextTick()
+    const subtitles = loadTrack(audio, 'cmtrack0003', [[0, 9, 'Hello everyone']])
+    await nextTick()
+    expect([captions.mode, subtitles.mode]).toEqual(['disabled', 'hidden'])
+    expect(wrapper.findAll('button.sm-audio__cue')).toHaveLength(1)
+    expect(wrapper.find('button.sm-audio__cue [lang]').attributes('lang')).toBe('en')
+    expect(wrapper.find('a.sm-audio__download').attributes('href')).toBe(audioMedia.textTracks[1]!.url)
+    wrapper.unmount()
+  })
+
+  it('piste illisible : message ; sans piste de transcription : ni transcription ni crossorigin', async () => {
+    const wrapper = mount(SmAudio, { props: { media: audioMedia }, attachTo: document.body })
+    await nextTick()
+    wrapper.find('track[data-track-id="cmtrack0002"]').element.dispatchEvent(new Event('error'))
+    await nextTick()
+    expect(wrapper.find('.sm-audio__state').text()).toBe('La transcription n\'a pas pu être chargée.')
+    wrapper.unmount()
+
+    const bare = mount(SmAudio, { props: { media: { ...audioMedia, textTracks: [] } } })
+    expect(bare.find('details').exists()).toBe(false)
+    expect(bare.find('audio').attributes('crossorigin')).toBeUndefined()
+    const hidden = mount(SmAudio, { props: { media: audioMedia, transcript: false } })
+    expect(hidden.find('details').exists()).toBe(false)
+    expect(hidden.findAll('track')).toHaveLength(3)
+  })
+
+  it('source illisible : état « indisponible » et lien vers l\'original', async () => {
+    const wrapper = mount(SmAudio, { props: { media: audioMedia } })
+    await wrapper.find('source').trigger('error')
+    expect(wrapper.find('audio').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Ce son ne peut pas être lu ici.')
+    expect(wrapper.find('a.sm-audio__original').attributes('href')).toBe(audioMedia.url)
+    expect(wrapper.emitted('error')).toHaveLength(1)
   })
 })
 

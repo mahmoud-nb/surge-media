@@ -1,6 +1,6 @@
 /**
  * @surge-media/vue — composants Vue 3 de SurgeMedia : images responsives (SmImage, SmPicture), vidéos
- * (SmVideo), affichage selon le genre (SmMedia), vignettes (SmThumbnail), état du traitement
+ * (SmVideo), sons avec transcription (SmAudio), affichage selon le genre (SmMedia), vignettes (SmThumbnail), état du traitement
  * (SmProcessingStatus), envoi de fichiers (SmUploader). Feuille de style facultative :
  * `import '@surge-media/vue/style.css'` (thème de `@surge-media/client`). La logique sans framework (textes,
  * icônes, URL, styles en ligne, états) est dans `@surge-media/client` ; les noms historiques sont réexportés.
@@ -15,6 +15,7 @@ export type {
   PictureArtSource,
   Translate,
 } from '@surge-media/client'
+export { default as SmAudio } from './components/SmAudio.vue'
 export { default as SmImage } from './components/SmImage.vue'
 export { default as SmMedia } from './components/SmMedia.vue'
 export { default as SmPicture } from './components/SmPicture.vue'

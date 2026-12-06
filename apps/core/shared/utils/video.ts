@@ -150,6 +150,12 @@ const CODEC_LABELS: Record<string, string> = {
   'lpcm': 'PCM',
   'sowt': 'PCM',
   'twos': 'PCM',
+  // Sons (A1) : codecs d'un WAV qui n'est pas en PCM entier.
+  'float': 'PCM float',
+  'adpcm': 'ADPCM',
+  'alaw': 'G.711 A-law',
+  'mulaw': 'G.711 µ-law',
+  'gsm': 'GSM 6.10',
 }
 
 /**

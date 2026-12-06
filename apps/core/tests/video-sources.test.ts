@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type SourceMedia, type SourceRendition, videoSources } from '../server/lib/media/sources'
+import { type SourceMedia, type SourceRendition, playbackSources } from '../server/lib/media/sources'
 import type { RenditionName } from '../shared/utils/video-processing'
 
 /**
@@ -46,13 +46,13 @@ function rendition(name: string, overrides: Partial<SourceRendition> = {}): Sour
 
 const link = (name: RenditionName | null) => name ? `/m/x/v2/renditions/${name}.${name === 'av1' ? 'webm' : 'mp4'}?sig` : '/m/x/v2/clip.mp4?sig'
 
-describe('videoSources', () => {
+describe('playbackSources', () => {
   it('image : aucune source', () => {
-    expect(videoSources({ ...video('mp4'), kind: 'IMAGE', mimeType: 'image/jpeg', metadata: null }, [], link)).toEqual([])
+    expect(playbackSources({ ...video('mp4'), kind: 'IMAGE', mimeType: 'image/jpeg', metadata: null }, [], link)).toEqual([])
   })
 
   it('sans rendu : l\'original seul, type avec ses codecs, dimensions et débit du média', () => {
-    expect(videoSources(video('mp4'), [], link)).toEqual([{
+    expect(playbackSources(video('mp4'), [], link)).toEqual([{
       url: '/m/x/v2/clip.mp4?sig',
       type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"',
       width: 3840,
@@ -64,21 +64,21 @@ describe('videoSources', () => {
   })
 
   it('MOV : annoncé video/mp4 (canPlayType("video/quicktime") vaut "" dans Chrome et Firefox)', () => {
-    const [source] = videoSources(video('mov'), [], link)
+    const [source] = playbackSources(video('mov'), [], link)
     expect(source?.type).toBe('video/mp4; codecs="avc1.640028, mp4a.40.2"')
-    expect(videoSources(video('mov', { codecs: null }), [], link)[0]?.type).toBe('video/mp4')
+    expect(playbackSources(video('mov', { codecs: null }), [], link)[0]?.type).toBe('video/mp4')
   })
 
   it('WebM sans codecs connus : type seul', () => {
-    expect(videoSources(video('webm', { codecs: null }), [], link)[0]?.type).toBe('video/webm')
+    expect(playbackSources(video('webm', { codecs: null }), [], link)[0]?.type).toBe('video/webm')
   })
 
   it('format converti (MKV) sans rendu : aucune source (original seulement en téléchargement)', () => {
-    expect(videoSources(video('mkv'), [], link)).toEqual([])
+    expect(playbackSources(video('mkv'), [], link)).toEqual([])
   })
 
   it('rendus : AV1 puis H.264 quel que soit leur ordre en base, original exclu (il reste dans `url`)', () => {
-    const sources = videoSources(video('mp4'), [rendition('h264'), rendition('av1')], link)
+    const sources = playbackSources(video('mp4'), [rendition('h264'), rendition('av1')], link)
     expect(sources.map(source => source.rendition)).toEqual(['av1', 'h264'])
     expect(sources[0]).toEqual({
       url: '/m/x/v2/renditions/av1.webm?sig',
@@ -93,17 +93,17 @@ describe('videoSources', () => {
   })
 
   it('format converti avec rendu H.264 : le rendu seul', () => {
-    expect(videoSources(video('mkv'), [rendition('h264')], link).map(source => source.rendition)).toEqual(['h264'])
+    expect(playbackSources(video('mkv'), [rendition('h264')], link).map(source => source.rendition)).toEqual(['h264'])
   })
 
   it('AV1 sans H.264 : l\'original lisible reste en dernier recours, jamais un original converti', () => {
-    expect(videoSources(video('mp4'), [rendition('av1')], link).map(source => source.rendition)).toEqual(['av1', null])
-    expect(videoSources(video('mkv'), [rendition('av1')], link).map(source => source.rendition)).toEqual(['av1'])
+    expect(playbackSources(video('mp4'), [rendition('av1')], link).map(source => source.rendition)).toEqual(['av1', null])
+    expect(playbackSources(video('mkv'), [rendition('av1')], link).map(source => source.rendition)).toEqual(['av1'])
   })
 
   it('noms de rendu inconnus ignorés (jamais de lien demandé pour eux)', () => {
     const asked: (RenditionName | null)[] = []
-    const sources = videoSources(video('mp4'), [rendition('hevc'), rendition('h264-720')], (name) => {
+    const sources = playbackSources(video('mp4'), [rendition('hevc'), rendition('h264-720')], (name) => {
       asked.push(name)
       return link(name)
     })
@@ -112,11 +112,11 @@ describe('videoSources', () => {
   })
 
   it('rendu sans chaîne de codecs : type seul', () => {
-    expect(videoSources(video('mp4'), [rendition('h264', { codecs: '' })], link)[0]?.type).toBe('video/mp4')
+    expect(playbackSources(video('mp4'), [rendition('h264', { codecs: '' })], link)[0]?.type).toBe('video/mp4')
   })
 
   it('métadonnées absentes ou illisibles : aucun original proposé', () => {
-    expect(videoSources(video('mp4', { metadata: null }), [], link)).toEqual([])
-    expect(videoSources(video('mp4', { metadata: null }), [rendition('h264')], link).map(source => source.rendition)).toEqual(['h264'])
+    expect(playbackSources(video('mp4', { metadata: null }), [], link)).toEqual([])
+    expect(playbackSources(video('mp4', { metadata: null }), [rendition('h264')], link).map(source => source.rendition)).toEqual(['h264'])
   })
 })

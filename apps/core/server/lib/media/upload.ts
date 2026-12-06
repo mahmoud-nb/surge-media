@@ -8,7 +8,7 @@ import { type Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import busboy from 'busboy'
 import type { H3Event } from 'h3'
-import { mediaKindForMime } from '#shared/utils/media'
+import { mediaKindForMime, possibleMimeTypes } from '#shared/utils/media'
 import { mediaError } from './errors'
 import { demoUploadGuard } from '../demo/quota'
 import { largestSize, type UploadRules } from './limits'
@@ -123,7 +123,9 @@ function drainRequest(request: IncomingMessage, maxBytes: number): void {
  * mémoire, empreinte SHA-256 calculée au fil de l'eau. Le type est reconnu dès les premiers octets du
  * fichier (`detectMimeType`) : type non accepté → 415 aussitôt ; autre genre que celui du média
  * remplacé → 422 KIND_MISMATCH ; puis la limite de taille du genre s'applique pendant la lecture
- * (413 FILE_TOO_LARGE, `data.maxSize`). Après un refus, rien n'est plus écrit (voir `drainRequest`).
+ * (413 FILE_TOO_LARGE, `data.maxSize`). Un type qui peut encore changer après l'analyse (MP4 ou WebM, vidéo
+ * ou son : `possibleMimeTypes`) passe si l'un de ses types possibles est admis, avec la plus grande de leurs
+ * limites ; l'analyse vérifie ensuite le type, le genre et la limite définitifs. Après un refus, rien n'est plus écrit (voir `drainRequest`).
  * Envoi arrêté après 60 s sans donnée reçue (408 UPLOAD_TIMEOUT). Le type MIME et le nom annoncés
  * par le client ne sont jamais utilisés pour la validation.
  */
@@ -211,11 +213,14 @@ export async function receiveUpload(event: H3Event, rules: UploadRules): Promise
         const decide = (): Error | null => {
           const mimeType = detectMimeType(Buffer.concat(header).subarray(0, SNIFF_HEADER_BYTES))
           header.length = 0
-          if (!mimeType || !rules.acceptedTypes.includes(mimeType)) {
+          const candidates = mimeType ? possibleMimeTypes(mimeType).filter(type => rules.acceptedTypes.includes(type)) : []
+          if (candidates.length === 0) {
             return mediaError(415, 'UNSUPPORTED_TYPE', { accepted: [...rules.acceptedTypes] })
           }
-          if (rules.expectedKind && mediaKindForMime(mimeType) !== rules.expectedKind) return mediaError(422, 'KIND_MISMATCH')
-          limit = rules.maxSizeFor(mimeType)
+          const expected = rules.expectedKind
+          const sameKind = expected ? candidates.filter(type => mediaKindForMime(type) === expected) : candidates
+          if (sameKind.length === 0) return mediaError(422, 'KIND_MISMATCH')
+          limit = Math.max(...sameKind.map(type => rules.maxSizeFor(type)))
           return null
         }
         const meter = new Transform({

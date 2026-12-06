@@ -1,9 +1,9 @@
 ---
 title: SDK et composants
-description: '@surge-media/vue et @surge-media/client : images responsives, vidéos et accès à l’API pour Vue 3 et Nuxt, sous licence MIT. L’API REST fonctionne avec tous les langages.'
+description: '@surge-media/vue et @surge-media/client : images responsives, vidéos, sons et accès à l’API pour Vue 3 et Nuxt, sous licence MIT. L’API REST fonctionne avec tous les langages.'
 ---
 
-SurgeMedia est conçu « API d’abord » : tout ce que l’administration fait avec les médias, votre code peut le faire avec l’API REST v1. Les paquets front-end officiels ramènent à quelques lignes les intégrations les plus courantes (images responsives, vidéos, envois, sélecteurs).
+SurgeMedia est conçu « API d’abord » : tout ce que l’administration fait avec les médias, votre code peut le faire avec l’API REST v1. Les paquets front-end officiels ramènent à quelques lignes les intégrations les plus courantes (images responsives, vidéos, sons, envois, sélecteurs).
 
 ## Paquets
 
@@ -16,7 +16,7 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 | `@surge-media/react` | React, Next.js | MIT | Prévu |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Prévu |
 
-Les composants d’affichage (images, `<picture>`, vidéos, vignettes, état du traitement) et l’envoi de fichiers sont prêts ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) suivent avant la première version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
+Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont prêts ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) suivent avant la première version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
 
 ## @surge-media/vue
 
@@ -59,9 +59,9 @@ app.use(createSurgeMedia({
 ```vue
 <script setup lang="ts">
 import type { Media } from '@surge-media/client'
-import { SmImage, SmPicture, SmVideo } from '@surge-media/vue'
+import { SmAudio, SmImage, SmPicture, SmVideo } from '@surge-media/vue'
 
-defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
+defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 </script>
 
 <template>
@@ -82,6 +82,9 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
 
   <!-- Lecteur natif : sources AV1 ou H.264, affiche, sous-titres -->
   <SmVideo :media="trailer" />
+
+  <!-- Lecteur natif avec la pochette et une transcription synchronisée -->
+  <SmAudio :media="episode" />
 </template>
 ```
 
@@ -90,10 +93,11 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
 | `SmImage` | `<img>` avec un `srcset` en largeurs (ou en densités avec une `width` fixe), `width` / `height` toujours posés (aucun décalage au chargement), recadrage serveur autour du point d’intérêt (`aspect`, `fit`), préréglages (`preset`, `presets`), `loading`, `fetchpriority` ou `priority`, `objectFit` pour remplir un cadre. Texte alternatif tiré de `alt` ou du média ; `decorative` pour une image purement décorative. |
 | `SmPicture` | `<picture>` avec une `<source>` par format activé sur le serveur (AVIF, WebP) et un repli JPEG ; direction artistique par `sources` (un cadrage par media query). |
 | `SmVideo` | Le lecteur natif du navigateur avec les `sources` de lecture du serveur, une affiche dimensionnée, les pistes de texte, le chargement différé (`lazy`). Aucune lecture automatique : `ambient` passe une vidéo muette en boucle avec un bouton pause. Pendant que le serveur prépare une vidéo, affiche son état et un lien vers l’original. Streaming adaptatif (HLS) quand le serveur en a produit un : natif dans Safari, iOS, Android, Chrome et Edge, hls.js chargé à la demande ailleurs (`streaming` : `auto`, `native`, `hlsjs` ou `off`). |
-| `SmMedia` | Choisit `SmImage` ou `SmVideo` selon le genre du média. |
-| `SmThumbnail` | Vignette carrée recadrée autour du point d’intérêt, durée d’une vidéo, pastille d’état du traitement. |
+| `SmAudio` | Le lecteur natif du navigateur avec les sources du serveur et la pochette à côté. Jamais de lecture automatique ni de boucle. Transcription synchronisée sous le lecteur, tirée des pistes `captions` et `subtitles` : chaque réplique est un bouton qui place la lecture à son début, la réplique en cours est mise en évidence, choix de la piste quand il y en a plusieurs et lien pour télécharger le fichier `.vtt`. Options : `transcript`, `cover`, `preload` (`metadata` par défaut). |
+| `SmMedia` | Choisit `SmImage`, `SmVideo` ou `SmAudio` selon le genre du média. |
+| `SmThumbnail` | Vignette carrée recadrée autour du point d’intérêt ; pour une vidéo ou un son, l’affiche ou la pochette (sinon une icône), une pastille et la durée ; pastille d’état du traitement. |
 | `SmProcessingStatus` | État du traitement d’une vidéo, avec barre de progression et annonces polies pour les lecteurs d’écran. |
-| `SmUploader` | Envoi d’images et de vidéos avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
+| `SmUploader` | Envoi d’images, de vidéos et de sons avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
 
 Les composants respectent la politique de transformation du projet : en **préréglages seulement**, ils construisent leur `srcset` à partir des préréglages ; en **signées seulement**, également à partir des préréglages, sauf pour un média privé (ses URL sont déjà signées). Si un dérivé ne se charge pas, l’image se replie sur le fichier original, puis sur son texte alternatif.
 
@@ -101,7 +105,7 @@ Les composants respectent la politique de transformation du projet : en **prér
 
 ### Envoyer des fichiers
 
-`SmUploader` envoie des images et des vidéos dans le projet avec des **jetons délégués** qui comprennent la portée `media:upload` (voir plus bas) :
+`SmUploader` envoie des images, des vidéos et des sons dans le projet avec des **jetons délégués** qui comprennent la portée `media:upload` (voir plus bas) :
 
 ```vue
 <script setup lang="ts">
@@ -120,7 +124,7 @@ function onUploaded(media: Media) {
 
 - **Contrôle avant l’envoi** : types acceptés, taille maximale par type et envois restants viennent du jeton (`GET /me`) ; un fichier refusé est expliqué aussitôt, par exemple « Ce fichier est trop volumineux. Taille maximale : 25 Mo. ». Le serveur vérifie toujours le contenu.
 - **File d’envoi** : deux envois à la fois, progression par fichier, annulation, nouvel essai ; nouvel essai automatique après un `429`, un `503` ou une erreur réseau, 3 fois au plus.
-- **Vidéos** : une image d’affiche est capturée dans le navigateur pendant l’envoi, puis jointe à la vidéo.
+- **Vidéos** : une image d’affiche est capturée dans le navigateur pendant l’envoi, puis jointe à la vidéo. Un son n’a pas besoin de capture : le serveur prend la pochette intégrée au fichier.
 - **`details`** : le titre et le texte alternatif sont saisis avant l’envoi, car un jeton d’envoi ne peut pas modifier un média ensuite. Sans cette option, les fichiers partent dès qu’ils sont choisis.
 - `visibility`, `chooseVisibility` et `folderId` décident où vont les fichiers, sauf si le jeton les impose ; `capture` (`user` ou `environment`) ouvre l’appareil photo sur mobile. Événements : `uploaded`, `error`, `done`.
 - Accessible : un champ de fichier natif avec un bouton visible (le dépôt et le collage ne font que s’y ajouter), contraintes reliées au champ, une annonce par fichier terminé.
@@ -205,7 +209,7 @@ Il gère la revalidation par ETag, le renouvellement des jetons délégués et l
 
 Pour l’envoi, `client.media.upload()` envoie un fichier (avec sa progression dans un navigateur), `client.uploadRules()` lit les règles du jeton, `checkFile()` et `acceptAttribute()` les appliquent, et `createUploadQueue()` est la file sans framework sur laquelle repose `SmUploader`. Sur votre serveur, `@surge-media/client/server` émet les jetons délégués.
 
-La logique des composants est elle aussi dans le client, commune à toutes les librairies : réglages d’affichage du projet (`displaySettings()`), texte alternatif et repli d’une image (`resolveAltText()`, `nextImageStage()`), balises `<source>` d’un `<picture>` (`pictureSources()`), affiche, messages et nouvel essai d’une vidéo (`videoPoster()`, `heldVideoDelay()`), état du traitement, affichage de l’envoi, textes en français et en anglais (`createTranslate()`), icônes (`ICONS`) et styles en ligne (`cssText()` pour les frameworks à styles en texte). Le thème aussi : `@surge-media/client/style.css` (classes `sm-*`, jetons `--sm-*`). `@surge-media/vue` n’y ajoute que le rendu et la réactivité.
+La logique des composants est elle aussi dans le client, commune à toutes les librairies : réglages d’affichage du projet (`displaySettings()`), texte alternatif et repli d’une image (`resolveAltText()`, `nextImageStage()`), balises `<source>` d’un `<picture>` (`pictureSources()`), affiche, messages et nouvel essai d’une vidéo (`videoPoster()`, `heldVideoDelay()`), sources, pochette et transcription d’un son (`audioSources()`, `audioCoverSource()`, `bindTranscript()`), état du traitement, affichage de l’envoi, textes en français et en anglais (`createTranslate()`), icônes (`ICONS`) et styles en ligne (`cssText()` pour les frameworks à styles en texte). Le thème aussi : `@surge-media/client/style.css` (classes `sm-*`, jetons `--sm-*`). `@surge-media/vue` n’y ajoute que le rendu et la réactivité.
 
 Pas encore de paquet pour votre framework (Angular, SolidJS, Qwik…) ? [Créez une intégration pour un framework](../framework-integration/) au-dessus du client et de son thème, comme le sont les paquets officiels.
 
@@ -258,6 +262,7 @@ Renseignez ces variables (`NUXT_PUBLIC_SURGE_MEDIA_BASE_URL` : l’adresse de v
 // plugins/surge-media.ts
 import {
   createSurgeMedia,
+  SmAudio,
   SmImage,
   SmMedia,
   SmPicture,
@@ -282,7 +287,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   // Disponibles partout (pages et composants), sans import.
   const components = {
-    SmImage, SmPicture, SmVideo, SmMedia, SmThumbnail, SmUploader,
+    SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
+    SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)

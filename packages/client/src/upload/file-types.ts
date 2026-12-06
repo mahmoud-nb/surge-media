@@ -4,7 +4,8 @@ import type { MediaKind } from '../types'
  * Types de fichiers que SurgeMedia sait recevoir (miroir de `apps/core/shared/utils/media.ts`, recoupé par
  * les tests de contrat) : extension canonique, genre, format converti après l'envoi (MKV, AVI…, lus par
  * leur rendu H.264 quand le traitement des vidéos est actif). Sert à nommer les types acceptés dans les
- * messages et à deviner le genre d'un fichier avant d'avoir les règles du serveur.
+ * messages et à deviner le genre d'un fichier avant d'avoir les règles du serveur. Sons (serveur 0.2.0) : MP3,
+ * M4A, Ogg (Opus, Vorbis, FLAC), WebM, WAV et FLAC.
  */
 export const UPLOAD_FILE_TYPES: Readonly<Record<string, { extension: string, kind: MediaKind, converted: boolean }>> = {
   'image/jpeg': { extension: 'jpg', kind: 'image', converted: false },
@@ -22,6 +23,12 @@ export const UPLOAD_FILE_TYPES: Readonly<Record<string, { extension: string, kin
   'video/mp2t': { extension: 'ts', kind: 'video', converted: true },
   'video/ogg': { extension: 'ogv', kind: 'video', converted: true },
   'video/x-ms-wmv': { extension: 'wmv', kind: 'video', converted: true },
+  'audio/mpeg': { extension: 'mp3', kind: 'audio', converted: false },
+  'audio/mp4': { extension: 'm4a', kind: 'audio', converted: false },
+  'audio/ogg': { extension: 'ogg', kind: 'audio', converted: false },
+  'audio/webm': { extension: 'webm', kind: 'audio', converted: false },
+  'audio/wav': { extension: 'wav', kind: 'audio', converted: false },
+  'audio/flac': { extension: 'flac', kind: 'audio', converted: false },
 }
 
 /**
@@ -35,6 +42,13 @@ export const FILE_TYPE_ALIASES: Readonly<Record<string, string>> = {
   'video/avi': 'video/x-msvideo',
   'video/msvideo': 'video/x-msvideo',
   'video/x-ms-asf': 'video/x-ms-wmv',
+  'audio/mp3': 'audio/mpeg',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/vnd.wave': 'audio/wav',
+  'audio/x-flac': 'audio/flac',
+  'audio/opus': 'audio/ogg',
 }
 
 /** Extensions reconnues en plus de l'extension canonique d'un type (`.m4v`, `.jpeg`, `.mts` des caméscopes…). */
@@ -43,6 +57,28 @@ export const EXTENSION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'video/mp4': ['m4v'],
   'video/quicktime': ['qt'],
   'video/mp2t': ['mts', 'm2ts'],
+  'audio/mp4': ['m4b'],
+  'audio/ogg': ['opus', 'oga'],
+}
+
+/**
+ * Types qu'un type annoncé peut encore devenir une fois le contenu analysé par le serveur (miroir de
+ * `possibleMimeTypes` du serveur, recoupé par les tests de contrat) : un MP4 ou un WebM sans image est un son, un M4A
+ * avec une piste vidéo est une vidéo, un Ogg avec un flux Theora est une vidéo convertie, un fichier qui commence par
+ * une balise ID3 peut être un FLAC. Le sélecteur de fichiers annonce souvent `video/webm` pour un enregistrement
+ * audio : le pré-contrôle et l'attribut `accept` en tiennent compte.
+ */
+export const RECLASSIFIABLE_TYPES: Readonly<Record<string, readonly string[]>> = {
+  'video/mp4': ['audio/mp4'],
+  'audio/mp4': ['video/mp4'],
+  'video/webm': ['audio/webm'],
+  'audio/ogg': ['video/ogg'],
+  'audio/mpeg': ['audio/flac'],
+}
+
+/** Le type, puis ceux qu'il peut devenir après l'analyse du serveur. */
+export function possibleTypes(mimeType: string): readonly string[] {
+  return [mimeType, ...(Object.hasOwn(RECLASSIFIABLE_TYPES, mimeType) ? RECLASSIFIABLE_TYPES[mimeType]! : [])]
 }
 
 /** Extension d'un nom de fichier, en minuscules (sans le point) ; vide sans extension. */

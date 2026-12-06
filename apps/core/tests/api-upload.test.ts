@@ -63,11 +63,12 @@ function principal(type: ApiPrincipal['type'], scopes: string[], delegated: Dele
 
 describe('types acceptés avec leur taille (uploadTypeRules)', () => {
   it('ordre de l\'installation, genre en minuscules, extension, taille du genre bornée, formats convertis signalés', () => {
-    const sizes = { IMAGE: 100, VIDEO: 1000 }
+    const sizes = { IMAGE: 100, VIDEO: 1000, AUDIO: 300 }
     const types = uploadTypeRules(rulesFor(sizes, undefined, 500, acceptedMimeTypes(true)))
     expect(types[0]).toEqual({ mimeType: 'image/jpeg', extension: 'jpg', kind: 'image', maxSize: 100, converted: false })
     expect(types.find(type => type.mimeType === 'video/quicktime')).toEqual({ mimeType: 'video/quicktime', extension: 'mov', kind: 'video', maxSize: 500, converted: false })
     expect(types.find(type => type.mimeType === 'video/x-matroska')).toMatchObject({ extension: 'mkv', converted: true, maxSize: 500 })
+    expect(types.find(type => type.mimeType === 'audio/mp4')).toEqual({ mimeType: 'audio/mp4', extension: 'm4a', kind: 'audio', maxSize: 300, converted: false })
     expect(types.map(type => type.mimeType)).toEqual(acceptedMimeTypes(true))
   })
 
