@@ -39,7 +39,9 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       editLink: { baseUrl: `${repository}/edit/main/apps/website/` },
       lastUpdated: true,
-      customCss: ['@fontsource-variable/inter', './src/styles/theme.css'],
+      customCss: ['@fontsource-variable/inter', './src/styles/theme.css', './src/styles/effects.css'],
+      // Rounded code frames, like the site's cards.
+      expressiveCode: { styleOverrides: { borderRadius: '0.75rem' } },
       components: {
         Header: './src/components/overrides/Header.astro',
         Hero: './src/components/overrides/Hero.astro',

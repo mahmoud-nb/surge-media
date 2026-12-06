@@ -51,8 +51,13 @@ for (const line of lines) {
     overflow: hidden;
     border: 1px solid var(--sm-border);
     border-radius: var(--sm-radius);
-    background: var(--sm-terminal-bg);
-    box-shadow: var(--sm-shadow);
+    /* A line of light on the top edge and a glow of the accent below the window. */
+    background:
+      linear-gradient(90deg, transparent, var(--sm-terminal-sheen), transparent) 50% 0 / 68% 1px no-repeat,
+      var(--sm-terminal-bg);
+    box-shadow:
+      var(--sm-shadow),
+      0 0 90px -30px rgb(var(--sm-accent-rgb) / 0.55);
     text-align: start;
   }
 
