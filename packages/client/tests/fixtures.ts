@@ -86,6 +86,37 @@ export const videoMedia: Media = {
   focalPoint: null,
 }
 
+const AUDIO = 'https://media.example.com/m/cmaudio0001/v1'
+
+export const audioMedia: Media = {
+  ...imageMedia,
+  id: 'cmaudio0001',
+  kind: 'audio',
+  title: 'Entretien',
+  altText: 'Entretien avec la directrice du festival',
+  filename: 'entretien.mp3',
+  mimeType: 'audio/mpeg',
+  extension: 'mp3',
+  size: 3_200_000,
+  width: null,
+  height: null,
+  duration: 201.6,
+  version: 1,
+  url: `${AUDIO}/entretien.mp3`,
+  sources: [
+    { url: `${AUDIO}/entretien.mp3`, type: 'audio/mpeg', width: null, height: null, bitrate: 128_000, size: 3_200_000, rendition: null },
+  ],
+  previewUrl: `${AUDIO}/preview/entretien.webp`,
+  urlTemplate: `${AUDIO}/{transform}/entretien.{format}`,
+  poster: { url: `${AUDIO}/full/entretien.jpg`, width: 600, height: 600, time: null },
+  textTracks: [
+    { id: 'cmtrack0002', kind: 'captions', language: 'fr', label: 'Français', default: true, url: `${AUDIO}/tracks/cmtrack0002.vtt`, size: 4096, cueCount: 42, createdAt: '2026-12-06T10:00:00.000Z' },
+    { id: 'cmtrack0003', kind: 'subtitles', language: 'en', label: 'English', default: false, url: `${AUDIO}/tracks/cmtrack0003.vtt`, size: 4000, cueCount: 42, createdAt: '2026-12-06T10:00:00.000Z' },
+    { id: 'cmtrack0004', kind: 'chapters', language: 'fr', label: 'Chapitres', default: false, url: `${AUDIO}/tracks/cmtrack0004.vtt`, size: 300, cueCount: 4, createdAt: '2026-12-06T10:00:00.000Z' },
+  ],
+  focalPoint: null,
+}
+
 export const project: Project = {
   id: 'cmproject01',
   name: 'Site vitrine',

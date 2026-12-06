@@ -5,7 +5,8 @@
  * et ses répliques (`track.cues`) sont listées sous le lecteur, chacune comme un bouton qui place la lecture à son
  * début. La réplique en cours (`cuechange`) est mise en évidence (fond, filet et `aria-current`) ; la liste défile
  * jusqu'à elle, sauf quand le focus est dans la liste (lecture au clavier pas dérangée). Choix de la piste s'il y
- * en a plusieurs (transcriptions et traductions), téléchargement du fichier `.vtt`. Repliable (`<details>`).
+ * en a plusieurs (transcriptions et traductions), téléchargement du fichier `.vtt`. Repliable (`<details>`). Langue de
+ * la piste (`lang`) sur le texte des répliques seulement : les textes de l'interface gardent la langue de la page.
  *
  *   <AdminAudioTranscript :player="player" :tracks="media.textTracks" />
  *
@@ -196,7 +197,7 @@ watch(activeIndex, async (index) => {
       <p v-else-if="cues.length === 0" class="text-sm text-muted-foreground">
         {{ t('media.audio.transcript.empty') }}
       </p>
-      <ol v-else ref="listEl" :lang="selected.language" class="grid max-h-80 gap-0.5 overflow-y-auto">
+      <ol v-else ref="listEl" class="grid max-h-80 gap-0.5 overflow-y-auto">
         <li v-for="(cue, index) in cues" :key="index">
           <button
             type="button"
@@ -209,9 +210,11 @@ watch(activeIndex, async (index) => {
           >
             <span class="shrink-0 pt-px font-mono text-xs text-muted-foreground tabular-nums" aria-hidden="true">{{ formatClock(Math.floor(cue.start)) }}</span>
             <span class="min-w-0 break-words">
-              <span class="sr-only">{{ t('media.audio.transcript.seek', { time: formatDuration(Math.floor(cue.start), locale) }) }}</span>
-              <strong v-if="cue.speaker" class="font-semibold">{{ t('media.audio.transcript.speaker', { name: cue.speaker }) }}</strong>
-              {{ cue.text }}
+              <span class="sr-only">{{ t('media.audio.transcript.seek', { time: formatDuration(Math.floor(cue.start), locale) }) }}</span>{{ ' ' }}
+              <template v-if="cue.speaker">
+                <strong class="font-semibold">{{ t('media.audio.transcript.speaker', { name: cue.speaker }) }}</strong>{{ ' ' }}
+              </template>
+              <span :lang="selected.language">{{ cue.text }}</span>
             </span>
           </button>
         </li>

@@ -1,6 +1,6 @@
 ---
 title: Migrer vers SurgeMedia
-description: Reprenez vos images et vos vidéos existantes depuis un dossier, un bucket S3 ou une liste d’URL, réécrivez les URL de votre base et redirigez les anciennes adresses.
+description: Reprenez vos images, vos vidéos et vos sons existants depuis un dossier, un bucket S3 ou une liste d’URL, réécrivez les URL de votre base et redirigez les anciennes adresses.
 ---
 
 Vous avez déjà des médias : dans un dossier `uploads` sur votre serveur, dans un bucket S3, ou derrière des URL rangées dans votre base. SurgeMedia ne diffuse que les médias qu’il a enregistrés : ces fichiers sont donc **importés une fois** avec la commande `surge-media import`. L’import est gratuit, reprenable et sans risque à relancer : il ne crée jamais deux fois le même média.

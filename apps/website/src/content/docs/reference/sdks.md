@@ -1,9 +1,9 @@
 ---
 title: SDKs and components
-description: '@surge-media/vue and @surge-media/client: responsive images, videos and API access for Vue 3 and Nuxt, MIT-licensed. The REST API works with any language.'
+description: '@surge-media/vue and @surge-media/client: responsive images, videos, audio and API access for Vue 3 and Nuxt, MIT-licensed. The REST API works with any language.'
 ---
 
-SurgeMedia is API-first: everything the admin does with media, your code can do through the REST API v1. The official front-end packages reduce the most common integrations (responsive images, videos, uploads, pickers) to a few lines of code.
+SurgeMedia is API-first: everything the admin does with media, your code can do through the REST API v1. The official front-end packages reduce the most common integrations (responsive images, videos, audio, uploads, pickers) to a few lines of code.
 
 ## Packages
 
@@ -16,7 +16,7 @@ SurgeMedia is API-first: everything the admin does with media, your code can do 
 | `@surge-media/react` | React, Next.js | MIT | Planned |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Planned |
 
-The display components (images, `<picture>`, videos, thumbnails, processing status) and uploads are ready; media pickers and editing (focal point, crop, poster, subtitles) will follow before the first release. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
+The display components (images, `<picture>`, videos, audio, thumbnails, processing status) and uploads are ready; media pickers and editing (focal point, crop, poster, subtitles) will follow before the first release. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
 
 ## @surge-media/vue
 
@@ -58,9 +58,9 @@ app.use(createSurgeMedia({
 ```vue
 <script setup lang="ts">
 import type { Media } from '@surge-media/client'
-import { SmImage, SmPicture, SmVideo } from '@surge-media/vue'
+import { SmAudio, SmImage, SmPicture, SmVideo } from '@surge-media/vue'
 
-defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
+defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 </script>
 
 <template>
@@ -81,6 +81,9 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
 
   <!-- Native player: AV1, H.264 or original sources, poster, captions -->
   <SmVideo :media="trailer" />
+
+  <!-- Native player with the cover and a synchronized transcript -->
+  <SmAudio :media="episode" />
 </template>
 ```
 
@@ -89,10 +92,11 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media }>()
 | `SmImage` | `<img>` with a `srcset` by width (or by density with a fixed `width`), `width` / `height` always set (no layout shift), server crop around the focal point (`aspect`, `fit`), presets (`preset`, `presets`), `loading`, `fetchpriority` or `priority`, `objectFit` to fill a box. Alternative text from `alt` or the media; `decorative` for purely decorative images. |
 | `SmPicture` | `<picture>` with one `<source>` per format enabled on the server (AVIF, WebP) and a JPEG fallback; art direction through `sources` (a crop per media query). |
 | `SmVideo` | The browser's native player with the server's playback `sources`, a sized poster, text tracks, `lazy` loading. No autoplay: `ambient` loops a muted video with a pause button. While the server is preparing a video, it shows its status and a link to the original. Adaptive streaming (HLS) when the server produced one: native in Safari, iOS, Android, Chrome and Edge, hls.js loaded on demand elsewhere (`streaming`: `auto`, `native`, `hlsjs` or `off`). |
-| `SmMedia` | Picks `SmImage` or `SmVideo` from the media kind. |
-| `SmThumbnail` | Square thumbnail cropped around the focal point, video duration, processing badge. |
+| `SmAudio` | The browser's native player with the server's sources and the cover beside it. Never autoplays or loops. Synchronized transcript below the player, built from the `captions` and `subtitles` tracks: each line is a button that moves playback to its start, the current line is highlighted, a choice of track when there are several, and a link to download the `.vtt` file. Options: `transcript`, `cover`, `preload` (`metadata` by default). |
+| `SmMedia` | Picks `SmImage`, `SmVideo` or `SmAudio` from the media kind. |
+| `SmThumbnail` | Square thumbnail cropped around the focal point; for a video or a sound, the poster or cover (otherwise an icon), a badge and the duration; processing badge. |
 | `SmProcessingStatus` | Processing status of a video, with a progress bar and polite announcements for screen readers. |
-| `SmUploader` | Uploads images and videos with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
+| `SmUploader` | Uploads images, videos and audio with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
 
 The components follow the project's transformation policy: with **presets only**, they build their `srcset` from presets; with **signed only**, from presets too, unless the media is private (its URLs are already signed). If a derivative fails to load, the image falls back to the original file, then to its alternative text.
 
@@ -100,7 +104,7 @@ The components follow the project's transformation policy: with **presets only**
 
 ### Upload files
 
-`SmUploader` sends images and videos to the project with **delegated tokens** that include the `media:upload` scope (see below):
+`SmUploader` sends images, videos and audio to the project with **delegated tokens** that include the `media:upload` scope (see below):
 
 ```vue
 <script setup lang="ts">
@@ -119,7 +123,7 @@ function onUploaded(media: Media) {
 
 - **Checked before sending**: accepted types, maximum size per type and uploads left come from the token (`GET /me`); a refused file is explained at once, such as “This file is too large. Maximum size: 25 MB.” The server still checks the contents.
 - **Queue**: two uploads at a time, progress per file, cancel, retry; automatic retry after a `429`, a `503` or a network error, 3 times at most.
-- **Videos**: a poster frame is captured in the browser during the upload, then attached to the video.
+- **Videos**: a poster frame is captured in the browser during the upload, then attached to the video. A sound needs no capture: the server uses the cover embedded in the file.
 - **`details`**: the title and alternative text are entered before the upload, because an upload token cannot edit a media item afterwards. Without it, files leave as soon as they are chosen.
 - `visibility`, `chooseVisibility` and `folderId` set where files go, unless the token enforces them; `capture` (`user` or `environment`) opens the camera on phones. Events: `uploaded`, `error`, `done`.
 - Accessible: a native file input with a visible button (drag and drop and paste only add to it), constraints linked to the input, one announcement per finished file.
@@ -204,7 +208,7 @@ It handles ETag revalidation, delegated token renewal and translated errors (`Su
 
 For uploads, `client.media.upload()` sends a file (with progress in browsers), `client.uploadRules()` reads the rules of the token, `checkFile()` and `acceptAttribute()` apply them, and `createUploadQueue()` is the framework-free queue behind `SmUploader`. On your server, `@surge-media/client/server` issues delegated tokens.
 
-The component logic lives in the client too, shared by every library: the project's display settings (`displaySettings()`), alternative text and image fallback (`resolveAltText()`, `nextImageStage()`), the `<source>` tags of a `<picture>` (`pictureSources()`), poster, messages and retries of a video (`videoPoster()`, `heldVideoDelay()`), processing status, upload display, French and English texts (`createTranslate()`), icons (`ICONS`) and inline styles (`cssText()` for frameworks that take text styles). So does the theme: `@surge-media/client/style.css` (`sm-*` classes, `--sm-*` tokens). `@surge-media/vue` only adds rendering and reactivity.
+The component logic lives in the client too, shared by every library: the project's display settings (`displaySettings()`), alternative text and image fallback (`resolveAltText()`, `nextImageStage()`), the `<source>` tags of a `<picture>` (`pictureSources()`), poster, messages and retries of a video (`videoPoster()`, `heldVideoDelay()`), the sources, cover and transcript of a sound (`audioSources()`, `audioCoverSource()`, `bindTranscript()`), processing status, upload display, French and English texts (`createTranslate()`), icons (`ICONS`) and inline styles (`cssText()` for frameworks that take text styles). So does the theme: `@surge-media/client/style.css` (`sm-*` classes, `--sm-*` tokens). `@surge-media/vue` only adds rendering and reactivity.
 
 No package for your framework yet (Angular, SolidJS, Qwik…)? [Build a framework integration](../framework-integration/) on top of the client and its theme, the way the official packages are built.
 
@@ -257,6 +261,7 @@ Set these variables (`NUXT_PUBLIC_SURGE_MEDIA_BASE_URL`: your instance address, 
 // plugins/surge-media.ts
 import {
   createSurgeMedia,
+  SmAudio,
   SmImage,
   SmMedia,
   SmPicture,
@@ -281,7 +286,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   // Available in every page and component, without imports.
   const components = {
-    SmImage, SmPicture, SmVideo, SmMedia, SmThumbnail, SmUploader,
+    SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
+    SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)

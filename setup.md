@@ -507,7 +507,7 @@ its own volume and port 3001.
 ```bash
 docker compose -f docker/compose.demo.yaml --profile prepare up -d prepare
 # Sign in at http://localhost:3001 (bootstrap administrator), create the demo accounts, projects, media you own
-# the rights to, processed videos, keys… then capture:
+# the rights to, processed videos, a royalty-free sound with its cover and transcript, keys… then capture:
 docker compose -f docker/compose.demo.yaml exec prepare \
   node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --yes
 docker compose -f docker/compose.demo.yaml up -d demo
@@ -671,6 +671,11 @@ check the result before loading it (`nginx -t`, `caddy validate`, `apachectl con
 Without video processing (default `off`), MP4, WebM and QuickTime files are stored and delivered as uploaded;
 MP4 and MOV files are only prepared for streaming (index at the start, location and device data removed),
 without re-encoding.
+
+Audio files (MP3, M4A, Ogg, WebM audio, WAV, FLAC) never go through ffmpeg, whatever the mode: they are recognised
+and analysed by the web server, their metadata is removed at upload (`NUXT_MEDIA_AUDIO_PREPARE`, § 7.5), their
+embedded cover becomes the poster image, and they are delivered without re-encoding. An MP4 or WebM file without a
+video track is stored as audio.
 
 With processing enabled, SurgeMedia uses the system's ffmpeg, outside the request path, to remove GPS data
 tracks, repair browser-recorded WebM files, extract a poster, produce an H.264 rendition when the original is
