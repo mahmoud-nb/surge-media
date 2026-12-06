@@ -1,8 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
+import { readTextIfExists } from './fs'
 
 export function readEnvFile(path: string): Record<string, string | undefined> {
-  return existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : {}
+  const text = readTextIfExists(path)
+  return text === undefined ? {} : parseEnv(text)
 }
 
 /**
@@ -11,9 +13,7 @@ export function readEnvFile(path: string): Record<string, string | undefined> {
  * du modèle `template` (ex. `.env.example`).
  */
 export function updateEnvFile(path: string, values: Record<string, string>, template?: string): void {
-  let content = existsSync(path)
-    ? readFileSync(path, 'utf8')
-    : template && existsSync(template) ? readFileSync(template, 'utf8') : ''
+  let content = readTextIfExists(path) ?? (template ? readTextIfExists(template) : undefined) ?? ''
 
   for (const [key, value] of Object.entries(values)) {
     if (/["\r\n]/.test(value)) {
@@ -58,14 +58,8 @@ export function renameLegacySecrets(content: string): { content: string, renamed
  * CodeQL `js/file-system-race`) ; réécrit seulement si une variable a été renommée.
  */
 export function renameLegacySecretsInFile(path: string): { from: string, to: string }[] {
-  let text: string
-  try {
-    text = readFileSync(path, 'utf8')
-  }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
+  const text = readTextIfExists(path)
+  if (text === undefined) return []
   const { content, renamed } = renameLegacySecrets(text)
   if (renamed.length) writeFileSync(path, content)
   return renamed

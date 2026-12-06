@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { accessSync, closeSync, constants, existsSync, openSync, readdirSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs'
+import { accessSync, closeSync, constants, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { cpus, freemem, platform, release, tmpdir, totalmem, arch } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -486,18 +486,22 @@ async function collectServer(url: string, anonymize: boolean): Promise<ServerInf
 
 /** Dernières lignes d'un fichier (au plus LOG_TAIL_BYTES lus à la fin), sans la ligne coupée du début. */
 export function tailLines(path: string, count: number): { lines: string[], total: number } {
-  const size = statSync(path).size
-  const length = Math.min(size, LOG_TAIL_BYTES)
-  const buffer = Buffer.alloc(length)
+  // Taille lue sur le descripteur ouvert (fstat) : le fichier mesuré est celui qui est lu (CodeQL js/file-system-race).
   const fd = openSync(path, 'r')
+  let text: string
+  let start: number
   try {
-    readSync(fd, buffer, 0, length, size - length)
+    const size = fstatSync(fd).size
+    const length = Math.min(size, LOG_TAIL_BYTES)
+    start = size - length
+    const buffer = Buffer.alloc(length)
+    text = buffer.toString('utf8', 0, readSync(fd, buffer, 0, length, start))
   }
   finally {
     closeSync(fd)
   }
-  const all = buffer.toString('utf8').split(/\r?\n/)
-  if (length < size) all.shift()
+  const all = text.split(/\r?\n/)
+  if (start > 0) all.shift()
   while (all.length && all.at(-1) === '') all.pop()
   return { lines: all.slice(-count), total: all.length }
 }
