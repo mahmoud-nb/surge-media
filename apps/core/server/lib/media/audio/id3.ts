@@ -46,12 +46,21 @@ export async function id3Frames(source: ByteSource, start: number, header: Id3He
   return summary
 }
 
+export interface LeadingId3 {
+  /** Fin de la dernière balise (début du son ou du FLAC). */
+  end: number
+  tags: Id3Summary
+  /** Plages [start, end) des balises, dans l'ordre (préparation : relues en entier). */
+  ranges: { start: number, end: number }[]
+}
+
 /**
  * Balises ID3v2 qui se suivent à `offset` (certains fichiers en portent deux) : fin de la dernière et résumé.
  * Une balise qui dépasse le fichier le rend illisible.
  */
-export async function leadingId3(source: ByteSource, offset = 0): Promise<{ end: number, tags: Id3Summary }> {
+export async function leadingId3(source: ByteSource, offset = 0): Promise<LeadingId3> {
   const tags: Id3Summary = { hasTags: false, hasPicture: false }
+  const ranges: LeadingId3['ranges'] = []
   let position = offset
   for (let count = 0; count < 8; count++) {
     const header = id3Header(await source.read(position, 10))
@@ -60,7 +69,8 @@ export async function leadingId3(source: ByteSource, offset = 0): Promise<{ end:
     const frames = await id3Frames(source, position, header)
     tags.hasTags ||= frames.hasTags
     tags.hasPicture ||= frames.hasPicture
+    ranges.push({ start: position, end: position + header.length })
     position += header.length
   }
-  return { end: position, tags }
+  return { end: position, tags, ranges }
 }

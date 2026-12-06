@@ -215,6 +215,8 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 ## Sons
 Les sons MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV et FLAC sont stockés et servis sans réencodage (\`kind: "audio"\`). Le type est reconnu d'après le contenu : un MP4 ou un WebM sans piste vidéo est un son (\`audio/mp4\`, \`audio/webm\`), classé après sa réception complète. \`duration\` est la durée en secondes ; \`width\` et \`height\` valent \`null\`. Lecture : un élément \`<audio>\` avec les \`sources\` (l'original, avec ses codecs quand ils sont utiles), sans lecture automatique ; la diffusion accepte les requêtes partielles. L'Ogg et le WebM ne sont pas lus par Safari avant la version 18.4. Refusés (\`415 UNSUPPORTED_TYPE\`) : AIFF, CAF, WMA, AMR, AAC brut (ADTS), MPEG couches I et II, M4A protégés.
 
+À l'envoi, les métadonnées descriptives du fichier sont retirées sans toucher au son : seuls restent le titre, l'artiste, l'album, les numéros de piste et de disque, le genre, la description, le commentaire, le copyright, les chapitres et les données de lecture (le réglage \`NUXT_MEDIA_AUDIO_PREPARE=none\` désactive ce retrait). La pochette intégrée est retirée du fichier et devient l'image d'affiche du son (\`poster\`, \`previewUrl\`, \`urlTemplate\`) s'il n'en a pas ; elle se remplace par \`PUT …/poster\`. Les pistes de texte (sous-titres, sous-titres SME, chapitres ; pas de \`descriptions\`) s'ajoutent comme pour une vidéo.
+
 \`\`\`html
 <audio controls preload="metadata">
   <source src="https://media.example.com/m/cm…/v1/episode.ogg" type='audio/ogg; codecs="opus"'>
@@ -321,6 +323,8 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 
 ## Audio
 MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV and FLAC audio files are stored and served without re-encoding (\`kind: "audio"\`). The type is detected from the contents: an MP4 or WebM file without a video track is audio (\`audio/mp4\`, \`audio/webm\`), classified once it has been fully received. \`duration\` is the duration in seconds; \`width\` and \`height\` are \`null\`. Playback: an \`<audio>\` element with the \`sources\` (the original, with its codecs when they help), without autoplay; delivery accepts partial requests. Safari plays Ogg and WebM only from version 18.4. Rejected (\`415 UNSUPPORTED_TYPE\`): AIFF, CAF, WMA, AMR, raw AAC (ADTS), MPEG layers I and II, protected M4A.
+
+On upload, the descriptive metadata of the file is removed without touching the audio: only the title, artist, album, track and disc numbers, genre, description, comment, copyright, chapters and playback data are kept (the \`NUXT_MEDIA_AUDIO_PREPARE=none\` setting turns this off). Embedded cover art is removed from the file and becomes the poster image of the audio file (\`poster\`, \`previewUrl\`, \`urlTemplate\`) when it has none; replace it with \`PUT …/poster\`. Text tracks (subtitles, captions, chapters; no \`descriptions\`) are added as for a video.
 
 \`\`\`html
 <audio controls preload="metadata">

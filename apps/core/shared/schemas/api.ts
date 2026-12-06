@@ -424,11 +424,11 @@ export type ApiTextTrackUpdate = z.output<typeof apiTextTrackUpdateSchema>
 
 export const apiTextTrackListSchema = z.object({ items: z.array(apiTextTrackSchema) })
 
-/** Image d'affiche d'une vidéo (phase D2). */
+/** Image d'affiche d'une vidéo (phase D2) ou pochette d'un son (A1-2). */
 export const apiPosterSchema = z.object({
   url: z.url().meta(doc(
-    'URL de l\'affiche entière en JPEG (préréglage `full`), pour l\'attribut `poster` de `<video>` ou une balise `og:image` ; signée pour un média privé. Autres tailles et formats : `urlTemplate`.',
-    'URL of the whole poster image as JPEG (`full` preset), for the `poster` attribute of `<video>` or an `og:image` tag; signed for a private media item. Other sizes and formats: `urlTemplate`.',
+    'URL de l\'affiche entière en JPEG (préréglage `full`), pour l\'attribut `poster` de `<video>`, la pochette d\'un son ou une balise `og:image` ; signée pour un média privé. Autres tailles et formats : `urlTemplate`.',
+    'URL of the whole poster image as JPEG (`full` preset), for the `poster` attribute of `<video>`, the cover art of an audio file or an `og:image` tag; signed for a private media item. Other sizes and formats: `urlTemplate`.',
   )),
   width: z.number().int(),
   height: z.number().int(),
@@ -561,20 +561,20 @@ export const apiMediaSchema = z.object({
     'Streaming adaptatif d\'une vidéo (HLS), produit par le serveur après l\'envoi quand il sert (vidéo assez longue, au moins deux définitions) ; `null` pour une image, une vidéo courte, ou tant qu\'il n\'est pas produit. Complète `sources`, qui reste la lecture progressive (repli, téléchargement).',
     'Adaptive streaming of a video (HLS), produced by the server after the upload when it is useful (long enough video, at least two renditions); `null` for an image, a short video, or until it is produced. Complements `sources`, which remains progressive playback (fallback, download).',
   )),
-  previewUrl: z.url().nullable().meta(doc('URL de l\'aperçu (WebP, 480 px) ; signée pour un média privé. Vidéo : tiré de son image d\'affiche, null sans affiche.', 'Preview URL (WebP, 480 px); signed for a private media item. Video: taken from its poster image, null without a poster.')),
+  previewUrl: z.url().nullable().meta(doc('URL de l\'aperçu (WebP, 480 px) ; signée pour un média privé. Vidéo et son : tiré de son image d\'affiche (pochette d\'un son), null sans affiche.', 'Preview URL (WebP, 480 px); signed for a private media item. Video and audio: taken from its poster image (cover art of an audio file), null without a poster.')),
   urlTemplate: z.string().nullable().meta(doc(
-    'Gabarit des URL de dérivés d\'une image : remplacer `{transform}` par un préréglage (`preview`, `full`, ceux de `GET …/presets`) ou des paramètres (`w_800,h_450`), et `{format}` par `jpg`, `png`, `webp` ou `avif`. Média privé : porte une signature valable pour tout dérivé jusqu\'à `urlExpiresAt`. Média public d\'un projet en politique `signed` : paramètres libres seulement par un lien signé (`POST …/signed-url`). Vidéo : dérivés de son image d\'affiche ; `null` sans affiche.',
-    'Template of the derivative URLs of an image: replace `{transform}` with a preset (`preview`, `full`, those of `GET …/presets`) or parameters (`w_800,h_450`), and `{format}` with `jpg`, `png`, `webp` or `avif`. Private media item: carries a signature valid for any derivative until `urlExpiresAt`. Public media item of a project with the `signed` policy: free parameters through a signed link only (`POST …/signed-url`). Video: derivatives of its poster image; `null` without a poster.',
+    'Gabarit des URL de dérivés d\'une image : remplacer `{transform}` par un préréglage (`preview`, `full`, ceux de `GET …/presets`) ou des paramètres (`w_800,h_450`), et `{format}` par `jpg`, `png`, `webp` ou `avif`. Média privé : porte une signature valable pour tout dérivé jusqu\'à `urlExpiresAt`. Média public d\'un projet en politique `signed` : paramètres libres seulement par un lien signé (`POST …/signed-url`). Vidéo et son : dérivés de son image d\'affiche ; `null` sans affiche.',
+    'Template of the derivative URLs of an image: replace `{transform}` with a preset (`preview`, `full`, those of `GET …/presets`) or parameters (`w_800,h_450`), and `{format}` with `jpg`, `png`, `webp` or `avif`. Private media item: carries a signature valid for any derivative until `urlExpiresAt`. Public media item of a project with the `signed` policy: free parameters through a signed link only (`POST …/signed-url`). Video and audio: derivatives of its poster image; `null` without a poster.',
   )),
-  poster: apiPosterSchema.nullable().meta(doc('Image d\'affiche d\'une vidéo ; null pour une image ou une vidéo sans affiche.', 'Poster image of a video; null for an image or a video without a poster.')),
-  textTracks: z.array(apiTextTrackSchema).meta(doc('Pistes de texte d\'une vidéo (sous-titres, chapitres…), dans leur ordre d\'ajout ; vide pour une image.', 'Text tracks of a video (subtitles, chapters…), in the order they were added; empty for an image.')),
+  poster: apiPosterSchema.nullable().meta(doc('Image d\'affiche d\'une vidéo, ou pochette d\'un son (reprise du fichier envoyé, ou envoyée) ; null pour une image, ou une vidéo ou un son sans affiche.', 'Poster image of a video, or cover art of an audio file (taken from the uploaded file, or uploaded); null for an image, or a video or audio file without a poster.')),
+  textTracks: z.array(apiTextTrackSchema).meta(doc('Pistes de texte d\'une vidéo ou d\'un son (sous-titres, chapitres…), dans leur ordre d\'ajout ; vide pour une image.', 'Text tracks of a video or audio file (subtitles, chapters…), in the order they were added; empty for an image.')),
   processing: apiMediaProcessingSchema.nullable().meta(doc(
     'Traitement de la vidéo par le serveur (ffmpeg) : état de sa dernière tâche. null pour une image, ou pour une vidéo jamais traitée (traitement désactivé sur le serveur, ou vidéo envoyée avant son activation).',
     'Processing of the video by the server (ffmpeg): state of its latest task. null for an image, or for a video never processed (processing disabled on the server, or video uploaded before it was enabled).',
   )),
   focalPoint: z.object({ x: z.number(), y: z.number() }).nullable().meta(doc(
-    'Point d\'intérêt (fractions 0 à 1 de la largeur et de la hauteur, depuis le coin haut gauche ; image d\'affiche pour une vidéo) : centre des recadrages `fit_cover` ; `null` = centre de l\'image.',
-    'Focal point (fractions 0 to 1 of the width and height, from the top left corner; poster image for a video): center of `fit_cover` crops; `null` = center of the image.',
+    'Point d\'intérêt (fractions 0 à 1 de la largeur et de la hauteur, depuis le coin haut gauche ; image d\'affiche pour une vidéo ou un son) : centre des recadrages `fit_cover` ; `null` = centre de l\'image.',
+    'Focal point (fractions 0 to 1 of the width and height, from the top left corner; poster image for a video or audio file): center of `fit_cover` crops; `null` = center of the image.',
   )),
   urlExpiresAt: isoDate.nullable().meta(doc('Échéance des URL signées ; null pour un média public (URL permanentes).', 'Expiry of the signed URLs; null for a public media item (permanent URLs).')),
   sourceRef: z.string().nullable().meta(doc(

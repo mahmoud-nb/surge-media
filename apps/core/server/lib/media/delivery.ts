@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { CONVERTED_MIME_TYPES } from '#shared/utils/media'
+import { CONVERTED_MIME_TYPES, hasPosterImage } from '#shared/utils/media'
 import type { TokenScope } from '#shared/utils/permissions'
 import type { TransformGrant } from '#shared/utils/transforms'
 import { videoMetadata } from '#shared/utils/video'
@@ -185,7 +185,7 @@ export function deliveryReloadNeeded(
     case 'rendition': return !findRendition(media, target.name)
     case 'stream-master': return !(media.streams ?? []).some(stream => stream.protocol === 'hls')
     case 'preset':
-    case 'transform': return media.kind === 'VIDEO' && !media.posterKey
+    case 'transform': return hasPosterImage(media.kind) && !media.posterKey
     default: return false
   }
 }

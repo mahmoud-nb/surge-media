@@ -133,8 +133,9 @@ export async function probeAudio(source: ByteSource, mimeType: string): Promise<
       playback: audioPlayback(container, analysis.audioCodec, analysis.codecs),
       hasPicture: analysis.hasPicture,
       hasTags: analysis.hasTags,
-      // Renseigné par la préparation à l'envoi (A1-2), après cette analyse.
+      // Renseignés par la préparation à l'envoi (A1-2), après cette analyse.
       prepared: null,
+      metadataKept: false,
     },
   }
 }

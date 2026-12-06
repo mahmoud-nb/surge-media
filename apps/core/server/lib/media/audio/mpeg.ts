@@ -1,6 +1,6 @@
 import type { ByteSource } from '../video/source'
 import { type AudioAnalysis, retypedAudio, unreadableAudio, unsupportedAudio } from './analysis'
-import { leadingId3 } from './id3'
+import { type LeadingId3, leadingId3 } from './id3'
 import { isAdtsHeader, mpegFrameHeader, type MpegFrameHeader, sameMpegStream } from './mpeg-frame'
 
 /**
@@ -38,13 +38,15 @@ function frameRun(buffer: Buffer, offset: number, limit: number): MpegFrameHeade
 }
 
 /** Fin du son : avant les balises de fin (ID3v1 en dernier, APEv2 et Lyrics3 avant lui), jamais avant `start`. */
-async function trailingTags(source: ByteSource, start: number): Promise<{ end: number, hasTags: boolean }> {
+async function trailingTags(source: ByteSource, start: number): Promise<{ end: number, hasTags: boolean, kinds: string[] }> {
   let end = source.size
   let hasTags = false
+  const kinds: string[] = []
   for (let count = 0; count < 4; count++) {
     if (end === source.size && end - start >= 128 && (await source.read(end - 128, 3)).toString('latin1') === 'TAG') {
       end -= 128
       hasTags = true
+      kinds.push('ID3v1')
       continue
     }
     if (end - start >= 32) {
@@ -55,6 +57,7 @@ async function trailingTags(source: ByteSource, start: number): Promise<{ end: n
         if (total >= 32 && total <= end - start) {
           end -= total
           hasTags = true
+          kinds.push('APEv2')
           continue
         }
       }
@@ -65,12 +68,13 @@ async function trailingTags(source: ByteSource, start: number): Promise<{ end: n
       if (size > 15 && size <= end - start) {
         end -= size
         hasTags = true
+        kinds.push('Lyrics3')
         continue
       }
     }
     break
   }
-  return { end, hasTags }
+  return { end, hasTags, kinds }
 }
 
 /** Nombre de trames (et d'octets) annoncé par un en-tête Xing / Info ou VBRI dans la première trame. */
@@ -94,9 +98,26 @@ function frameCount(buffer: Buffer, offset: number, frame: MpegFrameHeader): { f
   return null
 }
 
-export async function analyzeMpeg(source: ByteSource): Promise<AudioAnalysis> {
-  const { end: start, tags } = await leadingId3(source)
-  const { end: audioEnd, hasTags: trailing } = await trailingTags(source, start)
+/** Disposition d'un MP3 : balises de tête, première trame, fin du son, balises de fin. */
+export interface MpegLayout {
+  leading: LeadingId3
+  /** Position absolue de la première trame (suite de trames vérifiée). */
+  audioStart: number
+  /** Fin du son (avant les balises de fin). */
+  audioEnd: number
+  /** Balises de fin trouvées (`ID3v1`, `APEv2`, `Lyrics3`). */
+  trailing: string[]
+  first: MpegFrameHeader
+  /** Octets examinés depuis la première trame (en-tête Xing / VBRI). */
+  buffer: Buffer
+  offset: number
+}
+
+/** Disposition d'un MP3 (voir `analyzeMpeg`) ; lève comme lui pour un fichier illisible ou refusé. */
+export async function mpegLayout(source: ByteSource): Promise<MpegLayout> {
+  const leading = await leadingId3(source)
+  const start = leading.end
+  const { end: audioEnd, kinds } = await trailingTags(source, start)
   const buffer = await source.read(start, Math.min(SEARCH_READ, audioEnd - start))
   if (buffer.toString('latin1', 0, 4) === 'fLaC') throw retypedAudio('audio/flac', 'FLAC file behind an ID3 tag.')
 
@@ -116,8 +137,12 @@ export async function analyzeMpeg(source: ByteSource): Promise<AudioAnalysis> {
     throw unreadableAudio('No MPEG audio frames found.')
   }
   if (first.layer !== 3) throw unsupportedAudio(`MPEG audio layer ${first.layer} is not accepted.`)
+  return { leading, audioStart: start + offset, audioEnd, trailing: kinds, first, buffer, offset }
+}
 
-  const audioBytes = limit - offset
+export async function analyzeMpeg(source: ByteSource): Promise<AudioAnalysis> {
+  const { leading, audioStart, audioEnd, trailing, first, buffer, offset } = await mpegLayout(source)
+  const audioBytes = audioEnd - audioStart
   const counted = frameCount(buffer, offset, first)
   const duration = counted
     ? counted.frames * first.samplesPerFrame / first.sampleRate
@@ -133,7 +158,7 @@ export async function analyzeMpeg(source: ByteSource): Promise<AudioAnalysis> {
     duration: duration > 0 ? duration : null,
     durationEstimated: counted === null,
     bitrate: duration > 0 ? Math.round(bytes * 8 / duration) : null,
-    hasPicture: tags.hasPicture,
-    hasTags: tags.hasTags || trailing,
+    hasPicture: leading.tags.hasPicture,
+    hasTags: leading.tags.hasTags || trailing.length > 0,
   }
 }

@@ -67,7 +67,8 @@ export function validOggPage(buffer: Buffer, offset: number, header: OggPageHead
   return oggCrc(page) === header.crc
 }
 
-type StreamKind = 'opus' | 'vorbis' | 'flac' | 'theora' | 'skeleton' | 'other'
+export type OggStreamKind = 'opus' | 'vorbis' | 'flac' | 'theora' | 'skeleton' | 'other'
+type StreamKind = OggStreamKind
 
 const SIGNATURES: [string, StreamKind][] = [
   ['OpusHead', 'opus'],
@@ -77,7 +78,7 @@ const SIGNATURES: [string, StreamKind][] = [
   ['fishead\0', 'skeleton'],
 ]
 
-function streamKind(packet: Buffer): StreamKind {
+export function streamKind(packet: Buffer): StreamKind {
   for (const [signature, kind] of SIGNATURES) {
     if (packet.toString('latin1', 0, signature.length) === signature) return kind
   }
@@ -96,13 +97,21 @@ interface Packet {
   truncated: boolean
 }
 
-async function readPage(source: ByteSource, offset: number): Promise<{ header: OggPageHeader, body: Buffer, end: number }> {
+export interface OggPage {
+  header: OggPageHeader
+  /** Octets de l'en-tête (table des segments comprise). */
+  head: Buffer
+  body: Buffer
+  end: number
+}
+
+export async function readPage(source: ByteSource, offset: number): Promise<OggPage> {
   const head = await source.read(offset, 27 + 255)
   const header = oggPageHeader(head, 0)
   if (!header) throw unreadableAudio(`Invalid Ogg page at ${offset}.`)
   const body = await source.read(offset + header.headerLength, header.bodyLength)
   if (body.length < header.bodyLength) throw unreadableAudio('Truncated Ogg page.')
-  return { header, body, end: offset + header.headerLength + header.bodyLength }
+  return { header, head: head.subarray(0, header.headerLength), body, end: offset + header.headerLength + header.bodyLength }
 }
 
 /** Assemble les paquets d'un flux d'après les valeurs de laçage de ses pages (taille gardée bornée). */
@@ -167,7 +176,7 @@ function identification(kind: 'opus' | 'vorbis' | 'flac', packet: Buffer): Ident
 }
 
 /** Début des commentaires dans le paquet qui les porte, ou null s'il n'en est pas un. */
-function commentOffset(kind: 'opus' | 'vorbis' | 'flac', packet: Buffer): number | null {
+export function commentOffset(kind: 'opus' | 'vorbis' | 'flac', packet: Buffer): number | null {
   if (kind === 'opus') return packet.toString('latin1', 0, 8) === 'OpusTags' ? 8 : null
   if (kind === 'vorbis') return packet.toString('latin1', 0, 7) === '\x03vorbis' ? 7 : null
   // FLAC dans Ogg : le premier paquet après l'identification est un bloc VORBIS_COMMENT (en-tête de 4 octets).
@@ -175,7 +184,7 @@ function commentOffset(kind: 'opus' | 'vorbis' | 'flac', packet: Buffer): number
 }
 
 /** Dernière position de granule du flux en fin de fichier, et numéro du flux de la toute dernière page. */
-async function lastGranule(source: ByteSource, serial: number): Promise<{ granule: bigint | null, lastSerial: number | null }> {
+export async function lastGranule(source: ByteSource, serial: number): Promise<{ granule: bigint | null, lastSerial: number | null }> {
   const start = Math.max(0, source.size - TAIL)
   const tail = await source.read(start, source.size - start)
   let lastSerial: number | null = null

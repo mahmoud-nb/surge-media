@@ -139,6 +139,9 @@ export default defineNuxtConfig({
       // Préparation des MP4/MOV à l'envoi : index en tête, métadonnées d'origine (lieu, appareil) retirées ;
       // « faststart », « metadata », les deux, ou « none » — NUXT_MEDIA_VIDEO_PREPARE
       videoPrepare: 'faststart,metadata',
+      // Préparation des sons à l'envoi : métadonnées descriptives retirées (liste de conservation), pochette
+      // reprise comme affiche ; « metadata » ou « none » — NUXT_MEDIA_AUDIO_PREPARE
+      audioPrepare: 'metadata',
       signingSecret: '', // liens signés des médias privés — NUXT_MEDIA_SIGNING_SECRET
       previousSigningSecret: '', // ancien secret, accepté pendant une rotation — NUXT_MEDIA_PREVIOUS_SIGNING_SECRET
       // Base des URL de diffusion (CDN, domaine dédié) ; vide = NUXT_SITE_URL — NUXT_MEDIA_PUBLIC_URL

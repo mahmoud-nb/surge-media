@@ -188,6 +188,25 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     }
   })
 
+  it('sons (A1-2) : retrait des métadonnées, pochette comme affiche, routes d\'affiche et de pistes ouvertes', () => {
+    for (const [document, heading] of [[fr, '## Sons'], [en, '## Audio']] as const) {
+      const info = document.info.description as string
+      const start = info.indexOf(heading)
+      const section = info.slice(start, info.indexOf('\n## ', start + 1))
+      for (const text of ['`NUXT_MEDIA_AUDIO_PREPARE=none`', '`poster`', '`PUT …/poster`', '`descriptions`']) {
+        expect(section, `${heading} : ${text}`).toContain(text)
+      }
+    }
+    const poster = fr.paths['/projects/{projectId}/media/{mediaId}/poster']
+    expect(poster.put.summary).toContain('son')
+    expect(poster.delete.summary).toContain('son')
+    expect(en.paths['/projects/{projectId}/media/{mediaId}/poster'].put.summary).toContain('audio')
+    expect(fr.paths['/projects/{projectId}/media/{mediaId}/tracks'].post.summary).toContain('son')
+    const patch = fr.paths['/projects/{projectId}/media/{mediaId}/tracks/{trackId}'].patch
+    expect(patch.description).toContain('KIND_MISMATCH')
+    expect(Object.keys(patch.responses)).toContain('422')
+  })
+
   it('signale une route non décrite, une traduction manquante et une référence pendante', () => {
     const extra: RouteMetaEntry[] = [
       { route: '/api/v1/widgets', method: 'get', meta: null },

@@ -355,8 +355,10 @@ afterwards.
 | --- | --- | --- |
 | `NUXT_MEDIA_MAX_UPLOAD_SIZE` | `26214400` (25 MiB) | Maximum size of an uploaded image, in bytes |
 | `NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded video, in bytes (`2147483647` at most) |
+| `NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded audio file, in bytes (`2147483647` at most) |
 | `NUXT_MEDIA_UPLOAD_TIMEOUT` | `3600` | Seconds allowed to receive a whole upload. An upload with no data for 60 s is stopped in any case |
 | `NUXT_MEDIA_VIDEO_PREPARE` | `faststart,metadata` | MP4/MOV preparation at upload, without re-encoding: `faststart` (index at the start, faster playback), `metadata` (location and device data removed), both, or `none` |
+| `NUXT_MEDIA_AUDIO_PREPARE` | `metadata` | Audio preparation at upload, without re-encoding: `metadata` (descriptive metadata removed except title, artist, album, track and disc numbers, genre, comment, copyright and chapters; embedded cover art removed from the file and used as the poster image) or `none` (file kept as uploaded) |
 | `NUXT_MEDIA_PROCESSING_CONCURRENCY` | `0` (= CPU cores) | Simultaneous image operations (upload analysis, previews) |
 | `NUXT_MEDIA_PROCESSING_QUEUE` | `100` | Waiting image operations beyond that; a full queue answers 503 `SERVER_BUSY` with `Retry-After` |
 | `NUXT_MEDIA_TRANSFORM_MAX_DIMENSION` | `4096` | Maximum width and height of a transformed image |

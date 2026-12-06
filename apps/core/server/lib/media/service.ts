@@ -3,7 +3,8 @@ import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import type { MediaListQuery, MediaMetadataInput } from '#shared/schemas/media'
 import { MEDIA_PAGE_SIZE } from '#shared/schemas/media'
-import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes } from '#shared/utils/media'
+import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes, POSTER_KINDS } from '#shared/utils/media'
+import { AUDIO_PREPARATIONS } from '#shared/utils/audio'
 import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
@@ -465,7 +466,7 @@ export async function analyzeUpload(upload: ReceivedUpload, options: UploadOptio
   }
 }
 
-/** Préparation du gestionnaire (vidéos), ou fichier reçu stocké tel quel. */
+/** Préparation du gestionnaire (vidéos, sons), ou fichier reçu stocké tel quel. */
 async function prepareOriginal(upload: ReceivedUpload, analyzed: AnalyzedUpload): Promise<PreparedMedia> {
   const handler = handlerFor(analyzed.kind)
   if (!handler?.prepare) return { inspected: analyzed.inspected, file: null }
@@ -478,15 +479,17 @@ interface StoredOriginal {
   size: number
   checksum: string
   inspected: InspectedMedia
+  /** Pochette retirée du fichier préparé (son, A1-2), à reprendre comme affiche (`attachCover`). */
+  cover: Buffer | null
 }
 
 async function storeOriginal(upload: ReceivedUpload, analyzed: AnalyzedUpload, prepared?: PreparedMedia): Promise<StoredOriginal> {
-  const { inspected, file } = prepared ?? await prepareOriginal(upload, analyzed)
+  const { inspected, file, cover = null } = prepared ?? await prepareOriginal(upload, analyzed)
   const storage = await useMediaStorage()
   const key = originalKey(analyzed.extension)
   if (!file) {
     await storage.put(key, createReadStream(upload.path), { contentType: analyzed.mimeType, size: upload.size })
-    return { key, size: upload.size, checksum: upload.checksum, inspected }
+    return { key, size: upload.size, checksum: upload.checksum, inspected, cover }
   }
 
   // Fichier préparé : empreinte calculée pendant l'écriture (même passage que la copie).
@@ -505,7 +508,7 @@ async function storeOriginal(upload: ReceivedUpload, analyzed: AnalyzedUpload, p
     await storage.delete(key)
     throw new Error(`[surge-media] Fichier préparé incomplet (${written} octets écrits sur ${file.size}).`)
   }
-  return { key, size: file.size, checksum: hash.digest('hex'), inspected }
+  return { key, size: file.size, checksum: hash.digest('hex'), inspected, cover }
 }
 
 function fileData(upload: ReceivedUpload, analyzed: AnalyzedUpload, stored: StoredOriginal): FileData {
@@ -618,10 +621,12 @@ export async function createMedia(
       },
       include: MEDIA_INCLUDE,
     })
+    // Pochette d'un son (A1-2) : affiche du nouveau média, sans nouvelle version (aucun dérivé n'existe).
+    const result = stored.cover && await attachCover(created, stored.cover) ? await findMediaOrFail(created.id) : created
     await mediaChanged([created.id], space)
     if (processing) notifyJobQueued()
-    pregenerateVariants(created)
-    return created
+    pregenerateVariants(result)
+    return result
   }
   catch (error) {
     await storage.delete(stored.key)
@@ -639,7 +644,7 @@ export async function replaceMediaFile(media: Media, upload: ReceivedUpload, opt
   const analyzed = await analyzeUpload(upload, options)
   if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
   const stored = await storeOriginal(upload, analyzed)
-  return commitNewFile(media, fileData(upload, analyzed, stored))
+  return withCover(await commitNewFile(media, fileData(upload, analyzed, stored)), stored.cover)
 }
 
 interface CommitOptions {
@@ -767,15 +772,17 @@ function withProcessingMetadata(
 }
 
 /**
- * Prépare le fichier déjà stocké d'une vidéo (envoyée avant la phase D2, ou réglage changé depuis) :
- * même chemin qu'un remplacement par le même fichier — nouvelle version, anciennes URL redirigées. Rien
- * à faire : le média est seulement marqué comme examiné (`metadata.prepared = []`), même version.
+ * Prépare le fichier déjà stocké d'une vidéo ou d'un son (envoyé avant la préparation, ou réglage changé
+ * depuis) : même chemin qu'un remplacement par le même fichier — nouvelle version, anciennes URL redirigées.
+ * Rien à faire : le média est seulement marqué comme examiné (`metadata.prepared = []`), même version.
  */
 export async function prepareStoredMedia(media: Media): Promise<MediaWithUploader> {
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
   const storage = await useMediaStorage()
   const upload = await temporaryCopy(await storage.getStream(media.storageKey), media.originalName)
   const previous = videoMetadata(media.metadata)
+  // Vidéo : ce que le traitement savait déjà du même contenu est gardé. Son : métadonnées du lecteur telles quelles.
+  const metadataOf = (inspected: InspectedMedia) => (media.kind === 'VIDEO' ? withProcessingMetadata(inspected.metadata, previous) : inspected.metadata) as Prisma.InputJsonValue
   try {
     const analyzed = await analyzeUpload(upload)
     if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
@@ -783,12 +790,12 @@ export async function prepareStoredMedia(media: Media): Promise<MediaWithUploade
     if (prepared.file) {
       const stored = await storeOriginal(upload, analyzed, prepared)
       const data = fileData(upload, analyzed, stored)
-      return await commitNewFile(media, { ...data, metadata: withProcessingMetadata(stored.inspected.metadata, previous) as Prisma.InputJsonValue })
+      return await withCover(await commitNewFile(media, { ...data, metadata: metadataOf(stored.inspected) }), stored.cover)
     }
     const prisma = await usePrisma()
     const { count } = await prisma.media.updateMany({
       where: { id: media.id, version: media.version },
-      data: { metadata: withProcessingMetadata(prepared.inspected.metadata, previous) as Prisma.InputJsonValue },
+      data: { metadata: metadataOf(prepared.inspected) },
     })
     if (count !== 1) throw mediaError(409, 'VERSION_CONFLICT')
     await mediaChanged([media.id], spaceOfMedia(media))
@@ -822,7 +829,7 @@ export async function updateMediaMetadata(media: Media, input: Omit<MediaMetadat
   const prisma = await usePrisma()
 
   if (focalPoint !== undefined && !sameFocalPoint(focalPoint, mediaFocalPoint(media))) {
-    if (!hasDerivedFiles(media)) throw createError({ statusCode: 400, statusMessage: 'Only images and videos with a poster image have a focal point.' })
+    if (!hasDerivedFiles(media)) throw createError({ statusCode: 400, statusMessage: 'Only images, and videos and audio files with a poster image, have a focal point.' })
     if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
     const { count } = await prisma.media.updateMany({
       where: { id: media.id, version: media.version },
@@ -962,14 +969,14 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
     // Étiquettes (architecture-tags.md, TG9) : toutes dans le même espace ; ailleurs, globales et homonymes.
     const tagIds = await prisma.$transaction(tx => carriedTags(tx, media.id, projectIdOf(target)))
     if (tagIds.length) await prisma.mediaTag.createMany({ data: tagIds.map(tagId => ({ mediaId: copy.id, tagId })) })
-    if (media.kind === 'VIDEO') await copyTextTracks(media, copy.id)
+    if (media.kind === 'VIDEO' || media.kind === 'AUDIO') await copyTextTracks(media, copy.id)
     const withPoster = media.posterKey ? await copyPoster(media, copy) : copy
     // Copie déjà enregistrée : un échec ici ne doit pas supprimer son original (bloc catch ci-dessous).
     const queued = media.kind === 'VIDEO' && await copyProcessing(media, copy).catch((error: unknown) => {
       console.error(`[surge-media] Traitement du média ${media.id} non repris par sa copie ${copy.id} :`, error)
       return false
     })
-    const duplicate = media.kind === 'VIDEO' || tagIds.length ? await findMediaOrFail(copy.id) : withPoster
+    const duplicate = media.kind === 'VIDEO' || media.kind === 'AUDIO' || tagIds.length ? await findMediaOrFail(copy.id) : withPoster
     await mediaChanged([copy.id], target)
     if (queued) notifyJobQueued()
     pregenerateVariants(duplicate)
@@ -1004,31 +1011,99 @@ export async function moveMedia(media: Media, target: Space, folderId: string | 
   return moved
 }
 
-// ─── Image d'affiche (vidéos, phase D2) ──────────────────────────────────────
+// ─── Image d'affiche (vidéos, phase D2 ; sons, A1-2) ─────────────────────────
 
 /** Types d'image acceptés pour une affiche (normalisée ensuite en JPEG). */
 export const POSTER_TYPES: readonly string[] = Object.keys(ACCEPTED_MEDIA_TYPES.IMAGE ?? {})
 
+export { POSTER_KINDS }
+
 function requirePosterTarget(media: Media): void {
-  if (media.kind !== 'VIDEO') throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos have a poster image.' })
+  if (!POSTER_KINDS.includes(media.kind)) throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos and audio files have a poster image.' })
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
 }
 
+/** Image reçue (affiche envoyée, pochette) normalisée en JPEG dans la file des traitements d'images. */
+async function normalizedPosterImage(path: string): Promise<Awaited<ReturnType<typeof normalizePoster>>> {
+  const mimeType = await sniffMimeType(path)
+  if (!mimeType || !POSTER_TYPES.includes(mimeType)) throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted: POSTER_TYPES })
+  return runProcessing(async () => {
+    await imageHandler.inspect(path, mimeType)
+    return normalizePoster(path)
+  })
+}
+
 /**
- * Image d'affiche d'une vidéo (fichier reçu : une image) : normalisée en JPEG dans la file des traitements
- * (orientation, 3840 px au plus, métadonnées retirées), puis source de l'aperçu et des dérivés de la vidéo.
- * Première affiche : même version (aucun dérivé n'existait). Nouvelle affiche : nouvelle version, comme le
- * point d'intérêt (anciennes URL redirigées, dérivés de l'ancienne version supprimés) — sinon un cache
- * servirait l'ancienne image à la même URL. `time` : instant capturé (secondes), null pour une image envoyée.
+ * Pochette retirée d'un son à sa préparation (DA6) : affiche du média **s'il n'en a pas**, normalisée comme une
+ * affiche envoyée, enregistrée par une écriture conditionnelle (même version, même fichier, toujours sans
+ * affiche, hors corbeille) **sans nouvelle version** (première affiche) ; `metadata.prepared` reçoit `poster`.
+ * Un échec (image illisible, file pleine, stockage) laisse le son sans affiche : journalisé, jamais une erreur.
+ * Renvoie true si l'affiche a été enregistrée ; l'appelant invalide les caches et relit le média.
+ */
+async function attachCover(media: Media, cover: Buffer): Promise<boolean> {
+  if (media.posterKey || media.kind !== 'AUDIO') return false
+  let key: string | null = null
+  try {
+    const file = await temporaryCopy(Readable.from([cover]), 'cover')
+    let poster: Awaited<ReturnType<typeof normalizePoster>>
+    try {
+      poster = await normalizedPosterImage(file.path)
+    }
+    finally {
+      await file.cleanup()
+    }
+    const storage = await useMediaStorage()
+    key = posterKey(media.id)
+    await storage.put(key, Readable.from(poster.data), { contentType: 'image/jpeg', size: poster.data.length })
+    const metadata = (media.metadata ?? {}) as Record<string, unknown>
+    const prepared = new Set(Array.isArray(metadata.prepared) ? metadata.prepared as string[] : [])
+    prepared.add('poster')
+    const prisma = await usePrisma()
+    const { count } = await prisma.media.updateMany({
+      where: { id: media.id, version: media.version, storageKey: media.storageKey, posterKey: null, deletedAt: null },
+      data: {
+        posterKey: key,
+        posterWidth: poster.width,
+        posterHeight: poster.height,
+        posterSize: poster.data.length,
+        posterTime: null,
+        metadata: { ...metadata, prepared: AUDIO_PREPARATIONS.filter(operation => prepared.has(operation)) } as Prisma.InputJsonValue,
+      },
+    })
+    if (count === 1) return true
+    await storage.delete(key)
+    return false
+  }
+  catch (error) {
+    console.warn(`[surge-media] Pochette du son ${media.id} non reprise comme affiche :`, error)
+    if (key) {
+      const written = key
+      await deleteQuietly(`Affiche du média ${media.id}`, async () => (await useMediaStorage()).delete(written))
+    }
+    return false
+  }
+}
+
+/** Après le nouveau fichier d'un son : sa pochette devient l'affiche s'il n'en a pas (`attachCover`). */
+async function withCover(media: MediaWithUploader, cover: Buffer | null): Promise<MediaWithUploader> {
+  if (!cover || !await attachCover(media, cover)) return media
+  await mediaChanged([media.id], spaceOfMedia(media))
+  const updated = await findMediaOrFail(media.id)
+  pregenerateVariants(updated)
+  return updated
+}
+
+/**
+ * Image d'affiche d'une vidéo ou d'un son (fichier reçu : une image) : normalisée en JPEG dans la file des
+ * traitements (orientation, 3840 px au plus, métadonnées retirées), puis source de l'aperçu et des dérivés du
+ * média. Première affiche : même version (aucun dérivé n'existait). Nouvelle affiche : nouvelle version, comme
+ * le point d'intérêt (anciennes URL redirigées, dérivés de l'ancienne version supprimés) — sinon un cache
+ * servirait l'ancienne image à la même URL. `time` : instant capturé (secondes, vidéo), null pour une image
+ * envoyée, toujours null pour un son.
  */
 export async function setMediaPoster(media: Media, upload: ReceivedUpload, time: number | null): Promise<MediaWithUploader> {
   requirePosterTarget(media)
-  const mimeType = await sniffMimeType(upload.path)
-  if (!mimeType || !POSTER_TYPES.includes(mimeType)) throw mediaError(415, 'UNSUPPORTED_TYPE', { accepted: POSTER_TYPES })
-  const poster = await runProcessing(async () => {
-    await imageHandler.inspect(upload.path, mimeType)
-    return normalizePoster(upload.path)
-  })
+  const poster = await normalizedPosterImage(upload.path)
 
   const storage = await useMediaStorage()
   const key = posterKey(media.id)
@@ -1042,7 +1117,7 @@ export async function setMediaPoster(media: Media, upload: ReceivedUpload, time:
       posterWidth: poster.width,
       posterHeight: poster.height,
       posterSize: poster.data.length,
-      posterTime: time,
+      posterTime: media.kind === 'VIDEO' ? time : null,
       ...(replacing ? { version: { increment: 1 } } : {}),
     },
   })
@@ -1060,7 +1135,7 @@ export async function setMediaPoster(media: Media, upload: ReceivedUpload, time:
   return updated
 }
 
-/** Retire l'affiche d'une vidéo : nouvelle version, dérivés et point d'intérêt supprimés. Sans affiche : rien. */
+/** Retire l'affiche d'une vidéo ou d'un son : nouvelle version, dérivés et point d'intérêt supprimés. Sans affiche : rien. */
 export async function removeMediaPoster(media: Media): Promise<MediaWithUploader> {
   requirePosterTarget(media)
   if (!media.posterKey) return findMediaOrFail(media.id)

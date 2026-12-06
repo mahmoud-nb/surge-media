@@ -25,6 +25,11 @@ export interface PreparedMedia {
   inspected: InspectedMedia
   /** null : le fichier reçu est stocké tel quel. */
   file: PreparedFile | null
+  /**
+   * Image intégrée retirée du fichier (pochette d'un son, A1-2) : le métier en fait l'image d'affiche du média
+   * s'il n'en a pas, par la chaîne des images. Absente : rien à reprendre.
+   */
+  cover?: Buffer | null
 }
 
 /**

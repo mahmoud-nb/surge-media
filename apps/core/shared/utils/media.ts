@@ -91,6 +91,16 @@ export type UploadSizes = Partial<Record<MediaKind, number>>
 
 export const ENABLED_MEDIA_KINDS = Object.keys(ACCEPTED_MEDIA_TYPES) as MediaKind[]
 
+/**
+ * Genres qui ont une image d'affiche, source de leur aperçu et de leurs dérivés : la vidéo (image
+ * représentative, phase D2) et le son (pochette, A1-2).
+ */
+export const POSTER_KINDS: readonly MediaKind[] = ['VIDEO', 'AUDIO']
+
+export function hasPosterImage(kind: string): boolean {
+  return (POSTER_KINDS as readonly string[]).includes(kind)
+}
+
 export function mediaKindForMime(mimeType: string): MediaKind | undefined {
   if (mimeType in CONVERTED_VIDEO_TYPES) return 'VIDEO'
   return ENABLED_MEDIA_KINDS.find(kind => mimeType in (ACCEPTED_MEDIA_TYPES[kind] ?? {}))

@@ -28,9 +28,10 @@ export type AudioPlayback = (typeof AUDIO_PLAYBACK_LEVELS)[number]
 
 /**
  * Préparation à l'envoi (A1-2, sans réencodage) : `metadata` = métadonnées descriptives retirées (liste de ce
- * qui est conservé) ; `poster` = pochette intégrée retirée du fichier et devenue l'image d'affiche.
+ * qui est conservé) ; `poster` = pochette intégrée retirée du fichier et devenue l'image d'affiche ;
+ * `faststart` = index d'un M4A placé avant les données (lecture sans aller chercher la fin du fichier).
  */
-export const AUDIO_PREPARATIONS = ['metadata', 'poster'] as const
+export const AUDIO_PREPARATIONS = ['metadata', 'poster', 'faststart'] as const
 export type AudioPreparation = (typeof AUDIO_PREPARATIONS)[number]
 
 /** Fréquence d'échantillonnage maximale admise (contrôle de cohérence : rien n'est décodé). */
@@ -64,6 +65,11 @@ export interface AudioMetadata {
    * impossible ; null = jamais examiné (préparation désactivée).
    */
   prepared: AudioPreparation[] | null
+  /**
+   * Métadonnées à retirer laissées dans le fichier servi : préparation impossible (Ogg chaîné ou multiplexé, MP4
+   * fragmenté, vérification en échec). Avertissement « métadonnées conservées » dans la fiche.
+   */
+  metadataKept: boolean
 }
 
 /** Codecs MPEG-4 Audio lus partout : AAC LC, HE-AAC, HE-AAC v2 ; MP3 dans MP4. */
@@ -104,6 +110,7 @@ export function audioMetadata(metadata: unknown): AudioMetadata | null {
     prepared: Array.isArray(value.prepared)
       ? AUDIO_PREPARATIONS.filter(operation => (value.prepared as unknown[]).includes(operation))
       : null,
+    metadataKept: value.metadataKept === true,
   }
 }
 

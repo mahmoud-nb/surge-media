@@ -33,7 +33,8 @@ export interface WebmFile {
   hasAttachments: boolean
 }
 
-const ID = {
+/** Identifiants EBML lus (Matroska / WebM) ; exportés pour la préparation des sons (audio/prepare-webm.ts). */
+export const EBML_ID = {
   EBML: 0x1A45DFA3,
   DocType: 0x4282,
   Segment: 0x18538067,
@@ -63,7 +64,16 @@ const ID = {
   Tags: 0x1254C367,
   Attachments: 0x1941A469,
   Cluster: 0x1F43B675,
+  DateUTC: 0x4461,
+  SeekPosition: 0x53AC,
+  AttachedFile: 0x61A7,
+  FileName: 0x466E,
+  FileMimeType: 0x4660,
+  FileData: 0x465C,
+  CRC32: 0xBF,
+  Void: 0xEC,
 } as const
+const ID = EBML_ID
 
 /** En-têtes parcourus au plus avant les données (au-delà : pistes introuvables). */
 const MAX_HEADER_SCAN = 16 * 1024 * 1024
@@ -85,17 +95,21 @@ const AUDIO_CODECS: Record<string, string> = {
   A_DTS: 'dts',
 }
 
-interface Element {
+export interface EbmlElement {
   id: number
+  /** Début de l'élément (identifiant). */
+  start: number
   /** Début et fin du contenu ; `end` = null pour une taille inconnue. */
   body: number
   end: number | null
 }
+type Element = EbmlElement
 
-interface Context {
+export interface EbmlContext {
   source: ByteSource
   elements: number
 }
+type Context = EbmlContext
 
 /** Entier de taille variable : identifiant (marqueur conservé) ou taille (marqueur retiré, tous bits à 1 = inconnue). */
 function vint(buffer: Buffer, offset: number, withMarker: boolean): { length: number, value: number, unknown: boolean } {
@@ -113,20 +127,20 @@ function vint(buffer: Buffer, offset: number, withMarker: boolean): { length: nu
   return { length, value, unknown: !withMarker && allOnes }
 }
 
-async function readElement(context: Context, offset: number, limit: number): Promise<Element | null> {
+export async function readElement(context: Context, offset: number, limit: number): Promise<Element | null> {
   if (limit - offset < 2) return null
   if (++context.elements > MAX_ELEMENTS) throw unreadable('Too many EBML elements.')
   const head = await context.source.read(offset, 12)
   const id = vint(head, 0, true)
   const size = vint(head, id.length, false)
   const body = offset + id.length + size.length
-  if (size.unknown) return { id: id.value, body, end: null }
+  if (size.unknown) return { id: id.value, start: offset, body, end: null }
   const end = body + size.value
   if (end > limit) throw unreadable('EBML element exceeds its container.')
-  return { id: id.value, body, end }
+  return { id: id.value, start: offset, body, end }
 }
 
-async function* elements(context: Context, from: number, limit: number): AsyncGenerator<Element> {
+export async function* elements(context: Context, from: number, limit: number): AsyncGenerator<Element> {
   for (let offset = from; ;) {
     const element = await readElement(context, offset, limit)
     if (!element) return
@@ -136,7 +150,7 @@ async function* elements(context: Context, from: number, limit: number): AsyncGe
   }
 }
 
-async function readBody(context: Context, element: Element): Promise<Buffer> {
+export async function readBody(context: Context, element: Element): Promise<Buffer> {
   if (element.end === null) throw unreadable('Unexpected EBML element of unknown size.')
   const length = element.end - element.body
   if (length > MAX_READ_LENGTH) throw unreadable('EBML element too large to read.')
@@ -145,7 +159,7 @@ async function readBody(context: Context, element: Element): Promise<Buffer> {
   return body
 }
 
-function unsigned(body: Buffer): number {
+export function unsigned(body: Buffer): number {
   if (body.length > 7) throw unreadable('EBML integer too large.')
   let value = 0
   for (const byte of body) value = value * 256 + byte
@@ -159,7 +173,7 @@ function float(body: Buffer): number {
   throw unreadable('Invalid EBML float.')
 }
 
-function text(body: Buffer): string {
+export function text(body: Buffer): string {
   return body.toString('latin1').replace(/\0+$/, '')
 }
 
