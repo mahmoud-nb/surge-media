@@ -82,6 +82,17 @@ describe('transcription', () => {
     expect(cueSpeaker('<v Marie Curie>Bonjour')).toBe('Marie Curie')
     expect(cueSpeaker('<v.loud Paul>Salut <b>à tous</b>')).toBe('Paul')
     expect(cueSpeaker('Sans voix')).toBeNull()
+    expect(cueSpeaker('<video>x <v Anne>y')).toBe('Anne')
+    expect(cueSpeaker('<v>x')).toBeNull()
+    expect(cueSpeaker('<v Anne')).toBeNull()
+    // Entrées hostiles (CodeQL js/polynomial-redos) : lecture linéaire, réponse immédiate.
+    const started = performance.now()
+    expect(cueSpeaker('<v.'.repeat(50_000))).toBeNull()
+    expect(cueSpeaker(`<v${' '.repeat(100_000)}`)).toBeNull()
+    expect(cueText({ startTime: 0, endTime: 1, text: '<'.repeat(100_000) } as unknown as TextTrackCue)).toBe('')
+    expect(performance.now() - started).toBeLessThan(500)
+    expect(cueText({ startTime: 0, endTime: 1, text: 'a <scr<script>ipt>b' } as unknown as TextTrackCue)).toBe('a ipt>b')
+    expect(cueText({ startTime: 0, endTime: 1, text: 'texte <b' } as unknown as TextTrackCue)).toBe('texte')
     expect(cueText(cue(0, 1, '<v Marie>Bonjour\n  à <i>tous</i>', 'Bonjour\n  à tous'))).toBe('Bonjour à tous')
     // Sans getCueAsHTML : balises retirées du texte brut.
     expect(cueText({ startTime: 0, endTime: 1, text: '<v Marie>Bonjour <b>à tous</b>' } as unknown as TextTrackCue)).toBe('Bonjour à tous')

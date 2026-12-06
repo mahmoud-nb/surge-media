@@ -53,8 +53,40 @@ export interface TranscriptCue {
 
 /** Intervenant d'une réplique WebVTT : nom de sa première balise de voix (`<v Nom>` ou `<v.classe Nom>`), sinon null. */
 export function cueSpeaker(text: string): string | null {
-  const match = /<v(?:\.[^\s>]*)?\s+([^>]+)>/.exec(text)
-  return match?.[1]?.trim() || null
+  // Lecture linéaire (pas d'expression régulière : pas de retour arrière sur un texte venu du fichier).
+  let from = 0
+  for (;;) {
+    const start = text.indexOf('<v', from)
+    if (start < 0) return null
+    const end = text.indexOf('>', start)
+    if (end < 0) return null
+    const tag = text.slice(start + 2, end)
+    const first = tag[0]
+    if (first === '.' || (first !== undefined && /\s/.test(first))) {
+      const space = tag.search(/\s/)
+      const name = space < 0 ? '' : tag.slice(space).trim()
+      if (name) return name
+    }
+    from = start + 2
+  }
+}
+
+/** Texte hors balises (`<…>`), lu caractère par caractère ; une balise non fermée est retirée jusqu'à la fin. */
+function stripTags(text: string): string {
+  let out = ''
+  let inTag = false
+  for (const char of text) {
+    if (inTag) {
+      if (char === '>') inTag = false
+    }
+    else if (char === '<') {
+      inTag = true
+    }
+    else {
+      out += char
+    }
+  }
+  return out
 }
 
 /** Texte d'une réplique WebVTT sans balises ni entités (décodées par le navigateur), espaces et retours réduits. */
@@ -62,7 +94,7 @@ export function cueText(cue: TextTrackCue): string {
   const vtt = cue as Partial<VTTCue>
   const text = typeof vtt.getCueAsHTML === 'function'
     ? vtt.getCueAsHTML().textContent ?? ''
-    : (vtt.text ?? '').replace(/<[^>]*>/g, '')
+    : stripTags(vtt.text ?? '')
   return text.replace(/\s+/g, ' ').trim()
 }
 
