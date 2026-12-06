@@ -1,12 +1,5 @@
 [
   {
-    "id": "GHSA-c475-qrg2-pj4r",
-    "package": "basic-ftp",
-    "reason": "Tiré par release-it (proxy-agent › get-uri), outil de publication lancé par le mainteneur : absent de .output et de l'image, aucun serveur FTP contacté. Correctif en version majeure 6, que get-uri n'a pas adoptée (8.0.1 le 2026-11-07).",
-    "added": "2026-11-06",
-    "expires": "2027-02-03"
-  },
-  {
     "id": "GHSA-25mm-r35j-6hgm",
     "package": "tar",
     "reason": "Lecture et extraction d'archives tar. Tiré par nuxt › nitropack › @vercel/nft (traçage des fichiers à la build du core) › @mapbox/node-pre-gyp 2.0.3 : node-pre-gyp ne charge tar que dans ses commandes install, package et testpackage, que personne n'appelle (nft n'utilise que find, versioning et napi ; traçage vérifié le 2026-12-04 sans charger tar). Absent de .output et de l'image. Correctif en version majeure 8, nouvelle API sans rappels ni flux Node, que node-pre-gyp (tar ^7.4.0) n'a pas adoptée.",
