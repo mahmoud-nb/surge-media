@@ -38,6 +38,14 @@ describe('adresse de l\'installation', () => {
   it('accepte l\'URL du site ou celle de l\'API, avec ou sans barre finale', () => {
     expect(normalizeBaseUrl('https://media.example.com/')).toEqual({ baseUrl: 'https://media.example.com', apiBaseUrl: 'https://media.example.com/api/v1' })
     expect(normalizeBaseUrl('https://media.example.com/api/v1/')).toEqual({ baseUrl: 'https://media.example.com', apiBaseUrl: 'https://media.example.com/api/v1' })
+    expect(normalizeBaseUrl('  https://media.example.com///  ').baseUrl).toBe('https://media.example.com')
+    expect(normalizeBaseUrl('///').baseUrl).toBe('')
+  })
+
+  it('reste linéaire sur une longue suite de barres (CodeQL js/polynomial-redos)', () => {
+    const started = performance.now()
+    expect(normalizeBaseUrl(`https://a${'/'.repeat(100_000)}x`).baseUrl).toHaveLength(100_010)
+    expect(performance.now() - started).toBeLessThan(500)
   })
 })
 

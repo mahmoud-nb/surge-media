@@ -251,7 +251,12 @@ function code(value: string): string {
   return clean.includes('`') ? `\`\` ${clean} \`\`` : `\`${clean}\``
 }
 
-/** Cellule de tableau Markdown : barres verticales et retours à la ligne neutralisés. */
+/**
+ * Cellule de tableau Markdown : barres verticales et retours à la ligne neutralisés. Les `\` ne sont pas doublées
+ * (CodeQL js/incomplete-sanitization, alerte classée) : les cellules contiennent des spans de code (chemins Windows)
+ * où une `\` doublée s'afficherait telle quelle ; GFM découpe les cellules avant la lecture du texte et y prend tout
+ * `\|` pour une barre littérale, même précédé d'une autre `\`.
+ */
 function cell(value: string): string {
   return value.replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ')
 }
