@@ -23,6 +23,7 @@ export const imageMedia: Media = {
   tags: [],
   url: `${BASE}/plage-au-crepuscule.jpg`,
   sources: [],
+  streaming: null,
   previewUrl: `${BASE}/preview/plage-au-crepuscule.webp`,
   urlTemplate: `${BASE}/{transform}/plage-au-crepuscule.{format}`,
   poster: null,
@@ -67,6 +68,14 @@ export const videoMedia: Media = {
     { url: `${VIDEO}/renditions/av1.webm`, type: 'video/webm; codecs="av01.0.08M.08, opus"', width: 1920, height: 1080, bitrate: 1_800_000, size: 18_000_000, rendition: 'av1' },
     { url: `${VIDEO}/renditions/h264.mp4`, type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"', width: 1920, height: 1080, bitrate: 4_000_000, size: 41_000_000, rendition: 'h264' },
   ],
+  streaming: {
+    hls: {
+      url: `${VIDEO}/hls/master.m3u8`,
+      type: 'application/vnd.apple.mpegurl',
+      duration: 83.4,
+      variants: [{ width: 1920, height: 1080, bandwidth: 4_800_000 }, { width: 1280, height: 720, bandwidth: 2_400_000 }],
+    },
+  },
   previewUrl: `${VIDEO}/preview/visite.webp`,
   urlTemplate: `${VIDEO}/{transform}/visite.{format}`,
   poster: { url: `${VIDEO}/full/visite.jpg`, width: 1920, height: 1080, time: 8.3 },

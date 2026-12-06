@@ -98,8 +98,8 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(upload.required).toEqual(['file'])
     expect(Object.keys(upload.properties)).toEqual(['file', 'title', 'altText', 'visibility', 'folderId', 'tags', 'sourceRef'])
     expect(Object.keys(fr.components.schemas).sort()).toEqual([
-      'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'Me', 'Media', 'MediaList', 'MediaProcessing', 'MediaSource', 'MediaTagsBulkResult', 'Preset', 'PresetList', 'Problem',
-      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
+      'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'HlsStream', 'Me', 'Media', 'MediaList', 'MediaProcessing', 'MediaSource', 'MediaStreaming', 'MediaTagsBulkResult', 'Preset', 'PresetList', 'Problem',
+      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
     ])
   })
 

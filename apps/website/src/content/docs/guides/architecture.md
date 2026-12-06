@@ -144,7 +144,7 @@ Every environment of an application uses the **same project** with its own keys,
 
 ### 5. Video that just plays
 
-Upload an MP4 or a MOV: SurgeMedia moves the index to the front for instant playback, removes GPS location tracks, extracts a poster image and accepts WebVTT or SRT subtitles. With FFmpeg enabled, it also produces H.264 and AV1 renditions. They are returned in the media item's `sources` array, ready for a `<video>` element.
+Upload an MP4 or a MOV: SurgeMedia moves the index to the front for instant playback, removes GPS location tracks, extracts a poster image and accepts WebVTT or SRT subtitles. With FFmpeg enabled, it also produces H.264 and AV1 renditions, returned in the media item's `sources` array, ready for a `<video>` element, and an adaptive HLS stream (`streaming`) that the player switches between renditions as the bandwidth changes.
 
 ## Performance and scaling
 

@@ -1,6 +1,6 @@
 import { videoMetadata, videoSourceType } from '#shared/utils/video'
 import { isRenditionName, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
-import type { Media, MediaJob, MediaRendition, Prisma } from '../../generated/prisma/client'
+import type { Media, MediaJob, MediaRendition, MediaStream, Prisma } from '../../generated/prisma/client'
 
 /**
  * Sources d'une vidéo (contrat `sources[]`, phase D3, architecture § 35) : liste ordonnée par préférence,
@@ -52,16 +52,19 @@ const LATEST_JOB = {
 
 /**
  * Relations d'un média lues pour ses sources et son traitement (fiche de l'administration, API v1) : ses
- * rendus et sa dernière tâche. Jamais dans les listes de l'administration (requêtes légères).
+ * rendus, ses paquets de streaming (phase D4) et sa dernière tâche. Jamais dans les listes de
+ * l'administration (requêtes légères).
  */
 export const PROCESSING_INCLUDE = {
   renditions: true,
+  streams: true,
   jobs: LATEST_JOB,
 } as const
 
 /** Média lu avec `PROCESSING_INCLUDE`. `jobs` : la dernière tâche seulement (0 ou 1 élément, voir LATEST_JOB). */
 export interface ProcessingRelations {
   renditions: MediaRendition[]
+  streams: MediaStream[]
   jobs: MediaJob[]
 }
 

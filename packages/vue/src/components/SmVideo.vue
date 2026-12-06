@@ -6,12 +6,27 @@
  * traitement d'une vidéo en préparation ; sans source lisible, affiche l'état et un lien vers l'original ;
  * une vidéo retenue par le serveur (503 `PROCESSING_PENDING`) est réessayée après `Retry-After`. La
  * logique sans framework est dans le client (`videoPoster`, `heldVideoDelay`, styles en ligne…).
+ *
+ * Streaming adaptatif (`media.streaming`, phase D4 du serveur) : sa liste principale en premier `<source>`, lue
+ * nativement par Safari, iOS, Android, Chrome et Edge récents (les autres navigateurs passent aux sources
+ * suivantes) ; sans lecture native, hls.js est chargé à la demande et prend le lecteur ; une erreur fatale de
+ * hls.js rend la main aux sources progressives. `crossorigin="anonymous"` dès qu'il y a un streaming ou des
+ * pistes (Chrome ne lit pas le HLS natif d'un autre domaine sans lui). Option `streaming` : `auto`, `native`,
+ * `hlsjs` ou `off`.
  */
 import {
+  attachHlsStreaming,
+  HLS_MIME_TYPE,
   heldVideoDelay,
   type Media,
   prefersReducedMotion,
   processingVisible,
+  type StreamingHandle,
+  type StreamingMode,
+  type StreamingPlayback,
+  streamingEnvironment,
+  streamingPlayback,
+  streamingUrl,
   VIDEO_EMPTY_POSTER_STYLE,
   VIDEO_FRAME_STYLE,
   VIDEO_LAYER_STYLE,
@@ -53,6 +68,8 @@ const props = withDefaults(defineProps<{
   /** Taille d'affichage (sinon celle de la vidéo, réduite à la largeur disponible). */
   width?: number
   height?: number
+  /** Streaming adaptatif : `auto` (natif, sinon hls.js), `native` seulement, `hlsjs` d'abord, ou `off` (lecture progressive). */
+  streaming?: StreamingMode
 }>(), {
   controls: true,
   preload: 'metadata',
@@ -63,6 +80,7 @@ const props = withDefaults(defineProps<{
   watch: true,
   width: undefined,
   height: undefined,
+  streaming: 'auto',
 })
 
 const emit = defineEmits<{
@@ -100,11 +118,62 @@ watchSource(sourcesKey, () => {
   else applySources()
 })
 
+// ─── Streaming adaptatif ───
+/** Lecture retenue au montage (le rendu serveur ne connaît pas le navigateur : progressive jusque-là). */
+const playback = ref<StreamingPlayback>('progressive')
+/** hls.js a échoué pour de bon : lecture progressive jusqu'à un autre streaming (nouvelle version, nouvelle URL). */
+const streamFailed = ref(false)
+const hlsUrl = computed(() => (props.streaming === 'off' || streamFailed.value ? null : streamingUrl(live.value)))
+/**
+ * Liste principale en premier `<source>` : dès le rendu serveur (le navigateur qui la lit nativement la choisit,
+ * les autres passent aux sources suivantes), sauf quand hls.js tient le lecteur.
+ */
+const streamSource = computed(() => (hlsUrl.value && props.streaming !== 'hlsjs' && playback.value !== 'hlsjs' ? hlsUrl.value : null))
+let hls: StreamingHandle | null = null
+let streamSwapPending = false
+
+function detachHls() {
+  hls?.detach()
+  hls = null
+}
+
+async function attachStreaming() {
+  detachHls()
+  const element = video.value
+  const url = hlsUrl.value
+  playback.value = element && url ? streamingPlayback(live.value, props.streaming, streamingEnvironment(element)) : 'progressive'
+  if (playback.value !== 'hlsjs' || !element || !url) return
+  const handle = await attachHlsStreaming(element, url, {
+    onFatal: () => {
+      hls = null
+      streamFailed.value = true
+      playback.value = 'progressive'
+      void nextTick(() => video.value?.load())
+    },
+  })
+  // Démonté ou autre streaming entre-temps : rien à garder.
+  if (!handle || video.value !== element || hlsUrl.value !== url) {
+    handle?.detach()
+    if (!handle && playback.value === 'hlsjs') playback.value = 'progressive'
+    return
+  }
+  hls = handle
+}
+
+// Nouvelle liste principale (version, lien renouvelé) : reprise, jamais en pleine lecture.
+watchSource(() => streamingUrl(live.value), () => {
+  streamFailed.value = false
+  if (video.value && !video.value.paused) streamSwapPending = true
+  else void nextTick(attachStreaming)
+})
+
 // ─── Affiche, dimensions, nom, pistes ───
 const posterSrc = computed(() => videoPoster(live.value, props, display.value))
 const size = computed(() => videoSize(live.value, props))
 const label = computed(() => videoLabel(live.value, props.label))
 const textTracks = computed(() => props.tracks ? live.value.textTracks : [])
+/** Lecteur en mode CORS : pistes ou streaming servis par un autre domaine que la page. */
+const crossOrigin = computed(() => (textTracks.value.length > 0 || hlsUrl.value ? 'anonymous' : undefined))
 
 const frame: CSSProperties = VIDEO_FRAME_STYLE
 const playerStyle: CSSProperties = VIDEO_PLAYER_STYLE
@@ -129,9 +198,10 @@ const state = ref<State>('ready')
 let retries = 0
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
+/** Échec d'une source : seule la dernière compte (le navigateur essaie les suivantes) ; -1 = liste HLS sans source progressive. */
 async function onSourceError(index: number) {
   if (index !== rendered.value.length - 1) return
-  const delay = await heldVideoDelay(rendered.value[0]?.url ?? live.value.url)
+  const delay = await heldVideoDelay(rendered.value[0]?.url ?? hlsUrl.value ?? live.value.url)
   if (delay !== null && retries < VIDEO_RETRY_LIMIT) {
     state.value = 'held'
     retries++
@@ -161,22 +231,28 @@ onMounted(() => {
     element.muted = true
     void element.play().catch(() => {})
   }
+  void attachStreaming()
 })
 
 onBeforeUnmount(() => {
   stopObserving?.()
   if (retryTimer) clearTimeout(retryTimer)
+  detachHls()
 })
 
 function onPause() {
   paused.value = true
   if (swapPending) applySources()
+  if (streamSwapPending) {
+    streamSwapPending = false
+    void attachStreaming()
+  }
 }
 </script>
 
 <template>
   <div class="sm-video" :class="{ 'sm-video--ambient': props.ambient }" :style="frame">
-    <template v-if="rendered.length > 0 && state !== 'error'">
+    <template v-if="(rendered.length > 0 || hlsUrl) && state !== 'error'">
       <video
         ref="video"
         class="sm-video__player"
@@ -189,12 +265,19 @@ function onPause() {
         :width="size.width"
         :height="size.height"
         :aria-label="label || undefined"
-        :crossorigin="textTracks.length > 0 ? 'anonymous' : undefined"
+        :crossorigin="crossOrigin"
         :style="playerStyle"
         @play="paused = false"
         @pause="onPause"
         @ended="onPause"
       >
+        <source
+          v-if="streamSource"
+          :key="streamSource"
+          :src="streamSource"
+          :type="HLS_MIME_TYPE"
+          @error="rendered.length === 0 && onSourceError(-1)"
+        >
         <source
           v-for="(source, index) in rendered"
           :key="source.url"

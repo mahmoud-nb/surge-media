@@ -69,6 +69,8 @@ export {
   uploadStatusText,
 } from './ui/uploader'
 export type { SettledUploads, UploaderFieldOptions, UploadHelpLine } from './ui/uploader'
+export { attachHlsStreaming, HLS_MIME_TYPE, streamingEnvironment, streamingPlayback, streamingUrl } from './ui/streaming'
+export type { AttachStreamingOptions, HlsConstructor, HlsInstance, HlsLoader, StreamingEnvironment, StreamingHandle, StreamingMode, StreamingPlayback } from './ui/streaming'
 export {
   heldVideoDelay,
   prefersReducedMotion,

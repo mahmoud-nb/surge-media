@@ -8,14 +8,26 @@ import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
 import type { TagViewer } from '#shared/utils/tags'
-import { BACKFILL_PRIORITY, IMPORT_PRIORITY, type ProcessingStateValue, RENDITION_FORMATS, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
-import type { AccessToken, Media, MediaJob, MediaRendition, MediaTextTrack, Prisma } from '../../generated/prisma/client'
+import {
+  BACKFILL_PRIORITY,
+  IMPORT_PRIORITY,
+  isRenditionName,
+  isStreamProtocol,
+  type ProcessingStateValue,
+  RENDITION_FORMATS,
+  RENDITION_NAMES,
+  type RenditionName,
+  type StreamProtocol,
+} from '#shared/utils/video-processing'
+import type { AccessToken, Media, MediaJob, MediaRendition, MediaStream, MediaTextTrack, Prisma } from '../../generated/prisma/client'
 import type { Space } from '../../utils/access'
 import { folderWhere, requireFolderInSpace } from '../folders/service'
 import { useMediaStorage } from '../storage'
 import { type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import { carriedTags, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
 import type { ProbeResult } from '../video-processing/ffprobe'
+import { HLS_PLAYLIST_TYPE, parseStreamVariants, type StreamVariant, streamingRungs } from '../video-processing/hls'
+import { findHlsStream } from './streaming'
 import {
   cancelActiveJobs,
   catchUpJobs,
@@ -39,13 +51,14 @@ import {
   resultData,
 } from '../video-processing/jobs'
 import { notifyJobQueued } from '../video-processing/runner'
+import { useVideoProcessingSettings } from '../video-processing/settings'
 import { videoProcessingActive } from '../video-processing/status'
 import { mediaChanged } from './cache'
 import { mediaError } from './errors'
 import { handlerFor, type InspectedMedia } from './handlers'
 import { imageHandler, normalizePoster } from './handlers/image'
 import type { PreparedMedia } from './handlers/types'
-import { originalKey, posterKey, renditionKey, variantPrefix } from './keys'
+import { originalKey, posterKey, renditionKey, streamPrefix, variantPrefix } from './keys'
 import { sniffMimeType } from './sniff'
 import { mediaSpacesWhere, type ReadableSpaces, spaceMediaCounts, tagSpacesWhere, toSpaceSummaries } from './spaces'
 import { runProcessing } from './processing'
@@ -250,6 +263,38 @@ export function toMediaDetail(media: MediaWithUploader, viewer: TagViewer) {
     })),
     /** Sources du lecteur, par ordre de préférence ; [] : image, ou format converti sans rendu (pas encore lisible). */
     sources: videoSources(media, renditions, name => name ? renditionUrl(name) : paths.url),
+    /** Streaming adaptatif (phase D4), null sans paquet : liste principale signée comme l'original, définitions et son. */
+    streaming: streamingDetail(media, paths.streamUrl),
+  }
+}
+
+/**
+ * Paquet de streaming d'une vidéo pour la fiche (phase D4) : liste principale (lien de l'administration),
+ * durée, date, taille totale, puis chaque fichier (définitions de la plus haute à la plus basse, son en
+ * dernier) avec ses dimensions, codecs, débits et taille. null sans paquet HLS.
+ */
+function streamingDetail(media: Pick<MediaWithUploader, 'streams'>, url: string) {
+  const row = media.streams.find(stream => stream.protocol === 'hls')
+  const stream = row ? findHlsStream({ streams: [row] }) : null
+  if (!row || !stream) return null
+  return {
+    url,
+    duration: stream.duration,
+    segmentDuration: row.segmentDuration,
+    createdAt: row.createdAt,
+    size: stream.variants.reduce((sum, variant) => sum + variant.size, 0),
+    variants: stream.variants.map(variant => ({
+      name: variant.name,
+      type: variant.type,
+      width: variant.width,
+      height: variant.height,
+      frameRate: variant.frameRate,
+      codecs: variant.codecs,
+      bandwidth: variant.bandwidth,
+      averageBandwidth: variant.averageBandwidth,
+      segments: variant.segments,
+      size: variant.size,
+    })),
   }
 }
 
@@ -579,14 +624,14 @@ interface CommitOptions {
 }
 
 type CommitOutcome
-  = | { status: 'ok', renditions: MediaRendition[], queued: boolean }
+  = | { status: 'ok', renditions: MediaRendition[], streams: MediaStream[], queued: boolean }
     | { status: 'conflict' | 'lost' }
 
 /**
  * Nouveau fichier d'un média (déjà écrit dans le stockage), en une transaction qui commence par une
  * écriture conditionnelle (video-processing/jobs.ts, « écriture d'abord ») : version incrémentée si
- * personne ne l'a changée entre-temps et hors corbeille ; tâches actives annulées et rendus de l'ancien
- * fichier retirés (ils ne le décrivent plus) ; nouvelle tâche si le traitement est actif (`carry` : la
+ * personne ne l'a changée entre-temps et hors corbeille ; tâches actives annulées, rendus et paquets de
+ * streaming de l'ancien fichier retirés (ils ne le décrivent plus) ; nouvelle tâche si le traitement est actif (`carry` : la
  * tâche en cours continue). Ne supprime aucun fichier : voir `commitNewFile`.
  */
 async function commitFile(media: Media, data: FileData, options: CommitOptions = {}): Promise<CommitOutcome> {
@@ -612,13 +657,15 @@ async function commitFile(media: Media, data: FileData, options: CommitOptions =
     }
     const renditions = data.kind === 'VIDEO' ? await tx.mediaRendition.findMany({ where: { mediaId: media.id } }) : []
     if (renditions.length > 0) await tx.mediaRendition.deleteMany({ where: { mediaId: media.id } })
+    const streams = data.kind === 'VIDEO' ? await tx.mediaStream.findMany({ where: { mediaId: media.id } }) : []
+    if (streams.length > 0) await tx.mediaStream.deleteMany({ where: { mediaId: media.id } })
     if (carry) {
       await tx.mediaJob.updateMany({ where: { id: carry.id, lockedBy: carry.lockedBy, status: 'RUNNING' }, data: { sourceKey: data.storageKey } })
-      return { status: 'ok', renditions, queued: false }
+      return { status: 'ok', renditions, streams, queued: false }
     }
     if (data.kind === 'VIDEO') await cancelActiveJobs(tx, media.id, now)
     if (processing) await enqueueJob(tx, { mediaId: media.id, sourceKey: data.storageKey, priority: jobPriority(data.metadata) }, now)
-    return { status: 'ok', renditions, queued: processing }
+    return { status: 'ok', renditions, streams, queued: processing }
   }, JOB_TRANSACTION)
 }
 
@@ -632,13 +679,16 @@ async function deleteQuietly(label: string, task: () => Promise<void>): Promise<
   }
 }
 
-/** Après un nouveau fichier : ancien original, rendus et dérivés de l'ancienne version supprimés, caches invalidés. */
+/** Après un nouveau fichier : ancien original, rendus, paquets de streaming et dérivés de l'ancienne version supprimés, caches invalidés. */
 async function afterNewFile(media: Media, outcome: Extract<CommitOutcome, { status: 'ok' }>): Promise<MediaWithUploader> {
   const storage = await useMediaStorage()
   await deleteQuietly(`Dérivés de la version ${media.version} du média ${media.id}`, () => deleteVersionVariants(media))
   await deleteQuietly(`Ancien fichier du média ${media.id}`, () => storage.delete(media.storageKey))
   for (const rendition of outcome.renditions) {
     await deleteQuietly(`Rendu ${rendition.name} du média ${media.id}`, () => storage.delete(rendition.storageKey))
+  }
+  for (const stream of outcome.streams) {
+    await deleteQuietly(`Paquet de streaming ${stream.protocol} du média ${media.id}`, () => storage.deletePrefix(stream.storagePrefix))
   }
   await mediaChanged([media.id], spaceOfMedia(media))
   if (outcome.queued) notifyJobQueued()
@@ -1000,10 +1050,11 @@ export async function removeMediaPoster(media: Media): Promise<MediaWithUploader
 }
 
 /**
- * Rendus et état du traitement d'une vidéo vers sa copie (duplication, § 31.3) : fichiers copiés côté
- * stockage (CopyObject sous S3), lignes recréées ; un rendu non copié est journalisé. Copie complète d'une
- * vidéo prête : « prête », sans calcul. Sinon, traitement actif : tâche propre à la copie, qui ne refait
- * pas les rendus copiés. Renvoie true si une tâche a été créée.
+ * Rendus, paquets de streaming (phase D4) et état du traitement d'une vidéo vers sa copie (duplication,
+ * § 31.3) : fichiers copiés côté stockage (CopyObject sous S3), lignes recréées (un paquet copié reçoit un
+ * nouvel identifiant et un nouveau dossier) ; un fichier non copié est journalisé. Copie complète d'une vidéo
+ * prête : « prête », sans calcul. Sinon, traitement actif : tâche propre à la copie, qui ne refait ni les
+ * rendus ni les paquets copiés. Renvoie true si une tâche a été créée.
  */
 async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKey'>): Promise<boolean> {
   if (source.processingState === null) return false
@@ -1027,7 +1078,39 @@ async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKe
     }
   }
 
-  const complete = source.processingState === 'READY' && copied.length === renditions.length
+  const streams = await prisma.mediaStream.findMany({ where: { mediaId: source.id } })
+  const copiedStreams: StreamProtocol[] = []
+  for (const stream of streams) {
+    if (!isStreamProtocol(stream.protocol)) continue
+    const prefix = streamPrefix(copy.id)
+    try {
+      const variants: StreamVariant[] = []
+      for (const variant of parseStreamVariants(stream.variants)) {
+        const fileKey = `${prefix}${variant.name}.mp4`
+        const playlistKey = `${prefix}${variant.name}.m3u8`
+        await storage.copy(variant.fileKey, fileKey)
+        await storage.copy(variant.playlistKey, playlistKey)
+        variants.push({ ...variant, fileKey, playlistKey })
+      }
+      await prisma.mediaStream.create({
+        data: {
+          mediaId: copy.id,
+          protocol: stream.protocol,
+          duration: stream.duration,
+          segmentDuration: stream.segmentDuration,
+          variants: variants as unknown as Prisma.InputJsonValue,
+          storagePrefix: prefix,
+        },
+      })
+      copiedStreams.push(stream.protocol)
+    }
+    catch (error) {
+      console.error(`[surge-media] Paquet de streaming ${stream.protocol} du média ${source.id} non copié vers ${copy.id} :`, error)
+      await storage.deletePrefix(prefix).catch(() => {})
+    }
+  }
+
+  const complete = source.processingState === 'READY' && copied.length === renditions.length && copiedStreams.length === streams.length
   const queue = !complete && await videoProcessingActive()
   const state: ProcessingStateValue = complete
     ? 'READY'
@@ -1035,7 +1118,7 @@ async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKe
   const now = new Date()
   await prisma.$transaction(async (tx) => {
     await tx.media.updateMany({ where: { id: copy.id }, data: { processingState: state } })
-    if (queue) await enqueueJob(tx, { mediaId: copy.id, sourceKey: copy.storageKey, priority: jobPriority(source.metadata), renditions: copied }, now)
+    if (queue) await enqueueJob(tx, { mediaId: copy.id, sourceKey: copy.storageKey, priority: jobPriority(source.metadata), renditions: copied, streams: copiedStreams }, now)
   }, JOB_TRANSACTION)
   return queue
 }
@@ -1176,9 +1259,45 @@ export async function requestProcessing(media: Media, options: { priority?: numb
 const BACKFILL_BATCH = 200
 
 /**
+ * Vidéo prête à compléter par le streaming (phase D4, DD50) : la règle actuelle (NUXT_VIDEO_HLS, durée,
+ * définitions, hls.ts `streamingRungs`) en prévoit un, d'après les dimensions et la durée enregistrées.
+ * Le plan de la tâche refait ce calcul d'après ffprobe : au pire, une tâche qui ne fait rien.
+ */
+export function streamingMissing(
+  settings: Parameters<typeof streamingRungs>[0],
+  media: Pick<Media, 'width' | 'height' | 'duration'>,
+): boolean {
+  if (!media.width || !media.height) return false
+  return streamingRungs(settings, { width: media.width, height: media.height }, media.duration) !== null
+}
+
+/** Vidéos prêtes lues au plus pour l'estimation de « Réglages » (au-delà : nombre minoré, sans erreur). */
+const STREAMING_ESTIMATE_LIMIT = 50_000
+
+/**
+ * Vidéos prêtes sans paquet que la règle actuelle du streaming couvre (phase D4, `streamingMissing`) : nombre et
+ * durée totale, pour l'estimation de « Traiter les vidéos existantes ». Zéro quand le streaming est désactivé.
+ */
+export async function streamingBackfillCandidates(): Promise<{ count: number, totalDuration: number }> {
+  const settings = useVideoProcessingSettings()
+  if (settings.hls === 'off') return { count: 0, totalDuration: 0 }
+  const prisma = await usePrisma()
+  const rows = await prisma.media.findMany({
+    where: { kind: 'VIDEO', processingState: 'READY', deletedAt: null, streams: { none: {} } },
+    select: { width: true, height: true, duration: true },
+    take: STREAMING_ESTIMATE_LIMIT,
+  })
+  const missing = rows.filter(row => streamingMissing(settings, row))
+  const totalDuration = missing.reduce((sum, row) => sum + (row.duration ?? 0), 0)
+  return { count: missing.length, totalDuration: Math.round(totalDuration * 1000) / 1000 }
+}
+
+/**
  * « Traiter les vidéos existantes » : une tâche de priorité basse (BACKFILL_PRIORITY, après les envois
- * récents) pour chaque vidéo jamais traitée (`processingState` null), hors corbeille. Chaque vidéo est
- * prise par une écriture conditionnelle (toujours non traitée, même fichier) : deux demandes simultanées
+ * récents) pour chaque vidéo jamais traitée (`processingState` null), hors corbeille, puis (phase D4) pour
+ * chaque vidéo **prête sans paquet de streaming** alors que la règle actuelle en prévoit un (`streamingMissing`) :
+ * sa tâche ne refait pas les rendus existants (ni l'affiche, ni les réécritures déjà faites). Chaque vidéo est
+ * prise par une écriture conditionnelle (toujours dans le même état, même fichier) : deux demandes simultanées
  * ne créent pas deux tâches. 409 PROCESSING_DISABLED si le traitement est inactif. Renvoie le nombre de
  * tâches créées ; `progress.count` le suit pendant la boucle : une écriture qui échoue en route (base
  * indisponible) laisse les tâches déjà créées, que l'appelant peut encore journaliser. Elles sont
@@ -1187,6 +1306,7 @@ const BACKFILL_BATCH = 200
 export async function backfillProcessing(progress: { count: number } = { count: 0 }): Promise<{ count: number }> {
   if (!await videoProcessingActive()) throw mediaError(409, 'PROCESSING_DISABLED')
   const prisma = await usePrisma()
+  const settings = useVideoProcessingSettings()
   const changed: string[] = []
   const skipped: string[] = []
   try {
@@ -1209,6 +1329,40 @@ export async function backfillProcessing(progress: { count: number } = { count: 
           return true
         }, JOB_TRANSACTION)
         ;(queued ? changed : skipped).push(media.id)
+        progress.count = changed.length
+      }
+      if (batch.length < BACKFILL_BATCH) break
+    }
+    // Vidéos prêtes sans streaming : parcours par identifiant croissant (les vidéos écartées, souvent
+    // nombreuses — trop courtes —, ne vont pas dans une liste d'exclusion : SQLite borne les paramètres).
+    let after: string | null = null
+    for (let round = 0; settings.hls !== 'off' && round < 10_000; round++) {
+      const batch: Pick<Media, 'id' | 'storageKey' | 'metadata' | 'width' | 'height' | 'duration'>[] = await prisma.media.findMany({
+        where: { kind: 'VIDEO', processingState: 'READY', deletedAt: null, streams: { none: {} }, ...(after ? { id: { gt: after } } : {}) },
+        select: { id: true, storageKey: true, metadata: true, width: true, height: true, duration: true },
+        orderBy: { id: 'asc' },
+        take: BACKFILL_BATCH,
+      })
+      for (const media of batch) {
+        after = media.id
+        if (!streamingMissing(settings, media)) continue
+        const now = new Date()
+        const queued = await prisma.$transaction(async (tx) => {
+          const { count } = await tx.media.updateMany({
+            where: { id: media.id, storageKey: media.storageKey, processingState: 'READY', deletedAt: null },
+            data: { processingState: 'PENDING' },
+          })
+          if (count !== 1) return false
+          const renditions = await tx.mediaRendition.findMany({ where: { mediaId: media.id }, select: { name: true } })
+          await enqueueJob(tx, {
+            mediaId: media.id,
+            sourceKey: media.storageKey,
+            priority: jobPriority(media.metadata, BACKFILL_PRIORITY),
+            renditions: renditions.map(rendition => rendition.name).filter(isRenditionName),
+          }, now)
+          return true
+        }, JOB_TRANSACTION)
+        if (queued) changed.push(media.id)
         progress.count = changed.length
       }
       if (batch.length < BACKFILL_BATCH) break
@@ -1397,6 +1551,103 @@ export async function saveRendition(media: Media, lease: JobLease, name: Renditi
   if (outcome.previous) {
     const previous = outcome.previous
     await deleteQuietly(`Ancien rendu ${name} du média ${media.id}`, () => storage.delete(previous.storageKey))
+    await deleteQuietly(`Dérivés de la version ${outcome.oldVersion} du média ${media.id}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
+  }
+  await mediaChanged([media.id], spaceOfMedia(media))
+  const updated = await findMediaOrFail(media.id)
+  if (outcome.previous) pregenerateVariants(updated)
+  return updated
+}
+
+/** Fichier d'un paquet de streaming produit par une tâche (phase D4), déjà vérifié par le pipeline. */
+export interface StreamPackageFile {
+  /** `1080p`… ou `audio` : nom des fichiers du paquet (`<nom>.mp4`, `<nom>.m3u8`). */
+  name: string
+  type: 'video' | 'audio'
+  /** Fichier fMP4 local (sortie de ffmpeg). */
+  path: string
+  /** Liste canonique, réécrite par le pipeline (hls.ts, `writeMediaPlaylist`). */
+  playlist: string
+  width: number | null
+  height: number | null
+  frameRate: number | null
+  codecs: string
+  bandwidth: number
+  averageBandwidth: number
+  segments: number
+}
+
+export interface StreamPackageInput {
+  protocol: StreamProtocol
+  duration: number
+  segmentDuration: number
+  files: StreamPackageFile[]
+}
+
+/**
+ * Paquet de streaming produit par une tâche (phase D4, DD42) : fichiers et listes écrits dans un **nouveau
+ * dossier** du stockage, puis, en une transaction (bail d'abord), ligne `MediaStream` créée si le fichier du
+ * média est toujours celui de la tâche. Un paquet existant (relance avec d'autres réglages) est **remplacé par
+ * un nouveau** (autre identifiant, donc autres URL : jamais de nouveaux octets sous une URL déjà mise en cache)
+ * et la version change, comme pour un rendu remplacé ; l'ancien dossier et les dérivés de l'ancienne version
+ * sont supprimés ensuite. Un paquet qui n'existait pas ne change pas la version. Échec ou JobLost : le nouveau
+ * dossier est supprimé.
+ */
+export async function saveStreamPackage(media: Media, lease: JobLease, input: StreamPackageInput): Promise<MediaWithUploader> {
+  const storage = await useMediaStorage()
+  const prefix = streamPrefix(media.id)
+  const result: JobResult = { ...lease.result, streams: [...new Set([...lease.result.streams, input.protocol])] }
+  const prisma = await usePrisma()
+  type Saved = { status: 'ok', previous: MediaStream | null, oldVersion: number } | { status: 'lost' }
+  let outcome: Saved
+  try {
+    const variants: StreamVariant[] = []
+    for (const file of input.files) {
+      const { size, checksum } = await fileDigest(file.path)
+      const fileKey = `${prefix}${file.name}.mp4`
+      const playlistKey = `${prefix}${file.name}.m3u8`
+      await storage.put(fileKey, createReadStream(file.path), { contentType: file.type === 'audio' ? 'audio/mp4' : 'video/mp4', size })
+      const playlist = Buffer.from(file.playlist, 'utf8')
+      await storage.put(playlistKey, Readable.from(playlist), { contentType: HLS_PLAYLIST_TYPE, size: playlist.length })
+      const { path: _path, playlist: _playlist, ...fields } = file
+      variants.push({ ...fields, size, checksum, fileKey, playlistKey, playlistSize: playlist.length })
+    }
+    const now = new Date()
+    outcome = await prisma.$transaction(async (tx): Promise<Saved> => {
+      if (!await renewLease(tx, lease, now, resultData(result))) return { status: 'lost' }
+      const previous = await tx.mediaStream.findUnique({ where: { mediaId_protocol: { mediaId: media.id, protocol: input.protocol } } })
+      const { count } = await tx.media.updateMany({
+        where: { id: media.id, storageKey: lease.sourceKey, deletedAt: null },
+        data: previous ? { version: { increment: 1 } } : { updatedAt: now },
+      })
+      if (count !== 1) return { status: 'lost' }
+      if (previous) await tx.mediaStream.delete({ where: { id: previous.id } })
+      await tx.mediaStream.create({
+        data: {
+          mediaId: media.id,
+          protocol: input.protocol,
+          duration: input.duration,
+          segmentDuration: input.segmentDuration,
+          variants: variants as unknown as Prisma.InputJsonValue,
+          storagePrefix: prefix,
+        },
+      })
+      const current = await tx.media.findUnique({ where: { id: media.id }, select: { version: true } })
+      return { status: 'ok', previous, oldVersion: (current?.version ?? 1) - (previous ? 1 : 0) }
+    }, JOB_TRANSACTION)
+  }
+  catch (error) {
+    await storage.deletePrefix(prefix).catch(() => {})
+    throw error
+  }
+  if (outcome.status !== 'ok') {
+    await storage.deletePrefix(prefix).catch(() => {})
+    throw new JobLost()
+  }
+  lease.result = result
+  if (outcome.previous) {
+    const previous = outcome.previous
+    await deleteQuietly(`Ancien paquet de streaming du média ${media.id}`, () => storage.deletePrefix(previous.storagePrefix))
     await deleteQuietly(`Dérivés de la version ${outcome.oldVersion} du média ${media.id}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
   }
   await mediaChanged([media.id], spaceOfMedia(media))
