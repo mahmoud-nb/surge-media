@@ -8,6 +8,8 @@ import {
   type RenditionName,
   RENDITION_NAMES,
   retryDelay,
+  STREAM_PROTOCOLS,
+  type StreamProtocol,
   truncateText,
   VIDEO_JOB_ERROR_CODES,
   type VideoJobErrorCode,
@@ -121,16 +123,18 @@ export function leaseEnd(now: Date): Date {
   return new Date(now.getTime() + JOB_LEASE_MS)
 }
 
-/** Résultat d'une tâche (`MediaJob.result`) : étapes faites, avertissements, rendus déjà enregistrés. */
+/** Résultat d'une tâche (`MediaJob.result`) : étapes faites, avertissements, rendus et paquets déjà enregistrés. */
 export interface JobResult {
   steps: JobStep[]
   warnings: VideoJobWarning[]
   /** Rendus enregistrés par cette tâche : une reprise après un arrêt ne les refait pas. */
   renditions: RenditionName[]
+  /** Paquets de streaming enregistrés (phase D4), même règle que les rendus. */
+  streams: StreamProtocol[]
 }
 
 export function emptyJobResult(): JobResult {
-  return { steps: [], warnings: [], renditions: [] }
+  return { steps: [], warnings: [], renditions: [], streams: [] }
 }
 
 /** Résultat lu en base (JSON quelconque), valeurs inconnues ignorées. */
@@ -142,11 +146,12 @@ export function parseJobResult(value: unknown): JobResult {
     steps: pick(raw.steps, JOB_STEPS),
     warnings: pick(raw.warnings, VIDEO_JOB_WARNINGS),
     renditions: pick(raw.renditions, RENDITION_NAMES),
+    streams: pick(raw.streams, STREAM_PROTOCOLS),
   }
 }
 
 function resultJson(result: JobResult): Prisma.InputJsonValue {
-  return { steps: [...result.steps], warnings: [...result.warnings], renditions: [...result.renditions] }
+  return { steps: [...result.steps], warnings: [...result.warnings], renditions: [...result.renditions], streams: [...result.streams] }
 }
 
 /** Tâche prise par un processus : identité, bail, résultat accumulé (repris d'un essai précédent). */
@@ -206,8 +211,13 @@ export interface NewJob {
   mediaId: string
   sourceKey: string
   priority: number
-  /** Rendus déjà présents pour ce fichier (copie d'un média dupliqué) : la tâche ne les refait pas. */
+  /**
+   * Rendus déjà présents pour ce fichier (copie d'un média dupliqué, traitement de l'existant) : la tâche ne
+   * les refait pas.
+   */
   renditions?: RenditionName[]
+  /** Paquets de streaming déjà présents pour ce fichier (même règle). */
+  streams?: StreamProtocol[]
 }
 
 /** Nouvelle tâche en file, prête aussitôt. */
@@ -218,7 +228,9 @@ export async function enqueueJob(tx: JobTx, job: NewJob, now: Date): Promise<Med
       sourceKey: job.sourceKey,
       priority: job.priority,
       runAfter: now,
-      ...(job.renditions?.length ? { result: resultJson({ ...emptyJobResult(), renditions: job.renditions }) } : {}),
+      ...(job.renditions?.length || job.streams?.length
+        ? { result: resultJson({ ...emptyJobResult(), renditions: job.renditions ?? [], streams: job.streams ?? [] }) }
+        : {}),
     },
   })
 }

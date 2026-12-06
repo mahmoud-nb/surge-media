@@ -3,8 +3,11 @@ import type { z } from 'zod'
 import type {
   apiMediaListSchema,
   apiMediaProcessingSchema,
+  apiHlsStreamSchema,
   apiMediaSourceSchema,
+  apiMediaStreamingSchema,
   apiMeSchema,
+  apiStreamVariantSchema,
   apiPosterSchema,
   apiTagRefSchema,
   apiTagSchema,
@@ -15,7 +18,7 @@ import { apiMediaSchema, apiPresetSchema, apiProjectSchema } from '../../../apps
 import { API_ERRORS } from '../../../apps/core/shared/utils/api'
 import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
-import type { Me, Media, MediaList, MediaProcessing, MediaSource, Poster, Preset, Project, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
+import type { HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
 import { UPLOAD_FILE_TYPES } from '../src/upload/file-types'
 import { imageMedia, presets, privateImage, project, videoMedia } from './fixtures'
 
@@ -33,6 +36,12 @@ describe('types du client = schémas de l\'API', () => {
     expectTypeOf<Media>().toExtend<Input<typeof apiMediaSchema>>()
     expectTypeOf<keyof MediaSource>().toEqualTypeOf<keyof Input<typeof apiMediaSourceSchema>>()
     expectTypeOf<MediaSource>().toExtend<Input<typeof apiMediaSourceSchema>>()
+    expectTypeOf<keyof MediaStreaming>().toEqualTypeOf<keyof Input<typeof apiMediaStreamingSchema>>()
+    expectTypeOf<MediaStreaming>().toExtend<Input<typeof apiMediaStreamingSchema>>()
+    expectTypeOf<keyof HlsStream>().toEqualTypeOf<keyof Input<typeof apiHlsStreamSchema>>()
+    expectTypeOf<HlsStream>().toExtend<Input<typeof apiHlsStreamSchema>>()
+    expectTypeOf<keyof StreamVariant>().toEqualTypeOf<keyof Input<typeof apiStreamVariantSchema>>()
+    expectTypeOf<StreamVariant>().toExtend<Input<typeof apiStreamVariantSchema>>()
     expectTypeOf<keyof MediaProcessing>().toEqualTypeOf<keyof Input<typeof apiMediaProcessingSchema>>()
     expectTypeOf<MediaProcessing>().toExtend<Input<typeof apiMediaProcessingSchema>>()
     expectTypeOf<keyof TextTrack>().toEqualTypeOf<keyof Input<typeof apiTextTrackSchema>>()

@@ -15,6 +15,7 @@ Les paquets officiels couvrent Vue ; React et Svelte sont prévus (voir [SDK et
 | Les attributs d’une image d’après une requête complète | `imageSourceSet(request)`, `transformMode(policy, media)`, `imageFormat()`, `pictureFormats()` |
 | Un recadrage CSS autour du point d’intérêt | `focalObjectPosition()`, `objectPosition()`, `focusPosition()` |
 | Affiche, sources et pistes d’une vidéo | `posterUrl()`, `media.sources`, `media.textTracks` |
+| Streaming adaptatif (HLS) : choix de la lecture, hls.js à la demande | `media.streaming`, `streamingPlayback()`, `streamingEnvironment()`, `attachHlsStreaming()` |
 | Suivre une vidéo que le serveur prépare | `isProcessing(media)`, `watchMedia(client, media, options)` |
 | Envoyer des fichiers : règles, contrôle, file avec progression, capture de l’affiche | `client.uploadRules()`, `checkFile()`, `acceptAttribute()`, `createUploadQueue()`, `captureVideoFrame()` |
 | Des jetons délégués émis par votre serveur | `createDelegatedToken()`, `UPLOAD_SCOPES` (`@surge-media/client/server`) |
@@ -414,6 +415,7 @@ Une vidéo s’affiche dans le lecteur natif du navigateur, avec les données du
     crossorigin="anonymous" width="1920" height="1080"
     poster="https://media.example.com/m/…/w_1280/visite.webp"
     aria-label="Visite" style="display: block; max-width: 100%; height: auto">
+    <source src="…/hls/master.m3u8" type="application/vnd.apple.mpegurl">
     <source src="…/renditions/av1.webm" type='video/webm; codecs="…"'>
     <source src="…/renditions/h264.mp4" type='video/mp4; codecs="…"'>
     <track kind="captions" srclang="fr" label="Français"
@@ -423,9 +425,10 @@ Une vidéo s’affiche dans le lecteur natif du navigateur, avec les données du
 </div>
 ```
 
+- Quand `media.streaming` n’est pas `null`, sa liste principale (`streaming.hls.url`, type `application/vnd.apple.mpegurl`) vient en premier, avec `crossorigin="anonymous"` sur `<video>` : Chrome ne lit pas le HLS natif d’un autre domaine sans lui. Au montage, `streamingPlayback(media, 'auto', streamingEnvironment(video))` renvoie `native` (le navigateur le lit : rien de plus à faire), `hlsjs` (appelez `attachHlsStreaming(video, url, { onFatal })`, qui charge hls.js à la demande, retirez la `<source>` HLS et, sur une erreur fatale, revenez aux sources progressives avec `video.load()` ; détachez-le au démontage) ou `progressive`.
 - Une `<source>` par élément de `media.sources`, **dans l’ordre du serveur** (`url`, `type`) : le navigateur lit la première qu’il sait lire.
 - `poster` tiré de `videoPoster(media, { posterWidth }, settings)` : un dérivé de 1 280 px au plus, ou l’affiche telle quelle si seuls les préréglages sont permis. `width` et `height` tirés de `videoSize(media)`, pour réserver la place ; `aria-label` de `videoLabel(media, label)` (le titre, sinon le texte alternatif) ; styles en ligne `VIDEO_FRAME_STYLE` et `VIDEO_PLAYER_STYLE`.
-- Une `<track>` par élément de `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), et alors `crossorigin="anonymous"` : les pistes sont servies par le domaine de SurgeMedia. Le texte de repli est `t('video.unsupported')`.
+- Une `<track>` par élément de `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), et alors `crossorigin="anonymous"` : les pistes sont servies par le domaine de SurgeMedia. Gardez-les aussi avec un streaming : le HLS natif de Chrome n’affiche pas les sous-titres de la liste. Le texte de repli est `t('video.unsupported')`.
 - Pas encore de `sources` (format converti en préparation) : à la place du lecteur, le message `t(videoMessageKey(media))`, l’état du traitement si `processingVisible(media.processing)` et un lien `t('video.download')` vers `media.url`, dans un cadre `videoEmptyStyle(width, height)`. Appelez `followProcessing()` pour recevoir le média à jour quand il sera prêt.
 - Erreur de la dernière `<source>` : `heldVideoDelay(url)` (une requête `HEAD`) indique si le serveur retient la vidéo (503 `PROCESSING_PENDING`) et dans combien de millisecondes réessayer avec `video.load()`, au plus `VIDEO_RETRY_LIMIT` fois, en annonçant `t('video.held')` (`role="status"`). `null` : la vidéo est illisible, affichez `t(videoMessageKey(media, true))`.
 - Vidéo d’ambiance (muette, en boucle) : elle ne démarre d’elle-même que si `prefersReducedMotion()` est faux, avec un bouton pause visible (`t('video.pause')`, icône `pause`). `whenNearViewport()` retarde le chargement d’une vidéo loin de l’écran.
@@ -457,7 +460,7 @@ Ce que garantissent les paquets officiels, et que votre intégration doit garant
 - **Texte alternatif** : `resolveAltText()` retient un `alt` explicite, sinon l’`altText` du média ; le texte n’est vide qu’avec `decorative`, pour une image purement décorative. Une image sans texte alternatif est signalée en développement.
 - **Repli** : `nextImageStage()` enchaîne le dérivé, puis `media.url`, puis le texte alternatif affiché à la place de l’image (`imageErrorFrameStyle()`). À réinitialiser quand le média change.
 - **Textes** : aucun texte en dur. Libellés, annonces et `aria-label` passent par `t()` : le français par défaut, l’anglais, et vos langues en surcharge.
-- **Vidéos** : sources dans l’ordre du serveur, aucune lecture automatique. Une vidéo muette en boucle exige un bouton pause visible (WCAG 2.2.2) et respecte `prefersReducedMotion()`.
+- **Vidéos** : le streaming d’abord, puis les sources dans l’ordre du serveur, aucune lecture automatique. Une vidéo muette en boucle exige un bouton pause visible (WCAG 2.2.2) et respecte `prefersReducedMotion()`.
 - **État** : annoncez les changements du traitement poliment (`role="status"`, texte masqué par `VISUALLY_HIDDEN`), seulement aux transitions : `processingAnnouncementKey(next, previous)`. Des icônes fixes, jamais animées.
 - **Médias privés** : leurs URL sont signées jusqu’à `urlExpiresAt` ; relisez le média avant cette échéance si la page reste ouverte (`followExpiry()`, d’après `refreshDelay()`).
 - **Thème** : les classes `sm-*` des paquets officiels, pour que `@surge-media/client/style.css` s’applique ; sans lui, les styles en ligne gardent les tailles et les rapports corrects.

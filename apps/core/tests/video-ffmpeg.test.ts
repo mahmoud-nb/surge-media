@@ -299,9 +299,10 @@ describe.skipIf(!hasFfmpeg)('ffmpeg réel (vidéos fabriquées par lavfi)', { ti
     duration: options.duration ?? null,
     probe,
     hasPoster: false,
-    settings: { rendition: options.rendition ?? 'auto', av1: true, maxDuration: 10_800 },
+    settings: { rendition: options.rendition ?? 'auto', av1: true, maxDuration: 10_800, hls: 'off', hlsMinDuration: 30, hlsLadder: [1080, 720, 480, 360], crf: 23 },
     capabilities,
     existing: [],
+    existingStreams: [],
   })
 
   /** Paquets vidéo et cadence d'une sortie (ffprobe, lecture des paquets sans décodage). */

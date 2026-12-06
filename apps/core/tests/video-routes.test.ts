@@ -126,7 +126,7 @@ function video(overrides: Partial<Media> = {}, relations: { renditions?: MediaRe
     posterKey: null, posterWidth: null, posterHeight: null, posterSize: null, posterTime: null, processingState: 'READY',
     uploadedById: null, uploadedByTokenId: null, uploadSubject: null, duplicatedFromId: null,
     createdAt: NOW, updatedAt: NOW, deletedAt: null,
-    uploadedBy: null, uploadedByToken: null, textTracks: [], renditions: [], jobs: [],
+    uploadedBy: null, uploadedByToken: null, textTracks: [], renditions: [], streams: [], jobs: [],
     ...overrides,
     ...relations,
   } as Media & { renditions: MediaRendition[], jobs: MediaJob[], textTracks: [] }

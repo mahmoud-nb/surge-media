@@ -76,7 +76,7 @@ describe('représentation : référence réservée aux identifiants de serveur',
     version: 1, originalName: 'plage.jpg', mimeType: 'image/jpeg', size: 1234, checksum: 'a'.repeat(64), width: 800, height: 600,
     duration: null, title: null, altText: null, searchTitle: null, searchName: '', searchAlt: null, metadata: null, focalX: null, focalY: null,
     posterKey: null, posterWidth: null, posterHeight: null, posterSize: null, posterTime: null, textTracks: [], tags: [],
-    processingState: null, renditions: [], jobs: [], sourceRef: 'https://cdn.exemple.fr/uploads/plage.jpg',
+    processingState: null, renditions: [], streams: [], jobs: [], sourceRef: 'https://cdn.exemple.fr/uploads/plage.jpg',
     uploadedById: null, duplicatedFromId: null, createdAt: new Date('2026-11-16T10:00:00Z'), updatedAt: new Date('2026-11-16T10:00:00Z'), deletedAt: null,
   } as const
 

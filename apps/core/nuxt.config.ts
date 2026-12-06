@@ -125,6 +125,9 @@ export default defineNuxtConfig({
       av1: false, // rendu AV1 en plus (on/off) — NUXT_VIDEO_AV1
       maxDuration: 10800, // s : au-delà, pas de conversion (échec TOO_LONG) — NUXT_VIDEO_MAX_DURATION
       memoryLimit: 4096, // Mio par ffmpeg (Linux, prlimit), 0 = sans limite — NUXT_VIDEO_MEMORY_LIMIT
+      hls: 'auto', // streaming adaptatif : auto | always | off — NUXT_VIDEO_HLS
+      hlsMinDuration: 30, // s : en auto, pas de streaming en dessous — NUXT_VIDEO_HLS_MIN_DURATION
+      hlsLadder: '1080,720,480,360', // définitions produites (petit côté) — NUXT_VIDEO_HLS_LADDER
     },
     // Médias — variables NUXT_MEDIA_* (voir .env.example et setup.md § 7.4 et § 7.5).
     media: {

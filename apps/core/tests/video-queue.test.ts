@@ -293,7 +293,9 @@ describe('file des vidéos : règles pures', () => {
   it('résultat d\'une tâche lu en base : valeurs inconnues ignorées', () => {
     expect(parseJobResult(null)).toEqual(emptyJobResult())
     expect(parseJobResult({ steps: ['sanitize', 'bogus', 'poster'], warnings: ['hdr_converted', 1], renditions: ['h264', 'vp9'] }))
-      .toEqual({ steps: ['sanitize', 'poster'], warnings: ['hdr_converted'], renditions: ['h264'] })
+      .toEqual({ steps: ['sanitize', 'poster'], warnings: ['hdr_converted'], renditions: ['h264'], streams: [] })
+    // Phase D4 : paquets de streaming ; résultat d'une tâche antérieure (sans le champ) → aucun.
+    expect(parseJobResult({ steps: ['hls'], streams: ['hls', 'dash'] })).toEqual({ steps: ['hls'], warnings: [], renditions: [], streams: ['hls'] })
   })
 
   it('identifiant de processus : hôte:pid:aléa, borné pour la clé de présence', () => {
@@ -424,7 +426,7 @@ describe('file des vidéos : fin d\'une tâche', () => {
 
   it('réussite : DONE, résultat enregistré, média « prêt »', async () => {
     const { media, lease } = await running()
-    const result = { steps: ['transcode', 'poster'], warnings: ['hdr_converted'], renditions: ['h264'] } as JobLease['result']
+    const result = { steps: ['hls', 'transcode', 'poster'], warnings: ['hdr_converted'], renditions: ['h264'], streams: ['hls'] } as JobLease['result']
     expect(await completeJob(store, lease, now, result, writeState)).toBe(true)
     expect(store.job(lease.id)).toMatchObject({ status: 'DONE', finishedAt: now, leaseUntil: null, step: null, errorCode: null })
     expect(parseJobResult(store.job(lease.id).result)).toEqual(result)
