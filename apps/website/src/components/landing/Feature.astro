@@ -11,7 +11,7 @@ interface Props {
 const { icon, title } = Astro.props;
 ---
 
-<article class="feature sm-card-hover">
+<article class="feature sm-card-hover sm-spotlight">
   <span class="icon" aria-hidden="true"><Icon name={icon} size="1.375rem" /></span>
   <h3>{title}</h3>
   <div class="body"><slot /></div>
@@ -25,7 +25,7 @@ const { icon, title } = Astro.props;
     padding: 1.5rem;
     border: 1px solid var(--sm-border);
     border-radius: var(--sm-radius);
-    background: var(--sm-surface);
+    background: var(--sm-glass);
   }
 
   .feature:hover {
@@ -39,6 +39,7 @@ const { icon, title } = Astro.props;
     height: 2.75rem;
     border-radius: 0.75rem;
     background: var(--sm-brand-soft);
+    box-shadow: inset 0 0 0 1px rgb(var(--sm-accent-rgb) / 0.22);
     color: var(--sm-brand);
   }
 

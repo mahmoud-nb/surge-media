@@ -23,14 +23,14 @@ else if (image && 'dark' in image) {
 }
 ---
 
-<div class:list={['hero', { 'has-visual': hasVisual }]}>
+<div class:list={['hero', 'sm-grid-fade', { 'has-visual': hasVisual }]}>
   <div class="copy">
-    {eyebrow && <p class="sm-eyebrow">{eyebrow}</p>}
-    <h1 id="_top" data-page-title set:html={title} />
-    {tagline && <p class="tagline" set:html={tagline} />}
+    {eyebrow && <p class="sm-eyebrow sm-fade-up">{eyebrow}</p>}
+    <h1 id="_top" data-page-title class="sm-fade-up" style="--d: 60ms" set:html={title} />
+    {tagline && <p class="tagline sm-fade-up" style="--d: 120ms" set:html={tagline} />}
     {
       actions.length > 0 && (
-        <div class="actions">
+        <div class="actions sm-fade-up" style="--d: 180ms">
           {actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link, text, variant }) => (
             <LinkButton
               href={withBase(link)}
@@ -50,12 +50,12 @@ else if (image && 'dark' in image) {
   </div>
   {
     heroTerminal ? (
-      <div class="visual">
+      <div class="visual sm-fade-up" style="--d: 240ms">
         <Terminal title={heroTerminal.title} lines={heroTerminal.lines} />
       </div>
     ) : (
       darkImage && (
-        <div class="visual">
+        <div class="visual sm-fade-up" style="--d: 240ms">
           <Image
             src={darkImage}
             alt={image?.alt ?? ''}
@@ -75,6 +75,8 @@ else if (image && 'dark' in image) {
     gap: 2.5rem;
     align-items: center;
     padding-block: clamp(2rem, 6vw, 5rem) clamp(1rem, 4vw, 3rem);
+    /* Background grid (effects.css), strongest behind the title. */
+    --sm-grid-mask: radial-gradient(ellipse 70% 75% at 50% 30%, #000 10%, transparent 70%);
   }
 
   .copy {

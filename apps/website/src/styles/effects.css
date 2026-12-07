@@ -1,0 +1,368 @@
+/*
+ * Light visual effects, adapted from the Lumen theme (names in brackets): background glows and grain,
+ * frosted-glass header, pointer halo on cards, glowing primary button, staggered hero entrance and
+ * reveal on scroll on the splash pages. Colors only come from the tokens of theme.css.
+ *
+ * Rules: decoration never carries information and never covers text; every movement sits under
+ * `prefers-reduced-motion: no-preference`, and the switch at the end cuts what is left (Starlight's
+ * own transitions included); without JavaScript nothing stays hidden, src/lib/effects.ts only adds
+ * classes and pointer coordinates.
+ */
+
+/* ─── Backgrounds ─────────────────────────────────────────────────────────────────────────────── */
+
+/*
+ * [aurora] Three fixed glows: brand indigo at the top left, violet at the top right, cyan at the
+ * bottom. Body's background color is painted on the canvas, so these layers sit above it and below
+ * every element of the page. Half as strong on the documentation pages.
+ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  opacity: calc(var(--sm-aurora-strength) * 0.55);
+  background:
+    radial-gradient(55% 45% at 18% -8%, rgb(var(--sm-accent-rgb) / 0.13), transparent 70%),
+    radial-gradient(45% 40% at 94% 4%, rgb(var(--sm-accent-2-rgb) / 0.09), transparent 70%),
+    radial-gradient(70% 50% at 50% 118%, rgb(var(--sm-accent-3-rgb) / 0.07), transparent 70%);
+}
+
+[data-has-hero] body::before {
+  opacity: var(--sm-aurora-strength);
+}
+
+/* [grain] Very light noise that breaks the flat areas and the banding of the glows (splash pages). */
+[data-has-hero] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--sm-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* [grid-fade] Fine grid that fades out towards the edges, behind the hero and the closing band. */
+.sm-grid-fade {
+  position: relative;
+  isolation: isolate;
+}
+
+.sm-grid-fade::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--sm-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sm-grid-line) 1px, transparent 1px);
+  background-size: 2rem 2rem;
+  background-position: center top;
+  -webkit-mask-image: var(--sm-grid-mask, radial-gradient(ellipse at center, #000 20%, transparent 72%));
+  mask-image: var(--sm-grid-mask, radial-gradient(ellipse at center, #000 20%, transparent 72%));
+}
+
+/* ─── Header: frosted glass with a line of light [topbar] [glass] [sheen] ─────────────────────── */
+
+/* The glass is a layer under the header's content, so the header itself creates no containing block
+   for the menus it holds. */
+.page > header.header {
+  background-color: transparent;
+}
+
+.page > header.header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--sl-color-bg-nav) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.page > header.header::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    rgb(var(--sm-accent-rgb) / 0.5) 35%,
+    rgb(var(--sm-accent-2-rgb) / 0.35) 65%,
+    transparent 96%
+  );
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .page > header.header::before {
+    background: var(--sl-color-bg-nav);
+  }
+}
+
+/* Splash pages: see-through at the very top, glass as soon as the page scrolls (effects.ts). */
+[data-sm-top] .page > header.header {
+  border-bottom-color: transparent;
+}
+
+[data-sm-top] .page > header.header::before,
+[data-sm-top] .page > header.header::after {
+  opacity: 0;
+}
+
+/* …except while the small-screen menu hangs below it. */
+[data-sm-top] .page > header.header:has([aria-expanded='true'])::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page > header.header {
+    transition: border-color 0.35s ease;
+  }
+
+  .page > header.header::before,
+  .page > header.header::after {
+    transition: opacity 0.35s ease;
+  }
+}
+
+/* ─── Buttons [btn] ───────────────────────────────────────────────────────────────────────────── */
+
+/* Primary: a halo of the accent that grows on hover. */
+.sl-link-button.primary {
+  box-shadow:
+    0 0 0 1px rgb(var(--sm-accent-rgb) / 0.3),
+    0 10px 30px -12px rgb(var(--sm-accent-rgb) / 0.75);
+}
+
+.sl-link-button.primary:hover {
+  box-shadow:
+    0 0 0 1px rgb(var(--sm-accent-rgb) / 0.5),
+    0 14px 40px -12px rgb(var(--sm-accent-rgb) / 0.95);
+}
+
+/* Secondary: frosted glass. */
+.sl-link-button.secondary {
+  background: var(--sm-glass);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.sl-link-button.secondary:hover {
+  border-color: var(--sl-color-text-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sl-link-button {
+    transition:
+      transform 0.3s var(--sm-ease),
+      box-shadow 0.3s ease,
+      border-color 0.3s ease,
+      background 0.3s ease;
+  }
+
+  .sl-link-button:is(.primary, .secondary):hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* ─── Cards: glass surface [glass], pointer halo [spotlight], lift [lift] ─────────────────────── */
+
+.sl-link-card {
+  border-color: var(--sm-border);
+  border-radius: 0.875rem;
+  background: var(--sm-glass);
+}
+
+.sl-link-card:hover {
+  border-color: var(--sm-border-strong);
+  background: var(--sm-glass-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sl-link-card {
+    transition:
+      border-color 0.3s ease,
+      background 0.3s ease,
+      transform 0.45s var(--sm-ease);
+  }
+
+  .sl-link-card:hover {
+    transform: translateY(-3px);
+  }
+}
+
+/*
+ * [spotlight] A soft light follows the pointer inside the card and lights its border where the
+ * pointer is. `--mx` / `--my` come from effects.ts, which ignores touch and reduced motion; the card
+ * needs a border radius. Cards keep their own ::before / ::after free of anything else.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sm-spotlight, .sl-link-card) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  :is(.sm-spotlight, .sl-link-card)::before,
+  :is(.sm-spotlight, .sl-link-card)::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  :is(.sm-spotlight, .sl-link-card)::before {
+    z-index: -1;
+    background: radial-gradient(
+      32rem circle at var(--mx, -999px) var(--my, -999px),
+      rgb(var(--sm-accent-rgb) / 0.065),
+      transparent 42%
+    );
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+
+  :is(.sm-spotlight, .sl-link-card):hover::before {
+    opacity: 1;
+  }
+
+  :is(.sm-spotlight, .sl-link-card)::after {
+    z-index: 2;
+    padding: 1px;
+    background: radial-gradient(
+      24rem circle at var(--mx, -999px) var(--my, -999px),
+      rgb(var(--sm-accent-rgb) / 0.65),
+      rgb(var(--sm-accent-2-rgb) / 0.18) 30%,
+      transparent 55%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+}
+
+/* ─── Text ────────────────────────────────────────────────────────────────────────────────────── */
+
+/* [glow-text] The gradient words of the hero title shine softly (a filter, as the text is clipped). */
+[data-has-hero] h1 .sm-gradient {
+  filter: drop-shadow(0 0 1.75rem rgb(var(--sm-accent-rgb) / var(--sm-glow-alpha)));
+}
+
+/* [gradient-text] Section titles fade from the heading color to a lighter gray (still AAA). */
+.sm-section-head h2,
+.sm-gradient-text {
+  background: linear-gradient(92deg, var(--sl-color-white) 15%, var(--sm-heading-end) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (forced-colors: active) {
+  .sm-gradient,
+  .sm-section-head h2,
+  .sm-gradient-text {
+    background: none;
+    color: CanvasText;
+  }
+
+  [data-has-hero] h1 .sm-gradient {
+    filter: none;
+  }
+}
+
+/* Links in the documentation: a thin underline, set a little lower, that fills in on hover. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sl-markdown-content a:not(:where(.not-content *)) {
+    transition: text-decoration-color 0.2s ease;
+  }
+}
+
+/* ─── Movement ────────────────────────────────────────────────────────────────────────────────── */
+
+/* [fade-up] Staggered entrance of the hero: `style="--d: 120ms"`, about 1 s in all. */
+@media (prefers-reduced-motion: no-preference) {
+  .sm-fade-up {
+    animation: sm-fade-up 0.7s var(--sm-ease) var(--d, 0s) both;
+  }
+}
+
+@keyframes sm-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+ * [reveal] Blocks of the splash pages rise into place when they enter the screen. effects.ts adds
+ * `sm-reveal` (and `--d` to stagger the cards of a grid) only to blocks below the fold, then `is-in`.
+ * `translate` leaves `transform` to the hover lift; the transition list keeps the cards' own.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .sm-reveal {
+    opacity: 0;
+    translate: 0 1.5rem;
+    transition:
+      opacity 0.8s var(--sm-ease) var(--d, 0s),
+      translate 0.8s var(--sm-ease) var(--d, 0s),
+      transform 0.45s var(--sm-ease),
+      border-color 0.3s ease,
+      background 0.3s ease,
+      box-shadow 0.3s ease;
+  }
+
+  .sm-reveal.is-in {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+@media print {
+  body::before,
+  body::after,
+  .sm-grid-fade::before {
+    display: none;
+  }
+
+  .sm-reveal {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+}
+
+/* Reduced motion: no animation and no transition anywhere, Starlight's included. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

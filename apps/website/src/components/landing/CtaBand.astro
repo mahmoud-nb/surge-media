@@ -13,8 +13,8 @@ interface Props {
 const { title, text, primary, secondary } = Astro.props;
 ---
 
-<section class="cta not-content" aria-labelledby="cta-title">
-  <h2 id="cta-title" class="title">{title}</h2>
+<section class="cta sm-grid-fade not-content" aria-labelledby="cta-title">
+  <h2 id="cta-title" class="title sm-gradient-text">{title}</h2>
   <p class="text">{text}</p>
   <div class="actions">
     <LinkButton href={withBase(primary.href)} icon="right-arrow">{primary.label}</LinkButton>
@@ -32,12 +32,15 @@ const { title, text, primary, secondary } = Astro.props;
     padding: clamp(2rem, 6vw, 4rem) 1.5rem;
     border: 1px solid var(--sm-border);
     border-radius: calc(var(--sm-radius) * 1.5);
+    /* A line of light on the top edge, the brand glow, and a fine grid behind (effects.css). */
     background:
+      linear-gradient(90deg, transparent, var(--sm-highlight), transparent) 50% 0 / 68% 1px no-repeat,
       var(--sm-glow),
       var(--sm-surface);
     text-align: center;
   }
 
+  /* Its color is a gradient (`sm-gradient-text`). */
   .title {
     margin: 0;
     max-width: 28ch;
@@ -45,7 +48,6 @@ const { title, text, primary, secondary } = Astro.props;
     line-height: 1.15;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--sl-color-white);
   }
 
   .text {
