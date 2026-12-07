@@ -131,5 +131,19 @@
     "reason": "Lecture et extraction d'archives tar. Tiré par nuxt › nitropack › @vercel/nft (traçage des fichiers à la build du core) › @mapbox/node-pre-gyp 2.0.3 : node-pre-gyp ne charge tar que dans ses commandes install, package et testpackage, que personne n'appelle (nft n'utilise que find, versioning et napi ; traçage vérifié le 2026-12-04 sans charger tar). Absent de .output et de l'image. Correctif en version majeure 8, nouvelle API sans rappels ni flux Node, que node-pre-gyp (tar ^7.4.0) n'a pas adoptée.",
     "added": "2026-12-05",
     "expires": "2027-03-03"
+  },
+  {
+    "id": "GHSA-5qxq-cgm8-6j7r",
+    "package": "tar",
+    "reason": "Lecture et extraction d'archives tar. Tiré par nuxt › nitropack › @vercel/nft (traçage des fichiers à la build du core) › @mapbox/node-pre-gyp 2.0.3 : node-pre-gyp ne charge tar que dans ses commandes install, package et testpackage, que personne n'appelle (nft n'utilise que find, versioning et napi ; traçage vérifié le 2026-12-04 sans charger tar). Absent de .output et de l'image. Correctif en version majeure 8, nouvelle API sans rappels ni flux Node, que node-pre-gyp (tar ^7.4.0) n'a pas adoptée.",
+    "added": "2026-12-07",
+    "expires": "2027-03-03"
+  },
+  {
+    "id": "GHSA-343g-5v7x-x325",
+    "package": "tar",
+    "reason": "Lecture et extraction d'archives tar. Tiré par nuxt › nitropack › @vercel/nft (traçage des fichiers à la build du core) › @mapbox/node-pre-gyp 2.0.3 : node-pre-gyp ne charge tar que dans ses commandes install, package et testpackage, que personne n'appelle (nft n'utilise que find, versioning et napi ; traçage vérifié le 2026-12-04 sans charger tar). Absent de .output et de l'image. Correctif en version majeure 8, nouvelle API sans rappels ni flux Node, que node-pre-gyp (tar ^7.4.0) n'a pas adoptée.",
+    "added": "2026-12-07",
+    "expires": "2027-03-03"
   }
 ]
