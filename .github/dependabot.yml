@@ -1,4 +1,4 @@
-# Dependabot : mises à jour des dépendances npm et des GitHub Actions (SECURITY.md).
+# Dependabot : mises à jour des dépendances npm, de l'image de base Docker et des GitHub Actions (SECURITY.md).
 #
 # Limite connue : pnpm 12, qui épingle sa propre version (champ `packageManager`), écrit `pnpm-lock.yaml` en deux
 # documents YAML, format que le graphe des dépendances de GitHub ne lit pas. Pour npm, Dependabot ne crée donc ni
@@ -46,6 +46,24 @@ updates:
     commit-message:
       prefix: build
       prefix-development: build
+      include: scope
+
+  # Image de base du Dockerfile (node:24-trixie-slim), épinglée par condensé : nouveau condensé quand l'étiquette
+  # avance (correctifs de Node 24 et de Debian). Pas de changement de version majeure de Node sans décision.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+    commit-message:
+      prefix: build
       include: scope
 
   - package-ecosystem: github-actions

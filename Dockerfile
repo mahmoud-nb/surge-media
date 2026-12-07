@@ -11,12 +11,14 @@
 # Une seule image pour SQLite, PostgreSQL et MySQL/MariaDB : les trois clients Prisma sont embarqués et le
 # serveur charge celui de DATABASE_PROVIDER (déduit de DATABASE_URL s'il manque). Guide : setup.md, § 4.
 
-ARG NODE_VERSION=24
-# Debian 13 « trixie » : ffmpeg 7.1 (Debian 12 « bookworm » n'a que ffmpeg 5.1, refusé par SurgeMedia).
-ARG DEBIAN_RELEASE=trixie
+# ─── Image de base, épinglée par condensé ───────────────────────────────────────────────────────────────────
+# Node.js 24 sur Debian 13 « trixie » : ffmpeg 7.1 (Debian 12 « bookworm » n'a que ffmpeg 5.1, refusé par SurgeMedia).
+# Condensé de l'index multi-architecture (amd64, arm64) : la build ne change pas si l'étiquette est republiée ;
+# Dependabot (écosystème docker) propose le nouveau condensé quand l'étiquette avance (correctifs de Node et Debian).
+FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
 
 # ─── Build : dépendances, clients Prisma, serveur Nuxt, paquet npm ──────────────────────────────────────────
-FROM node:${NODE_VERSION}-${DEBIAN_RELEASE}-slim AS build
+FROM base AS build
 
 # Compilation des modules natifs sans binaire précompilé (better-sqlite3) ; openssl : moteur de Prisma.
 RUN apt-get update \
@@ -51,7 +53,7 @@ FROM scratch AS package
 COPY --from=build /surge-media-core.tgz /
 
 # ─── Installation du paquet : modules natifs de la plateforme cible, CLI Prisma des migrations ──────────────
-FROM node:${NODE_VERSION}-${DEBIAN_RELEASE}-slim AS install
+FROM base AS install
 
 # Compilation de secours des modules natifs ; openssl présent : Prisma télécharge le moteur qui lui correspond.
 RUN apt-get update \
@@ -70,7 +72,7 @@ RUN --mount=type=bind,from=package,target=/package \
 RUN node -e "const D = require('better-sqlite3'); new D(':memory:').close(); require('sharp'); require('@node-rs/argon2')"
 
 # ─── Image sans ffmpeg ──────────────────────────────────────────────────────────────────────────────────────
-FROM node:${NODE_VERSION}-${DEBIAN_RELEASE}-slim AS slim
+FROM base AS slim
 
 # tini : PID 1 qui relaie les signaux (arrêt propre) ; openssl : moteur de migration de Prisma.
 # `upgrade` : correctifs de sécurité de Debian publiés après l'image de base (ex. zlib1g, relevé par Trivy).
