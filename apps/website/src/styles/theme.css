@@ -35,6 +35,29 @@
   --sm-terminal-fg: #e6e9ef;
   --sm-radius: 1rem;
   --sm-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+
+  /*
+   * Light effects (src/styles/effects.css), after the Lumen theme: the brand indigo is the light, the
+   * violet of `.sm-gradient` its neighbour, a cool cyan a distant touch. `R G B` triplets, used as
+   * `rgb(var(--sm-accent-rgb) / 0.1)`; as text, only the violet, at the end of `.sm-gradient`
+   * (light theme: darker, 5.4:1 on white).
+   */
+  --sm-accent-rgb: 139 156 247;
+  --sm-accent-2-rgb: 182 146 246;
+  --sm-accent-3-rgb: 77 196 255;
+  --sm-aurora-strength: 1;
+  --sm-grain-opacity: 0.045;
+  --sm-glass: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0.012)), rgb(19 26 38 / 0.72);
+  --sm-glass-hover: linear-gradient(180deg, rgb(255 255 255 / 0.065), rgb(255 255 255 / 0.02)), rgb(24 33 50 / 0.82);
+  --sm-border-strong: #3a4760;
+  --sm-highlight: rgb(255 255 255 / 0.22);
+  /* The terminal stays dark in both themes. */
+  --sm-terminal-sheen: rgb(255 255 255 / 0.2);
+  --sm-grid-line: rgb(139 156 247 / 0.07);
+  --sm-heading-end: #b4bccb;
+  --sm-glow-alpha: 0.4;
+  --sm-depth: 0 30px 80px -30px rgb(0 0 0 / 0.85), 0 0 80px -36px rgb(139 156 247 / 0.5);
+  --sm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root[data-theme='light'] {
@@ -65,6 +88,20 @@
   --sm-terminal-bg: #111827;
   --sm-terminal-fg: #e6e9ef;
   --sm-shadow: 0 1px 2px rgb(17 24 39 / 0.06), 0 12px 32px -12px rgb(17 24 39 / 0.18);
+
+  --sm-accent-rgb: 59 76 192;
+  --sm-accent-2-rgb: 124 77 214;
+  --sm-accent-3-rgb: 14 140 190;
+  --sm-aurora-strength: 0.65;
+  --sm-grain-opacity: 0.03;
+  --sm-glass: linear-gradient(180deg, rgb(255 255 255 / 0.94), rgb(255 255 255 / 0.72));
+  --sm-glass-hover: linear-gradient(180deg, #ffffff, rgb(255 255 255 / 0.86));
+  --sm-border-strong: #c3c9d4;
+  --sm-highlight: rgb(59 76 192 / 0.4);
+  --sm-grid-line: rgb(59 76 192 / 0.075);
+  --sm-heading-end: #3b4556;
+  --sm-glow-alpha: 0.2;
+  --sm-depth: 0 30px 80px -30px rgb(30 34 44 / 0.3), 0 0 80px -40px rgb(59 76 192 / 0.4);
 }
 
 /* Splash pages (landing, pricing): soft brand glow behind the hero. */
@@ -79,7 +116,7 @@
 
 /* Inline gradient for a word of the hero title: `<span class="sm-gradient">…</span>`. */
 .sm-gradient {
-  background: linear-gradient(100deg, var(--sm-brand) 10%, #b692f6 90%);
+  background: linear-gradient(100deg, var(--sm-brand) 10%, rgb(var(--sm-accent-2-rgb)) 90%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -124,22 +161,26 @@
   border: 1px solid var(--sm-border);
   border-radius: 999px;
   background: var(--sm-brand-soft);
-  color: var(--sm-brand);
+  /* The stronger brand tone: the eyebrow sits on the hero glow and the grain (effects.css). */
+  color: var(--sm-brand-strong);
   font-size: var(--sl-text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
+/* Lift: the card rises a little on hover (Lumen `lift`). */
 @media (prefers-reduced-motion: no-preference) {
   .sm-card-hover {
     transition:
-      border-color 150ms ease,
-      transform 150ms ease;
+      border-color 0.3s ease,
+      background 0.3s ease,
+      box-shadow 0.3s ease,
+      transform 0.45s var(--sm-ease);
   }
 
   .sm-card-hover:hover {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
   }
 }
 

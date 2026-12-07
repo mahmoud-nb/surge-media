@@ -99,6 +99,15 @@ const languages = Object.entries(LOCALES).map(([code, entry]) => {
     margin-top: 4rem;
     padding-top: 2.5rem;
     border-top: 1px solid var(--sl-color-hairline);
+    /* A line of light instead of a plain rule. */
+    border-image: linear-gradient(
+        90deg,
+        transparent,
+        rgb(var(--sm-accent-rgb) / 0.45),
+        rgb(var(--sm-accent-2-rgb) / 0.3),
+        transparent
+      )
+      1;
     font-size: var(--sl-text-sm);
   }
 

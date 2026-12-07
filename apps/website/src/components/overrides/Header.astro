@@ -66,6 +66,11 @@ const { hasSidebar } = Astro.locals.starlightRoute;
   customElements.define('sm-site-menu', SiteMenu);
 </script>
 
+<script>
+  // Visual effects of every page (pointer halo, reveal on scroll): the header is on all of them.
+  import '../../lib/effects';
+</script>
+
 <style>
   .sm-header {
     display: flex;

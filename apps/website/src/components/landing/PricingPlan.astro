@@ -19,7 +19,7 @@ interface Props {
 const { name, price, period, audience, cta, badge, featured = false } = Astro.props;
 ---
 
-<article class:list={['plan', { featured }]}>
+<article class:list={['plan', 'sm-card-hover', 'sm-spotlight', { featured }]}>
   <header>
     <div class="title-row">
       <h2>{name}</h2>
@@ -45,14 +45,26 @@ const { name, price, period, audience, cta, badge, featured = false } = Astro.pr
     padding: 1.75rem;
     border: 1px solid var(--sm-border);
     border-radius: calc(var(--sm-radius) * 1.25);
-    background: var(--sm-surface);
+    background: var(--sm-glass);
+  }
+
+  .plan:hover {
+    border-color: var(--sm-border-strong);
+  }
+
+  /* Highlighted plan: a line of light on its top edge and a soft glow below it. */
+  .featured,
+  .featured:hover {
+    border-color: var(--sm-brand);
   }
 
   .featured {
-    border-color: var(--sm-brand);
+    background:
+      linear-gradient(90deg, transparent, var(--sm-highlight), transparent) 50% 0 / 68% 1px no-repeat,
+      var(--sm-glass);
     box-shadow:
       0 0 0 4px var(--sm-brand-soft),
-      var(--sm-shadow);
+      var(--sm-depth);
   }
 
   .title-row {
