@@ -1,3 +1,4 @@
+import { parseStreamInfo } from '../audio/flac'
 import { avcCodecString, av1CodecString, hevcCodecString, mpeg4AudioCodec, vp9CodecString } from './codecs'
 import { type ByteSource, MAX_READ_LENGTH, unreadable } from './source'
 
@@ -25,6 +26,18 @@ export interface IsoTrack {
   /** Dimensions codées (`stsd`), en repli de `tkhd`. */
   codedWidth: number
   codedHeight: number
+  /** Piste son (`stsd`) : fréquence (Hz), canaux, profondeur ; 0 si inconnus. */
+  sampleRate: number
+  channels: number
+  bitsPerSample: number
+}
+
+/** Balises iTunes (`udta` › `meta` › `ilst`) ou QuickTime (`udta` › `©nam`…) du film. */
+export interface IsoTags {
+  /** Au moins une balise descriptive. */
+  hasTags: boolean
+  /** Pochette (`covr`). */
+  hasPicture: boolean
 }
 
 export interface IsoMovie {
@@ -39,6 +52,7 @@ export interface IsoMovie {
   /** Index (`moov`) placé avant les données (`mdat`) : lecture progressive sans requête de plus. */
   faststart: boolean
   hasLocation: boolean
+  tags: IsoTags
 }
 
 interface Box {
@@ -161,6 +175,9 @@ interface SampleEntry {
   codecString: string | null
   width: number
   height: number
+  sampleRate?: number
+  channels?: number
+  bitsPerSample?: number
 }
 
 /** Boîte enfant `type` dans [from, to) d'un tampon déjà lu (sous-boîtes d'une entrée `stsd`). */
@@ -209,18 +226,58 @@ function sampleEntry(stsd: Buffer, handler: string): SampleEntry | null {
     // QuickTime : version de la description du son (0, 1 : +16 octets, 2 : +36 octets).
     const version = end >= fields + 2 ? stsd.readUInt16BE(fields) : 0
     const boxes = fields + 20 + (version === 1 ? 16 : version === 2 ? 36 : 0)
+    const audio = soundFormat(stsd, codec, fields, version, boxes, end)
     if (codec === 'mp4a') {
       const esds = findInBuffer(stsd, boxes, end, 'esds')
-      const audio = esds ? mpeg4AudioCodec(esds) : { codec: 'mp4a', string: null }
-      return { codec: audio.codec, codecString: audio.string, width: 0, height: 0 }
+      const mpeg4 = esds ? mpeg4AudioCodec(esds) : { codec: 'mp4a', string: null }
+      return { codec: mpeg4.codec, codecString: mpeg4.string, width: 0, height: 0, ...audio }
     }
-    if (codec === '.mp3') return { codec: 'mp3', codecString: 'mp3', width: 0, height: 0 }
-    if (codec === 'opus') return { codec, codecString: 'opus', width: 0, height: 0 }
-    if (codec === 'flac') return { codec, codecString: 'flac', width: 0, height: 0 }
-    if (codec === 'ac-3' || codec === 'ec-3') return { codec, codecString: codec, width: 0, height: 0 }
-    return { codec, codecString: null, width: 0, height: 0 }
+    if (codec === '.mp3') return { codec: 'mp3', codecString: 'mp3', width: 0, height: 0, ...audio }
+    if (codec === 'opus' || codec === 'flac' || codec === 'alac' || codec === 'ac-3' || codec === 'ec-3') {
+      return { codec, codecString: codec, width: 0, height: 0, ...audio }
+    }
+    return { codec, codecString: null, width: 0, height: 0, ...audio }
   }
   return { codec, codecString: null, width: 0, height: 0 }
+}
+
+/**
+ * Fréquence, canaux et profondeur d'une description de son (ISO/IEC 14496-12 `AudioSampleEntry`, QuickTime
+ * versions 0 à 2). La configuration propre au codec prime quand elle existe : `alac` (ALAC), `dfLa` (FLAC,
+ * `STREAMINFO`), qui portent les fréquences au-delà de 65 535 Hz.
+ */
+function soundFormat(stsd: Buffer, codec: string, fields: number, version: number, boxes: number, end: number): { sampleRate: number, channels: number, bitsPerSample: number } {
+  const format = { sampleRate: 0, channels: 0, bitsPerSample: 0 }
+  if (version === 2 && end >= fields + 44) {
+    const rate = stsd.readDoubleBE(fields + 24)
+    format.sampleRate = Number.isFinite(rate) && rate > 0 ? Math.round(rate) : 0
+    format.channels = stsd.readUInt32BE(fields + 32)
+    format.bitsPerSample = stsd.readUInt32BE(fields + 40)
+  }
+  else if (end >= fields + 20) {
+    format.channels = stsd.readUInt16BE(fields + 8)
+    format.bitsPerSample = stsd.readUInt16BE(fields + 10)
+    format.sampleRate = stsd.readUInt16BE(fields + 16)
+  }
+  if (codec === 'alac') {
+    const alac = findInBuffer(stsd, boxes, end, 'alac')
+    if (alac && alac.length >= 28) {
+      format.bitsPerSample = alac[9]!
+      format.channels = alac[13]!
+      format.sampleRate = alac.readUInt32BE(24)
+    }
+  }
+  else if (codec === 'flac') {
+    const dfLa = findInBuffer(stsd, boxes, end, 'dfLa')
+    // Boîte complète (version, drapeaux), puis l'en-tête du bloc STREAMINFO (4 octets) et ses 34 octets.
+    if (dfLa && dfLa.length >= 8 + 34 && (dfLa[4]! & 0x7F) === 0) {
+      const info = parseStreamInfo(dfLa.subarray(8, 8 + 34))
+      if (info) Object.assign(format, { sampleRate: info.sampleRate, channels: info.channels, bitsPerSample: info.bitsPerSample })
+    }
+  }
+  // Champs des codecs avec perte sans signification (AAC, MP3, Opus) : la profondeur n'y est pas retenue.
+  if (codec === 'mp4a' || codec === '.mp3' || codec === 'opus' || codec === 'ac-3' || codec === 'ec-3') format.bitsPerSample = 0
+  return format
 }
 
 function avcString(codec: string, avcC: Buffer | null): string | null {
@@ -232,7 +289,7 @@ function nullable(value: Buffer | null, build: (box: Buffer) => string | null): 
 }
 
 async function readTrack(context: Context, trak: Box, depth: number): Promise<IsoTrack> {
-  const track: IsoTrack = { id: 0, timescale: 0, handler: '', enabled: true, width: 0, height: 0, rotation: 0, duration: null, codec: null, codecString: null, codedWidth: 0, codedHeight: 0 }
+  const track: IsoTrack = { id: 0, timescale: 0, handler: '', enabled: true, width: 0, height: 0, rotation: 0, duration: null, codec: null, codecString: null, codedWidth: 0, codedHeight: 0, sampleRate: 0, channels: 0, bitsPerSample: 0 }
   let stsd: Buffer | null = null
   for await (const box of children(context, trak.body, trak.end)) {
     if (box.type === 'tkhd') Object.assign(track, trackHeader(await readBody(context, box)))
@@ -255,7 +312,10 @@ async function readTrack(context: Context, trak: Box, depth: number): Promise<Is
   }
   if (stsd) {
     const entry = sampleEntry(stsd, track.handler)
-    if (entry) Object.assign(track, { codec: entry.codec, codecString: entry.codecString, codedWidth: entry.width, codedHeight: entry.height })
+    if (entry) {
+      Object.assign(track, { codec: entry.codec, codecString: entry.codecString, codedWidth: entry.width, codedHeight: entry.height })
+      if (track.handler === 'soun') Object.assign(track, { sampleRate: entry.sampleRate ?? 0, channels: entry.channels ?? 0, bitsPerSample: entry.bitsPerSample ?? 0 })
+    }
   }
   return track
 }
@@ -299,6 +359,40 @@ async function hasLocationIn(context: Context, box: Box): Promise<boolean> {
     offset += size
   }
   return false
+}
+
+/** Balises de films QuickTime (`©nam`, `©ART`…) placées directement dans `udta`. */
+const QUICKTIME_TEXT_TAG = /^\xA9[a-z]{3}$/i
+
+/**
+ * Balises descriptives et pochette d'une boîte `udta` ou `meta` du film, parcourues sans lire les données des
+ * éléments (une pochette peut peser plusieurs Mio) : `meta` › `ilst` › éléments (`covr` = pochette), ou
+ * balises QuickTime `©xxx` directement dans `udta`.
+ */
+async function itunesTags(context: Context, box: Box, depth = 0): Promise<IsoTags> {
+  const tags: IsoTags = { hasTags: false, hasPicture: false }
+  if (depth > 2) return tags
+  let from = box.body
+  if (box.type === 'meta') {
+    // `meta` ISO (boîte complète : version et drapeaux) ou QuickTime (sans).
+    const head = await context.source.read(box.body, 12)
+    if (head.length >= 12 && head.readUInt32BE(0) === 0 && head.toString('latin1', 8, 12) === 'hdlr') from += 4
+  }
+  for await (const child of children(context, from, box.end)) {
+    if (child.type === 'meta') {
+      const nested = await itunesTags(context, child, depth + 1)
+      tags.hasTags ||= nested.hasTags
+      tags.hasPicture ||= nested.hasPicture
+    }
+    else if (child.type === 'ilst') {
+      for await (const item of children(context, child.body, child.end)) {
+        tags.hasTags = true
+        if (item.type === 'covr') tags.hasPicture = true
+      }
+    }
+    else if (box.type === 'udta' && QUICKTIME_TEXT_TAG.test(child.type)) tags.hasTags = true
+  }
+  return tags
 }
 
 /** Boîte `uuid` de premier niveau : paquet XMP contenant des coordonnées GPS ? */
@@ -423,6 +517,7 @@ export async function probeIsoBmff(source: ByteSource): Promise<IsoMovie> {
     tracks: [],
     faststart: firstMdat === null || moov.start < firstMdat,
     hasLocation: xmpLocation,
+    tags: { hasTags: false, hasPicture: false },
   }
   let fragmentDuration: number | null = null
   let timescale = 0
@@ -451,9 +546,13 @@ export async function probeIsoBmff(source: ByteSource): Promise<IsoMovie> {
         movie.tracks.push(await readTrack(context, box, 1))
         break
       case 'udta':
-      case 'meta':
+      case 'meta': {
         if (!movie.hasLocation) movie.hasLocation = await hasLocationIn(context, box)
+        const tags = await itunesTags(context, box)
+        movie.tags.hasTags ||= tags.hasTags
+        movie.tags.hasPicture ||= tags.hasPicture
         break
+      }
     }
   }
   if (movie.fragmented) {

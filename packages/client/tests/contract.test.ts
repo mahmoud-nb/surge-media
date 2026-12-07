@@ -3,8 +3,11 @@ import type { z } from 'zod'
 import type {
   apiMediaListSchema,
   apiMediaProcessingSchema,
+  apiHlsStreamSchema,
   apiMediaSourceSchema,
+  apiMediaStreamingSchema,
   apiMeSchema,
+  apiStreamVariantSchema,
   apiPosterSchema,
   apiTagRefSchema,
   apiTagSchema,
@@ -13,11 +16,11 @@ import type {
 } from '../../../apps/core/shared/schemas/api'
 import { apiMediaSchema, apiPresetSchema, apiProjectSchema } from '../../../apps/core/shared/schemas/api'
 import { API_ERRORS } from '../../../apps/core/shared/utils/api'
-import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime } from '../../../apps/core/shared/utils/media'
+import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
-import type { Me, Media, MediaList, MediaProcessing, MediaSource, Poster, Preset, Project, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
-import { UPLOAD_FILE_TYPES } from '../src/upload/file-types'
-import { imageMedia, presets, privateImage, project, videoMedia } from './fixtures'
+import type { HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
+import { possibleTypes, UPLOAD_FILE_TYPES } from '../src/upload/file-types'
+import { audioMedia, imageMedia, presets, privateImage, project, videoMedia } from './fixtures'
 
 /**
  * Contrat avec le serveur : les types écrits à la main du client ont les mêmes champs que les schémas
@@ -33,6 +36,12 @@ describe('types du client = schémas de l\'API', () => {
     expectTypeOf<Media>().toExtend<Input<typeof apiMediaSchema>>()
     expectTypeOf<keyof MediaSource>().toEqualTypeOf<keyof Input<typeof apiMediaSourceSchema>>()
     expectTypeOf<MediaSource>().toExtend<Input<typeof apiMediaSourceSchema>>()
+    expectTypeOf<keyof MediaStreaming>().toEqualTypeOf<keyof Input<typeof apiMediaStreamingSchema>>()
+    expectTypeOf<MediaStreaming>().toExtend<Input<typeof apiMediaStreamingSchema>>()
+    expectTypeOf<keyof HlsStream>().toEqualTypeOf<keyof Input<typeof apiHlsStreamSchema>>()
+    expectTypeOf<HlsStream>().toExtend<Input<typeof apiHlsStreamSchema>>()
+    expectTypeOf<keyof StreamVariant>().toEqualTypeOf<keyof Input<typeof apiStreamVariantSchema>>()
+    expectTypeOf<StreamVariant>().toExtend<Input<typeof apiStreamVariantSchema>>()
     expectTypeOf<keyof MediaProcessing>().toEqualTypeOf<keyof Input<typeof apiMediaProcessingSchema>>()
     expectTypeOf<MediaProcessing>().toExtend<Input<typeof apiMediaProcessingSchema>>()
     expectTypeOf<keyof TextTrack>().toEqualTypeOf<keyof Input<typeof apiTextTrackSchema>>()
@@ -65,8 +74,12 @@ describe('types du client = schémas de l\'API', () => {
     }
   })
 
+  it('reclassement après l\'analyse : mêmes types possibles que le serveur (MP4 / WebM sans image, Ogg Theora, FLAC après ID3)', () => {
+    for (const type of Object.keys(UPLOAD_FILE_TYPES)) expect(possibleTypes(type), type).toEqual(possibleMimeTypes(type))
+  })
+
   it('les exemples passent les schémas du serveur', () => {
-    for (const media of [imageMedia, privateImage, videoMedia]) expect(apiMediaSchema.parse(media)).toBeTruthy()
+    for (const media of [imageMedia, privateImage, videoMedia, audioMedia]) expect(apiMediaSchema.parse(media)).toBeTruthy()
     expect(apiProjectSchema.parse(project)).toBeTruthy()
     for (const preset of presets) expect(apiPresetSchema.parse(preset)).toBeTruthy()
   })

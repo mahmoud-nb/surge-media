@@ -1,11 +1,11 @@
-import type { ApiMediaSource, ApiSignedUrlBody } from '#shared/schemas/api'
+import type { ApiMediaSource, ApiMediaStreaming, ApiSignedUrlBody } from '#shared/schemas/api'
 import { API_DEFAULT_TRANSFORM_FORMAT } from '#shared/utils/api'
 import { transformationSegment, type TransformPolicy } from '#shared/utils/transforms'
 import { apiProblem } from './problem'
 import { mediaError } from '../media/errors'
 import { signMediaAccess } from '../media/signing'
 import { derivedPath, mediaPath, trackPath } from '../media/urls'
-import { apiVideoSources, type ApiMediaRecord } from './serializers'
+import { apiStreaming, apiPlaybackSources, type ApiMediaRecord } from './serializers'
 import { hasDerivedFiles } from '../media/variants'
 import { resolveTransformRequest } from '../transforms/service'
 import { signaturePlan, type SignedFile } from './signature-plan'
@@ -16,7 +16,8 @@ import { signaturePlan, type SignedFile } from './signature-plan'
  * (`POST /api/admin/media/:id/links`). L'original, un préréglage de l'espace, une transformation libre
  * (canonisée), ou le droit « derived » (tout dérivé de la version). Architecture phase C § 5.3 et § 7.
  * L'original d'une vidéo est accompagné de ses sources de lecture (`sources`, phase D3) : le droit sur le
- * fichier couvre ses rendus (DD33), les sources reprennent donc la signature et l'échéance du lien.
+ * fichier couvre ses rendus (DD33), les sources reprennent donc la signature et l'échéance du lien ; de même
+ * pour la liste principale du streaming (`streaming`, phase D4).
  *
  * Erreurs métier (`data.code` : INVALID_TRANSFORM, PRESET_NOT_FOUND, TRANSFORM_NOT_ALLOWED ; 400 sans
  * code pour un média sans dérivés) : l'API v1 les convertit en problèmes RFC 9457 (`toProblem`).
@@ -40,6 +41,8 @@ export interface SignedUrlResult {
   expiresAt: string | null
   /** Cible `file` d'une vidéo : ses sources de lecture, signées comme `url`. */
   sources?: ApiMediaSource[]
+  /** Cible `file` d'une vidéo : son streaming adaptatif (phase D4), signé comme `url`. */
+  streaming?: ApiMediaStreaming | null
 }
 
 /**
@@ -84,6 +87,9 @@ export async function issueSignedUrl(media: ApiMediaRecord, request: SignedUrlRe
     query,
     expiresAt: plan.type === 'expiring' ? new Date(options.expires * 1000).toISOString() : null,
   }
-  if (file.kind === 'file' && media.kind === 'VIDEO') result.sources = apiVideoSources(media, media.renditions, options.base, query ? `?${query}` : '')
+  if (file.kind === 'file' && (media.kind === 'VIDEO' || media.kind === 'AUDIO')) {
+    result.sources = apiPlaybackSources(media, media.renditions, options.base, query ? `?${query}` : '')
+    result.streaming = apiStreaming(media, media.streams, options.base, query ? `?${query}` : '')
+  }
   return result
 }

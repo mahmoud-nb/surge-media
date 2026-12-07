@@ -10,10 +10,11 @@
  *   pnpm db:migration <nom>    génère les migrations puis met à jour l'instantané
  *   pnpm db:migration --check  échoue si le schéma a changé sans migration (CI)
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { readTextIfExists } from '../cli/lib/fs'
 import { runPrisma } from '../cli/lib/prisma'
 import { setSchemaProvider } from '../cli/lib/schema'
 import { DATABASE_PROVIDERS, type DatabaseProvider } from '../shared/database'
@@ -35,7 +36,7 @@ if (!values.check && !name) {
 }
 
 const schema = readFileSync(schemaPath, 'utf8')
-const snapshot = existsSync(snapshotPath) ? readFileSync(snapshotPath, 'utf8') : undefined
+const snapshot = readTextIfExists(snapshotPath)
 const tmp = mkdtempSync(join(tmpdir(), 'surge-media-migration-'))
 
 try {

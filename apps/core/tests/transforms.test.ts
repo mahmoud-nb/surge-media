@@ -17,7 +17,7 @@ import {
   TRANSFORM_DENSITIES,
   type PresetFormValues,
 } from '../shared/schemas/transforms'
-import { htmlAttribute, imageSnippets, videoSnippet, withTransformFormat } from '../shared/utils/snippets'
+import { audioSnippet, htmlAttribute, imageSnippets, videoSnippet, withTransformFormat } from '../shared/utils/snippets'
 import {
   BUILTIN_PRESETS,
   focalObjectPosition,
@@ -494,6 +494,54 @@ describe('extrait <video>', () => {
       '  <source src="/m/v1d/v2/renditions/h264.mp4?exp=1&amp;kid=k&amp;sig=s" type="video/mp4; codecs=&quot;avc1.640028, mp4a.40.2&quot;">',
       '  <track kind="subtitles" srclang="fr" label="Français" src="/m/v1d/v2/tracks/t1.vtt" default>',
       '</video>',
+    ])
+  })
+
+  it('streaming (phase D4) : liste principale en premier <source>, `crossorigin` même sans piste', () => {
+    const code = videoSnippet({
+      ...base,
+      stream: '/m/v1d/v2/hls/master.m3u8?exp=1&kid=k&sig=s',
+      sources: [{ url: '/m/v1d/v2/renditions/h264.mp4?exp=1&kid=k&sig=s', type: 'video/mp4; codecs="avc1.640028, mp4a.40.2"' }],
+    }).split('\n')
+    expect(code).toEqual([
+      '<video controls preload="metadata" playsinline crossorigin="anonymous">',
+      '  <source src="/m/v1d/v2/hls/master.m3u8?exp=1&amp;kid=k&amp;sig=s" type="application/vnd.apple.mpegurl">',
+      '  <source src="/m/v1d/v2/renditions/h264.mp4?exp=1&amp;kid=k&amp;sig=s" type="video/mp4; codecs=&quot;avc1.640028, mp4a.40.2&quot;">',
+      '</video>',
+    ])
+    expect(videoSnippet({ ...base, stream: null })).not.toContain('crossorigin')
+  })
+})
+
+describe('extrait <audio> (A1-3)', () => {
+  const base = { url: 'https://media.example.com/m/a1/v1/episode.ogg?exp=1&kid=k&sig=s', mimeType: 'audio/ogg', codecs: 'opus', label: '' }
+
+  it('sans sources : l\'original, type avec ses codecs (Ogg) ou sans (MP3), jamais autoplay ni loop', () => {
+    expect(audioSnippet({ ...base, label: 'Épisode "1"' })).toBe([
+      '<audio controls preload="metadata" aria-label="Épisode &quot;1&quot;">',
+      '  <source src="https://media.example.com/m/a1/v1/episode.ogg?exp=1&amp;kid=k&amp;sig=s" type="audio/ogg; codecs=&quot;opus&quot;">',
+      '</audio>',
+    ].join('\n'))
+    const mp3 = audioSnippet({ ...base, url: '/m/a1/v1/episode.mp3', mimeType: 'audio/mpeg', codecs: 'mp3' })
+    expect(mp3).toContain('<source src="/m/a1/v1/episode.mp3" type="audio/mpeg">')
+    expect(mp3).not.toMatch(/autoplay|loop|crossorigin/)
+  })
+
+  it('sources et pistes : un <source> par source, puis les <track>, `crossorigin` dès qu\'il y a une piste', () => {
+    const code = audioSnippet({
+      ...base,
+      sources: [{ url: '/m/a1/v1/episode.m4a?exp=1&kid=k&sig=s', type: 'audio/mp4; codecs="mp4a.40.2"' }],
+      tracks: [
+        { src: '/m/a1/v1/tracks/t1.vtt?exp=1&kid=k&sig=s', kind: 'captions', srclang: 'fr', label: 'Transcription', default: true },
+        { src: '/m/a1/v1/tracks/t2.vtt', kind: 'chapters', srclang: 'fr', label: 'Chapitres', default: false },
+      ],
+    }).split('\n')
+    expect(code).toEqual([
+      '<audio controls preload="metadata" crossorigin="anonymous">',
+      '  <source src="/m/a1/v1/episode.m4a?exp=1&amp;kid=k&amp;sig=s" type="audio/mp4; codecs=&quot;mp4a.40.2&quot;">',
+      '  <track kind="captions" srclang="fr" label="Transcription" src="/m/a1/v1/tracks/t1.vtt?exp=1&amp;kid=k&amp;sig=s" default>',
+      '  <track kind="chapters" srclang="fr" label="Chapitres" src="/m/a1/v1/tracks/t2.vtt">',
+      '</audio>',
     ])
   })
 })

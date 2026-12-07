@@ -4,7 +4,7 @@
  * activité récente (audit:read) et compte. Disposition fixe ; chaque widget n'apparaît que si le
  * compte a les droits correspondants (données de GET /api/admin/dashboard, limitées à ses espaces).
  */
-import { FolderKanban, Images, KeyRound, Layers, UserPlus, Users } from '@lucide/vue'
+import { Film, FolderKanban, Images, KeyRound, Layers, UserPlus, Users } from '@lucide/vue'
 import type { Component } from 'vue'
 
 definePageMeta({ layout: 'admin' })
@@ -52,6 +52,7 @@ const cards = computed<Card[]>(() => {
         formatBytes(d.media.size, locale.value),
         plural('admin.dashboard.stats.images', d.media.kinds.IMAGE.count),
         plural('admin.dashboard.stats.videos', d.media.kinds.VIDEO.count),
+        plural('admin.dashboard.stats.audio', d.media.kinds.AUDIO.count),
         plural('admin.dashboard.stats.private', d.media.private),
       ].join(' · '),
       to: can('library:read') ? '/admin/media' : '/admin/projects',
@@ -72,6 +73,19 @@ const cards = computed<Card[]>(() => {
       label: t('admin.dashboard.stats.variants'),
       value: n(d.variants.count),
       detail: t('admin.dashboard.stats.variantsSize', { size: formatBytes(d.variants.size, locale.value) }),
+    })
+  }
+  // Rendus et streaming des vidéos (phases D3 et D4) : seulement quand le traitement en a produit.
+  if (d.videoFiles && (d.videoFiles.renditions.count > 0 || d.videoFiles.streams.count > 0)) {
+    list.push({
+      key: 'videoFiles',
+      icon: Film,
+      label: t('admin.dashboard.stats.videoFiles'),
+      value: formatBytes(d.videoFiles.renditions.size + d.videoFiles.streams.size, locale.value),
+      detail: [
+        plural('admin.dashboard.stats.renditions', d.videoFiles.renditions.count),
+        plural('admin.dashboard.stats.streams', d.videoFiles.streams.count),
+      ].join(' · '),
     })
   }
   if (d.users) {

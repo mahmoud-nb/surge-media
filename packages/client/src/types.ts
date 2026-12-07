@@ -4,7 +4,11 @@
  * identiques aux schémas du serveur. Valeurs en minuscules, dates ISO 8601, URL absolues.
  */
 
-export type MediaKind = 'image' | 'video'
+/**
+ * Genre d'un média. `audio` depuis la 0.2.0 du serveur : un `switch` exhaustif sur ce type doit le prévoir (un serveur
+ * plus récent pourra en ajouter d'autres, comme `document`).
+ */
+export type MediaKind = 'image' | 'video' | 'audio'
 export type MediaVisibility = 'public' | 'private'
 export type TransformFormat = 'jpg' | 'png' | 'webp' | 'avif'
 export type TransformPolicy = 'open' | 'signed' | 'presets'
@@ -54,7 +58,7 @@ export interface FocalPoint {
   y: number
 }
 
-/** Piste de texte d'une vidéo : élément `<track>`. */
+/** Piste de texte d'une vidéo ou d'un son (transcription) : élément `<track>`. */
 export interface TextTrack {
   id: string
   kind: TextTrackKind
@@ -69,7 +73,7 @@ export interface TextTrack {
   createdAt: string
 }
 
-/** Image d'affiche d'une vidéo (JPEG entier ; autres tailles et formats : `urlTemplate`). */
+/** Image d'affiche d'une vidéo ou pochette d'un son (JPEG entier ; autres tailles et formats : `urlTemplate`). */
 export interface Poster {
   url: string
   width: number
@@ -77,7 +81,7 @@ export interface Poster {
   time: number | null
 }
 
-/** Source de lecture d'une vidéo : élément `<source src type>`, dans l'ordre de préférence. */
+/** Source de lecture d'une vidéo ou d'un son : élément `<source src type>`, dans l'ordre de préférence. */
 export interface MediaSource {
   url: string
   /** Type MIME avec ses codecs (RFC 6381). */
@@ -88,6 +92,28 @@ export interface MediaSource {
   size: number
   /** Rendu du serveur (`av1`, `h264`) ; null : le fichier original. */
   rendition: RenditionName | null
+}
+
+/** Définition proposée par le streaming adaptatif. */
+export interface StreamVariant {
+  width: number
+  height: number
+  /** Débit de pointe annoncé (image et son), en bit/s. */
+  bandwidth: number
+}
+
+/** Streaming HLS d'une vidéo : liste principale (signée comme `url` pour un média privé). */
+export interface HlsStream {
+  url: string
+  type: 'application/vnd.apple.mpegurl'
+  duration: number
+  /** De la plus haute à la plus basse définition. */
+  variants: StreamVariant[]
+}
+
+/** Streaming adaptatif d'une vidéo (phase D4 du serveur). */
+export interface MediaStreaming {
+  hls: HlsStream
 }
 
 /** Traitement d'une vidéo par le serveur : état de sa dernière tâche. */
@@ -112,7 +138,7 @@ export interface Media {
   mimeType: string
   extension: string | null
   size: number
-  /** Dimensions affichées (orientation appliquée) ; null pour un format vidéo converti pas encore analysé. */
+  /** Dimensions affichées (orientation appliquée) ; null pour un son, ou un format vidéo converti pas encore analysé. */
   width: number | null
   height: number | null
   duration: number | null
@@ -123,6 +149,11 @@ export interface Media {
   /** Fichier original ; signé (temporaire) pour un média privé. */
   url: string
   sources: MediaSource[]
+  /**
+   * Streaming adaptatif (HLS), null pour une image, une vidéo courte ou tant qu'il n'est pas produit (absent
+   * d'un serveur antérieur à la phase D4 : le lire avec `streamingUrl`).
+   */
+  streaming: MediaStreaming | null
   previewUrl: string | null
   /** Gabarit des dérivés : `{transform}` et `{format}` à remplacer ; null sans dérivé possible. */
   urlTemplate: string | null

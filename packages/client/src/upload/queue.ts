@@ -221,8 +221,9 @@ export function createUploadQueue(options: UploadQueueOptions): UploadQueue {
       return
     }
 
-    // Vidéo créée : son affiche capturée, si le serveur n'en a pas déjà une ; un échec la laisse sans affiche.
-    if (poster && !media.poster && !controller.signal.aborted) {
+    // Vidéo créée (pas un son envoyé en WebM ou MP4, qui a déjà sa pochette s'il en avait une) : son affiche
+    // capturée, si le serveur n'en a pas déjà une ; un échec la laisse sans affiche.
+    if (poster && media.kind === 'video' && !media.poster && !controller.signal.aborted) {
       patch(id, { status: 'poster', progress: 1, media })
       const frame = await poster
       if (frame && !controller.signal.aborted) {

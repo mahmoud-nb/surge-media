@@ -144,7 +144,13 @@ Every environment of an application uses the **same project** with its own keys,
 
 ### 5. Video that just plays
 
-Upload an MP4 or a MOV: SurgeMedia moves the index to the front for instant playback, removes GPS location tracks, extracts a poster image and accepts WebVTT or SRT subtitles. With FFmpeg enabled, it also produces H.264 and AV1 renditions. They are returned in the media item's `sources` array, ready for a `<video>` element.
+Upload an MP4 or a MOV: SurgeMedia moves the index to the front for instant playback, removes GPS location tracks, extracts a poster image and accepts WebVTT or SRT subtitles. With FFmpeg enabled, it also produces H.264 and AV1 renditions, returned in the media item's `sources` array, ready for a `<video>` element, and an adaptive HLS stream (`streaming`) that the player switches between renditions as the bandwidth changes.
+
+### 6. Podcasts with a transcript
+
+Upload an MP3, M4A, Ogg, WebM, WAV or FLAC file: SurgeMedia recognizes it from its contents, reads its duration and codec without FFmpeg, removes personal tags (purchase details, software, dates) and turns the embedded cover into a poster image. Add a WebVTT or SRT transcript, and `SmAudio` shows it below the native player, synchronized with playback: the current line is highlighted and a click on a line moves playback to it.
+
+**Business impact:** episodes meet WCAG 1.2.1 without a separate transcript page, and the files are served without re-encoding, with no conversion queue to run.
 
 ## Performance and scaling
 

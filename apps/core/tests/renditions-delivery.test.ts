@@ -313,7 +313,7 @@ describe('cache de diffusion : rendus et relecture', () => {
     const findUnique = fakePrisma({ cmcache0001: row })
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
     expect(await findDeliveryMedia('cmcache0001')).toBe(row)
-    expect(findUnique).toHaveBeenCalledWith({ where: { id: 'cmcache0001' }, include: { renditions: true } })
+    expect(findUnique).toHaveBeenCalledWith({ where: { id: 'cmcache0001' }, include: { renditions: true, streams: true } })
     expect(await findDeliveryMedia('cmcache0001')).toBe(row)
     expect(findUnique).toHaveBeenCalledTimes(1)
 

@@ -22,6 +22,7 @@ export const ICON_COMPONENTS = Object.fromEntries(Object.keys(ICONS).map(name =>
 export const IconImage = ICON_COMPONENTS.image
 export const IconFilm = ICON_COMPONENTS.film
 export const IconFile = ICON_COMPONENTS.file
+export const IconAudioLines = ICON_COMPONENTS['audio-lines']
 export const IconPlay = ICON_COMPONENTS.play
 export const IconPause = ICON_COMPONENTS.pause
 export const IconHourglass = ICON_COMPONENTS.hourglass

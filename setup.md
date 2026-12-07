@@ -45,13 +45,14 @@ environment variables, read once at startup.
 
 **Sizing: starting points, to be measured on your own hardware.** In load tests, one busy server process used
 about 570 MB of memory. A 1080p H.264 encode costs about 1.7 CPU-seconds per second of video and 0.4 to
-0.75 GiB of memory.
+0.75 GiB of memory; adaptive streaming (four renditions in one pass, on by default for videos of 30 s or more
+when processing is on) about 2.3 times as much, and 1.4 GiB of memory.
 
 | Profile | CPU | Memory | Disk |
 | --- | --- | --- | --- |
 | Evaluation, pilot | 1 vCPU | 1 GB | Media + database + temporary space for uploads |
 | Production, images only | 2 vCPU | 2 GB | Same, plus derivatives (several small files per image) |
-| Production with video processing | 4 vCPU or more | 4 GB + 1 GB per concurrent video job | Plus one rendition per processed video and temporary space per job (§ 10) |
+| Production with video processing | 4 vCPU or more | 4 GB + 1.5 GB per concurrent video job | Plus, per processed video, its renditions and streaming package (about 1.4 times the 1080p file), and temporary space per job (§ 10) |
 
 Uploads are written to the system temporary directory (`TMPDIR`) before they reach the storage: plan for
 *simultaneous uploads × maximum upload size* of free space there.
@@ -354,8 +355,10 @@ afterwards.
 | --- | --- | --- |
 | `NUXT_MEDIA_MAX_UPLOAD_SIZE` | `26214400` (25 MiB) | Maximum size of an uploaded image, in bytes |
 | `NUXT_MEDIA_MAX_VIDEO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded video, in bytes (`2147483647` at most) |
+| `NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE` | `536870912` (512 MiB) | Maximum size of an uploaded audio file, in bytes (`2147483647` at most) |
 | `NUXT_MEDIA_UPLOAD_TIMEOUT` | `3600` | Seconds allowed to receive a whole upload. An upload with no data for 60 s is stopped in any case |
 | `NUXT_MEDIA_VIDEO_PREPARE` | `faststart,metadata` | MP4/MOV preparation at upload, without re-encoding: `faststart` (index at the start, faster playback), `metadata` (location and device data removed), both, or `none` |
+| `NUXT_MEDIA_AUDIO_PREPARE` | `metadata` | Audio preparation at upload, without re-encoding: `metadata` (descriptive metadata removed except title, artist, album, track and disc numbers, genre, comment, copyright and chapters; embedded cover art removed from the file and used as the poster image) or `none` (file kept as uploaded) |
 | `NUXT_MEDIA_PROCESSING_CONCURRENCY` | `0` (= CPU cores) | Simultaneous image operations (upload analysis, previews) |
 | `NUXT_MEDIA_PROCESSING_QUEUE` | `100` | Waiting image operations beyond that; a full queue answers 503 `SERVER_BUSY` with `Retry-After` |
 | `NUXT_MEDIA_TRANSFORM_MAX_DIMENSION` | `4096` | Maximum width and height of a transformed image |
@@ -378,6 +381,9 @@ afterwards.
 | `NUXT_VIDEO_AV1` | `off` | Also produce an AV1/Opus rendition (`on`; needs `libsvtav1` and `libopus`) |
 | `NUXT_VIDEO_MAX_DURATION` | `10800` (3 h) | Longest video re-encoded, in seconds |
 | `NUXT_VIDEO_MEMORY_LIMIT` | `4096` | MiB of address space per ffmpeg run (Linux, `prlimit`); `0` = no limit |
+| `NUXT_VIDEO_HLS` | `auto` | Adaptive streaming (HLS, § 10.1): `auto` (videos of at least `NUXT_VIDEO_HLS_MIN_DURATION` seconds that give at least two renditions), `always`, `off` |
+| `NUXT_VIDEO_HLS_MIN_DURATION` | `30` | Shortest video streamed in `auto` mode, in seconds |
+| `NUXT_VIDEO_HLS_LADDER` | `1080,720,480,360` | Streaming renditions (short side, in pixels), among these four values |
 
 An invalid `NUXT_VIDEO_*` value falls back to its default, with a warning at startup. Each process applies its
 own variables: give workers the same values as the web server.
@@ -501,7 +507,7 @@ its own volume and port 3001.
 ```bash
 docker compose -f docker/compose.demo.yaml --profile prepare up -d prepare
 # Sign in at http://localhost:3001 (bootstrap administrator), create the demo accounts, projects, media you own
-# the rights to, processed videos, keys… then capture:
+# the rights to, processed videos, a royalty-free sound with its cover and transcript, keys… then capture:
 docker compose -f docker/compose.demo.yaml exec prepare \
   node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --yes
 docker compose -f docker/compose.demo.yaml up -d demo
@@ -666,6 +672,11 @@ Without video processing (default `off`), MP4, WebM and QuickTime files are stor
 MP4 and MOV files are only prepared for streaming (index at the start, location and device data removed),
 without re-encoding.
 
+Audio files (MP3, M4A, Ogg, WebM audio, WAV, FLAC) never go through ffmpeg, whatever the mode: they are recognised
+and analysed by the web server, their metadata is removed at upload (`NUXT_MEDIA_AUDIO_PREPARE`, § 7.5), their
+embedded cover becomes the poster image, and they are delivered without re-encoding. An MP4 or WebM file without a
+video track is stored as audio.
+
 With processing enabled, SurgeMedia uses the system's ffmpeg, outside the request path, to remove GPS data
 tracks, repair browser-recorded WebM files, extract a poster, produce an H.264 rendition when the original is
 not widely playable (HEVC, 4K, HDR…), optionally an AV1 rendition, and accept more formats (MKV, AVI, 3GP,
@@ -694,12 +705,43 @@ takes about 30 seconds on 4 cores; AV1 about 1.5 times more), 0.4 to 0.75 GiB of
 space in `TMPDIR` for the outputs plus a copy of the original when the storage is S3, and one more file per
 rendition in the storage.
 
+**Adaptive streaming** (§ 10.1) roughly doubles the processing time and adds about 40% of the 1080p file to the
+storage: see below to tune or disable it.
+
 **Hardening**, recommended when third parties can upload videos (API, delegated tokens): run workers as a
 non-root user, with a read-only root file system except `TMPDIR` (on a disk volume large enough for the videos,
 not an in-memory `tmpfs`) and, with local storage, the media directory; drop all capabilities
 (`--cap-drop=ALL --security-opt no-new-privileges`); publish no port; limit their network to the database and
 the storage; set container CPU and memory limits on top of `NUXT_VIDEO_CONCURRENCY`, `NUXT_VIDEO_THREADS` and
 `NUXT_VIDEO_MEMORY_LIMIT`. Keep ffmpeg up to date: its version is shown in **Settings**.
+
+### 10.1 Adaptive streaming (HLS)
+
+When processing is on, each video of at least 30 seconds that gives at least two renditions also receives an
+**HLS stream**: up to four renditions (1080p, 720p, 480p, 360p by short side, never upscaled) encoded in one
+pass of ffmpeg, as CMAF (fMP4) files with byte-range segments of 4 seconds and a separate AAC sound. The player
+picks the rendition from the viewer's bandwidth and switches during playback. The H.264 rendition, when one is
+needed, is then copied from the 1080p rendition instead of being encoded a second time.
+
+- **Settings**: `NUXT_VIDEO_HLS` (`auto`, `always`, `off`), `NUXT_VIDEO_HLS_MIN_DURATION`,
+  `NUXT_VIDEO_HLS_LADDER` (for instance `720,480,360` to save the 1080p encode), § 7.6. **Settings › Video
+  processing** shows the values in force.
+- **Cost**: about 3.7 CPU-seconds per second of 1080p video (one minute of video takes about 55 seconds on 4
+  cores) and 1.4 GiB of memory per job; in storage, about 40% of the 1080p file on top of it. Measured on
+  synthetic content: check on your own videos.
+- **Existing videos**: **Settings › Video processing › Process existing videos** also queues the processed videos
+  that do not have their stream yet; only the stream is produced, at low priority.
+- **Delivery**: the master playlist is `/m/<id>/v<version>/hls/master.m3u8` (`streaming.hls.url` in the API),
+  generated on each request; the files it lists are outside the version, under `/m/<id>/hls/<package>/`. For a
+  private video, the playlist is signed like the original and puts an access token in the path of the files,
+  valid for the whole playback (duration + 15 minutes, 24 hours at most). The token controls access, not copying.
+- **Players**: Safari, iOS, Android and recent Chrome and Edge play it natively; elsewhere (Firefox), hls.js,
+  which `@surge-media/vue` loads on demand. On a page of another domain, `<video>` needs
+  `crossorigin="anonymous"`: Chrome does not play native HLS from another origin without it. The progressive
+  files (`sources`) are still served.
+- **Limits**: each rendition is one file of at most 2 GiB; beyond (a 1080p video longer than about an hour), the
+  stream is not produced and the media page shows a note, while the H.264 rendition and the poster are still
+  made. Videos longer than `NUXT_VIDEO_MAX_DURATION` get no stream.
 
 ## 11. Reverse proxy, HTTPS and media domain
 
@@ -757,6 +799,10 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - A **CDN or cache in front of `/m/`** is recommended in production, especially for video: public media URLs are
   immutable (a replaced file gets a new version) and set no cookie. Making a public media item private, or deleting
   it, does not purge copies already cached by browsers or the CDN.
+- **Streaming behind a CDN**: the files of a public stream are immutable (cached for a year), its master
+  playlist for 60 seconds; a private stream is never stored by shared caches. Each rendition is a single file
+  read by byte ranges: check your CDN's largest cacheable file (some plans stop around 512 MB, about 20 minutes
+  of 1080p), otherwise those requests go to the origin.
 - Behind a CDN, all requests come from a few addresses: list them in `NUXT_TRUST_PROXY`, and raise
   `NUXT_MEDIA_TRANSFORM_RATE_LIMIT` and `NUXT_API_RATE_LIMIT_PUBLISHABLE`, or the CDN's addresses hit the limits.
 - A **dedicated media domain** (`NUXT_MEDIA_PUBLIC_URL=https://cdn.example.com`), pointing to the same application
@@ -777,6 +823,7 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Backups of the database, the media storage and the secrets, with a restore test (§ 15).
 - [ ] `/api/health` monitored; logs collected (§ 14).
 - [ ] Video processing: ffmpeg up to date, workers supervised and hardened (§ 10).
+- [ ] Adaptive streaming: CPU and storage planned, or `NUXT_VIDEO_HLS` tuned; CDN able to cache large files (§ 10.1, § 11.3).
 - [ ] A retention policy for the audit log: there is no automatic purge yet.
 - [ ] Users invited with the minimum role they need; API secret keys only on your servers.
 - [ ] System clock synchronized (NTP): two-factor codes, signed links and the commercial license depend on it.
@@ -795,6 +842,17 @@ its own).
 transformations, original files and API calls, about **1,650 requests per second and 1.5 Gbit/s per process**,
 from 16 to 512 simultaneous connections, with no errors and stable memory (about 570 MB); only latency grows.
 Measure on your own hardware before sizing.
+
+**Adaptive streaming, measured** on the same laptop (on battery, load generator on the same machine), with a 1080p
+video in four renditions and each viewer fetching a video and a sound segment every 4 seconds: with 300
+simultaneous viewers of a private stream, on local storage or S3 (Garage), segments took 13 to 26 ms (median) and
+less than 80 ms for 95% of them, with no errors, including while a 1080p ladder was encoding in `embedded` mode.
+One process saturates between 500 and 1,000 viewers (about 350 to 550 segments per second, 90 to 230 MB/s): some
+segments then take more than 4 seconds and players pause. Without pacing, one process serves about 1,200 segments
+per second (290 MB/s). A public stream behind a CDN stays far from this limit, as its files are immutable; a
+private stream is not stored by shared caches, so plan the instances for its simultaneous viewers. Chrome reads
+each rendition with open-ended ranges that it interrupts when it switches; the server then stops reading (about
+1 MB more than was sent, with S3).
 
 - **SQLite** blocks the process during each query and while another process holds the write lock. Stay on SQLite
   with **one web server process** and moderate traffic (an `external` video worker on the same machine is fine:
@@ -942,6 +1000,9 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | "Video processing disabled: ffmpeg not found or unusable" at startup | Install ffmpeg 6+ with `libx264` and `aac`, or set `NUXT_FFMPEG_PATH`/`NUXT_FFPROBE_PATH`, then restart |
 | Settings: "no worker able to process has reported in the last 5 minutes" | No worker running, a worker on another database, or a worker stopped (see its log); allow 30 s after a worker starts |
 | Worker log: "media files not found in the configured storage" | Storage not shared with the web server: same bucket and prefix, or same disk at the same path |
+| A video has no adaptive streaming (`streaming` is `null`) | Shorter than `NUXT_VIDEO_HLS_MIN_DURATION`, under about 420 pixels on its short side (one rendition only), `NUXT_VIDEO_HLS=off`, or uploaded before: **Process existing videos** (§ 10.1) |
+| Media page note "Adaptive streaming could not be produced" | A rendition over 2 GiB (long 1080p video) or an output rejected by the checks: the video still plays without it; lower `NUXT_VIDEO_HLS_LADDER` or run processing again |
+| HLS video does not play in Chrome on another site | Add `crossorigin="anonymous"` to `<video>` (delivery allows any origin) |
 | Video returns 503 `PROCESSING_PENDING` for a few seconds | Normal while a GPS data track is removed; if it lasts, no worker processes the queue |
 | "Cannot allocate memory" in a video job | `NUXT_VIDEO_MEMORY_LIMIT` reached (4K, 8K, HDR): raise it or lower `NUXT_VIDEO_THREADS` |
 | "No space left on device" in a job | `TMPDIR` full: plan space per simultaneous job (§ 10) |

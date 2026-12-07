@@ -48,7 +48,7 @@ export function apiProcessingStatus(state: ProcessingStateValue): ApiProcessingS
  * passent avant les réencodages ; l'affiche est extraite en dernier, d'un rendu SDR s'il existe (et
  * laisse le temps à l'affiche capturée par le navigateur d'arriver la première).
  */
-export const JOB_STEPS = ['probe', 'sanitize', 'repair', 'transcode', 'av1', 'poster', 'verify'] as const
+export const JOB_STEPS = ['probe', 'sanitize', 'repair', 'hls', 'transcode', 'av1', 'poster', 'verify'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 /** Codes d'échec d'une tâche (`MediaJob.errorCode`), traduits par l'interface. */
@@ -68,6 +68,7 @@ export const VIDEO_JOB_WARNINGS = [
   'hdr_converted', // couleurs HDR converties en SDR pour le rendu H.264
   'hdr_unconverted', // HDR sans les filtres de conversion : rendu fait sans correction des couleurs
   'poster_failed', // affiche non extraite (la vidéo reste utilisable)
+  'streaming_failed', // streaming adaptatif non produit (sortie refusée) : la vidéo reste lisible sans lui (phase D4)
 ] as const
 export type VideoJobWarning = (typeof VIDEO_JOB_WARNINGS)[number]
 
@@ -83,6 +84,55 @@ export const RENDITION_FORMATS: Readonly<Record<RenditionName, { container: 'mp4
 export function isRenditionName(value: unknown): value is RenditionName {
   return (RENDITION_NAMES as readonly unknown[]).includes(value)
 }
+
+// ─── Streaming adaptatif (phase D4, .claude/architecture-streaming.md) ───────
+
+/**
+ * Production du streaming HLS (NUXT_VIDEO_HLS, DD40) : `auto` = seulement s'il sert (vidéo d'au moins
+ * NUXT_VIDEO_HLS_MIN_DURATION secondes et au moins deux définitions) ; `always` = toute vidéo ; `off`.
+ * Seulement quand le traitement des vidéos est actif.
+ */
+export const HLS_MODES = ['auto', 'always', 'off'] as const
+export type HlsMode = (typeof HLS_MODES)[number]
+
+/** Protocoles d'un paquet de streaming (`MediaStream.protocol`) : HLS seul en D4 (DASH plus tard, mêmes fichiers). */
+export const STREAM_PROTOCOLS = ['hls'] as const
+export type StreamProtocol = (typeof STREAM_PROTOCOLS)[number]
+
+export function isStreamProtocol(value: unknown): value is StreamProtocol {
+  return (STREAM_PROTOCOLS as readonly unknown[]).includes(value)
+}
+
+/**
+ * Définitions possibles du streaming (DD39), de la plus haute à la plus basse : petit côté (px), débit
+ * plafonné (`maxrate`, bit/s), tampon du plafond (`bufsize`, bit) et écart de CRF ajouté à NUXT_VIDEO_CRF.
+ * Les plafonds bornent les pointes pour que le débit annoncé dans la liste principale ait un sens ; sous le
+ * plafond, la qualité reste constante (CRF).
+ */
+export const HLS_RUNG_PROFILES = [
+  { shortSide: 1080, maxrate: 6_000_000, bufsize: 12_000_000, crfOffset: 0 },
+  { shortSide: 720, maxrate: 3_500_000, bufsize: 7_000_000, crfOffset: 0 },
+  { shortSide: 480, maxrate: 1_800_000, bufsize: 3_600_000, crfOffset: 1 },
+  { shortSide: 360, maxrate: 900_000, bufsize: 1_800_000, crfOffset: 2 },
+] as const
+export type HlsRungProfile = (typeof HLS_RUNG_PROFILES)[number]
+
+/** Petits côtés acceptés par NUXT_VIDEO_HLS_LADDER, et l'échelle par défaut (toutes les définitions). */
+export const HLS_LADDER_SIDES: readonly number[] = HLS_RUNG_PROFILES.map(profile => profile.shortSide)
+/** Durée visée d'un segment (s) : deux images clés (une toutes les 2 s, KEYFRAME_INTERVAL de args.ts). */
+export const HLS_SEGMENT_DURATION = 4
+/** Durée minimale par défaut (s) d'une vidéo en mode `auto` (NUXT_VIDEO_HLS_MIN_DURATION). */
+export const HLS_MIN_DURATION = 30
+/** Nom du son dans un paquet : `audio.mp4`, `audio.m3u8`. */
+export const HLS_AUDIO_NAME = 'audio'
+
+/** Nom d'une définition dans un paquet et ses URL : `<petit côté>p` (`1080p`, `720p`…). */
+export function hlsRungName(shortSide: number): string {
+  return `${shortSide}p`
+}
+
+/** Nom de fichier d'un paquet sans extension : une définition (`1080p`) ou le son (`audio`). */
+export const HLS_FILE_NAME = /^(?:\d{3,4}p|audio)$/
 
 /** Constantes de la file (§ 31.2). */
 export const JOB_LEASE_MS = 120_000

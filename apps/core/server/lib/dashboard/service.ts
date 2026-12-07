@@ -6,6 +6,7 @@ import { listAuditEvents } from '../audit/service'
 import { readDatabasePressure } from '../database/pressure'
 import { mailEnabled } from '../mail/transport'
 import { mediaSpacesWhere } from '../media/spaces'
+import { parseStreamVariants } from '../video-processing/hls'
 
 /**
  * Données du tableau de bord, limitées à ce que l'utilisateur peut voir : ses espaces (bibliothèque
@@ -65,15 +66,19 @@ export async function dashboardData(event: H3Event, user: User) {
   // ─── Médias, dérivés, envois récents, corbeille ──────────────────────────
   const since = new Date(startOfUtcHour(now).getTime() - (UPLOAD_WINDOW_HOURS - 1) * HOUR_MS)
   const active = spaces ? { AND: [spaces, { deletedAt: null }] } : null
-  const [byKind, byVisibility, variants, recent, trash] = active && spaces
+  const [byKind, byVisibility, variants, recent, trash, renditions, streams] = active && spaces
     ? await Promise.all([
         prisma.media.groupBy({ by: ['kind'], where: active, _count: { _all: true }, _sum: { size: true } }),
         prisma.media.groupBy({ by: ['visibility'], where: active, _count: { _all: true } }),
         prisma.mediaVariant.aggregate({ where: { media: active }, _count: { _all: true }, _sum: { size: true } }),
         prisma.media.findMany({ where: { AND: [spaces, { createdAt: { gte: since } }] }, select: { createdAt: true } }),
         prisma.media.groupBy({ by: ['projectId'], where: { AND: [spaces, { deletedAt: { not: null } }] }, _count: { _all: true } }),
+        // Fichiers produits par le traitement des vidéos (phases D3 et D4) : rendus, paquets de streaming (tailles
+        // dans le JSON des définitions, additionnées ici).
+        prisma.mediaRendition.aggregate({ where: { media: active }, _count: { _all: true }, _sum: { size: true } }),
+        prisma.mediaStream.findMany({ where: { media: active }, select: { variants: true } }),
       ])
-    : [[], [], null, [], []]
+    : [[], [], null, [], [], null, []]
 
   const kinds = Object.fromEntries(MEDIA_KINDS.map((kind) => {
     const group = byKind.find(item => item.kind === kind)
@@ -192,6 +197,16 @@ export async function dashboardData(event: H3Event, user: User) {
   return {
     media,
     variants: variants ? { count: variants._count._all, size: variants._sum.size ?? 0 } : null,
+    /** Rendus et paquets de streaming des vidéos actives (null sans accès aux médias). */
+    videoFiles: renditions
+      ? {
+          renditions: { count: renditions._count._all, size: renditions._sum.size ?? 0 },
+          streams: {
+            count: streams.length,
+            size: streams.reduce((sum, stream) => sum + parseStreamVariants(stream.variants).reduce((total, variant) => total + variant.size, 0), 0),
+          },
+        }
+      : null,
     uploads: spaces ? { since, hours: hourlyCounts(recent.map(item => item.createdAt), since) } : null,
     projects: {
       active: activeProjects.length,

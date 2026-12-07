@@ -70,8 +70,9 @@ export async function withApiUpload<T>(
     const upload = await receiveUpload(event, expectedKind ? { ...rules, expectedKind } : rules)
     try {
       // Types déjà restreints aux types de l'installation : l'analyse refuse (415) avec la même liste
-      // que la réception, jamais un type du jeton que l'installation n'accepte pas.
-      const result = await task(upload, { acceptedTypes: rules.acceptedTypes })
+      // que la réception, jamais un type du jeton que l'installation n'accepte pas ; même limite par type
+      // (un MP4 ou un WebM n'a son genre, donc sa limite, qu'après l'analyse).
+      const result = await task(upload, { acceptedTypes: rules.acceptedTypes, maxSizeFor: rules.maxSizeFor })
       succeeded = true
       return result
     }

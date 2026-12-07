@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { type Component, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createSurgeMedia, SmImage, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
-import { imageMedia, privateImage, project, videoMedia } from '../../client/tests/fixtures'
+import { createSurgeMedia, SmAudio, SmImage, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
+import { audioMedia, imageMedia, privateImage, project, videoMedia } from '../../client/tests/fixtures'
 
 /**
  * Rendu serveur dans Node (aucun `window`) : les paquets s'importent sans navigateur et produisent un
@@ -53,7 +53,11 @@ describe('rendu serveur', () => {
 
   it('SmVideo : sources dans l\'ordre, sous-titres, affiche, aucune lecture automatique', async () => {
     const html = await render(SmVideo, { media: videoMedia })
-    expect(html).toMatch(/<source src="[^"]*av1\.webm" type="video\/webm; codecs=&quot;av01\.0\.08M\.08, opus&quot;">\s*<source src="[^"]*h264\.mp4"/)
+    // Streaming (phase D4) : liste principale en premier, puis les sources progressives.
+    expect(html).toMatch(/<source src="[^"]*hls\/master\.m3u8" type="application\/vnd\.apple\.mpegurl">\s*(?:<!--\[-->)?\s*<source src="[^"]*av1\.webm" type="video\/webm; codecs=&quot;av01\.0\.08M\.08, opus&quot;">\s*<source src="[^"]*h264\.mp4"/)
+    expect(await render(SmVideo, { media: videoMedia, streaming: 'off' })).not.toContain('master.m3u8')
+    expect(await render(SmVideo, { media: { ...videoMedia, textTracks: [] } })).toContain('crossorigin="anonymous"')
+    expect(await render(SmVideo, { media: { ...videoMedia, textTracks: [], streaming: null } })).not.toContain('crossorigin')
     expect(html).toContain('<track kind="captions" srclang="fr" label="Français" src="https://media.example.com/m/cmvideo0001/v2/tracks/cmtrack0001.vtt" default>')
     expect(html).toContain('crossorigin="anonymous"')
     expect(html).toContain('poster="https://media.example.com/m/cmvideo0001/v2/w_1280/visite.webp"')
@@ -64,7 +68,7 @@ describe('rendu serveur', () => {
   })
 
   it('SmVideo : sans source lisible, état du traitement et lien vers l\'original ; en anglais', async () => {
-    const pending = { ...videoMedia, sources: [], processing: { status: 'processing' as const, progress: 0.25, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
+    const pending = { ...videoMedia, sources: [], streaming: null, processing: { status: 'processing' as const, progress: 0.25, error: null, updatedAt: '2026-10-15T10:00:00.000Z' } }
     const html = await render(SmVideo, { media: pending, lazy: true }, { locale: 'en' })
     expect(html).toContain('This video will play here as soon as its compatible version is ready.')
     expect(html).toContain('Processing')
@@ -74,9 +78,46 @@ describe('rendu serveur', () => {
     expect(html).toContain('Download the original video')
   })
 
+  it('SmAudio : source, pochette, pistes sans default, transcription, aucune lecture automatique ; en anglais', async () => {
+    const html = await render(SmAudio, { media: audioMedia })
+    expect(html).toContain('<source src="https://media.example.com/m/cmaudio0001/v1/entretien.mp3" type="audio/mpeg">')
+    expect(html).toContain('preload="metadata"')
+    expect(html).toContain('aria-label="Entretien"')
+    expect(html).toContain('crossorigin="anonymous"')
+    expect(html).toContain('<track kind="captions" srclang="fr" label="Français" src="https://media.example.com/m/cmaudio0001/v1/tracks/cmtrack0002.vtt" data-track-id="cmtrack0002">')
+    expect(html).not.toMatch(/<track[^>]* default/)
+    expect(html).not.toMatch(/autoplay|loop/)
+    expect(html).toMatch(/<img class="sm-audio__cover" src="[^"]*\/w_96,h_96\/entretien\.webp"[^>]* alt=""/)
+    expect(html).toContain('<details class="sm-audio__transcript" open>')
+    expect(html).toContain('Transcription')
+    expect(html).toContain('Français · Transcription')
+    expect(html).toContain('English · Traduction')
+    expect(html).not.toContain('Chapitres ·')
+    expect(html).toContain('Chargement de la transcription…')
+    expect(html).toContain('Votre navigateur ne peut pas lire ce son.')
+    const en = await render(SmAudio, { media: audioMedia, cover: false, transcriptOpen: false, label: 'Interview' }, { locale: 'en' })
+    expect(en).not.toContain('sm-audio__cover')
+    expect(en).toContain('<details class="sm-audio__transcript">')
+    expect(en).toContain('aria-label="Interview"')
+    expect(en).toContain('Transcript')
+    expect(en).toContain('Download (.vtt)')
+    const noCover = await render(SmAudio, { media: { ...audioMedia, poster: null, urlTemplate: null, textTracks: [], sources: [] } })
+    expect(noCover).not.toContain('<img')
+    expect(noCover).not.toContain('<details')
+    expect(noCover).toContain('<source src="https://media.example.com/m/cmaudio0001/v1/entretien.mp3" type="audio/mpeg">')
+  })
+
   it('SmMedia, SmThumbnail, SmProcessingStatus', async () => {
     expect(await render(SmMedia, { media: imageMedia, width: 200 })).toContain('<img class="sm-image"')
     expect(await render(SmMedia, { media: videoMedia })).toContain('<video')
+    expect(await render(SmMedia, { media: audioMedia, transcript: false })).toContain('<audio')
+    const cover = await render(SmThumbnail, { media: audioMedia, size: 120 })
+    expect(cover).toContain('/w_120,h_120/entretien.webp')
+    expect(cover).toContain('sm-icon--audio-lines')
+    expect(cover).toContain('3:22')
+    const noCover = await render(SmThumbnail, { media: { ...audioMedia, poster: null, urlTemplate: null, altText: null } })
+    expect(noCover).toContain('role="img" aria-label="Audio"')
+    expect(noCover).toContain('sm-icon--audio-lines')
     const thumbnail = await render(SmThumbnail, { media: videoMedia, size: 120 })
     expect(thumbnail).toContain('/w_120,h_120/visite.webp')
     expect(thumbnail).toContain('1:23')
@@ -92,7 +133,7 @@ describe('rendu serveur', () => {
     const client = { media: {}, uploadRules: async () => null } as never
     const pending = await render(SmUploader, {}, { client, loadProject: false })
     expect(pending).toContain('type="file"')
-    expect(pending).toContain('accept="image/*,video/*"')
+    expect(pending).toContain('accept="image/*,video/*,audio/*"')
     expect(pending).toMatch(/<input id="([^"]+)"[^>]*type="file"[\s\S]*<label for="\1" class="sm-uploader__button"><!--\[-->Choisir des fichiers<!--\]--><\/label>/)
     expect(pending).not.toContain('aria-describedby')
     const rules = { types: [{ mimeType: 'image/png', extension: 'png', kind: 'image', maxSize: 2048, converted: false }], remaining: null, visibility: null, folderId: null }

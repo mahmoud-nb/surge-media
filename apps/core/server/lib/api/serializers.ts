@@ -1,16 +1,18 @@
 import { createHash } from 'node:crypto'
-import type { ApiFolder, ApiMedia, ApiMediaProcessing, ApiMediaSource, ApiPreset, ApiProject, ApiTag, ApiTagRef, ApiTextTrack } from '#shared/schemas/api'
+import type { ApiFolder, ApiMedia, ApiMediaProcessing, ApiMediaSource, ApiMediaStreaming, ApiPreset, ApiProject, ApiTag, ApiTagRef, ApiTextTrack } from '#shared/schemas/api'
 import { API_LINK_BUCKET, API_LINK_TTL, type ApiCredentialType } from '#shared/utils/api'
 import { extensionForMime } from '#shared/utils/media'
 import type { TokenScope } from '#shared/utils/permissions'
 import type { TransformFormat, TransformPolicy } from '#shared/utils/transforms'
 import { API_TAG_VIEWER, type TagColor, tagLevel, visibleTags } from '#shared/utils/tags'
 import { apiProcessingStatus, VIDEO_JOB_ERROR_CODES, type VideoJobErrorCode } from '#shared/utils/video-processing'
-import type { Media, MediaJob, MediaTextTrack, Tag } from '../../generated/prisma/client'
+import type { Media, MediaJob, MediaStream, MediaTextTrack, Tag } from '../../generated/prisma/client'
 import { alignedExpiry, signMediaAccess, type SignedAccess } from '../media/signing'
-import { PROCESSING_INCLUDE, type ProcessingRelations, type SourceMedia, type SourceRendition, videoSources } from '../media/sources'
+import { PROCESSING_INCLUDE, type ProcessingRelations, type SourceMedia, type SourceRendition, playbackSources } from '../media/sources'
+import { findHlsStream } from '../media/streaming'
+import { HLS_PLAYLIST_TYPE } from '../video-processing/hls'
 import { TEXT_TRACK_ORDER } from '../media/tracks'
-import { derivedPathTemplate, mediaPath, posterPath, renditionPath, trackPath, type UrlSource } from '../media/urls'
+import { derivedPathTemplate, mediaPath, posterPath, renditionPath, streamMasterPath, trackPath, type UrlSource } from '../media/urls'
 import { hasDerivedFiles, mediaFocalPoint } from '../media/variants'
 import { compareTags, type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import type { PresetSummary } from '../transforms/service'
@@ -96,7 +98,8 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
     folderId: media.folderId,
     tags: toApiTags(media.tags),
     url: `${base}${mediaPath(media)}${fileQuery}`,
-    sources: apiVideoSources(media, media.renditions, base, fileQuery),
+    sources: apiPlaybackSources(media, media.renditions, base, fileQuery),
+    streaming: apiStreaming(media, media.streams, base, fileQuery),
     previewUrl: hasPreview ? `${base}${mediaPath(media, 'preview')}${signature({ variant: 'preview' })}` : null,
     urlTemplate: hasPreview ? `${base}${derivedPathTemplate(media)}${signature({ scope: 'derived' })}` : null,
     poster: media.posterKey && media.posterWidth && media.posterHeight
@@ -113,17 +116,45 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
 }
 
 /**
- * Sources de lecture v1 d'une vidéo (ordre et règle : server/lib/media/sources.ts), URL absolues ;
+ * Sources de lecture v1 d'une vidéo ou d'un son (ordre et règle : server/lib/media/sources.ts), URL absolues ;
  * `fileQuery` : suffixe de signature de l'original (`?…`, vide sans signature), repris tel quel par
  * chaque entrée. `[]` pour une image.
  */
-export function apiVideoSources(
+export function apiPlaybackSources(
   media: SourceMedia & UrlSource,
   renditions: readonly SourceRendition[],
   base: string,
   fileQuery: string,
 ): ApiMediaSource[] {
-  return videoSources(media, renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}${fileQuery}`)
+  return playbackSources(media, renditions, name => `${base}${name ? renditionPath(media, name) : mediaPath(media)}${fileQuery}`)
+}
+
+/**
+ * Streaming adaptatif v1 d'une vidéo (phase D4) : liste principale signée comme l'original (`fileQuery`, droit
+ * `file`), définitions de la plus haute à la plus basse, débit de pointe image + son. null sans paquet HLS
+ * (image, vidéo courte, pas encore produit) ou sans définition lisible.
+ */
+export function apiStreaming(
+  media: Pick<UrlSource, 'id' | 'version'>,
+  streams: readonly Pick<MediaStream, 'id' | 'protocol' | 'duration' | 'variants'>[] | undefined,
+  base: string,
+  fileQuery: string,
+): ApiMediaStreaming | null {
+  const stream = findHlsStream({ streams: streams ?? [] })
+  if (!stream) return null
+  const audio = stream.variants.find(variant => variant.type === 'audio')
+  const videos = stream.variants
+    .filter(variant => variant.type === 'video' && variant.width && variant.height)
+    .sort((a, b) => Math.min(b.width!, b.height!) - Math.min(a.width!, a.height!))
+  if (videos.length === 0) return null
+  return {
+    hls: {
+      url: `${base}${streamMasterPath(media)}${fileQuery}`,
+      type: HLS_PLAYLIST_TYPE,
+      duration: stream.duration,
+      variants: videos.map(variant => ({ width: variant.width!, height: variant.height!, bandwidth: variant.bandwidth + (audio?.bandwidth ?? 0) })),
+    },
+  }
 }
 
 function isVideoJobErrorCode(code: string | null | undefined): code is VideoJobErrorCode {

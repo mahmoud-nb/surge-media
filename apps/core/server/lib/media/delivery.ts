@@ -1,18 +1,19 @@
 import type { H3Event } from 'h3'
-import { CONVERTED_MIME_TYPES } from '#shared/utils/media'
+import { CONVERTED_MIME_TYPES, hasPosterImage } from '#shared/utils/media'
 import type { TokenScope } from '#shared/utils/permissions'
 import type { TransformGrant } from '#shared/utils/transforms'
 import { videoMetadata } from '#shared/utils/video'
 import { deliveryHeld, type VideoProcessingMode } from '#shared/utils/video-processing'
-import type { Media, MediaRendition } from '../../generated/prisma/client'
+import type { Media, MediaRendition, MediaStream } from '../../generated/prisma/client'
 import { touchCredential } from '../access/credentials'
 import { browserGuard, principalLibraryScopes, principalProjectScopes, resolvePrincipal } from '../access/principal'
 import { getProjectState } from '../projects/state'
 import { deliveryVariant, derivedSegment, type DeliveryTarget } from './delivery-path'
 import { mediaError } from './errors'
 import { findRendition } from './renditions'
-import { verifyMediaSignature, type SignatureScope } from './signing'
-import { derivedPath, mediaPath, renditionPath, trackPath, type UrlSource } from './urls'
+import { acceptedSigningSecrets, verifyMediaSignature, type SignatureScope } from './signing'
+import { checkStreamToken } from './streaming'
+import { derivedPath, mediaPath, renditionPath, streamMasterPath, trackPath, type UrlSource } from './urls'
 
 /**
  * Diffusion des médias (/m/…) : contrôle d'accès et règles de la réponse (analyse des chemins :
@@ -69,8 +70,38 @@ export async function authorizeDelivery(event: H3Event, media: Media, target: De
   throw mediaError(403, 'MEDIA_FORBIDDEN')
 }
 
-/** Identifiant d'API présenté pour un média privé : 401 s'il n'est pas valable, 403 sans `media:read`. */
-async function authorizeCredential(event: H3Event, authorization: string, media: Media): Promise<void> {
+/**
+ * Accès à un fichier d'un paquet de streaming (phase D4-2, DD44), sans cookie ni accès à la base :
+ *   - jeton du chemin (inséré par la liste principale) : valable pour ce média et ce paquet, non échu ; un média
+ *     dans la corbeille n'est servi qu'à un jeton « admin » ;
+ *   - sans jeton : média public, ou identifiant d'API (comme le reste de /m/ : un lecteur qui sait envoyer
+ *     l'en-tête `Authorization`, hls.js par exemple) ;
+ *   - corbeille : 404 (son existence n'est pas révélée).
+ */
+export async function authorizeStreamDelivery(event: H3Event, media: Media, streamId: string, token: string | null): Promise<DeliveryAccess> {
+  if (token !== null) {
+    const check = checkStreamToken(acceptedSigningSecrets(), media.id, streamId, token, Math.floor(Date.now() / 1000))
+    if (check.status === 'valid' && (!media.deletedAt || check.scope === 'admin')) {
+      return { mode: 'signed', expires: check.expires, scope: check.scope === 'admin' ? 'admin' : null }
+    }
+    if (media.deletedAt) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+    throw mediaError(403, check.status === 'expired' ? 'SIGNATURE_EXPIRED' : 'SIGNATURE_INVALID')
+  }
+  if (media.deletedAt) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  if (media.visibility === 'PUBLIC') return { mode: 'public', signed: false }
+  const authorization = getRequestHeader(event, 'authorization')
+  if (authorization) {
+    await authorizeCredential(event, authorization, media)
+    return { mode: 'credential' }
+  }
+  throw mediaError(403, 'MEDIA_FORBIDDEN')
+}
+
+/**
+ * Identifiant d'API présenté pour un média privé : 401 s'il n'est pas valable, 403 sans `media:read`. Partagé
+ * avec les fichiers des paquets de streaming (route /m/, phase D4).
+ */
+export async function authorizeCredential(event: H3Event, authorization: string, media: Media): Promise<void> {
   const match = /^Bearer\s+(\S+)\s*$/i.exec(authorization)
   const resolution = match ? await resolvePrincipal(match[1]!) : { ok: false as const, code: 'TOKEN_INVALID' as const }
   if (!resolution.ok) {
@@ -128,9 +159,11 @@ export function cacheControl(access: DeliveryAccess, mutableMaxAge?: number): st
   }
 }
 
-/** Rendus connus d'un média (ligne du cache de diffusion). */
+/** Rendus et paquets de streaming connus d'un média (ligne du cache de diffusion). */
 interface KnownRenditions {
   renditions: readonly Pick<MediaRendition, 'name' | 'container'>[]
+  /** Paquets de streaming (phase D4) ; absent = aucun. */
+  streams?: readonly Pick<MediaStream, 'protocol'>[]
 }
 
 /**
@@ -139,8 +172,9 @@ interface KnownRenditions {
  * dont le fichier a pu être supprimé (réécriture sans perte par un processus de travail). Oui, à sa
  * version, pour un fichier qu'il ne connaît pas et qu'un processus de travail ou une autre instance a pu
  * produire depuis sans changer la version (l'invalidation du cache est locale au processus qui écrit) :
- * un rendu absent, ou un dérivé d'une vidéo sans affiche (affiche extraite par le serveur, première
- * affiche de DD18). Jamais pour une ancienne version : la redirection suffit.
+ * un rendu absent, un paquet de streaming absent (liste principale, phase D4), ou un dérivé d'une vidéo sans
+ * affiche (affiche extraite par le serveur, première affiche de DD18). Jamais pour une ancienne version : la
+ * redirection suffit.
  */
 export function deliveryReloadNeeded(
   target: DeliveryTarget,
@@ -149,8 +183,9 @@ export function deliveryReloadNeeded(
   if (target.version !== media.version) return target.version > media.version
   switch (target.kind) {
     case 'rendition': return !findRendition(media, target.name)
+    case 'stream-master': return !(media.streams ?? []).some(stream => stream.protocol === 'hls')
     case 'preset':
-    case 'transform': return media.kind === 'VIDEO' && !media.posterKey
+    case 'transform': return hasPosterImage(media.kind) && !media.posterKey
     default: return false
   }
 }
@@ -165,13 +200,15 @@ export function currentTargetPath(media: UrlSource & KnownRenditions, target: De
     case 'original': return mediaPath(media)
     case 'track': return trackPath(media, target.trackId)
     case 'rendition': return findRendition(media, target.name) ? renditionPath(media, target.name) : mediaPath(media)
+    case 'stream-master': return streamMasterPath(media)
     default: return derivedPath(media, derivedSegment(target), target.format)
   }
 }
 
 /**
- * Diffusion retenue pour cette demande (§ 32.4, 503 PROCESSING_PENDING) ? Seulement l'original et ses
- * rendus, qui contiennent encore la piste de métadonnées de l'appareil (positions GPS…) ; l'affiche, ses
+ * Diffusion retenue pour cette demande (§ 32.4, 503 PROCESSING_PENDING) ? Seulement l'original, ses rendus et
+ * son streaming (phase D4 : la route y soumet aussi les fichiers des paquets), qui contiennent encore la piste
+ * de métadonnées de l'appareil (positions GPS…) ; l'affiche, ses
  * dérivés et les pistes de texte restent servis. Un lien « admin » passe : l'administration lit la vidéo
  * pendant le traitement. Décidée d'après la ligne en cache : un cache en retard ne fait que prolonger la
  * retenue (au plus 60 s) ; il ne la lève jamais trop tôt, car une version plus récente que la sienne est
@@ -183,7 +220,7 @@ export function holdApplies(
   access: DeliveryAccess,
   mode: VideoProcessingMode,
 ): boolean {
-  if (target.kind !== 'original' && target.kind !== 'rendition') return false
+  if (target.kind !== 'original' && target.kind !== 'rendition' && target.kind !== 'stream-master') return false
   if (access.mode === 'signed' && access.scope === 'admin') return false
   return deliveryHeld(media, mode)
 }

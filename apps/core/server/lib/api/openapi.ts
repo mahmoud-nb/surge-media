@@ -14,6 +14,9 @@ import {
   apiMediaProcessingSchema,
   apiMediaSchema,
   apiMediaSourceSchema,
+  apiMediaStreamingSchema,
+  apiHlsStreamSchema,
+  apiStreamVariantSchema,
   apiMediaTagsBulkResultSchema,
   apiMediaTagsBulkSchema,
   apiMediaUpdateSchema,
@@ -173,6 +176,15 @@ Les vidéos MP4, WebM et QuickTime (MOV) sont stockées et servies sans réencod
 </video>
 \`\`\`
 
+**Streaming adaptatif** (\`streaming\`) : pour une vidéo assez longue (30 s par défaut) et d'au moins deux définitions, le serveur produit aussi un **streaming HLS** (1080p, 720p, 480p, 360p au plus, son séparé) ; \`streaming.hls.url\` est sa liste principale, \`null\` tant qu'il n'existe pas. Le lecteur choisit la définition selon le débit du spectateur et passe de l'une à l'autre en cours de lecture. Safari, iOS, Android et Chrome ou Edge récents le lisent nativement : mettez-le en premier \`<source>\`, avec \`crossorigin="anonymous"\` sur \`<video>\` (Chrome ne lit pas le HLS natif d'un autre domaine sans lui), les autres navigateurs passent aux sources suivantes ; ailleurs (Firefox), utilisez hls.js, ou les composants \`@surge-media/vue\`, qui font ce choix seuls. Pour un média privé, la liste principale est signée comme \`url\` ; les fichiers qu'elle désigne portent un jeton d'accès dans leur chemin, prolongé pour couvrir toute la lecture (durée de la vidéo + 15 min, 24 h au plus). Ce jeton protège l'accès, pas le contenu : quiconque a l'adresse peut télécharger la vidéo jusqu'à son échéance.
+
+\`\`\`html
+<video controls playsinline preload="metadata" crossorigin="anonymous" poster="…">
+  <source src="https://media.example.com/m/cm…/v4/hls/master.m3u8" type="application/vnd.apple.mpegurl">
+  <source src="https://media.example.com/m/cm…/v4/renditions/h264.mp4" type='video/mp4; codecs="avc1.640028, mp4a.40.2"'>
+</video>
+\`\`\`
+
 Les URL d'une vidéo privée (\`url\`, \`sources\`, pistes) sont signées pour environ une heure et le lecteur les réutilise pendant toute la lecture : pour une longue vidéo, demandez un lien plus durable (\`POST …/signed-url\`, cible \`file\`, \`expiresIn\` au moins égal à la durée, 7 jours au plus), dont la réponse contient aussi \`sources\`, signées jusqu'à la même échéance.
 
 **Attendre le traitement** : aucune notification n'est envoyée (pas de webhook) ; relisez le média (\`GET …/media/{mediaId}\`) avec \`If-None-Match\`, pas plus d'une fois toutes les 5 s, tant que \`processing.status\` vaut \`pending\` ou \`processing\` : \`304\` tant que rien n'a changé, l'\`ETag\` suit l'avancement. À \`ready\`, reprenez \`url\`, \`sources\` et \`poster\` (nouvelles URL si la version a changé). Les listes suivent aussi l'état du traitement, mais le suivi d'une vidéo passe par son média.
@@ -199,6 +211,17 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 \`\`\`
 
 **Sous-titres** (\`POST …/media/{mediaId}/tracks\`) : fichiers WebVTT ou SRT (convertis), vérifiés puis réécrits en WebVTT ; \`textTracks\` donne pour chacun \`kind\`, \`language\`, \`label\`, \`default\` et \`url\`, à reprendre dans des éléments \`<track>\`. Si les fichiers viennent d'un autre domaine que la page, ajoutez \`crossorigin="anonymous"\` à \`<video>\` (la diffusion autorise toutes les origines). Une piste privée se lit par son URL signée, ou par un lien plus durable (\`POST …/signed-url\`, cible \`track\`).
+
+## Sons
+Les sons MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV et FLAC sont stockés et servis sans réencodage (\`kind: "audio"\`). Le type est reconnu d'après le contenu : un MP4 ou un WebM sans piste vidéo est un son (\`audio/mp4\`, \`audio/webm\`), classé après sa réception complète. \`duration\` est la durée en secondes ; \`width\` et \`height\` valent \`null\`. Lecture : un élément \`<audio>\` avec les \`sources\` (l'original, avec ses codecs quand ils sont utiles), sans lecture automatique ; la diffusion accepte les requêtes partielles. L'Ogg et le WebM ne sont pas lus par Safari avant la version 18.4. Refusés (\`415 UNSUPPORTED_TYPE\`) : AIFF, CAF, WMA, AMR, AAC brut (ADTS), MPEG couches I et II, M4A protégés.
+
+À l'envoi, les métadonnées descriptives du fichier sont retirées sans toucher au son : seuls restent le titre, l'artiste, l'album, les numéros de piste et de disque, le genre, la description, le commentaire, le copyright, les chapitres et les données de lecture (le réglage \`NUXT_MEDIA_AUDIO_PREPARE=none\` désactive ce retrait). La pochette intégrée est retirée du fichier et devient l'image d'affiche du son (\`poster\`, \`previewUrl\`, \`urlTemplate\`) s'il n'en a pas ; elle se remplace par \`PUT …/poster\`. Les pistes de texte (sous-titres, sous-titres SME, chapitres ; pas de \`descriptions\`) s'ajoutent comme pour une vidéo.
+
+\`\`\`html
+<audio controls preload="metadata">
+  <source src="https://media.example.com/m/cm…/v1/episode.ogg" type='audio/ogg; codecs="opus"'>
+</audio>
+\`\`\`
 
 ## Transformations d'images
 Chaque image se décline par son URL de diffusion, dont \`urlTemplate\` donne le gabarit :
@@ -262,6 +285,15 @@ MP4, WebM and QuickTime (MOV) videos are stored and served without re-encoding. 
 </video>
 \`\`\`
 
+**Adaptive streaming** (\`streaming\`): for a long enough video (30 s by default) with at least two renditions, the server also produces an **HLS stream** (1080p, 720p, 480p, 360p at most, separate audio); \`streaming.hls.url\` is its master playlist, \`null\` until it exists. The player chooses the rendition according to the viewer's bandwidth and switches during playback. Safari, iOS, Android and recent Chrome or Edge play it natively: put it as the first \`<source>\`, with \`crossorigin="anonymous"\` on \`<video>\` (Chrome does not play native HLS from another domain without it), other browsers move on to the next sources; elsewhere (Firefox), use hls.js, or the \`@surge-media/vue\` components, which make this choice on their own. For a private media item, the master playlist is signed like \`url\`; the files it lists carry an access token in their path, extended to cover the whole playback (video duration + 15 min, 24 h at most). The token protects access, not the content: anyone with the address can download the video until it expires.
+
+\`\`\`html
+<video controls playsinline preload="metadata" crossorigin="anonymous" poster="…">
+  <source src="https://media.example.com/m/cm…/v4/hls/master.m3u8" type="application/vnd.apple.mpegurl">
+  <source src="https://media.example.com/m/cm…/v4/renditions/h264.mp4" type='video/mp4; codecs="avc1.640028, mp4a.40.2"'>
+</video>
+\`\`\`
+
 The URLs of a private video (\`url\`, \`sources\`, tracks) are signed for about one hour and the player reuses them during the whole playback: for a long video, request a longer-lived link (\`POST …/signed-url\`, target \`file\`, \`expiresIn\` at least equal to the duration, 7 days at most), whose response also contains \`sources\`, signed until the same expiry.
 
 **Waiting for processing**: no notification is sent (no webhook); read the media item again (\`GET …/media/{mediaId}\`) with \`If-None-Match\`, no more than once every 5 s, while \`processing.status\` is \`pending\` or \`processing\`: \`304\` while nothing changed, the \`ETag\` follows the progress. At \`ready\`, take \`url\`, \`sources\` and \`poster\` again (new URLs if the version changed). Lists also follow the processing state, but following a video goes through its media item.
@@ -288,6 +320,17 @@ await fetch(\`\${api}/projects/\${projectId}/media/\${mediaId}/poster\`, { metho
 \`\`\`
 
 **Subtitles** (\`POST …/media/{mediaId}/tracks\`): WebVTT or SRT files (converted), checked then rewritten as WebVTT; \`textTracks\` gives for each one \`kind\`, \`language\`, \`label\`, \`default\` and \`url\`, to use in \`<track>\` elements. If the files come from another domain than the page, add \`crossorigin="anonymous"\` to \`<video>\` (delivery allows any origin). A private track is read through its signed URL, or a longer-lived link (\`POST …/signed-url\`, target \`track\`).
+
+## Audio
+MP3, M4A (AAC, ALAC…), Ogg (Opus, Vorbis, FLAC), WebM, WAV and FLAC audio files are stored and served without re-encoding (\`kind: "audio"\`). The type is detected from the contents: an MP4 or WebM file without a video track is audio (\`audio/mp4\`, \`audio/webm\`), classified once it has been fully received. \`duration\` is the duration in seconds; \`width\` and \`height\` are \`null\`. Playback: an \`<audio>\` element with the \`sources\` (the original, with its codecs when they help), without autoplay; delivery accepts partial requests. Safari plays Ogg and WebM only from version 18.4. Rejected (\`415 UNSUPPORTED_TYPE\`): AIFF, CAF, WMA, AMR, raw AAC (ADTS), MPEG layers I and II, protected M4A.
+
+On upload, the descriptive metadata of the file is removed without touching the audio: only the title, artist, album, track and disc numbers, genre, description, comment, copyright, chapters and playback data are kept (the \`NUXT_MEDIA_AUDIO_PREPARE=none\` setting turns this off). Embedded cover art is removed from the file and becomes the poster image of the audio file (\`poster\`, \`previewUrl\`, \`urlTemplate\`) when it has none; replace it with \`PUT …/poster\`. Text tracks (subtitles, captions, chapters; no \`descriptions\`) are added as for a video.
+
+\`\`\`html
+<audio controls preload="metadata">
+  <source src="https://media.example.com/m/cm…/v1/episode.ogg" type='audio/ogg; codecs="opus"'>
+</audio>
+\`\`\`
 
 ## Image transformations
 Every image can be derived through its delivery URL, whose template is given by \`urlTemplate\`:
@@ -436,6 +479,9 @@ function buildComponents() {
   registry.add(apiMediaSchema, { id: 'Media' })
   registry.add(apiMediaListSchema, { id: 'MediaList' })
   registry.add(apiMediaSourceSchema, { id: 'MediaSource' })
+  registry.add(apiMediaStreamingSchema, { id: 'MediaStreaming' })
+  registry.add(apiHlsStreamSchema, { id: 'HlsStream' })
+  registry.add(apiStreamVariantSchema, { id: 'StreamVariant' })
   registry.add(apiMediaProcessingSchema, { id: 'MediaProcessing' })
   registry.add(apiTextTrackSchema, { id: 'TextTrack' })
   registry.add(apiTextTrackListSchema, { id: 'TextTrackList' })

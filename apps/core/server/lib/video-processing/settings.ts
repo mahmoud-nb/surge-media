@@ -1,9 +1,13 @@
 import { availableParallelism } from 'node:os'
 import {
+  HLS_LADDER_SIDES,
+  HLS_MIN_DURATION,
+  HLS_MODES,
   RENDITION_MODES,
   SERVER_ROLES,
   VIDEO_PROCESSING_MODES,
   X264_PRESETS,
+  type HlsMode,
   type RenditionMode,
   type ServerRole,
   type VideoProcessingMode,
@@ -34,6 +38,12 @@ export interface VideoProcessingSettings {
   maxDuration: number
   /** Mémoire maximale par ffmpeg (octets, Linux), null = sans limite. */
   memoryLimit: number | null
+  /** Streaming adaptatif HLS (phase D4, DD40). */
+  hls: HlsMode
+  /** Durée minimale (s) d'une vidéo pour le streaming en mode `auto`. */
+  hlsMinDuration: number
+  /** Définitions du streaming (petits côtés, du plus grand au plus petit, sous-ensemble de HLS_LADDER_SIDES). */
+  hlsLadder: number[]
 }
 
 export interface VideoProcessingRaw {
@@ -50,6 +60,9 @@ export interface VideoProcessingRaw {
     av1?: unknown
     maxDuration?: unknown
     memoryLimit?: unknown
+    hls?: unknown
+    hlsMinDuration?: unknown
+    hlsLadder?: unknown
   }
 }
 
@@ -85,6 +98,23 @@ function path(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
+/**
+ * Échelle du streaming (NUXT_VIDEO_HLS_LADDER) : petits côtés séparés par des virgules (`1080,720,480,360`),
+ * parmi HLS_LADDER_SIDES, triés du plus grand au plus petit, sans doublon. destr donne un nombre pour une
+ * seule valeur (`720`). Valeur inconnue ou liste vide : échelle complète, avec un avertissement.
+ */
+function ladder(value: unknown, warn: (message: string) => void): number[] {
+  const fallback = [...HLS_LADDER_SIDES]
+  if (value === undefined || value === null || value === '') return fallback
+  const parts = String(value).split(',').map(part => part.trim()).filter(Boolean)
+  const sides = parts.map(Number)
+  if (parts.length === 0 || sides.some(side => !HLS_LADDER_SIDES.includes(side))) {
+    warn(`NUXT_VIDEO_HLS_LADDER : valeur « ${String(value)} » invalide (parmi ${HLS_LADDER_SIDES.join(', ')}), « ${fallback.join(',')} » utilisé.`)
+    return fallback
+  }
+  return [...new Set(sides)].sort((a, b) => b - a)
+}
+
 export function resolveVideoProcessingSettings(
   raw: VideoProcessingRaw,
   cpus: number,
@@ -106,6 +136,9 @@ export function resolveVideoProcessingSettings(
     av1: flag(video.av1, false, 'NUXT_VIDEO_AV1', warn),
     maxDuration: integer(video.maxDuration, 10_800, 1, 86_400, 'NUXT_VIDEO_MAX_DURATION', warn),
     memoryLimit: memory === 0 ? null : memory * MIB,
+    hls: choice(video.hls, HLS_MODES, 'auto', 'NUXT_VIDEO_HLS', warn),
+    hlsMinDuration: integer(video.hlsMinDuration, HLS_MIN_DURATION, 0, 86_400, 'NUXT_VIDEO_HLS_MIN_DURATION', warn),
+    hlsLadder: ladder(video.hlsLadder, warn),
   }
 }
 

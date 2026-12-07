@@ -16,6 +16,10 @@ export interface WebmTrack {
   codecString: string | null
   width: number
   height: number
+  /** Piste son : fréquence (Hz), canaux, profondeur ; 0 si inconnus. */
+  sampleRate: number
+  channels: number
+  bitsPerSample: number
 }
 
 export interface WebmFile {
@@ -23,9 +27,14 @@ export interface WebmFile {
   /** Durée absente des en-têtes, estimée d'après le dernier `Cluster` (enregistrements des navigateurs). */
   durationEstimated: boolean
   tracks: WebmTrack[]
+  /** Élément `Tags` présent (vu avant les données ou annoncé par `SeekHead`). */
+  hasTags: boolean
+  /** Pièces jointes (`Attachments` : pochette des fichiers audio) présentes. */
+  hasAttachments: boolean
 }
 
-const ID = {
+/** Identifiants EBML lus (Matroska / WebM) ; exportés pour la préparation des sons (audio/prepare-webm.ts). */
+export const EBML_ID = {
   EBML: 0x1A45DFA3,
   DocType: 0x4282,
   Segment: 0x18538067,
@@ -44,8 +53,27 @@ const ID = {
   DisplayWidth: 0x54B0,
   DisplayHeight: 0x54BA,
   DisplayUnit: 0x54B2,
+  Audio: 0xE1,
+  SamplingFrequency: 0xB5,
+  OutputSamplingFrequency: 0x78B5,
+  Channels: 0x9F,
+  BitDepth: 0x6264,
+  SeekHead: 0x114D9B74,
+  Seek: 0x4DBB,
+  SeekID: 0x53AB,
+  Tags: 0x1254C367,
+  Attachments: 0x1941A469,
   Cluster: 0x1F43B675,
+  DateUTC: 0x4461,
+  SeekPosition: 0x53AC,
+  AttachedFile: 0x61A7,
+  FileName: 0x466E,
+  FileMimeType: 0x4660,
+  FileData: 0x465C,
+  CRC32: 0xBF,
+  Void: 0xEC,
 } as const
+const ID = EBML_ID
 
 /** En-têtes parcourus au plus avant les données (au-delà : pistes introuvables). */
 const MAX_HEADER_SCAN = 16 * 1024 * 1024
@@ -67,17 +95,21 @@ const AUDIO_CODECS: Record<string, string> = {
   A_DTS: 'dts',
 }
 
-interface Element {
+export interface EbmlElement {
   id: number
+  /** Début de l'élément (identifiant). */
+  start: number
   /** Début et fin du contenu ; `end` = null pour une taille inconnue. */
   body: number
   end: number | null
 }
+type Element = EbmlElement
 
-interface Context {
+export interface EbmlContext {
   source: ByteSource
   elements: number
 }
+type Context = EbmlContext
 
 /** Entier de taille variable : identifiant (marqueur conservé) ou taille (marqueur retiré, tous bits à 1 = inconnue). */
 function vint(buffer: Buffer, offset: number, withMarker: boolean): { length: number, value: number, unknown: boolean } {
@@ -95,20 +127,20 @@ function vint(buffer: Buffer, offset: number, withMarker: boolean): { length: nu
   return { length, value, unknown: !withMarker && allOnes }
 }
 
-async function readElement(context: Context, offset: number, limit: number): Promise<Element | null> {
+export async function readElement(context: Context, offset: number, limit: number): Promise<Element | null> {
   if (limit - offset < 2) return null
   if (++context.elements > MAX_ELEMENTS) throw unreadable('Too many EBML elements.')
   const head = await context.source.read(offset, 12)
   const id = vint(head, 0, true)
   const size = vint(head, id.length, false)
   const body = offset + id.length + size.length
-  if (size.unknown) return { id: id.value, body, end: null }
+  if (size.unknown) return { id: id.value, start: offset, body, end: null }
   const end = body + size.value
   if (end > limit) throw unreadable('EBML element exceeds its container.')
-  return { id: id.value, body, end }
+  return { id: id.value, start: offset, body, end }
 }
 
-async function* elements(context: Context, from: number, limit: number): AsyncGenerator<Element> {
+export async function* elements(context: Context, from: number, limit: number): AsyncGenerator<Element> {
   for (let offset = from; ;) {
     const element = await readElement(context, offset, limit)
     if (!element) return
@@ -118,7 +150,7 @@ async function* elements(context: Context, from: number, limit: number): AsyncGe
   }
 }
 
-async function readBody(context: Context, element: Element): Promise<Buffer> {
+export async function readBody(context: Context, element: Element): Promise<Buffer> {
   if (element.end === null) throw unreadable('Unexpected EBML element of unknown size.')
   const length = element.end - element.body
   if (length > MAX_READ_LENGTH) throw unreadable('EBML element too large to read.')
@@ -127,7 +159,7 @@ async function readBody(context: Context, element: Element): Promise<Buffer> {
   return body
 }
 
-function unsigned(body: Buffer): number {
+export function unsigned(body: Buffer): number {
   if (body.length > 7) throw unreadable('EBML integer too large.')
   let value = 0
   for (const byte of body) value = value * 256 + byte
@@ -141,7 +173,7 @@ function float(body: Buffer): number {
   throw unreadable('Invalid EBML float.')
 }
 
-function text(body: Buffer): string {
+export function text(body: Buffer): string {
   return body.toString('latin1').replace(/\0+$/, '')
 }
 
@@ -277,6 +309,7 @@ async function readTrack(context: Context, entry: Element): Promise<WebmTrack> {
   let codecId = ''
   let codecPrivate: Buffer | null = null
   const video = { pixelWidth: 0, pixelHeight: 0, displayWidth: 0, displayHeight: 0, displayUnit: 0 }
+  const audio = { sampleRate: 0, outputSampleRate: 0, channels: 0, bitsPerSample: 0 }
   for await (const element of elements(context, entry.body, entry.end!)) {
     switch (element.id) {
       case ID.TrackType: trackType = unsigned(await readBody(context, element)); break
@@ -293,8 +326,23 @@ async function readTrack(context: Context, entry: Element): Promise<WebmTrack> {
           else if (field.id === ID.DisplayUnit) video.displayUnit = await value()
         }
         break
+      case ID.Audio:
+        for await (const field of elements(context, element.body, element.end!)) {
+          if (field.id === ID.SamplingFrequency) audio.sampleRate = float(await readBody(context, field))
+          else if (field.id === ID.OutputSamplingFrequency) audio.outputSampleRate = float(await readBody(context, field))
+          else if (field.id === ID.Channels) audio.channels = unsigned(await readBody(context, field))
+          else if (field.id === ID.BitDepth) audio.bitsPerSample = unsigned(await readBody(context, field))
+        }
+        break
     }
   }
+  const sound = {
+    // Fréquence de sortie (HE-AAC, SBR) si elle est donnée, sinon celle du flux ; 8000 Hz par défaut (RFC 9559).
+    sampleRate: Math.round(audio.outputSampleRate || audio.sampleRate || 8000),
+    channels: audio.channels || 1,
+    bitsPerSample: audio.bitsPerSample,
+  }
+  const noSound = { sampleRate: 0, channels: 0, bitsPerSample: 0 }
 
   if (trackType === 1) {
     const codec = VIDEO_CODECS[codecId] ?? codecId.toLowerCase().slice(0, 32)
@@ -311,14 +359,27 @@ async function readTrack(context: Context, entry: Element): Promise<WebmTrack> {
       codecString,
       width: display ? video.displayWidth : video.pixelWidth,
       height: display ? video.displayHeight : video.pixelHeight,
+      ...noSound,
     }
   }
   if (trackType === 2) {
     const codec = AUDIO_CODECS[codecId] ?? (codecId.startsWith('A_AAC') ? 'mp4a' : codecId === 'A_MPEG/L3' ? 'mp3' : codecId.startsWith('A_PCM') ? 'lpcm' : codecId.toLowerCase().slice(0, 32))
     const codecString = codec === 'opus' || codec === 'vorbis' || codec === 'flac' ? codec : codec === 'mp3' ? 'mp3' : null
-    return { type: 'audio', enabled, codec, codecString, width: 0, height: 0 }
+    return { type: 'audio', enabled, codec, codecString, width: 0, height: 0, ...sound }
   }
-  return { type: 'other', enabled, codec: codecId.toLowerCase().slice(0, 32), codecString: null, width: 0, height: 0 }
+  return { type: 'other', enabled, codec: codecId.toLowerCase().slice(0, 32), codecString: null, width: 0, height: 0, ...noSound }
+}
+
+/** Identifiants annoncés par un `SeekHead` (éléments placés plus loin, souvent après les données). */
+async function seekIds(context: Context, seekHead: Element): Promise<Set<number>> {
+  const ids = new Set<number>()
+  for await (const seek of elements(context, seekHead.body, seekHead.end!)) {
+    if (seek.id !== ID.Seek) continue
+    for await (const field of elements(context, seek.body, seek.end!)) {
+      if (field.id === ID.SeekID) ids.add(unsigned(await readBody(context, field)))
+    }
+  }
+  return ids
 }
 
 export async function probeWebm(source: ByteSource): Promise<WebmFile> {
@@ -340,7 +401,7 @@ export async function probeWebm(source: ByteSource): Promise<WebmFile> {
   }
   if (!segment) throw unreadable('Missing WebM segment.')
 
-  const file: WebmFile = { duration: null, durationEstimated: false, tracks: [] }
+  const file: WebmFile = { duration: null, durationEstimated: false, tracks: [], hasTags: false, hasAttachments: false }
   const segmentEnd = segment.end ?? source.size
   const scanLimit = Math.min(segmentEnd, segment.body + MAX_HEADER_SCAN)
   let sawTracks = false
@@ -352,6 +413,13 @@ export async function probeWebm(source: ByteSource): Promise<WebmFile> {
     // Autre élément de taille inconnue avant les données : rien ne permet de le sauter.
     if (element.end === null) break
     if (element.id === ID.Info) ({ duration: file.duration, scale } = await readInfo(context, element))
+    else if (element.id === ID.Tags) file.hasTags = true
+    else if (element.id === ID.Attachments) file.hasAttachments = true
+    else if (element.id === ID.SeekHead) {
+      const ids = await seekIds(context, element)
+      file.hasTags ||= ids.has(ID.Tags)
+      file.hasAttachments ||= ids.has(ID.Attachments)
+    }
     else if (element.id === ID.Tracks) {
       sawTracks = true
       for await (const entry of elements(context, element.body, element.end)) {

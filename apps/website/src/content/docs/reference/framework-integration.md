@@ -15,6 +15,8 @@ The official packages cover Vue; React and Svelte are planned (see [SDKs and com
 | The attributes of an image from a complete request | `imageSourceSet(request)`, `transformMode(policy, media)`, `imageFormat()`, `pictureFormats()` |
 | A CSS crop around the focal point | `focalObjectPosition()`, `objectPosition()`, `focusPosition()` |
 | Video poster, sources and tracks | `posterUrl()`, `media.sources`, `media.textTracks` |
+| Audio sources, cover and tracks | `media.sources`, `media.poster` (the cover), `media.textTracks` |
+| Adaptive streaming (HLS): playback choice, hls.js on demand | `media.streaming`, `streamingPlayback()`, `streamingEnvironment()`, `attachHlsStreaming()` |
 | Follow a video the server is preparing | `isProcessing(media)`, `watchMedia(client, media, options)` |
 | Upload files: rules, checks, queue with progress, poster capture | `client.uploadRules()`, `checkFile()`, `acceptAttribute()`, `createUploadQueue()`, `captureVideoFrame()` |
 | Delegated tokens issued by your server | `createDelegatedToken()`, `UPLOAD_SCOPES` (`@surge-media/client/server`) |
@@ -33,25 +35,27 @@ The official components only handle rendering. Everything below lives in the cli
 | Alternative text, fallback to the original then to the text | `resolveAltText()`, `nextImageStage()`, `imageFailedEarly()` |
 | Poster, size, accessible name and messages of a video | `videoPoster()`, `videoSize()`, `videoLabel()`, `videoMessageKey()` |
 | A video held by the server, lazy loading, ambient mode | `heldVideoDelay()`, `VIDEO_RETRY_LIMIT`, `whenNearViewport()`, `prefersReducedMotion()` |
-| Thumbnails | `thumbnailSource()`, `kindIcon()`, `kindLabelKey()`, `thumbnailIconSizes()` |
+| Sources and cover of a sound | `audioSources()`, `audioCoverSource()`, `audioCoverStyle()` |
+| Synchronized transcript of a sound: tracks, lines, current line | `transcriptTracks()`, `initialTranscriptTrack()`, `bindTranscript()`, `revealActiveCue()` |
+| Thumbnails | `thumbnailSource()`, `kindIcon()`, `kindLabelKey()`, `thumbnailBadge()`, `thumbnailIconSizes()` |
 | Processing status: icon, progress, failure reason, announcements | `PROCESSING_ICONS`, `processingVisible()`, `processingProgress()`, `processingReason()`, `processingAnnouncementKey()` |
 | Upload display: input, help, actions and status of each file | `uploaderAccept()`, `uploaderFields()`, `uploadHelpLines()`, `canRetryUpload()`, `uploadStatusText()`, `takeSettledUploads()` |
 | Read a private media item again before its signed URLs expire | `refreshDelay(media)` |
 | Component texts in French (default) and English | `createTranslate(locale, overrides)` → `t(key, params)`, `COMPONENT_MESSAGES` |
 | Icons (SVG paths, always decorative) | `ICONS`, `iconSvgAttributes(name, size)` |
-| Minimal inline styles | `imageStyle()`, `imageErrorFrameStyle()`, `VIDEO_PLAYER_STYLE`…, `VISUALLY_HIDDEN`, `cssText()` |
+| Minimal inline styles | `imageStyle()`, `imageErrorFrameStyle()`, `VIDEO_PLAYER_STYLE`, `AUDIO_PLAYER_STYLE`, `transcriptCueStyle()`…, `VISUALLY_HIDDEN`, `cssText()` |
 
 Inline styles are objects with camelCase properties, which Vue and React accept as is. For frameworks that expect a style string (SolidJS, Angular, Lit, Svelte), `cssText()` converts them (`max-width: 100%; height: auto`). Even without a stylesheet, they keep sizes, aspect ratios and screen reader text (`VISUALLY_HIDDEN`) correct.
 
 ### The theme
 
-`@surge-media/client/style.css` is the optional theme of the official packages (`@surge-media/vue/style.css` reuses it as is). Import it once in the application and put the same stable classes on your elements: `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-status`, `sm-thumbnail`, `sm-uploader`… It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes, with contrast checked against WCAG 2.2 AA. Everything lives in the `surge-media` CSS layer, so your styles always win.
+`@surge-media/client/style.css` is the optional theme of the official packages (`@surge-media/vue/style.css` reuses it as is). Import it once in the application and put the same stable classes on your elements: `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-audio`, `sm-audio__cue`, `sm-status`, `sm-thumbnail`, `sm-uploader`… It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes, with contrast checked against WCAG 2.2 AA. Everything lives in the `surge-media` CSS layer, so your styles always win.
 
 ## How an integration is organized
 
 1. **A shared context** for the application (and for each request with server-side rendering): the client, the project's display settings (`DisplaySettings`: policy, formats, maximum size, presets) read once, and text translation. Use the framework's own mechanism: Angular providers, Solid context, Qwik context…
 2. **The component logic, already in the client**: `imageSource()`, `pictureSources()`, `videoPoster()`, `resolveAltText()`… turn a `Media` object and the settings into ready-to-render attributes, text and styles. Your library only adds a small framework-agnostic core that reads the settings and tracks changes over time (a video being processed, a private media item about to expire).
-3. **Thin components** that call these functions and render a plain `<img>`, `<picture>` or `<video>` with the theme's `sm-*` classes.
+3. **Thin components** that call these functions and render a plain `<img>`, `<picture>`, `<video>` or `<audio>` with the theme's `sm-*` classes.
 
 ## Step 1: the framework-agnostic core
 
@@ -414,6 +418,7 @@ A video plays in the browser's native player, using data from the server. Whatev
     crossorigin="anonymous" width="1920" height="1080"
     poster="https://media.example.com/m/…/w_1280/visit.webp"
     aria-label="Visit" style="display: block; max-width: 100%; height: auto">
+    <source src="…/hls/master.m3u8" type="application/vnd.apple.mpegurl">
     <source src="…/renditions/av1.webm" type='video/webm; codecs="…"'>
     <source src="…/renditions/h264.mp4" type='video/mp4; codecs="…"'>
     <track kind="captions" srclang="en" label="English"
@@ -423,12 +428,49 @@ A video plays in the browser's native player, using data from the server. Whatev
 </div>
 ```
 
+- When `media.streaming` is not `null`, its master playlist (`streaming.hls.url`, type `application/vnd.apple.mpegurl`) comes first, with `crossorigin="anonymous"` on `<video>`: Chrome does not play native HLS from another domain without it. On mount, `streamingPlayback(media, 'auto', streamingEnvironment(video))` returns `native` (the browser plays it: nothing more to do), `hlsjs` (call `attachHlsStreaming(video, url, { onFatal })`, which loads hls.js on demand, drop the HLS `<source>`, and on a fatal error go back to the progressive sources with `video.load()`; detach it on unmount) or `progressive`.
 - One `<source>` per item of `media.sources`, **in the server's order** (`url`, `type`): the browser plays the first one it supports.
 - `poster` comes from `videoPoster(media, { posterWidth }, settings)`: a derivative of 1,280 px at most, or the poster as is when only presets are allowed. `width` and `height` come from `videoSize(media)`, to reserve the space; `aria-label` from `videoLabel(media, label)` (the title, or else the alternative text); the inline styles from `VIDEO_FRAME_STYLE` and `VIDEO_PLAYER_STYLE`.
-- One `<track>` per item of `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), in which case add `crossorigin="anonymous"`: the tracks are served from SurgeMedia's domain. The fallback text is `t('video.unsupported')`.
+- One `<track>` per item of `media.textTracks` (`kind`, `language`, `label`, `url`, `default`), in which case add `crossorigin="anonymous"`: the tracks are served from SurgeMedia's domain. Keep them with a stream too: native HLS in Chrome does not show the subtitles of the playlist. The fallback text is `t('video.unsupported')`.
 - No `sources` yet (a converted format is being prepared): instead of the player, show the message `t(videoMessageKey(media))`, the processing status when `processingVisible(media.processing)` is true, and a `t('video.download')` link to `media.url`, in a `videoEmptyStyle(width, height)` frame. Call `followProcessing()` to get the updated media when it is ready.
 - Error on the last `<source>`: `heldVideoDelay(url)` (a `HEAD` request) tells whether the server is holding the video (503 `PROCESSING_PENDING`) and how many milliseconds to wait before retrying with `video.load()`. Retry at most `VIDEO_RETRY_LIMIT` times, announcing `t('video.held')` (`role="status"`). If it returns `null`, the video cannot be played: show `t(videoMessageKey(media, true))`.
 - Ambient video (muted, looping): it starts automatically only when `prefersReducedMotion()` is false, and has a visible pause button (`t('video.pause')`, `pause` icon). `whenNearViewport()` delays loading a video that is far from the screen.
+
+## Step 5: audio
+
+A sound plays in the browser's native player too. Browsers show no text for an `<audio>` element, so the transcript is a list of lines that your component renders below the player:
+
+```html title="Audio markup"
+<div class="sm-audio" style="display: grid; gap: 0.75rem; max-width: 100%">
+  <div class="sm-audio__main" style="display: flex; align-items: center;
+    gap: 0.75rem; min-width: 0">
+    <img class="sm-audio__cover" src="…/w_96/cover.webp"
+      srcset="…/w_192/cover.webp 2x" width="96" height="96" alt="">
+    <audio class="sm-audio__player" controls preload="metadata"
+      crossorigin="anonymous" aria-label="Episode 12">
+      <source src="…/episode-12.mp3" type="audio/mpeg">
+      <track kind="captions" srclang="en" label="English"
+        src="…/tracks/cm….vtt" data-track-id="cm…">
+      Your browser cannot play this sound.
+    </audio>
+  </div>
+  <details class="sm-audio__transcript" open>
+    <summary class="sm-audio__summary">Transcript</summary>
+    <ol class="sm-audio__cues">
+      <li><button type="button" class="sm-audio__cue">…</button></li>
+    </ol>
+  </details>
+</div>
+```
+
+- One `<source>` per item of `audioSources(media)`, in the server's order (the original when there is none). Never `autoplay` or `loop` (WCAG 1.4.2). `aria-label` comes from `videoLabel(media, label)`; the fallback text is `t('audio.unsupported')`.
+- The cover is `audioCoverSource(media, size, settings)` (`null` when the sound has none), with `alt=""`: the player already carries the name. If it fails to load, hide it.
+- One `<track>` per item of `media.textTracks`, without `default`, with `data-track-id` set to the track's ID and `crossorigin="anonymous"` on `<audio>`: reading the lines of a track requires a file served with CORS.
+- The transcript uses the tracks of `transcriptTracks(media.textTracks)` (captions and subtitles), starting with `initialTranscriptTrack()`. Offer a choice when there are several (`t('audio.transcript.option', { label, kind })`), and a link to download the `.vtt` file.
+- After rendering, `bindTranscript(audio, trackId, { onCues, onActive, onError })` loads the chosen track in `hidden` mode (the other transcripts are disabled), returns its lines (`start`, `speaker`, `text`) once loaded, then the index of the current line on each change. It returns a function that unbinds it: call it before choosing another track and on unmount.
+- Each line is a `<button>` that sets `audio.currentTime` to its start without starting playback. Its text reads `t('audio.transcript.seek', { time })` (hidden with `VISUALLY_HIDDEN`), the speaker when there is one (`t('audio.transcript.speaker', { name })`), then the text with `lang` set to the track's language: the rest of the interface keeps the page language.
+- The current line gets `aria-current="true"` and the `sm-audio__cue--active` class. `revealActiveCue(list, index)` scrolls the list to it, except while the focus is inside the list.
+- No playable source (error on the last `<source>`): show `t('audio.unavailable')` and a `t('audio.download')` link to `media.url`.
 
 ## Package your library
 
@@ -457,7 +499,8 @@ What the official packages guarantee, and your integration should too:
 - **Alternative text**: `resolveAltText()` returns an explicit `alt`, or else the media's `altText`; it is empty only with `decorative`, for a purely decorative image. An image without alternative text is reported in development.
 - **Fallback**: `nextImageStage()` goes from the derivative to `media.url`, then to the alternative text shown in place of the image (`imageErrorFrameStyle()`). Reset it when the media changes.
 - **Text**: nothing hard-coded. Labels, announcements and `aria-label` go through `t()`: French by default, English, and your own languages as overrides.
-- **Videos**: sources in the server's order, no autoplay. A muted looping video needs a visible pause button (WCAG 2.2.2) and respects `prefersReducedMotion()`.
+- **Videos**: the stream first, then the sources in the server's order, no autoplay. A muted looping video needs a visible pause button (WCAG 2.2.2) and respects `prefersReducedMotion()`.
+- **Audio**: never autoplay or loop, and a transcript for every sound that has speech (WCAG 1.2.1). The lines are buttons that move playback without starting it, and only the line text carries the track's language.
 - **Status**: announce processing changes politely (`role="status"`, text hidden with `VISUALLY_HIDDEN`), only on transitions: `processingAnnouncementKey(next, previous)`. Static icons, never animated.
 - **Private media**: their URLs are signed until `urlExpiresAt`; read the media again before that time if the page stays open (`followExpiry()`, from `refreshDelay()`).
 - **Theme**: the `sm-*` classes of the official packages, so that `@surge-media/client/style.css` applies; without it, inline styles keep sizes and aspect ratios correct.

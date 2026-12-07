@@ -38,6 +38,8 @@ export interface PreparationPlan {
   removed: string[]
   /** Positions des blocs d'échantillons avant / après (vérification). */
   chunks: { from: number, to: number }[]
+  /** Image de la pochette iTunes (`covr`) retirée, s'il y en avait une (sons : image d'affiche). */
+  cover: Buffer | null
 }
 
 export type PreparationOutcome
@@ -70,7 +72,8 @@ export function parseVideoPreparation(raw: unknown, warn: (message: string) => v
 
 // ─── Boîtes ──────────────────────────────────────────────────────────────────
 
-class Skip extends Error {}
+/** Fichier non géré par la préparation (gardé tel quel), avec la raison. */
+export class PreparationSkip extends Error {}
 
 interface TopBox {
   type: string
@@ -83,22 +86,22 @@ interface TopBox {
 async function topLevelBoxes(source: ByteSource): Promise<TopBox[]> {
   const boxes: TopBox[] = []
   for (let offset = 0; offset < source.size;) {
-    if (boxes.length >= MAX_TOP_LEVEL_BOXES) throw new Skip('too many top-level boxes')
+    if (boxes.length >= MAX_TOP_LEVEL_BOXES) throw new PreparationSkip('too many top-level boxes')
     const head = await source.read(offset, 16)
-    if (head.length < 8) throw new Skip('truncated top-level box')
+    if (head.length < 8) throw new PreparationSkip('truncated top-level box')
     const type = head.toString('latin1', 4, 8)
     let size = head.readUInt32BE(0)
     let header = 8
     if (size === 1) {
-      if (head.length < 16) throw new Skip('truncated top-level box')
+      if (head.length < 16) throw new PreparationSkip('truncated top-level box')
       size = Number(head.readBigUInt64BE(8))
       header = 16
     }
     else if (size === 0) size = source.size - offset
-    if (size < header) throw new Skip(`invalid size of ${type}`)
+    if (size < header) throw new PreparationSkip(`invalid size of ${type}`)
     // `mdat` tronqué en fin de fichier : toléré par l'analyse (D1), copié tel quel.
     const end = Math.min(offset + size, source.size)
-    if (offset + size > source.size && type !== 'mdat') throw new Skip(`truncated ${type}`)
+    if (offset + size > source.size && type !== 'mdat') throw new PreparationSkip(`truncated ${type}`)
     boxes.push({ type, start: offset, end, header })
     offset = end
   }
@@ -113,7 +116,7 @@ async function readRange(source: ByteSource, start: number, length: number): Pro
     parts.push(part)
   }
   const buffer = Buffer.concat(parts)
-  if (buffer.length !== length) throw new Skip('truncated read')
+  if (buffer.length !== length) throw new PreparationSkip('truncated read')
   return buffer
 }
 
@@ -134,22 +137,22 @@ interface Node {
 const CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'dinf', 'udta', 'edts', 'mvex', 'meta', 'ilst'])
 
 function parseNodes(buffer: Buffer, start: number, end: number, counter: { nodes: number }, depth: number): { nodes: Node[], tail?: Buffer } {
-  if (depth > 12) throw new Skip('boxes nested too deeply')
+  if (depth > 12) throw new PreparationSkip('boxes nested too deeply')
   const nodes: Node[] = []
   let offset = start
   while (end - offset >= 8) {
-    if (++counter.nodes > MAX_NODES) throw new Skip('too many boxes')
+    if (++counter.nodes > MAX_NODES) throw new PreparationSkip('too many boxes')
     let size = buffer.readUInt32BE(offset)
     const type = buffer.toString('latin1', offset + 4, offset + 8)
     let header = 8
     if (size === 1) {
-      if (end - offset < 16) throw new Skip('truncated box')
+      if (end - offset < 16) throw new PreparationSkip('truncated box')
       size = Number(buffer.readBigUInt64BE(offset + 8))
       header = 16
     }
     else if (size === 0) size = end - offset
     // Une fin de conteneur de moins de 8 octets (marque de fin QuickTime de `udta`) est gardée telle quelle.
-    if (size < header || offset + size > end) throw new Skip(`invalid size of ${type}`)
+    if (size < header || offset + size > end) throw new PreparationSkip(`invalid size of ${type}`)
     const node: Node = { type, header: buffer.subarray(offset, offset + header) }
     const bodyStart = offset + header
     const bodyEnd = offset + size
@@ -201,7 +204,7 @@ function serializeInto(node: Node, parts: Buffer[]): void {
   const size = nodeSize(node)
   if (header.length === 16) header.writeBigUInt64BE(BigInt(size), 8)
   else {
-    if (size > 0xFFFFFFFF) throw new Skip('box too large')
+    if (size > 0xFFFFFFFF) throw new PreparationSkip('box too large')
     header.writeUInt32BE(size, 0)
   }
   parts.push(header)
@@ -237,8 +240,42 @@ const MDTA_KEPT = new Set([
 /** Bourrage : retiré seulement quand le fichier est réécrit pour une autre raison. */
 const PADDING = new Set(['free', 'skip', 'wide'])
 
+/**
+ * Liste de ce qui est conservé : boîtes de `udta`, éléments iTunes (`ilst`, d'après leur type et leur contenu :
+ * éléments libres `----`), clés QuickTime (`mdta`). Vidéos : `VIDEO_KEEP_LIST` ; sons : audio/keep.ts.
+ */
+export interface MetadataKeepList {
+  udta: ReadonlySet<string>
+  ilst: (type: string, payload: Buffer) => boolean
+  mdta: ReadonlySet<string>
+}
+
+export const VIDEO_KEEP_LIST: MetadataKeepList = { udta: UDTA_KEPT, ilst: type => ILST_KEPT.has(type), mdta: MDTA_KEPT }
+
+/** Filtrage en cours : liste de conservation, chemins retirés, pochette (`covr`) trouvée parmi eux. */
+interface MetadataFilter {
+  keep: MetadataKeepList
+  removed: string[]
+  cover: Buffer | null
+}
+
+/** Image du premier élément `data` d'une pochette `covr` (JPEG, PNG, BMP ou type implicite), ou null. */
+export function coverImage(payload: Buffer): Buffer | null {
+  for (let offset = 0; offset + 16 <= payload.length;) {
+    const size = payload.readUInt32BE(offset)
+    if (size < 8 || offset + size > payload.length) return null
+    if (payload.toString('latin1', offset + 4, offset + 8) === 'data' && size > 16) {
+      const type = payload.readUInt32BE(offset + 8) & 0xFFFFFF
+      if (type === 0 || type === 13 || type === 14 || type === 27) return payload.subarray(offset + 16, offset + size)
+    }
+    offset += size
+  }
+  return null
+}
+
 /** Filtre une boîte `meta` ; null si rien n'y reste. */
-function filterMeta(meta: Node, path: string, removed: string[]): Node | null {
+function filterMeta(meta: Node, path: string, filter: MetadataFilter): Node | null {
+  const { keep, removed } = filter
   const hdlr = childrenOf(meta, 'hdlr')[0]
   const handler = hdlr?.payload && hdlr.payload.length >= 12 ? hdlr.payload.toString('latin1', 8, 12) : ''
   const ilst = childrenOf(meta, 'ilst')[0]
@@ -263,8 +300,8 @@ function filterMeta(meta: Node, path: string, removed: string[]): Node | null {
       entries.push({ index, raw: payload.subarray(offset, offset + size), name: payload.toString('utf8', offset + 8, offset + size) })
       offset += size
     }
-    const keptEntries = entries.filter(entry => MDTA_KEPT.has(entry.name))
-    for (const entry of entries) if (!MDTA_KEPT.has(entry.name)) removed.push(`${path}/meta/keys:${entry.name}`)
+    const keptEntries = entries.filter(entry => keep.mdta.has(entry.name))
+    for (const entry of entries) if (!keep.mdta.has(entry.name)) removed.push(`${path}/meta/keys:${entry.name}`)
     const renumber = new Map(keptEntries.map((entry, i) => [entry.index, i + 1]))
     items = []
     for (const item of ilst.children) {
@@ -281,7 +318,8 @@ function filterMeta(meta: Node, path: string, removed: string[]): Node | null {
   }
   else if (handler === 'mdir') {
     items = ilst.children.filter((item) => {
-      if (ILST_KEPT.has(item.type)) return true
+      if (keep.ilst(item.type, item.payload!)) return true
+      if (item.type === 'covr') filter.cover ??= coverImage(item.payload!)
       removed.push(`${path}/meta/ilst/${item.type}`)
       return false
     })
@@ -297,35 +335,35 @@ function filterMeta(meta: Node, path: string, removed: string[]): Node | null {
 }
 
 /** Filtre une boîte `udta` ; null si rien n'y reste. */
-function filterUdta(udta: Node, path: string, removed: string[]): Node | null {
+function filterUdta(udta: Node, path: string, filter: MetadataFilter): Node | null {
   const children: Node[] = []
   for (const child of udta.children ?? []) {
     if (child.type === 'meta') {
-      const meta = filterMeta(child, `${path}/udta`, removed)
+      const meta = filterMeta(child, `${path}/udta`, filter)
       if (meta) children.push(meta)
     }
-    else if (UDTA_KEPT.has(child.type)) children.push(child)
-    else removed.push(`${path}/udta/${child.type}`)
+    else if (filter.keep.udta.has(child.type)) children.push(child)
+    else filter.removed.push(`${path}/udta/${child.type}`)
   }
   // La marque de fin QuickTime (4 octets nuls) n'est gardée qu'avec des boîtes à terminer.
   return children.length ? { ...udta, children, tail: udta.tail } : null
 }
 
 /** `moov` ou `trak` : métadonnées filtrées, boîtes `uuid` (XMP, données de fabricant) retirées. */
-function filterContainer(node: Node, path: string, removed: string[]): Node {
+function filterContainer(node: Node, path: string, filter: MetadataFilter): Node {
   const children: Node[] = []
   for (const child of node.children ?? []) {
     const childPath = `${path}/${child.type}`
-    if (child.type === 'uuid') removed.push(childPath)
+    if (child.type === 'uuid') filter.removed.push(childPath)
     else if (child.type === 'udta') {
-      const udta = filterUdta(child, path, removed)
+      const udta = filterUdta(child, path, filter)
       if (udta) children.push(udta)
     }
     else if (child.type === 'meta') {
-      const meta = filterMeta(child, path, removed)
+      const meta = filterMeta(child, path, filter)
       if (meta) children.push(meta)
     }
-    else if (child.type === 'trak') children.push(filterContainer(child, childPath, removed))
+    else if (child.type === 'trak') children.push(filterContainer(child, childPath, filter))
     else children.push(child)
   }
   return { ...node, children }
@@ -339,13 +377,13 @@ function chunkTables(moov: Node): Node[] {
   const visit = (node: Node) => {
     switch (node.type) {
       case 'mvex':
-        throw new Skip('fragmented file')
+        throw new PreparationSkip('fragmented file')
       case 'cmov':
-        throw new Skip('compressed movie header')
+        throw new PreparationSkip('compressed movie header')
       case 'rmra':
-        throw new Skip('reference movie')
+        throw new PreparationSkip('reference movie')
       case 'saio':
-        throw new Skip('auxiliary information offsets (encrypted file)')
+        throw new PreparationSkip('auxiliary information offsets (encrypted file)')
       case 'stco':
       case 'co64':
         tables.push(node)
@@ -355,10 +393,10 @@ function chunkTables(moov: Node): Node[] {
         const payload = node.payload!
         const count = payload.length >= 8 ? payload.readUInt32BE(4) : 0
         for (let offset = 8, i = 0; i < count; i++) {
-          if (offset + 12 > payload.length) throw new Skip('invalid data reference')
+          if (offset + 12 > payload.length) throw new PreparationSkip('invalid data reference')
           const size = payload.readUInt32BE(offset)
-          if (size < 12) throw new Skip('invalid data reference')
-          if ((payload.readUInt32BE(offset + 8) & 1) !== 1) throw new Skip('external data reference')
+          if (size < 12) throw new PreparationSkip('invalid data reference')
+          if ((payload.readUInt32BE(offset + 8) & 1) !== 1) throw new PreparationSkip('external data reference')
           offset += size
         }
         break
@@ -371,33 +409,34 @@ function chunkTables(moov: Node): Node[] {
 }
 
 /**
- * Plan de la sortie, ou null si elle serait identique au fichier d'origine. Lève `Skip` pour un fichier
- * non géré.
+ * Plan de la sortie, ou null si elle serait identique au fichier d'origine. Lève `PreparationSkip` pour un
+ * fichier non géré. `keep` : liste de conservation (vidéos par défaut ; sons : audio/keep.ts).
  */
-async function plan(source: ByteSource, options: PreparationOptions): Promise<PreparationPlan | null> {
+export async function planIsoBmff(source: ByteSource, options: PreparationOptions, keep: MetadataKeepList = VIDEO_KEEP_LIST): Promise<PreparationPlan | null> {
   const boxes = await topLevelBoxes(source)
-  if (boxes[0]?.type !== 'ftyp') throw new Skip('missing ftyp')
+  if (boxes[0]?.type !== 'ftyp') throw new PreparationSkip('missing ftyp')
   const moovs = boxes.filter(box => box.type === 'moov')
-  if (moovs.length !== 1) throw new Skip(moovs.length ? 'several moov boxes' : 'no moov box')
-  if (boxes.some(box => box.type === 'moof')) throw new Skip('fragmented file')
+  if (moovs.length !== 1) throw new PreparationSkip(moovs.length ? 'several moov boxes' : 'no moov box')
+  if (boxes.some(box => box.type === 'moof')) throw new PreparationSkip('fragmented file')
   const moovBox = moovs[0]!
-  if (moovBox.end - moovBox.start > MAX_MOOV_SIZE) throw new Skip('moov larger than 64 MiB')
+  if (moovBox.end - moovBox.start > MAX_MOOV_SIZE) throw new PreparationSkip('moov larger than 64 MiB')
 
   const buffer = await readRange(source, moovBox.start, moovBox.end - moovBox.start)
   const parsed = parseNodes(buffer, 0, buffer.length, { nodes: 0 }, 0).nodes
-  if (parsed.length !== 1 || parsed[0]!.type !== 'moov') throw new Skip('invalid moov box')
+  if (parsed.length !== 1 || parsed[0]!.type !== 'moov') throw new PreparationSkip('invalid moov box')
   const original = parsed[0]!
   const tables = chunkTables(original)
 
-  const removed: string[] = []
-  const moov = options.metadata ? filterContainer(original, 'moov', removed) : original
+  const filter: MetadataFilter = { keep, removed: [], cover: null }
+  const { removed } = filter
+  const moov = options.metadata ? filterContainer(original, 'moov', filter) : original
   // Premier niveau : métadonnées retirées (`uuid`, `meta`, vendeurs…), bourrage gardé tant que rien d'autre ne change.
   const others = boxes.filter(box => box.type !== 'moov')
   const droppedTop = options.metadata ? others.filter(box => !['ftyp', 'mdat'].includes(box.type) && !PADDING.has(box.type)) : []
   for (const box of droppedTop) removed.push(box.type === 'uuid' && (box.end - box.start) >= box.header + 16 ? `uuid${await xmpSuffix(source, box)}` : box.type)
 
   const firstMdat = others.findIndex(box => box.type === 'mdat')
-  if (firstMdat < 0) throw new Skip('no mdat box')
+  if (firstMdat < 0) throw new PreparationSkip('no mdat box')
   const moveIndex = options.faststart && moovBox.start > others[firstMdat]!.start
   if (!moveIndex && !removed.length) return null
 
@@ -426,17 +465,17 @@ async function plan(source: ByteSource, options: PreparationOptions): Promise<Pr
   for (const table of tables) {
     const wide = table.type === 'co64'
     const payload = Buffer.from(table.payload!)
-    if (payload.length < 8) throw new Skip('invalid chunk offset table')
+    if (payload.length < 8) throw new PreparationSkip('invalid chunk offset table')
     const count = payload.readUInt32BE(4)
-    if (8 + count * (wide ? 8 : 4) > payload.length) throw new Skip('truncated chunk offset table')
+    if (8 + count * (wide ? 8 : 4) > payload.length) throw new PreparationSkip('truncated chunk offset table')
     for (let i = 0; i < count; i++) {
       const at = 8 + i * (wide ? 8 : 4)
       const from = wide ? Number(payload.readBigUInt64BE(at)) : payload.readUInt32BE(at)
       const box = mdats.find(candidate => from >= candidate.start + candidate.header && from < candidate.end)
-      if (!box) throw new Skip('chunk offset outside media data')
+      if (!box) throw new PreparationSkip('chunk offset outside media data')
       const to = from - box.start + positions.get(box)!
       if (wide) payload.writeBigUInt64BE(BigInt(to), at)
-      else if (to > 0xFFFFFFFF) throw new Skip('chunk offset beyond 32 bits')
+      else if (to > 0xFFFFFFFF) throw new PreparationSkip('chunk offset beyond 32 bits')
       else payload.writeUInt32BE(to, at)
       chunks.push({ from, to })
     }
@@ -445,12 +484,12 @@ async function plan(source: ByteSource, options: PreparationOptions): Promise<Pr
   }
 
   const moovBytes = serialize(moov)
-  if (moovBytes.length !== moovSize) throw new Skip('inconsistent moov size')
+  if (moovBytes.length !== moovSize) throw new PreparationSkip('inconsistent moov size')
   const pieces: PreparationPiece[] = order.map(entry => (entry === 'moov' ? moovBytes : { start: entry.start, end: entry.end }))
   const operations: VideoPreparation[] = []
   if (moveIndex) operations.push('faststart')
   if (removed.some(path => !PADDING.has(path))) operations.push('metadata')
-  return { pieces, size: cursor, operations, removed, chunks }
+  return { pieces, size: cursor, operations, removed, chunks, cover: filter.cover }
 }
 
 async function xmpSuffix(source: ByteSource, box: TopBox): Promise<string> {
@@ -461,7 +500,7 @@ async function xmpSuffix(source: ByteSource, box: TopBox): Promise<string> {
 // ─── Sortie virtuelle et vérification ────────────────────────────────────────
 
 /** Lecture de la sortie sans l'écrire : morceaux en mémoire ou plages de la source. */
-export function plannedSource(source: ByteSource, prepared: PreparationPlan): ByteSource {
+export function plannedSource(source: ByteSource, prepared: Pick<PreparationPlan, 'pieces' | 'size'>): ByteSource {
   const starts: number[] = []
   let cursor = 0
   for (const piece of prepared.pieces) {
@@ -518,12 +557,18 @@ async function verify(source: ByteSource, output: ByteSource, mimeType: string, 
   // pas même une piste de données de l'appareil (GPS) : elle reste signalée, retirée par le traitement (D3).
   if (options.faststart && !probe.metadata.faststart) return { problem: 'index still after the media data' }
   if (options.metadata && probe.metadata.hasLocation) return { problem: 'location still present' }
+  const moved = await checkMovedChunks(source, output, prepared)
+  return moved ? { problem: moved } : { probe }
+}
+
+/** Compare les premiers octets de blocs d'échantillons à leur ancienne et à leur nouvelle position ; écart ou null. */
+export async function checkMovedChunks(source: ByteSource, output: ByteSource, prepared: Pick<PreparationPlan, 'chunks'>): Promise<string | null> {
   for (const index of sampleIndices(prepared.chunks.length)) {
     const { from, to } = prepared.chunks[index]!
     const [a, b] = [await source.read(from, CHECKED_BYTES), await output.read(to, CHECKED_BYTES)]
-    if (!a.equals(b)) return { problem: `sample data moved incorrectly (chunk at ${from})` }
+    if (!a.equals(b)) return `sample data moved incorrectly (chunk at ${from})`
   }
-  return { probe }
+  return null
 }
 
 /**
@@ -534,7 +579,7 @@ export async function prepareVideo(source: ByteSource, mimeType: string, options
   if (mimeType !== 'video/mp4' && mimeType !== 'video/quicktime') return { status: 'skipped', reason: 'not an ISO BMFF file' }
   if (!options.faststart && !options.metadata) return { status: 'unchanged' }
   try {
-    const prepared = await plan(source, options)
+    const prepared = await planIsoBmff(source, options)
     if (!prepared) return { status: 'unchanged' }
     const checked = await verify(source, plannedSource(source, prepared), mimeType, prepared, options)
     if ('problem' in checked) return { status: 'skipped', reason: `verification failed: ${checked.problem}` }
@@ -545,14 +590,14 @@ export async function prepareVideo(source: ByteSource, mimeType: string, options
     }
   }
   catch (error) {
-    if (error instanceof Skip) return { status: 'skipped', reason: error.message }
+    if (error instanceof PreparationSkip) return { status: 'skipped', reason: error.message }
     if (error instanceof VideoProbeError) return { status: 'skipped', reason: `verification failed: ${error.message}` }
     throw error
   }
 }
 
 /** Flux du fichier préparé : plages du fichier d'origine et morceaux en mémoire, dans l'ordre. */
-export function preparedStream(path: string, prepared: PreparationPlan): Readable {
+export function preparedStream(path: string, prepared: Pick<PreparationPlan, 'pieces'>): Readable {
   async function* pieces() {
     for (const piece of prepared.pieces) {
       if (Buffer.isBuffer(piece)) yield piece

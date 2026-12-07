@@ -7,6 +7,7 @@ import { closeWithResponse, responseReady } from '../../lib/http/stream'
 import { findDeliveryMedia, reloadDeliveryMedia, type DeliveryMedia } from '../../lib/media/cache'
 import {
   authorizeDelivery,
+  authorizeStreamDelivery,
   cacheControl,
   contentDisposition,
   currentTargetPath,
@@ -24,12 +25,29 @@ import { mediaError } from '../../lib/media/errors'
 import { BUSY_RETRY_AFTER } from '../../lib/media/processing'
 import { resolveRange } from '../../lib/media/range'
 import { renditionFilename, resolveRenditionDeliverable } from '../../lib/media/renditions'
+import { currentSigningSecret } from '../../lib/media/signing'
+import {
+  buildStreamToken,
+  findHlsStream,
+  hlsMasterPlaylist,
+  MASTER_PLAYLIST,
+  masterEtag,
+  masterSubtitles,
+  streamBase,
+  streamCacheControl,
+  streamDeliverable,
+  type StreamFileTarget,
+  streamTokenExpiry,
+  SUBTITLES_PREFIX,
+  subtitlePlaylist,
+} from '../../lib/media/streaming'
 import { useTransformSettings } from '../../lib/media/transform-settings'
-import { resolveTrackDeliverable } from '../../lib/media/tracks'
+import { listTextTracks, resolveTrackDeliverable } from '../../lib/media/tracks'
 import { resolveDeliverable, type DeliverableObject, type DerivedRequest } from '../../lib/media/variants'
 import { useMediaStorage } from '../../lib/storage'
 import type { ByteRange } from '../../lib/storage/types'
 import { resolvePreset, spaceTransformPolicy } from '../../lib/transforms/service'
+import { HLS_PLAYLIST_TYPE } from '../../lib/video-processing/hls'
 import { useVideoProcessingSettings } from '../../lib/video-processing/settings'
 
 /** Débit de nouvelles générations libres non signées, par IP (architecture phase C § 6). */
@@ -38,7 +56,11 @@ const generations = createTokenBucketLimiter()
 /**
  * GET|HEAD /m/<id>/v<version>/[<préréglage>|<paramètres>/]<nom> — diffusion d'un média ;
  * /m/<id>/v<version>/tracks/<piste>.vtt — piste de texte d'une vidéo (phase D2, droit signé `track:<piste>`) ;
- * /m/<id>/v<version>/renditions/h264.mp4|av1.webm — rendu d'une vidéo (phase D3, droit signé de l'original).
+ * /m/<id>/v<version>/renditions/h264.mp4|av1.webm — rendu d'une vidéo (phase D3, droit signé de l'original) ;
+ * /m/<id>/v<version>/hls/master.m3u8 — liste principale du streaming adaptatif (phase D4), **générée à la
+ * demande**, droit signé de l'original ; elle insère un jeton dans le chemin des fichiers du paquet ;
+ * /m/<id>/hls/<paquet>/[<jeton>/]<nom>.m3u8|.mp4 — fichier d'un paquet de streaming, hors version : jeton du
+ * chemin, média public ou identifiant d'API (lib/media/streaming.ts).
  *
  * Original, préréglage (intégré `preview`/`full`, du projet ou global) ou transformation libre
  * (`w_800,h_600,q_75`), format de sortie donné par l'extension (phase C). Une transformation non
@@ -52,14 +74,14 @@ const generations = createTokenBucketLimiter()
  * mode démo, un média envoyé par un visiteur exige en plus une session de la démo). Le chemin
  * physique n'est jamais exposé ; le type MIME vient de la base (nosniff). Requêtes partielles
  * (`Range`, une plage) : 206 / 416. Métadonnées lues via le cache de diffusion (60 s), relues pour une
- * version plus récente, un rendu ou une affiche de vidéo inconnus du cache. Fichier ouvert seulement une
- * fois la connexion de la réponse attribuée (connexions persistantes, `responseReady`), fermé si le client
- * interrompt la réponse (`closeWithResponse`).
+ * version plus récente, un rendu, un paquet de streaming ou une affiche de vidéo inconnus du cache. Fichier
+ * ouvert seulement une fois la connexion de la réponse attribuée (connexions persistantes, `responseReady`),
+ * fermé si le client interrompt la réponse (`closeWithResponse`).
  *
  * Ancienne version : 302 vers l'URL courante (un rendu : vers le rendu de la version courante s'il
- * existe, sinon vers l'original). Rendu absent : 404. Original et rendus d'une vidéo dont la piste de
- * métadonnées n'est pas encore retirée : 503 PROCESSING_PENDING (`Retry-After: 30`), sauf lien « admin ».
- * Original d'un format converti (MKV, AVI…) : `Content-Disposition: attachment`.
+ * existe, sinon vers l'original). Rendu ou paquet absent : 404. Original, rendus et streaming d'une vidéo dont
+ * la piste de métadonnées n'est pas encore retirée : 503 PROCESSING_PENDING (`Retry-After: 30`), sauf lien
+ * « admin ». Original d'un format converti (MKV, AVI…) : `Content-Disposition: attachment`.
  * OPTIONS : preflight CORS (lecture avec en-tête Authorization ou Range depuis un script).
  */
 export default defineEventHandler(async (event) => {
@@ -89,19 +111,16 @@ export default defineEventHandler(async (event) => {
     setResponseHeaders(event, { 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' })
     return sendRedirect(event, `/m/${parsed.path}${search}`, 301)
   }
+  if (parsed.type === 'stream') return serveStreamFile(event, parsed.target)
   const target = parsed.target
 
   let media = await findDeliveryMedia(target.id)
-  // Version plus récente que le cache, rendu ou affiche de vidéo qu'il ne connaît pas : écrits depuis par
-  // un processus de travail ou une autre instance (invalidation locale) ; relus avant de décider.
+  // Version plus récente que le cache, rendu, paquet de streaming ou affiche de vidéo qu'il ne connaît pas :
+  // écrits depuis par un processus de travail ou une autre instance (invalidation locale) ; relus avant de décider.
   if (media && deliveryReloadNeeded(target, media)) media = await reloadDeliveryMedia(target.id)
   if (!media) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
 
-  // Mode démo : un média envoyé par un visiteur n'est servi qu'à une session de la démo, jamais à un lien
-  // partagé ou intégré ailleurs (la démo ne doit pas servir d'hébergement gratuit) ; sinon 404, comme un
-  // média inconnu (architecture démo, § 7). Le contenu de référence est servi comme partout ailleurs.
-  const visitorContent = useDemo().enabled && !await isDemoReferenceItem(media.createdAt)
-  if (visitorContent && !await currentSessionUser(event)) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const visitorContent = await demoVisitorGuard(event, media)
 
   // Ancienne version (fichier remplacé, réécrit par le traitement, affiche changée) : redirection vers
   // l'URL courante, sans mise en cache ; CORS permis, sans quoi un `<video crossorigin>` ou un fetch()
@@ -115,21 +134,12 @@ export default defineEventHandler(async (event) => {
 
   const access = await authorizeDelivery(event, media, target)
 
-  // Retrait d'une piste de métadonnées (positions GPS…) en attente : l'original et ses rendus ne sont
-  // servis qu'aux liens « admin ». Après le contrôle d'accès (un média privé reste 403, rien n'est
+  // Retrait d'une piste de métadonnées (positions GPS…) en attente : l'original, ses rendus et son streaming ne
+  // sont servis qu'aux liens « admin ». Après le contrôle d'accès (un média privé reste 403, rien n'est
   // révélé) ; jamais mis en cache, lisible par un script (Retry-After exposé).
-  if (holdApplies(target, media, access, useVideoProcessingSettings().mode)) {
-    setResponseHeaders(event, {
-      'Retry-After': PROCESSING_RETRY_AFTER,
-      'Cache-Control': 'no-store',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Expose-Headers': 'Retry-After',
-    })
-    throw mediaError(503, 'PROCESSING_PENDING', {
-      retryAfter: PROCESSING_RETRY_AFTER,
-      detail: 'This video is being processed (device metadata track removal): retry later.',
-    })
-  }
+  if (holdApplies(target, media, access, useVideoProcessingSettings().mode)) throw processingPending(event)
+
+  if (target.kind === 'stream-master') return sendMasterPlaylist(event, media, access, visitorContent, masterSubtitles(await listTextTracks(media.id)))
 
   const { object, mutable } = await deliverable(media, target, access, () => {
     if (!generationRateLimited(access) || settings.rateLimit === 0) return
@@ -148,42 +158,92 @@ export default defineEventHandler(async (event) => {
     throw error
   })
   const etag = `"${object.etag}"`
+  setDeliveryHeaders(event, {
+    mimeType: object.mimeType,
+    etag,
+    cacheControl: cacheControl(access, mutable ? settings.presetMaxAge : undefined),
+    disposition: dispositionHeader(media, target),
+    access,
+    visitorContent,
+  })
+  return sendStorageObject(event, object.key, object.size, etag)
+})
 
+/**
+ * Mode démo : un média envoyé par un visiteur n'est servi qu'à une session de la démo, jamais à un lien partagé
+ * ou intégré ailleurs (la démo ne doit pas servir d'hébergement gratuit) ; sinon 404, comme un média inconnu
+ * (architecture démo, § 7). Le contenu de référence est servi comme partout ailleurs. Renvoie true pour un
+ * contenu de visiteur (réponse propre à la session).
+ */
+async function demoVisitorGuard(event: H3Event, media: Media): Promise<boolean> {
+  const visitorContent = useDemo().enabled && !await isDemoReferenceItem(media.createdAt)
+  if (visitorContent && !await currentSessionUser(event)) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  return visitorContent
+}
+
+/** Diffusion retenue (§ 32.4) : 503 PROCESSING_PENDING, jamais mis en cache, `Retry-After` lisible par un script. */
+function processingPending(event: H3Event) {
   setResponseHeaders(event, {
-    'Content-Type': object.mimeType,
-    'ETag': etag,
-    'Cache-Control': cacheControl(access, mutable ? settings.presetMaxAge : undefined),
+    'Retry-After': PROCESSING_RETRY_AFTER,
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Expose-Headers': 'Retry-After',
+  })
+  return mediaError(503, 'PROCESSING_PENDING', {
+    retryAfter: PROCESSING_RETRY_AFTER,
+    detail: 'This video is being processed (device metadata track removal): retry later.',
+  })
+}
+
+interface DeliveryHeaders {
+  mimeType: string
+  /** ETag entre guillemets. */
+  etag: string
+  cacheControl: string
+  disposition: string
+  access: DeliveryAccess
+  visitorContent: boolean
+}
+
+/** En-têtes communs de toute réponse de /m/ : type venu de la base, CORS, CSP, cache, indexation. */
+function setDeliveryHeaders(event: H3Event, headers: DeliveryHeaders): void {
+  setResponseHeaders(event, {
+    'Content-Type': headers.mimeType,
+    'ETag': headers.etag,
+    'Cache-Control': headers.cacheControl,
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': deliveryCsp(object.mimeType),
+    'Content-Security-Policy': deliveryCsp(headers.mimeType),
     'Cross-Origin-Resource-Policy': 'cross-origin',
     // Lecture par fetch() ou <canvas> depuis n'importe quel site : l'URL (publique ou signée) ou
     // l'identifiant présenté est la preuve d'accès (jamais de cookie).
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, ETag',
-    'Content-Disposition': dispositionHeader(media, target),
+    'Content-Disposition': headers.disposition,
   })
-  if (access.mode === 'credential') setResponseHeader(event, 'Vary', 'Authorization')
-  if (visitorContent) {
+  if (headers.access.mode === 'credential') setResponseHeader(event, 'Vary', 'Authorization')
+  if (headers.visitorContent) {
     // Réponse propre à la session : jamais en cache partagé, jamais intégrée par un autre site.
     setResponseHeaders(event, { 'Cache-Control': 'private, no-store', 'Cross-Origin-Resource-Policy': 'same-origin' })
     appendResponseHeader(event, 'Vary', 'Cookie')
   }
-  if (access.mode !== 'public') setResponseHeader(event, 'X-Robots-Tag', 'noindex')
+  if (headers.access.mode !== 'public') setResponseHeader(event, 'X-Robots-Tag', 'noindex')
+}
 
+/** Fichier du stockage après les en-têtes : 304 (ETag), plage (206 / 416, ignorée si If-Range désigne un autre fichier), HEAD, corps. */
+async function sendStorageObject(event: H3Event, key: string, size: number, etag: string) {
   if (getRequestHeader(event, 'if-none-match') === etag) {
     setResponseStatus(event, 304)
     return null
   }
 
-  // Plage demandée ; ignorée si If-Range désigne une autre version du fichier.
   const ifRange = getRequestHeader(event, 'if-range')
   const range = event.method === 'GET' && (!ifRange || ifRange === etag)
-    ? resolveRange(getRequestHeader(event, 'range'), object.size)
+    ? resolveRange(getRequestHeader(event, 'range'), size)
     : { type: 'full' as const }
 
   if (range.type === 'unsatisfiable') {
-    setResponseHeader(event, 'Content-Range', `bytes */${object.size}`)
+    setResponseHeader(event, 'Content-Range', `bytes */${size}`)
     setResponseStatus(event, 416)
     event.node.res.end()
     return
@@ -192,20 +252,20 @@ export default defineEventHandler(async (event) => {
   if (range.type === 'partial') {
     setResponseStatus(event, 206)
     setResponseHeaders(event, {
-      'Content-Range': `bytes ${range.start}-${range.end}/${object.size}`,
+      'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
       'Content-Length': range.end - range.start + 1,
     })
-    return sendStoredFile(event, object.key, { start: range.start, end: range.end })
+    return sendStoredFile(event, key, { start: range.start, end: range.end })
   }
 
-  setResponseHeader(event, 'Content-Length', object.size)
+  setResponseHeader(event, 'Content-Length', size)
   if (event.method === 'HEAD') {
     // En-têtes seuls, statut 200 (renvoyer null produirait un 204).
     event.node.res.end()
     return
   }
-  return sendStoredFile(event, object.key)
-})
+  return sendStoredFile(event, key)
+}
 
 /**
  * Envoie un fichier du stockage (ou une plage) : connexion de la réponse attendue d'abord (`responseReady` :
@@ -220,13 +280,125 @@ async function sendStoredFile(event: H3Event, key: string, range?: ByteRange) {
   return sendStream(event, closeWithResponse(res, await storage.getStream(key, range)))
 }
 
+// ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────
+
+/**
+ * Liste principale (DD43) : générée depuis le paquet en cache. Média public : adresses des fichiers sans jeton
+ * (mises en cache partout) ; lien signé ou identifiant d'API : jeton dans le chemin, échéance prolongée pour
+ * couvrir la lecture (DD45), droit « admin » repris d'un lien « admin ». Paquet absent (pas encore produit, ou
+ * vidéo sans streaming) : 404, jamais mis en cache.
+ */
+function sendMasterPlaylist(event: H3Event, media: DeliveryMedia, access: DeliveryAccess, visitorContent: boolean, subtitles: ReturnType<typeof masterSubtitles>) {
+  const stream = findHlsStream(media)
+  if (!stream) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const now = Math.floor(Date.now() / 1000)
+  const token = access.mode === 'public'
+    ? null
+    : buildStreamToken(
+        currentSigningSecret(),
+        media.id,
+        stream.id,
+        access.mode === 'signed' && access.scope === 'admin' ? 'admin' : 'file',
+        streamTokenExpiry(now, stream.duration, access.mode === 'signed' ? access.expires : null),
+      )
+  const body = hlsMasterPlaylist(stream, streamBase(stream.id, token), subtitles)
+  return sendGeneratedPlaylist(event, body, `"${masterEtag(body)}"`, {
+    cacheControl: streamCacheControl('master', access, now),
+    disposition: contentDisposition(MASTER_PLAYLIST),
+    access,
+    visitorContent,
+  })
+}
+
+/** Liste générée (liste principale, sous-titres) : en-têtes communs, 304, HEAD, corps toujours entier (200 répond aussi à une plage). */
+function sendGeneratedPlaylist(event: H3Event, body: string, etag: string, headers: Omit<DeliveryHeaders, 'mimeType' | 'etag'>) {
+  setDeliveryHeaders(event, { ...headers, mimeType: HLS_PLAYLIST_TYPE, etag })
+  if (getRequestHeader(event, 'if-none-match') === etag) {
+    setResponseStatus(event, 304)
+    return null
+  }
+  setResponseHeader(event, 'Content-Length', Buffer.byteLength(body))
+  if (event.method === 'HEAD') {
+    event.node.res.end()
+    return
+  }
+  return body
+}
+
+/**
+ * Fichier d'un paquet (DD44) : paquet relu en base s'il est inconnu du cache (produit ailleurs depuis), accès par
+ * jeton, média public ou identifiant d'API, retenue de la diffusion comme l'original, puis le fichier du stockage
+ * (plages, ETag). Ni version ni redirection : un paquet disparu (nouveau fichier, relance) donne 404.
+ */
+async function serveStreamFile(event: H3Event, target: StreamFileTarget) {
+  let media = await findDeliveryMedia(target.id)
+  if (media && !findHlsStream(media, target.streamId)) media = await reloadDeliveryMedia(target.id)
+  const stream = media ? findHlsStream(media, target.streamId) : null
+  if (!media || !stream) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+
+  const visitorContent = await demoVisitorGuard(event, media)
+  const access = await authorizeStreamDelivery(event, media, stream.id, target.token)
+  if (holdApplies({ kind: 'original' }, media, access, useVideoProcessingSettings().mode)) throw processingPending(event)
+
+  if (target.name.startsWith(SUBTITLES_PREFIX)) return serveSubtitles(event, media, stream, target, access, visitorContent)
+
+  const file = streamDeliverable(stream, target.name, target.extension)
+  if (!file) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  // Taille enregistrée avec le paquet ; liste d'un paquet antérieur à D4-2 : lue dans le stockage.
+  const size = file.size ?? (await (await useMediaStorage()).stat(file.key))?.size ?? null
+  if (size === null) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const etag = `"${file.etag}"`
+  setDeliveryHeaders(event, {
+    mimeType: file.mimeType,
+    etag,
+    cacheControl: streamCacheControl('file', access, Math.floor(Date.now() / 1000)),
+    disposition: contentDisposition(`${target.name}.${target.extension}`),
+    access,
+    visitorContent,
+  })
+  return sendStorageObject(event, file.key, size, etag)
+}
+
+/**
+ * Sous-titres déclarés dans la liste principale (DD47) : liste d'un segment générée, ou le fichier WebVTT de la
+ * piste (le même que `/m/<id>/v<n>/tracks/<piste>.vtt`), sous le paquet et avec le même jeton. Seulement une piste
+ * de sous-titres de ce média ; sinon 404.
+ */
+async function serveSubtitles(
+  event: H3Event,
+  media: DeliveryMedia,
+  stream: NonNullable<ReturnType<typeof findHlsStream>>,
+  target: StreamFileTarget,
+  access: DeliveryAccess,
+  visitorContent: boolean,
+) {
+  const trackId = target.name.slice(SUBTITLES_PREFIX.length)
+  const track = masterSubtitles(await listTextTracks(media.id)).find(candidate => candidate.id === trackId)
+  if (!track) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const cache = streamCacheControl('file', access, Math.floor(Date.now() / 1000))
+  if (target.extension === 'm3u8') {
+    return sendGeneratedPlaylist(event, subtitlePlaylist(track.id, stream.duration), `"${stream.id}-${target.name}-m3u8"`, {
+      cacheControl: cache,
+      disposition: contentDisposition(`${target.name}.m3u8`),
+      access,
+      visitorContent,
+    })
+  }
+  const file = await resolveTrackDeliverable(media, track.id)
+  const etag = `"${file.etag}"`
+  setDeliveryHeaders(event, { mimeType: file.mimeType, etag, cacheControl: cache, disposition: contentDisposition(`${target.name}.vtt`), access, visitorContent })
+  return sendStorageObject(event, file.key, file.size, etag)
+}
+
+// ─── Fichiers des médias ─────────────────────────────────────────────────────
+
 /**
  * Fichier servi : l'original, une piste de texte, un rendu ou un dérivé (`derivedRequest`).
  * `mutable` : préréglage modifiable (cache limité, revalidé).
  */
 async function deliverable(
   media: DeliveryMedia,
-  target: DeliveryTarget,
+  target: Exclude<DeliveryTarget, { kind: 'stream-master' }>,
   access: DeliveryAccess,
   beforeGenerate: () => void,
 ): Promise<{ object: DeliverableObject, mutable: boolean }> {
