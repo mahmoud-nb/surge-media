@@ -92,7 +92,7 @@ What every change and every release goes through (`.github/workflows`):
   (the server and everything its build bundles, the runtime dependencies of the libraries) blocks, unless a written
   exception explains why it does not apply. Exceptions expire after 90 days at most
   ([`security/audit-exceptions.json`](security/audit-exceptions.json)).
-- **Docker image**: scanned by Trivy (system packages, ffmpeg, Node packages) in continuous integration, every Monday
+- **Docker image**: built on a Node.js base image pinned by digest (Dependabot proposes each new digest), scanned by Trivy (system packages, ffmpeg, Node packages) in continuous integration, every Monday
   and before every publication. A high or critical vulnerability with an upstream fix blocks, under the same rules
   ([`security/trivyignore.yaml`](security/trivyignore.yaml)).
 - **Secrets**: new commits scanned by gitleaks.
@@ -197,7 +197,7 @@ Ce que traverse chaque modification et chaque version (`.github/workflows`) :
   qui est livré (le serveur et tout ce que sa build embarque, les dépendances d'exécution des bibliothèques) bloque,
   sauf exception écrite qui explique pourquoi elle ne s'applique pas. Une exception expire au bout de 90 jours au plus
   ([`security/audit-exceptions.json`](security/audit-exceptions.json)).
-- **Image Docker** : analysée par Trivy (paquets du système, ffmpeg, paquets Node) en intégration continue, chaque lundi
+- **Image Docker** : construite sur une image de base Node.js épinglée par condensé (Dependabot propose chaque nouveau condensé), analysée par Trivy (paquets du système, ffmpeg, paquets Node) en intégration continue, chaque lundi
   et avant chaque publication. Une vulnérabilité élevée ou critique corrigée en amont bloque, selon les mêmes règles
   ([`security/trivyignore.yaml`](security/trivyignore.yaml)).
 - **Secrets** : nouveaux commits examinés par gitleaks.
