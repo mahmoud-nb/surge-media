@@ -5,37 +5,23 @@ released together with the same version — are documented in this file. Version
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
 
-* chore(release): v0.2.0 (5be74f8)
-* feat(website): Add a light modern theme with Lumen effects (#76) (261a2e7)
-* build(deps): Raise glob and minimatch to their fixed majors through overrides (#83) (2a79eb6)
-* build(docker): Pin the Node.js base image by digest, kept current by Dependabot (#79) (df2a650)
-* fix: Close the open CodeQL alerts on base URLs and CLI file reads (#78) (50c6eae)
-* feat(media): Accept audio files as a new media kind, with synchronized transcripts (#77) (1bbf8c1)
-* feat(video): Stream videos with adaptive HLS and signed segments (#67) (d9c2e14)
-* build(deps-dev): bump the minor-updates group across 2 directories with 2 updates (#82) (b675080)
-* build(deps): bump the patch-updates group across 4 directories with 4 updates (#81) (7d43544)
-* build(deps): Add the two tar advisories of 2026-12-07 to the audit exceptions (#84) (1b7058c)
-* ci(deps): bump the github-actions group across 1 directory with 3 updates (#80) (29724a1)
-* build(deps-dev): bump the minor-updates group across 1 directory with 3 updates (#75) (e0702f9)
-* build(deps): bump the patch-updates group across 6 directories with 5 updates (#63) (9bd1ead)
-* build(deps): Update Nuxt to 4.7.0 and the minor group of #73, with a single copy of Vue (#74) (5c982df)
-* build(deps): Update cross-spawn, ws and tar, and add tar 7 audit exceptions (#68) (1b39732)
-* ci(deps): bump the github-actions group across 1 directory with 5 updates (#62) (d0cb89d)
-* build(deps): bump the minor-updates group across 1 directory with 8 updates (#61) (f7159a9)
-* build(deps): bump the patch-updates group across 1 directory with 4 updates (#54) (4bb9bdf)
-* docs(license): Ask free users to mention SurgeMedia, without making it a condition (#59) (36b9cd4)
-* docs: Proofread the website, README, setup guide and interface texts (#58) (65c1681)
-* fix: delete EI company name (#57) (f4c36c5)
-* ci(release): Give Latest back to the core after a libraries release (#56) (60a822a)
-* build(deps): bump the minor-updates group across 2 directories with 7 updates (#46) (afee539)
-* docs(release): Fill the libraries changelog for 0.1.0 (#51) (ad5358c)
+## [0.2.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.1.0...libs-v0.2.0) (2026-12-08)
 
-# Changelog
+### Features
 
-All notable changes to the SurgeMedia front-end libraries — `@surge-media/client` and `@surge-media/vue`,
-released together with the same version — are documented in this file. Versions follow
-[Semantic Versioning](https://semver.org); entries are generated from
-[Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
+* **media:** Accept audio files as a new media kind, with synchronized transcripts ([#77](https://github.com/mahmoud-nb/surge-media/issues/77)) ([1bbf8c1](https://github.com/mahmoud-nb/surge-media/commit/1bbf8c1ec492cdb2dcc58646287cda9816ea2d2d))
+* **video:** Stream videos with adaptive HLS and signed segments ([#67](https://github.com/mahmoud-nb/surge-media/issues/67)) ([d9c2e14](https://github.com/mahmoud-nb/surge-media/commit/d9c2e14cd3df3cf434996b8e2d2a0480819cd040))
+
+### Bug Fixes
+
+* Close the open CodeQL alerts on base URLs and CLI file reads ([#78](https://github.com/mahmoud-nb/surge-media/issues/78)) ([50c6eae](https://github.com/mahmoud-nb/surge-media/commit/50c6eae56f1ec36286b57f98cc7a6ae0c7ae78d2))
+
+### Build and Distribution
+
+* **deps:** bump the minor-updates group across 1 directory with 8 updates ([#61](https://github.com/mahmoud-nb/surge-media/issues/61)) ([f7159a9](https://github.com/mahmoud-nb/surge-media/commit/f7159a9f580bfa208f00c68b9f7d9cb93b03bf1f))
+* **deps:** bump the patch-updates group across 1 directory with 4 updates ([#54](https://github.com/mahmoud-nb/surge-media/issues/54)) ([4bb9bdf](https://github.com/mahmoud-nb/surge-media/commit/4bb9bdf4681f31dd0a1738d4dc05a01abd01f3f6))
+* **deps:** bump the patch-updates group across 6 directories with 5 updates ([#63](https://github.com/mahmoud-nb/surge-media/issues/63)) ([9bd1ead](https://github.com/mahmoud-nb/surge-media/commit/9bd1ead9781adce25c06d9a1aa7b6e235bfc4fc2))
+* **deps:** Update Nuxt to 4.7.0 and the minor group of [#73](https://github.com/mahmoud-nb/surge-media/issues/73), with a single copy of Vue ([#74](https://github.com/mahmoud-nb/surge-media/issues/74)) ([5c982df](https://github.com/mahmoud-nb/surge-media/commit/5c982df85fc591a7932ee2314194c668604c4131)), closes [#68](https://github.com/mahmoud-nb/surge-media/issues/68), references [#63](https://github.com/mahmoud-nb/surge-media/issues/63)
 
 ## 0.1.0 (2026-11-20)
 
