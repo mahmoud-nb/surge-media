@@ -5,6 +5,29 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.2.0](https://github.com/mahmoud-nb/surge-media/compare/v0.1.0...v0.2.0) (2026-12-08)
+
+### Features
+
+* **media:** Accept audio files as a new media kind, with synchronized transcripts ([#77](https://github.com/mahmoud-nb/surge-media/issues/77)) ([1bbf8c1](https://github.com/mahmoud-nb/surge-media/commit/1bbf8c1ec492cdb2dcc58646287cda9816ea2d2d))
+* **video:** Stream videos with adaptive HLS and signed segments ([#67](https://github.com/mahmoud-nb/surge-media/issues/67)) ([d9c2e14](https://github.com/mahmoud-nb/surge-media/commit/d9c2e14cd3df3cf434996b8e2d2a0480819cd040))
+
+### Bug Fixes
+
+* Close the open CodeQL alerts on base URLs and CLI file reads ([#78](https://github.com/mahmoud-nb/surge-media/issues/78)) ([50c6eae](https://github.com/mahmoud-nb/surge-media/commit/50c6eae56f1ec36286b57f98cc7a6ae0c7ae78d2))
+
+### Build and Distribution
+
+* **deps-dev:** bump the minor-updates group across 1 directory with 3 updates ([#75](https://github.com/mahmoud-nb/surge-media/issues/75)) ([e0702f9](https://github.com/mahmoud-nb/surge-media/commit/e0702f9aa83d173b88f01d64eab5b1ac6087672e))
+* **deps-dev:** bump the minor-updates group across 2 directories with 2 updates ([#82](https://github.com/mahmoud-nb/surge-media/issues/82)) ([b675080](https://github.com/mahmoud-nb/surge-media/commit/b67508006aa3ff2572e446ff81fad2432a5a1033))
+* **deps:** bump the minor-updates group across 1 directory with 8 updates ([#61](https://github.com/mahmoud-nb/surge-media/issues/61)) ([f7159a9](https://github.com/mahmoud-nb/surge-media/commit/f7159a9f580bfa208f00c68b9f7d9cb93b03bf1f))
+* **deps:** bump the minor-updates group across 2 directories with 7 updates ([#46](https://github.com/mahmoud-nb/surge-media/issues/46)) ([afee539](https://github.com/mahmoud-nb/surge-media/commit/afee5392d30017de127cb0001e278be400d64ff3))
+* **deps:** bump the patch-updates group across 1 directory with 4 updates ([#54](https://github.com/mahmoud-nb/surge-media/issues/54)) ([4bb9bdf](https://github.com/mahmoud-nb/surge-media/commit/4bb9bdf4681f31dd0a1738d4dc05a01abd01f3f6))
+* **deps:** bump the patch-updates group across 4 directories with 4 updates ([#81](https://github.com/mahmoud-nb/surge-media/issues/81)) ([7d43544](https://github.com/mahmoud-nb/surge-media/commit/7d43544eb15b3cf4d0e24e2720bd29c290497d3d))
+* **deps:** bump the patch-updates group across 6 directories with 5 updates ([#63](https://github.com/mahmoud-nb/surge-media/issues/63)) ([9bd1ead](https://github.com/mahmoud-nb/surge-media/commit/9bd1ead9781adce25c06d9a1aa7b6e235bfc4fc2))
+* **deps:** Update Nuxt to 4.7.0 and the minor group of [#73](https://github.com/mahmoud-nb/surge-media/issues/73), with a single copy of Vue ([#74](https://github.com/mahmoud-nb/surge-media/issues/74)) ([5c982df](https://github.com/mahmoud-nb/surge-media/commit/5c982df85fc591a7932ee2314194c668604c4131)), closes [#68](https://github.com/mahmoud-nb/surge-media/issues/68), references [#63](https://github.com/mahmoud-nb/surge-media/issues/63)
+* **docker:** Pin the Node.js base image by digest, kept current by Dependabot ([#79](https://github.com/mahmoud-nb/surge-media/issues/79)) ([df2a650](https://github.com/mahmoud-nb/surge-media/commit/df2a650ad8f4b7a3b7023371d7816a752a3aa72c))
+
 ## 0.1.0 (2026-11-20)
 
 ### ⚠ BREAKING CHANGES
