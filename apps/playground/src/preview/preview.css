@@ -1,0 +1,41 @@
+/*
+ * Page de l'aperçu : seulement le thème facultatif des composants (@surge-media/client/style.css, importé par
+ * main.ts) et ce cadre neutre. Aucune feuille du playground : on voit le composant comme dans une application.
+ */
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  padding: 1rem;
+  background: #ffffff;
+  color: #111827;
+}
+
+:root.dark body {
+  background: #0c111b;
+  color: #e6e9ef;
+}
+
+/* Damier : montre la transparence (PNG, fond de `contain`). */
+:root[data-background="checker"] body {
+  background-color: #ffffff;
+  background-image: conic-gradient(#e7eaf0 25%, transparent 0 50%, #e7eaf0 0 75%, transparent 0);
+  background-size: 1.25rem 1.25rem;
+}
+
+:root.dark[data-background="checker"] body {
+  background-color: #0c111b;
+  background-image: conic-gradient(#1c2432 25%, transparent 0 50%, #1c2432 0 75%, transparent 0);
+}

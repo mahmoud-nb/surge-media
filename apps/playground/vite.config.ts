@@ -61,6 +61,12 @@ export default defineConfig(({ mode }) => {
         { find: /^@surge-media\/client$/, replacement: source('../../packages/client/src/index.ts') },
       ],
     },
+    build: {
+      // Deux pages : le playground et l'iframe de l'aperçu (preview.html, PG7). hls.js (≈ 580 Ko, chargé à la demande
+      // par SmVideo) dépasse la limite par défaut de l'avertissement de taille.
+      rolldownOptions: { input: { main: source('index.html'), preview: source('preview.html') } },
+      chunkSizeWarningLimit: 600,
+    },
     server: { port: 5173, strictPort: true },
     preview: { port: 5173, strictPort: true },
   }

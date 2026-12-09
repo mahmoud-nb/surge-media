@@ -1,4 +1,4 @@
-import { watchEffect } from 'vue'
+import { ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { config } from './config'
 import { LOCALES, t, useI18n } from './i18n'
@@ -25,6 +25,9 @@ function setLinks(links: { rel: string, href: string, hreflang?: string }[]) {
   }
 }
 
+/** Précision du titre posée par la page (le composant de l'atelier : « SmPicture · Images »). */
+export const pageDetail = ref<string | null>(null)
+
 /**
  * Métadonnées de la page courante : titre, description, langue du document, et en démo l'adresse canonique et
  * les versions dans les autres langues (`hreflang`, PG15). Renvoie le titre (annonce du changement de page).
@@ -32,7 +35,10 @@ function setLinks(links: { rel: string, href: string, hreflang?: string }[]) {
 export function usePageHead(): () => string {
   const route = useRoute()
   const { locale } = useI18n()
-  const title = () => (route.meta.title ? t(route.meta.title) : t('app.title'))
+  const title = () => {
+    const base = route.meta.title ? t(route.meta.title) : t('app.title')
+    return pageDetail.value && route.meta.title ? `${pageDetail.value} · ${base}` : base
+  }
 
   watchEffect(() => {
     const pageTitle = title()

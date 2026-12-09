@@ -1,0 +1,215 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`code généré > reste stable (instantanés par cible) 1`] = `
+{
+  "main": {
+    "code": "import {
+  createSurgeClient,
+  displaySettings,
+  imageSource,
+  imageStyle,
+  knownPresets,
+  projectSettings,
+  resolveAltText,
+} from '@surge-media/client'
+
+const client = createSurgeClient({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+})
+
+// fr:code.comments.loadMedia
+const [media, project, presets] = await Promise.all([
+  client.media.get('cmimage0001'),
+  client.project(),
+  client.presets(),
+])
+const settings = displaySettings(projectSettings(project), knownPresets(presets))
+
+const options = {
+  aspect: '16/9',
+  sizes: '100vw',
+  objectFit: 'cover',
+} as const
+const set = imageSource(media, options, settings)
+
+const img = document.createElement('img')
+img.className = 'sm-image'
+img.src = set.src
+if (set.srcset) {
+  img.srcset = set.srcset
+  if (set.sizes) img.sizes = set.sizes
+}
+if (set.width) img.width = set.width
+if (set.height) img.height = set.height
+img.alt = resolveAltText(media)
+img.loading = 'eager'
+img.setAttribute('fetchpriority', 'high')
+img.decoding = 'async'
+Object.assign(img.style, imageStyle(media, set, options))
+document.querySelector('#media')?.append(img)",
+    "file": "main.ts",
+    "language": "ts",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/client",
+      "file": "npm",
+      "language": "bash",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) 2`] = `
+{
+  "main": {
+    "code": "import {
+  createSurgeClient,
+  displaySettings,
+  imageStyle,
+  knownPresets,
+  pictureSources,
+  projectSettings,
+  resolveAltText,
+} from '@surge-media/client'
+
+const client = createSurgeClient({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+})
+
+// fr:code.comments.loadMedia
+const [media, project, presets] = await Promise.all([
+  client.media.get('cmimage0001'),
+  client.project(),
+  client.presets(),
+])
+const settings = displaySettings(projectSettings(project), knownPresets(presets))
+
+const options = {
+  sources: [{ media: '(max-width: 640px)', aspect: '1' }],
+  sizes: '100vw',
+} as const
+const { sources, fallback } = pictureSources(media, options, settings)
+
+const picture = document.createElement('picture')
+picture.className = 'sm-picture'
+for (const tag of sources) {
+  const source = document.createElement('source')
+  if (tag.media) source.media = tag.media
+  source.type = tag.type
+  source.srcset = tag.srcset
+  if (tag.sizes) source.sizes = tag.sizes
+  if (tag.width) source.width = tag.width
+  if (tag.height) source.height = tag.height
+  picture.append(source)
+}
+const img = document.createElement('img')
+img.className = 'sm-image'
+img.src = fallback.src
+if (fallback.srcset) {
+  img.srcset = fallback.srcset
+  if (fallback.sizes) img.sizes = fallback.sizes
+}
+if (fallback.width) img.width = fallback.width
+if (fallback.height) img.height = fallback.height
+img.alt = resolveAltText(media)
+img.loading = 'lazy'
+img.decoding = 'async'
+Object.assign(img.style, imageStyle(media, fallback, options))
+picture.append(img)
+document.querySelector('#media')?.append(picture)",
+    "file": "main.ts",
+    "language": "ts",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/client",
+      "file": "npm",
+      "language": "bash",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) 3`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmImage, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmImage v-if="media" :media="media" aspect="16/9" sizes="100vw" priority object-fit="cover" />
+</template>",
+    "file": "SmImageExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) 4`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmPicture, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmPicture
+    v-if="media"
+    :media="media"
+    :sources="[{ media: '(max-width: 640px)', aspect: '1' }]"
+    sizes="100vw"
+  />
+</template>",
+    "file": "SmPictureExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;

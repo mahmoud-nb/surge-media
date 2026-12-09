@@ -17,7 +17,10 @@ export default defineConfig({
     }),
   },
   resolve: {
-    alias: [{ find: /^@surge-media\/client$/, replacement: fileURLToPath(new URL('../../packages/client/src/index.ts', import.meta.url)) }],
+    alias: [
+      { find: /^@surge-media\/client$/, replacement: fileURLToPath(new URL('../../packages/client/src/index.ts', import.meta.url)) },
+      { find: /^@surge-media\/vue$/, replacement: fileURLToPath(new URL('../../packages/vue/src/index.ts', import.meta.url)) },
+    ],
   },
   test: {
     include: ['tests/**/*.test.ts'],
