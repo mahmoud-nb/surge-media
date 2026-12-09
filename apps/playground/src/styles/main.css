@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/*
+ * Charte du playground (architecture-playground.md, § 7.2, PG12) : mêmes couleurs que le site
+ * (apps/website/src/styles/theme.css) et que l'administration du core (apps/core/app/assets/css/main.css),
+ * mêmes noms de jetons que le core. Thème sombre piloté par la classe `.dark` posée sur <html>
+ * (src/preferences.ts ; `.light` aussi, pour le thème facultatif des composants).
+ *
+ * Chaque couple texte/fond et chaque bordure de contrôle est vérifié par `pnpm a11y:contrast`
+ * (scripts/check-contrast.mjs, WCAG 2.2 AA : texte ≥ 4.5:1, contrôles et focus ≥ 3:1).
+ * Ne modifiez pas une couleur sans relancer ce script.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --surface-raised: #fbfbfc;
+  --foreground: #111827;
+  --muted: #eef0f4;
+  --muted-foreground: #4b5565;
+  --border: #e3e6ec; /* décoratif (cartes, séparateurs) */
+  --border-strong: #c3c9d4; /* décoratif, plus marqué */
+  --input: #838b99; /* bordure des champs : ≥ 3:1 */
+  --ring: #3b4cc0; /* contour de focus : ≥ 3:1 */
+  --primary: #3b4cc0;
+  --primary-hover: #3140a6;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eceffd;
+  --accent-2: #6a3fc0; /* violet de la fin des dégradés de titre (texte : 4.5:1) */
+  --destructive: #b42318;
+  --destructive-soft: #fef3f2;
+  --success: #067647;
+  --success-soft: #ecfdf3;
+  --warning: #93370d;
+  --warning-soft: #fffaeb;
+
+  /* Effets Lumen (décor seulement : jamais sous du texte qui en dépendrait pour son contraste). */
+  --accent-rgb: 59 76 192;
+  --accent-2-rgb: 124 77 214;
+  --accent-3-rgb: 14 140 190;
+  --glass: rgb(255 255 255 / 0.82);
+  --glow-alpha: 0.16;
+  --shadow-raised: 0 1px 2px rgb(17 24 39 / 0.06), 0 12px 32px -12px rgb(17 24 39 / 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0c111b;
+  --surface: #131a26;
+  --surface-raised: #182132;
+  --foreground: #e6e9ef;
+  --muted: #1c2432;
+  --muted-foreground: #9aa4b5;
+  --border: #253043;
+  --border-strong: #3a4760;
+  --input: #6b7689;
+  --ring: #8b9cf7;
+  --primary: #8b9cf7;
+  --primary-hover: #a3b1fa;
+  --primary-foreground: #0c111b;
+  --primary-soft: #1e2748;
+  --accent-2: #b692f6;
+  --destructive: #f97066;
+  --destructive-soft: #2d1416;
+  --success: #47cd89;
+  --success-soft: #0f2a1d;
+  --warning: #fdb022;
+  --warning-soft: #2e2410;
+
+  --accent-rgb: 139 156 247;
+  --accent-2-rgb: 182 146 246;
+  --accent-3-rgb: 77 196 255;
+  --glass: rgb(19 26 38 / 0.78);
+  --glow-alpha: 0.32;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent-2: var(--accent-2);
+  --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --shadow-raised: var(--shadow-raised);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  html {
+    @apply bg-background font-sans text-foreground antialiased;
+    scroll-padding-top: 5rem;
+  }
+
+  /* Focus clavier visible partout ; `outline` reste visible en contrastes élevés (forced-colors). */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Cible du lien d'évitement : focus programmatique, sans contour. */
+  main:focus {
+    outline: none;
+  }
+}
+
+/* Verre dépoli des barres (en-tête) : fond opaque si le navigateur ne sait pas flouter. */
+@utility glass {
+  background: var(--color-surface);
+
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--glass);
+    backdrop-filter: saturate(1.4) blur(14px);
+  }
+}
+
+/* Halo de la charte derrière un héros (décor). */
+@utility hero-glow {
+  background:
+    radial-gradient(60% 70% at 50% 0%, rgb(var(--accent-rgb) / var(--glow-alpha)), transparent 70%),
+    radial-gradient(40% 50% at 85% 10%, rgb(var(--accent-2-rgb) / calc(var(--glow-alpha) * 0.6)), transparent 70%);
+}
+
+/* Titre en dégradé : la fin (violet) garde 4.5:1, le début est la couleur principale. */
+@utility text-gradient {
+  background: linear-gradient(100deg, var(--color-primary) 10%, var(--color-accent-2) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+
+  @media (forced-colors: active) {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+/* Damier derrière les aperçus d'images : rend visibles les zones transparentes. */
+@utility bg-checker {
+  background-color: var(--color-surface);
+  background-image: conic-gradient(var(--color-muted) 25%, transparent 0 50%, var(--color-muted) 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

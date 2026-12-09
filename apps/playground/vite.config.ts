@@ -1,83 +1,57 @@
-import type { IncomingMessage } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
-// Entrée serveur du client, lue depuis ses sources (comme les paquets dans le navigateur) : aucun build requis.
-import { createDelegatedToken, DISPLAY_SCOPES, isSurgeApiError, UPLOAD_SCOPES } from '../../packages/client/src/server'
+import { nodeTokenMiddleware, readTokenConfig } from './server/tokens'
 
 /**
- * Bac à sable des bibliothèques front (port 5173), branché sur un core local. Les paquets sont lus depuis
- * leurs sources (rechargement à chaud). Configuration : `.env.local` (modèle `.env.example`).
- * La clé secrète n'est lue que par le serveur Vite, qui émet les jetons délégués (`POST /api/token`) avec
- * `createDelegatedToken` de `@surge-media/client/server` : elle n'atteint jamais le navigateur (aucune
- * variable `VITE_`).
+ * Playground des bibliothèques front (port 5173). Deux modes (architecture-playground.md, § 4.2, PG1) :
+ * - `pnpm dev` (mode local) : core local, configuration dans `.env.local` (modèle `.env.example`) ;
+ * - `pnpm dev:demo` / `pnpm build` (mode `demo`) : démo publique, valeurs publiques dans `.env.demo` (versionné),
+ *   clé secrète dans `.env.demo.local` (jamais versionné).
+ * Les paquets sont lus depuis leurs sources (rechargement à chaud). La clé secrète n'est lue que par le serveur
+ * (Vite ici, `server/index.ts` en production) : aucune variable `VITE_`, rien de secret dans `define`.
  */
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
-const ORIGIN = 'http://localhost:5173'
-
-async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
-  const chunks: Buffer[] = []
-  for await (const chunk of request) chunks.push(chunk as Buffer)
-  try {
-    const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
-    return value && typeof value === 'object' ? value as Record<string, unknown> : {}
-  }
-  catch {
-    return {}
-  }
+function packageVersion(path: string): string {
+  return (JSON.parse(readFileSync(source(path), 'utf8')) as { version: string }).version
 }
 
+/** `POST /api/token` en développement : même code que le serveur de production, sans limite de débit. */
 function delegatedTokens(env: Record<string, string>): Plugin {
+  const { config, missing } = readTokenConfig(env, { rateLimits: null, uploadMaxFiles: 20 })
+  const middleware = nodeTokenMiddleware(config, { missing })
   return {
     name: 'surge-media-delegated-tokens',
     configureServer(server) {
-      server.middlewares.use('/api/token', async (request, response) => {
-        response.setHeader('content-type', 'application/json')
-        response.setHeader('cache-control', 'no-store')
-        if (request.method !== 'POST') {
-          response.statusCode = 405
-          return response.end()
-        }
-        if (!env.SURGE_SECRET_KEY || !env.SURGE_PROJECT_ID || !env.SURGE_BASE_URL) {
-          response.statusCode = 503
-          return response.end(JSON.stringify({ error: 'SURGE_BASE_URL, SURGE_PROJECT_ID and SURGE_SECRET_KEY are required in .env.local.' }))
-        }
-        // Lecture (par défaut) ou envoi (`{ "purpose": "upload" }`) : lié à l'origine du bac à sable, 15 min,
-        // renouvelé par le client. Envoi : 20 fichiers par jeton, 50 Mio au plus chacun.
-        const upload = (await readJson(request)).purpose === 'upload'
-        try {
-          const token = await createDelegatedToken({
-            baseUrl: env.SURGE_BASE_URL,
-            projectId: env.SURGE_PROJECT_ID,
-            secretKey: env.SURGE_SECRET_KEY,
-            scopes: upload ? UPLOAD_SCOPES : DISPLAY_SCOPES,
-            ...(upload ? { upload: { maxFiles: 20, maxSize: 50 * 1024 * 1024 } } : {}),
-            expiresIn: 900,
-            subject: 'playground',
-            origin: ORIGIN,
-          })
-          response.statusCode = 201
-          response.end(JSON.stringify(token))
-        }
-        catch (error) {
-          response.statusCode = isSurgeApiError(error) && error.status > 0 ? error.status : 502
-          response.end(JSON.stringify({ error: isSurgeApiError(error) ? error.code : String(error) }))
-        }
-      })
+      server.middlewares.use('/api/token', (request, response) => void middleware(request, response))
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/api/token', (request, response) => void middleware(request, response))
     },
   }
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), 'SURGE_')
+  const env = loadEnv(mode, process.cwd(), ['SURGE_', 'PLAYGROUND_'])
+  const demo = mode === 'demo'
+  const resetInterval = Number(env.PLAYGROUND_DEMO_RESET_INTERVAL ?? (demo ? 120 : 0))
   return {
-    plugins: [vue(), delegatedTokens(env)],
+    plugins: [vue(), tailwindcss(), delegatedTokens({ PLAYGROUND_ORIGIN: 'http://localhost:5173', ...env })],
     define: {
       __PLAYGROUND__: JSON.stringify({
+        mode: demo ? 'demo' : 'local',
         baseUrl: env.SURGE_BASE_URL ?? '',
         projectId: env.SURGE_PROJECT_ID ?? '',
         publishableKey: env.SURGE_PUBLISHABLE_KEY ?? '',
+        demoResetInterval: Number.isInteger(resetInterval) && resetInterval > 0 ? resetInterval : 0,
+        siteUrl: env.PLAYGROUND_SITE_URL ?? '',
+        versions: {
+          client: packageVersion('../../packages/client/package.json'),
+          vue: packageVersion('../../packages/vue/package.json'),
+        },
       }),
     },
     resolve: {
@@ -88,5 +62,6 @@ export default defineConfig(({ mode }) => {
       ],
     },
     server: { port: 5173, strictPort: true },
+    preview: { port: 5173, strictPort: true },
   }
 })

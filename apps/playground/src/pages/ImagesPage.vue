@@ -1,70 +1,69 @@
 <script setup lang="ts">
 import { SmImage, SmPicture, SmThumbnail } from '@surge-media/vue'
-import { computed, ref, useId, watch } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { locale } from '../state'
-import { useProjectMedia } from '../use-project-media'
+import CatalogStatus from '../data/CatalogStatus.vue'
+import MediaPicker from '../data/MediaPicker.vue'
+import { useMediaCatalog } from '../data/catalog'
+import { useSelection } from '../data/use-selection'
+import { useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
-const t = usePlaygroundText(locale)
-const { items, loading, error } = useProjectMedia('image', 'public')
-const selectedId = ref<string | null>(null)
-watch(items, (list) => {
-  if (!list.some(item => item.id === selectedId.value)) selectedId.value = list[0]?.id ?? null
-})
-const media = computed(() => items.value.find(item => item.id === selectedId.value) ?? null)
-const selectId = useId()
+/** Scénarios d'E1 (images), en attendant l'atelier de SmImage et SmPicture (PG-2, PG-3). */
+const { t } = useI18n()
+const { state, message, reload } = useMediaCatalog('image', { visibility: 'public' })
+const { selectedId, media } = useSelection(() => state.value.items)
 </script>
 
 <template>
-  <p v-if="loading">
-    {{ t('loading') }}
-  </p>
-  <p v-else-if="error" role="alert">
-    {{ t('error', { message: error }) }}
-  </p>
-  <p v-else-if="!media">
-    {{ t('empty') }}
-  </p>
-  <template v-else>
-    <p>
-      <label :for="selectId">{{ t('media') }}</label>
-      <select :id="selectId" v-model="selectedId">
-        <option v-for="item in items" :key="item.id" :value="item.id">
-          {{ item.title ?? item.filename }}
-        </option>
-      </select>
-    </p>
-    <div class="playground-grid">
-      <figure>
+  <UiPageHeader />
+  <CatalogStatus :state="state" :message="message" @retry="reload">
+    <div class="max-w-md">
+      <MediaPicker v-model="selectedId" :items="state.items" kind="image" />
+    </div>
+    <div v-if="media" class="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">
+      <figure class="space-y-2">
         <SmImage :media="media" sizes="(min-width: 1100px) 520px, 100vw" priority />
-        <figcaption>{{ t('demos.fluid') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.fluid') }}
+        </figcaption>
       </figure>
-      <figure>
+      <figure class="space-y-2">
         <SmImage :media="media" :width="320" />
-        <figcaption>{{ t('demos.fixed') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.fixed') }}
+        </figcaption>
       </figure>
-      <figure>
+      <figure class="space-y-2">
         <SmImage :media="media" aspect="16/9" sizes="(min-width: 1100px) 520px, 100vw" />
-        <figcaption>{{ t('demos.aspect') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.aspect') }}
+        </figcaption>
       </figure>
-      <figure>
-        <div class="playground-square">
+      <figure class="space-y-2">
+        <div class="size-60 overflow-hidden rounded-lg">
           <SmImage :media="media" object-fit="cover" :aspect="1" sizes="240px" :widths="[240, 480, 720]" />
         </div>
-        <figcaption>{{ t('demos.cover') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.cover') }}
+        </figcaption>
       </figure>
-      <figure>
+      <figure class="space-y-2">
         <SmPicture :media="media" sizes="(min-width: 1100px) 520px, 100vw" :sources="[{ media: '(max-width: 640px)', aspect: 1 }]" />
-        <figcaption>{{ t('demos.picture') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.picture') }}
+        </figcaption>
       </figure>
-      <figure>
+      <figure class="space-y-2">
         <SmImage :media="media" preset="preview" />
-        <figcaption>{{ t('demos.preset') }}</figcaption>
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.preset') }}
+        </figcaption>
       </figure>
     </div>
-    <h3>{{ t('demos.thumbnails') }}</h3>
-    <div class="playground-row">
-      <SmThumbnail v-for="item in items" :key="item.id" :media="item" :size="120" />
+    <h2 class="mt-10 mb-3 text-lg font-semibold">
+      {{ t('scenarios.demos.thumbnails') }}
+    </h2>
+    <div class="flex flex-wrap gap-3">
+      <SmThumbnail v-for="item in state.items" :key="item.id" :media="item" :size="120" />
     </div>
-  </template>
+  </CatalogStatus>
 </template>

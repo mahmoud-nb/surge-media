@@ -2,19 +2,20 @@
 import type { Media } from '@surge-media/client'
 import { SmImage, SmVideo } from '@surge-media/vue'
 import { computed } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { locale } from '../state'
-import { useProjectMedia } from '../use-project-media'
+import CatalogStatus from '../data/CatalogStatus.vue'
+import { useMediaCatalog } from '../data/catalog'
+import { useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
 /**
  * Replis simulés à partir de vrais médias : gabarit pointant vers un média inexistant (404 → original),
- * original introuvable aussi (état d'erreur), vidéo sans source en préparation ou en échec.
+ * original introuvable aussi (état d'erreur), vidéo sans source en préparation ou en échec. Rien n'est envoyé.
  */
-const t = usePlaygroundText(locale)
-const images = useProjectMedia('image', 'public')
-const videos = useProjectMedia('video')
+const { t } = useI18n()
+const images = useMediaCatalog('image', { visibility: 'public' })
+const videos = useMediaCatalog('video')
 
-const image = computed(() => images.items.value[0] ?? null)
+const image = computed(() => images.state.value.items[0] ?? null)
 const brokenDerived = computed<Media | null>(() => image.value && {
   ...image.value,
   id: `${image.value.id}-derived`,
@@ -25,7 +26,7 @@ const broken = computed<Media | null>(() => brokenDerived.value && {
   id: `${image.value!.id}-broken`,
   url: brokenDerived.value.url.replace(`/m/${image.value!.id}/`, '/m/zzzzzzzzmissing/'),
 })
-const video = computed(() => videos.items.value[0] ?? null)
+const video = computed(() => videos.state.value.items[0] ?? null)
 const pending = computed<Media | null>(() => video.value && {
   ...video.value,
   sources: [],
@@ -39,25 +40,33 @@ const failed = computed<Media | null>(() => video.value && {
 </script>
 
 <template>
-  <p v-if="images.loading.value || videos.loading.value">
-    {{ t('loading') }}
-  </p>
-  <div v-else class="playground-grid">
-    <figure v-if="brokenDerived">
-      <SmImage :media="brokenDerived" :width="320" />
-      <figcaption>{{ t('demos.brokenDerived') }}</figcaption>
-    </figure>
-    <figure v-if="broken">
-      <SmImage :media="broken" :width="320" :aspect="3 / 2" />
-      <figcaption>{{ t('demos.broken') }}</figcaption>
-    </figure>
-    <figure v-if="pending">
-      <SmVideo :media="pending" :watch="false" />
-      <figcaption>{{ t('demos.pending') }}</figcaption>
-    </figure>
-    <figure v-if="failed">
-      <SmVideo :media="failed" :watch="false" />
-      <figcaption>{{ t('demos.failed') }}</figcaption>
-    </figure>
-  </div>
+  <UiPageHeader />
+  <CatalogStatus :state="images.state.value" :message="images.message.value" @retry="images.reload">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">
+      <figure v-if="brokenDerived" class="space-y-2">
+        <SmImage :media="brokenDerived" :width="320" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.brokenDerived') }}
+        </figcaption>
+      </figure>
+      <figure v-if="broken" class="space-y-2">
+        <SmImage :media="broken" :width="320" :aspect="3 / 2" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.broken') }}
+        </figcaption>
+      </figure>
+      <figure v-if="pending" class="space-y-2">
+        <SmVideo :media="pending" :watch="false" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.pending') }}
+        </figcaption>
+      </figure>
+      <figure v-if="failed" class="space-y-2">
+        <SmVideo :media="failed" :watch="false" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.failed') }}
+        </figcaption>
+      </figure>
+    </div>
+  </CatalogStatus>
 </template>

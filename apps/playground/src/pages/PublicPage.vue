@@ -1,41 +1,23 @@
 <script setup lang="ts">
-import { createSurgeClient, type Media } from '@surge-media/client'
 import { SmImage } from '@surge-media/vue'
-import { onMounted, ref, shallowRef } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { config, locale } from '../state'
+import CatalogStatus from '../data/CatalogStatus.vue'
+import { useMediaCatalog } from '../data/catalog'
+import { useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
 /** Lecture avec la clé publique seule (médias publics, liste publique du projet). */
-const t = usePlaygroundText(locale)
-const client = createSurgeClient({ baseUrl: config.baseUrl, projectId: config.projectId, publishableKey: config.publishableKey })
-const items = shallowRef<Media[]>([])
-const loading = ref(true)
-const error = ref<string | null>(null)
-
-onMounted(async () => {
-  try {
-    items.value = (await client.media.list({ kind: 'image' })).items
-  }
-  catch (caught) {
-    error.value = client.errorMessage(caught, locale.value)
-  }
-  finally {
-    loading.value = false
-  }
-})
+const { t } = useI18n()
+const { state, message, reload } = useMediaCatalog('image', { credential: 'publishable' })
 </script>
 
 <template>
-  <p v-if="loading">
-    {{ t('loading') }}
-  </p>
-  <p v-else-if="error" role="alert">
-    {{ t('error', { message: error }) }}
-  </p>
-  <template v-else>
-    <p>{{ t('demos.public') }}</p>
-    <div class="playground-grid">
-      <SmImage v-for="item in items" :key="item.id" :media="item" aspect="4/3" sizes="(min-width: 1100px) 340px, 100vw" />
+  <UiPageHeader />
+  <CatalogStatus :state="state" :message="message" @retry="reload">
+    <p class="mb-6 text-sm text-muted-foreground">
+      {{ t('scenarios.demos.public') }}
+    </p>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-6">
+      <SmImage v-for="item in state.items" :key="item.id" :media="item" aspect="4/3" sizes="(min-width: 1100px) 340px, 100vw" />
     </div>
-  </template>
+  </CatalogStatus>
 </template>
