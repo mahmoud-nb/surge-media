@@ -1,43 +1,49 @@
 <script setup lang="ts">
 import { SmMedia, SmThumbnail, SmVideo } from '@surge-media/vue'
-import { computed } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { locale } from '../state'
-import { useProjectMedia } from '../use-project-media'
+import CatalogStatus from '../data/CatalogStatus.vue'
+import MediaPicker from '../data/MediaPicker.vue'
+import { useMediaCatalog } from '../data/catalog'
+import { useSelection } from '../data/use-selection'
+import { useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
-const t = usePlaygroundText(locale)
-const { items, loading, error } = useProjectMedia('video')
-const media = computed(() => items.value[0] ?? null)
+/** Scénarios des vidéos, en attendant l'atelier de SmVideo (PG-2, PG-3). */
+const { t } = useI18n()
+const { state, message, reload } = useMediaCatalog('video')
+const { selectedId, media } = useSelection(() => state.value.items)
 </script>
 
 <template>
-  <p v-if="loading">
-    {{ t('loading') }}
-  </p>
-  <p v-else-if="error" role="alert">
-    {{ t('error', { message: error }) }}
-  </p>
-  <p v-else-if="!media">
-    {{ t('empty') }}
-  </p>
-  <template v-else>
-    <div class="playground-grid">
-      <figure>
-        <SmVideo :media="media" />
-        <figcaption>{{ t('demos.video') }}</figcaption>
+  <UiPageHeader />
+  <CatalogStatus :state="state" :message="message" @retry="reload">
+    <div class="max-w-md">
+      <MediaPicker v-model="selectedId" :items="state.items" kind="video" />
+    </div>
+    <div v-if="media" class="mt-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">
+      <figure class="space-y-2">
+        <SmVideo :key="media.id" :media="media" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.video') }}
+        </figcaption>
       </figure>
-      <figure>
-        <SmMedia :media="media" lazy :poster-width="640" />
-        <figcaption>{{ t('demos.lazy') }}</figcaption>
+      <figure class="space-y-2">
+        <SmMedia :key="media.id" :media="media" lazy :poster-width="640" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.lazy') }}
+        </figcaption>
       </figure>
-      <figure>
-        <SmVideo :media="media" ambient label="" />
-        <figcaption>{{ t('demos.ambient') }}</figcaption>
+      <figure class="space-y-2">
+        <SmVideo :key="media.id" :media="media" ambient label="" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.ambient') }}
+        </figcaption>
       </figure>
     </div>
-    <h3>{{ t('demos.thumbnails') }}</h3>
-    <div class="playground-row">
-      <SmThumbnail v-for="item in items" :key="item.id" :media="item" :size="120" />
+    <h2 class="mt-10 mb-3 text-lg font-semibold">
+      {{ t('scenarios.demos.thumbnails') }}
+    </h2>
+    <div class="flex flex-wrap gap-3">
+      <SmThumbnail v-for="item in state.items" :key="item.id" :media="item" :size="120" />
     </div>
-  </template>
+  </CatalogStatus>
 </template>

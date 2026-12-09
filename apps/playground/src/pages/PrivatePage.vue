@@ -1,33 +1,33 @@
 <script setup lang="ts">
 import { SmImage, SmPicture } from '@surge-media/vue'
-import { computed } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { locale } from '../state'
-import { useProjectMedia } from '../use-project-media'
+import CatalogStatus from '../data/CatalogStatus.vue'
+import { useMediaCatalog } from '../data/catalog'
+import { useSelection } from '../data/use-selection'
+import { useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
-const t = usePlaygroundText(locale)
-const { items, loading, error } = useProjectMedia('image', 'private')
-const media = computed(() => items.value[0] ?? null)
+/** Image privée : liste lue avec un jeton délégué, URL signées renouvelées par le client. */
+const { t } = useI18n()
+const { state, message, reload } = useMediaCatalog('image', { visibility: 'private', credential: 'delegated' })
+const { media } = useSelection(() => state.value.items)
 </script>
 
 <template>
-  <p v-if="loading">
-    {{ t('loading') }}
-  </p>
-  <p v-else-if="error" role="alert">
-    {{ t('error', { message: error }) }}
-  </p>
-  <p v-else-if="!media">
-    {{ t('empty') }}
-  </p>
-  <div v-else class="playground-grid">
-    <figure>
-      <SmImage :media="media" sizes="(min-width: 1100px) 520px, 100vw" />
-      <figcaption>{{ t('demos.private') }}</figcaption>
-    </figure>
-    <figure>
-      <SmPicture :media="media" aspect="4/3" sizes="(min-width: 1100px) 520px, 100vw" />
-      <figcaption>{{ t('demos.picture') }}</figcaption>
-    </figure>
-  </div>
+  <UiPageHeader />
+  <CatalogStatus :state="state" :message="message" @retry="reload">
+    <div v-if="media" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">
+      <figure class="space-y-2">
+        <SmImage :media="media" sizes="(min-width: 1100px) 520px, 100vw" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.private') }}
+        </figcaption>
+      </figure>
+      <figure class="space-y-2">
+        <SmPicture :media="media" aspect="4/3" sizes="(min-width: 1100px) 520px, 100vw" />
+        <figcaption class="text-sm text-muted-foreground">
+          {{ t('scenarios.demos.picture') }}
+        </figcaption>
+      </figure>
+    </div>
+  </CatalogStatus>
 </template>

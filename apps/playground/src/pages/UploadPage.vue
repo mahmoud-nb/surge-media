@@ -2,28 +2,22 @@
 import type { Media } from '@surge-media/client'
 import { createSurgeMediaContext, SmThumbnail, SmUploader, SURGE_MEDIA_KEY } from '@surge-media/vue'
 import { onMounted, provide, shallowRef, useId } from 'vue'
-import { usePlaygroundText } from '../messages'
-import { config, locale } from '../state'
+import { config } from '../config'
+import { fetchToken } from '../data/clients'
+import { locale, useI18n } from '../i18n'
+import UiPageHeader from '../ui/UiPageHeader.vue'
 
 /**
- * Envoi (phase E2) : un contexte propre à la page, alimenté par des jetons d'envoi (`UPLOAD_SCOPES`, 20
- * fichiers par jeton, 50 Mio au plus) émis par le serveur Vite avec `createDelegatedToken`. Les fichiers
- * envoyés vont dans le projet du bac à sable.
+ * Envoi (phase E2) : un contexte propre à la page, alimenté par des jetons d'envoi (`POST /api/token`,
+ * `{ "purpose": "upload" }` : fichiers par jeton et taille plafonnés, dossier imposé si configuré). En démo, un
+ * fichier envoyé n'est servi qu'à une session de la démo (DM8) : sa vignette ne s'affiche pas ici (PG14, PG-3).
  */
-const t = usePlaygroundText(locale)
+const { t } = useI18n()
 const context = createSurgeMediaContext({
   baseUrl: config.baseUrl,
   projectId: config.projectId,
   locale,
-  getToken: async () => {
-    const response = await fetch('/api/token', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ purpose: 'upload' }),
-    })
-    if (!response.ok) throw new Error(`Delegated token: HTTP ${response.status}`)
-    return response.json()
-  },
+  getToken: () => fetchToken('upload'),
 })
 provide(SURGE_MEDIA_KEY, context)
 onMounted(() => void context.refreshProject())
@@ -39,23 +33,24 @@ const resultsId = useId()
 </script>
 
 <template>
-  <section class="playground-section" :aria-labelledby="directId">
-    <h3 :id="directId">
-      {{ t('demos.upload') }}
-    </h3>
+  <UiPageHeader />
+  <section class="mb-10" :aria-labelledby="directId">
+    <h2 :id="directId" class="mb-3 text-lg font-semibold">
+      {{ t('scenarios.demos.upload') }}
+    </h2>
     <SmUploader choose-visibility @uploaded="onUploaded" />
   </section>
-  <section class="playground-section" :aria-labelledby="detailsId">
-    <h3 :id="detailsId">
-      {{ t('demos.uploadDetails') }}
-    </h3>
+  <section class="mb-10" :aria-labelledby="detailsId">
+    <h2 :id="detailsId" class="mb-3 text-lg font-semibold">
+      {{ t('scenarios.demos.uploadDetails') }}
+    </h2>
     <SmUploader details :kinds="['image']" @uploaded="onUploaded" />
   </section>
-  <section v-if="uploaded.length > 0" class="playground-section" :aria-labelledby="resultsId">
-    <h3 :id="resultsId">
-      {{ t('demos.uploaded') }}
-    </h3>
-    <div class="playground-row">
+  <section v-if="uploaded.length > 0" :aria-labelledby="resultsId">
+    <h2 :id="resultsId" class="mb-3 text-lg font-semibold">
+      {{ t('scenarios.demos.uploaded') }}
+    </h2>
+    <div class="flex flex-wrap gap-3">
       <SmThumbnail v-for="media in uploaded" :key="media.id" :media="media" :size="120" />
     </div>
   </section>

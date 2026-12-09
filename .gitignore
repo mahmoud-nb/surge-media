@@ -16,6 +16,11 @@ dist
 .env
 .env.*
 !.env.example
+# Playground, mode démo : valeurs publiques seulement (la clé secrète va dans .env.demo.local)
+!apps/playground/.env.demo
+
+# Serveur de jetons du playground construit (pnpm --filter @surge-media/playground build:server)
+apps/playground/dist-server/
 
 # npm core output
 apps/core/surge-media-core.tgz
