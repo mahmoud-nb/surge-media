@@ -1,0 +1,75 @@
+import type { Media } from '@surge-media/client'
+import type { DocCredential } from '../docs/schema'
+import type { Locale } from '../i18n'
+
+/**
+ * Protocole entre le playground et l'iframe de l'aperçu (architecture-playground.md, § 4.3, PG7). Même origine :
+ * chaque message est vérifié (origine, fenêtre émettrice, canal) ; les valeurs sont clonées (`postMessage`), donc
+ * des objets simples, jamais des proxys réactifs.
+ */
+export const CHANNEL = 'surge-playground/1'
+
+export type PreviewTheme = 'light' | 'dark'
+export type PreviewBackground = 'plain' | 'checker'
+
+/** Ce que l'iframe doit rendre. */
+export interface RenderRequest {
+  component: string
+  props: Record<string, unknown>
+  media: Media | null
+  /** Événements du composant à relayer (journal de l'inspecteur). */
+  events: string[]
+  locale: Locale
+  theme: PreviewTheme
+  background: PreviewBackground
+  credential: DocCredential
+}
+
+export interface PreviewResource {
+  url: string
+  element: 'img' | 'video' | 'audio'
+  /**
+   * Largeur du fichier lui-même, 0 si inconnue. Pas le `naturalWidth` de l'élément : avec un srcset en largeurs, il
+   * est corrigé par la densité choisie et vaut à peu près la largeur affichée.
+   */
+  fileWidth: number
+}
+
+export type ParentMessage = { channel: typeof CHANNEL, type: 'render', request: RenderRequest }
+
+export type PreviewMessage
+  = | { channel: typeof CHANNEL, type: 'ready' }
+    | { channel: typeof CHANNEL, type: 'event', name: string, payload: unknown, at: number }
+    | { channel: typeof CHANNEL, type: 'rendered', html: string }
+    | { channel: typeof CHANNEL, type: 'resources', items: PreviewResource[] }
+    | { channel: typeof CHANNEL, type: 'size', height: number }
+
+type Distribute<T> = T extends unknown ? Omit<T, 'channel'> : never
+
+export function send<T extends ParentMessage | PreviewMessage>(target: Window, message: Distribute<T>): void {
+  target.postMessage({ channel: CHANNEL, ...message }, location.origin)
+}
+
+/** Message valide : même origine, fenêtre attendue, canal du playground. */
+export function accept<T extends ParentMessage | PreviewMessage>(event: MessageEvent, from: Window | null | undefined): T | null {
+  if (event.origin !== location.origin || !from || event.source !== from) return null
+  const data = event.data as { channel?: unknown, type?: unknown } | null
+  return data && data.channel === CHANNEL && typeof data.type === 'string' ? event.data as T : null
+}
+
+/**
+ * Charge utile d'un événement réduite à un objet clonable et lisible : un `Event` devient son type et sa cible,
+ * le reste passe par JSON (les `Media` restent lisibles, les fonctions disparaissent).
+ */
+export function summarizePayload(payload: unknown): unknown {
+  if (typeof Event !== 'undefined' && payload instanceof Event) {
+    const target = payload.target as (Element & { currentSrc?: string }) | null
+    return { type: payload.type, target: target?.tagName?.toLowerCase(), currentSrc: target?.currentSrc || undefined }
+  }
+  try {
+    return JSON.parse(JSON.stringify(payload ?? null)) as unknown
+  }
+  catch {
+    return String(payload)
+  }
+}

@@ -36,6 +36,18 @@
   --success-soft: #ecfdf3;
   --warning: #93370d;
   --warning-soft: #fffaeb;
+  /* Code (Shiki, thème css-variables) : fond = --background ; contrastes vérifiés (scripts/check-contrast.mjs). */
+  --shiki-foreground: #111827;
+  --shiki-background: transparent;
+  --shiki-token-keyword: #6a3fc0;
+  --shiki-token-string: #067647;
+  --shiki-token-string-expression: #067647;
+  --shiki-token-comment: #586174;
+  --shiki-token-function: #3b4cc0;
+  --shiki-token-constant: #b42318;
+  --shiki-token-parameter: #93370d;
+  --shiki-token-punctuation: #4b5565;
+  --shiki-token-link: #3b4cc0;
 
   /* Effets Lumen (décor seulement : jamais sous du texte qui en dépendrait pour son contraste). */
   --accent-rgb: 59 76 192;
@@ -69,6 +81,17 @@
   --success-soft: #0f2a1d;
   --warning: #fdb022;
   --warning-soft: #2e2410;
+  --shiki-foreground: #e6e9ef;
+  --shiki-background: transparent;
+  --shiki-token-keyword: #c4a7ff;
+  --shiki-token-string: #7ee2b8;
+  --shiki-token-string-expression: #7ee2b8;
+  --shiki-token-comment: #8b95a7;
+  --shiki-token-function: #8b9cf7;
+  --shiki-token-constant: #ffa198;
+  --shiki-token-parameter: #f5c28a;
+  --shiki-token-punctuation: #aab3c2;
+  --shiki-token-link: #8b9cf7;
 
   --accent-rgb: 139 156 247;
   --accent-2-rgb: 182 146 246;

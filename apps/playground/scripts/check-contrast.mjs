@@ -53,6 +53,9 @@ const PAIRS = [
   ['warning', 'surface', 4.5],
   ['warning', 'warning-soft', 4.5],
   ['foreground', 'warning-soft', 4.5],
+  // Code coloré (Shiki) sur le fond des blocs de code.
+  ...['foreground', 'token-keyword', 'token-string', 'token-comment', 'token-function', 'token-constant', 'token-parameter', 'token-punctuation', 'token-link']
+    .map(token => [`shiki-${token}`, 'background', 4.5]),
 ]
 
 let failures = 0
