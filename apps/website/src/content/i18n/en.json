@@ -2,6 +2,7 @@
   "nav.docs": "Docs",
   "nav.faq": "FAQ",
   "nav.pricing": "Pricing",
+  "nav.playground": "Playground",
   "nav.primary": "Site sections",
   "hero.newTab": "(opens in a new tab)",
   "code.language": "{{language}} code",

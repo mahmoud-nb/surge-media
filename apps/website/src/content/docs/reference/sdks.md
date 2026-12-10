@@ -18,6 +18,8 @@ SurgeMedia is API-first: everything the admin does with media, your code can do 
 
 The display components (images, `<picture>`, videos, audio, thumbnails, processing status) and uploads are ready; media pickers and editing (focal point, crop, poster, subtitles) will follow before the first release. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
 
+To try each component on real media before installing anything, open the [playground](https://playground.usesurgemedia.com/en): props you can change live, the generated code for Vue and for plain JavaScript, recipes and an image URL builder.
+
 ## @surge-media/vue
 
 ### Install
@@ -361,6 +363,7 @@ The client asks for a token on first use and renews it before it expires. Becaus
 
 ## Related
 
+- [Playground](https://playground.usesurgemedia.com/en)
 - [Architecture & APIs](../../guides/architecture/)
 - [Security & access control](../../guides/security/)
 - [Image transformations](../image-transformations/)

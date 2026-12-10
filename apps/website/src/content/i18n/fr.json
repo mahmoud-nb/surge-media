@@ -2,6 +2,7 @@
   "nav.docs": "Documentation",
   "nav.faq": "FAQ",
   "nav.pricing": "Tarifs",
+  "nav.playground": "Playground",
   "nav.primary": "Rubriques du site",
   "hero.newTab": "(s’ouvre dans un nouvel onglet)",
   "code.language": "Code {{language}}",

@@ -18,6 +18,8 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 
 Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont prêts ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) suivent avant la première version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
 
+Pour essayer chaque composant sur de vrais médias avant d’installer quoi que ce soit, ouvrez le [playground](https://playground.usesurgemedia.com/fr) : props modifiables en direct, code généré pour Vue et pour JavaScript sans framework, recettes et générateur d’URL d’images.
+
 ## @surge-media/vue
 
 ### Installation
@@ -362,6 +364,7 @@ Le client demande un jeton à la première utilisation et le renouvelle avant so
 
 ## Voir aussi
 
+- [Playground](https://playground.usesurgemedia.com/fr)
 - [Architecture et API](../../guides/architecture/)
 - [Sécurité et contrôle d’accès](../../guides/security/)
 - [Transformations d’images](../image-transformations/)
