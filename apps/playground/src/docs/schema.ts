@@ -1,4 +1,4 @@
-import type { MediaKind } from '@surge-media/client'
+import type { Media, MediaKind, MediaVisibility } from '@surge-media/client'
 import type { Locale } from '../i18n'
 
 /**
@@ -9,7 +9,7 @@ import type { Locale } from '../i18n'
 export type Localized = Readonly<Record<Locale, string>>
 
 /** Groupes du panneau des props, dans cet ordre. */
-export const PROP_GROUPS = ['media', 'framing', 'responsive', 'loading', 'accessibility', 'advanced'] as const
+export const PROP_GROUPS = ['media', 'framing', 'responsive', 'playback', 'loading', 'upload', 'accessibility', 'advanced'] as const
 export type PropGroup = (typeof PROP_GROUPS)[number]
 
 export type PropControl
@@ -55,23 +55,63 @@ export interface ExampleDoc {
   title: Localized
   /** Props de l'exemple (les autres reprennent leur valeur par défaut). */
   props: Readonly<Record<string, unknown>>
+  /** Scénario simulé de l'exemple (sinon celui par défaut de la fiche). */
+  scenario?: string
 }
 
-/** Identifiant qu'un vrai site utiliserait pour ce cas (PG3) ; l'aperçu et le code s'en servent. */
-export type DocCredential = 'publishable' | 'delegated'
+/**
+ * État difficile à obtenir avec de vraies données (§ 6.3) : le média choisi, modifié dans le navigateur (rien n'est
+ * envoyé au serveur) — dérivé introuvable, vidéo en préparation, son sans pochette…
+ */
+export interface ScenarioDoc {
+  id: string
+  title: Localized
+  apply: (media: Media) => Media
+  /**
+   * Props imposées à l'aperçu pendant le scénario, hors du code montré (`watch: false` : sinon le suivi du
+   * traitement remplacerait aussitôt l'état simulé par le vrai).
+   */
+  props?: Readonly<Record<string, unknown>>
+}
+
+export interface SlotDoc {
+  /** Props de l'emplacement (`{ media: Media }`). */
+  props: string
+  description: Localized
+}
+
+/**
+ * Identifiant qu'un vrai site utiliserait pour ce cas (PG3) ; l'aperçu et le code s'en servent : clé publique pour
+ * l'affichage public, jetons délégués de lecture (médias privés) ou d'envoi.
+ */
+export type DocCredential = 'publishable' | 'delegated' | 'upload'
+
+/** Média de l'atelier : genre proposé par le sélecteur et prop qui le reçoit. */
+export interface DocMedia {
+  /** `any` : tous les genres (`SmMedia`, `SmThumbnail`). */
+  kind: MediaKind | 'any'
+  /** `media` : l'objet entier ; `processing` : son état de traitement (`SmProcessingStatus`). */
+  prop: 'media' | 'processing'
+  /** Visibilité des médias proposés ; par défaut, les médias publics (clé publique) ou tous (jetons délégués). */
+  visibility?: MediaVisibility
+}
 
 export interface ComponentDoc {
   name: string
   /** Segment d'adresse (`sm-image`). */
   slug: string
   package: '@surge-media/vue'
-  /** Genre des médias proposés par le sélecteur. */
-  kind: MediaKind
+  /** Média fourni par l'atelier ; null : le composant n'en reçoit pas (`SmUploader`). */
+  media: DocMedia | null
   credential: DocCredential
   summary: Localized
   props: Readonly<Record<string, PropDoc>>
   events: Readonly<Record<string, EventDoc>>
+  slots?: Readonly<Record<string, SlotDoc>>
   examples: readonly ExampleDoc[]
+  scenarios?: readonly ScenarioDoc[]
+  /** Scénario montré au départ (`SmProcessingStatus` : une vidéo en cours de traitement). */
+  defaultScenario?: string
 }
 
 /** Aide au typage des fiches (aucune transformation). */
@@ -82,4 +122,13 @@ export function defineComponentDoc<T extends ComponentDoc>(doc: T): T {
 /** Props réglables, dans l'ordre de la fiche. */
 export function editableProps(doc: ComponentDoc): [string, PropDoc & { control: PropControl }][] {
   return Object.entries(doc.props).filter((entry): entry is [string, PropDoc & { control: PropControl }] => entry[1].control !== false)
+}
+
+/** Valeur `scenario` des données réelles, sans simulation. */
+export const REAL_SCENARIO = 'real'
+
+/** Scénario d'une fiche, ou null pour les données réelles (identifiant inconnu compris). */
+export function findScenario(doc: ComponentDoc, id: string | null | undefined): ScenarioDoc | null {
+  const wanted = id ?? doc.defaultScenario ?? REAL_SCENARIO
+  return doc.scenarios?.find(scenario => scenario.id === wanted) ?? null
 }

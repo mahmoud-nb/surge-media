@@ -28,7 +28,7 @@ interface Slot {
 
 const slots = new Map<string, Slot>()
 
-function createSlot(kind: MediaKind, visibility: MediaVisibility | undefined, credential: CredentialChoice): Slot {
+function createSlot(kind: MediaKind | null, visibility: MediaVisibility | undefined, credential: CredentialChoice): Slot {
   const state = reactive<CatalogEntry>({ status: 'loading', items: [], error: null, unreachable: false, retryIn: null })
   const slot: Slot = {
     state,
@@ -46,7 +46,7 @@ function createSlot(kind: MediaKind, visibility: MediaVisibility | undefined, cr
         return
       }
       try {
-        const { items } = await client.media.list({ kind, visibility, limit: 50 })
+        const { items } = await client.media.list({ kind: kind ?? undefined, visibility, limit: 50 })
         state.items = items
         state.status = 'ready'
         state.error = null
@@ -83,10 +83,10 @@ export interface UseMediaCatalogOptions {
   credential?: CredentialChoice
 }
 
-/** Médias d'un genre (`kind` peut changer : la liste suit). */
-export function useMediaCatalog(kind: MaybeRefOrGetter<MediaKind>, options: UseMediaCatalogOptions = {}) {
+/** Médias d'un genre, ou de tous (`null`) ; `kind` peut changer : la liste suit. */
+export function useMediaCatalog(kind: MaybeRefOrGetter<MediaKind | null>, options: UseMediaCatalogOptions = {}) {
   const credential = options.credential ?? 'auto'
-  const key = computed(() => `${credential}:${toValue(kind)}:${options.visibility ?? 'any'}`)
+  const key = computed(() => `${credential}:${toValue(kind) ?? 'all'}:${options.visibility ?? 'any'}`)
   const slot = shallowRef<Slot>()
 
   watch(key, (value) => {

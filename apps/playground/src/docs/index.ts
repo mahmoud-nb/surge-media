@@ -1,18 +1,35 @@
 import type { ComponentDoc } from './schema'
+import smAudio from './sm-audio'
 import smImage from './sm-image'
+import smMedia from './sm-media'
 import smPicture from './sm-picture'
+import smProcessingStatus from './sm-processing-status'
+import smThumbnail from './sm-thumbnail'
+import smUploader from './sm-uploader'
+import smVideo from './sm-video'
 
-/**
- * Fiches par page (§ 6.1). PG-2 : les composants d'image ; les autres pages (vidéos, audio, envoi…) passent à
- * l'atelier en PG-3.
- */
-export const DOCS: Readonly<Record<string, ComponentDoc>> = {
-  [smImage.slug]: smImage,
-  [smPicture.slug]: smPicture,
-}
+/** Fiches par composant (§ 4.4), dans l'ordre de la navigation. */
+export const DOCS: Readonly<Record<string, ComponentDoc>> = Object.fromEntries(
+  [smImage, smPicture, smVideo, smAudio, smMedia, smThumbnail, smProcessingStatus, smUploader].map(doc => [doc.slug, doc]),
+)
 
+/** Composants de chaque page (§ 6.1) ; le premier est montré par défaut. */
 export const PAGE_COMPONENTS = {
   images: [smImage.slug, smPicture.slug],
+  videos: [smVideo.slug],
+  audio: [smAudio.slug],
+  media: [smMedia.slug, smThumbnail.slug, smProcessingStatus.slug],
+  upload: [smUploader.slug],
 } as const
 
 export type WorkbenchPage = keyof typeof PAGE_COMPONENTS
+
+/**
+ * Recette « Médias privés » : l'atelier de SmImage sur les images privées, lues avec des jetons délégués (URL signées,
+ * renouvelées par le client avant expiration) ; le code montré ajoute la route du serveur de jetons.
+ */
+export const PRIVATE_IMAGE_DOC: ComponentDoc = {
+  ...smImage,
+  credential: 'delegated',
+  media: { kind: 'image', prop: 'media', visibility: 'private' },
+}

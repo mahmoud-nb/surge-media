@@ -13,16 +13,23 @@ declare module 'vue-router' {
   }
 }
 
+const workbench = () => import('./pages/ComponentPage.vue')
+
 const pages: RouteRecordRaw[] = [
   { path: '', name: 'home', component: () => import('./pages/HomePage.vue'), meta: { description: 'app.description' } },
-  // Atelier (PG-2) : un composant par adresse, le premier de la page par défaut.
-  { path: 'images/:component(sm-image|sm-picture)?', name: 'images', component: () => import('./pages/ComponentPage.vue'), props: { page: 'images' }, meta: { title: 'pages.images.title', description: 'pages.images.description' } },
-  { path: 'videos', name: 'videos', component: () => import('./pages/VideosPage.vue'), meta: { title: 'pages.videos.title', description: 'pages.videos.description' } },
-  { path: 'audio', name: 'audio', component: () => import('./pages/AudioPage.vue'), meta: { title: 'pages.audio.title', description: 'pages.audio.description' } },
-  { path: 'upload', name: 'upload', component: () => import('./pages/UploadPage.vue'), meta: { title: 'pages.upload.title', description: 'pages.upload.description' } },
+  { path: 'install', name: 'install', component: () => import('./pages/InstallPage.vue'), meta: { title: 'pages.install.title', description: 'pages.install.description' } },
+  // Ateliers : un composant par adresse, le premier de la page par défaut (`/fr/images/sm-picture`).
+  { path: 'images/:component(sm-image|sm-picture)?', name: 'images', component: workbench, props: { page: 'images' }, meta: { title: 'pages.images.title', description: 'pages.images.description' } },
+  { path: 'videos/:component(sm-video)?', name: 'videos', component: workbench, props: { page: 'videos' }, meta: { title: 'pages.videos.title', description: 'pages.videos.description' } },
+  { path: 'audio/:component(sm-audio)?', name: 'audio', component: workbench, props: { page: 'audio' }, meta: { title: 'pages.audio.title', description: 'pages.audio.description' } },
+  { path: 'media/:component(sm-media|sm-thumbnail|sm-processing-status)?', name: 'media', component: workbench, props: { page: 'media' }, meta: { title: 'pages.media.title', description: 'pages.media.description' } },
+  { path: 'upload/:component(sm-uploader)?', name: 'upload', component: workbench, props: { page: 'upload' }, meta: { title: 'pages.upload.title', description: 'pages.upload.description' } },
   { path: 'recipes/private', name: 'private', component: () => import('./pages/PrivatePage.vue'), meta: { title: 'pages.private.title', description: 'pages.private.description' } },
   { path: 'recipes/publishable-key', name: 'publishable-key', component: () => import('./pages/PublicPage.vue'), meta: { title: 'pages.publishableKey.title', description: 'pages.publishableKey.description' } },
   { path: 'recipes/fallbacks', name: 'fallbacks', component: () => import('./pages/FallbacksPage.vue'), meta: { title: 'pages.fallbacks.title', description: 'pages.fallbacks.description' } },
+  { path: 'recipes/focal-point', name: 'focal-point', component: () => import('./pages/FocalPointPage.vue'), meta: { title: 'pages.focalPoint.title', description: 'pages.focalPoint.description' } },
+  { path: 'recipes/art-direction', name: 'art-direction', component: () => import('./pages/ArtDirectionPage.vue'), meta: { title: 'pages.artDirection.title', description: 'pages.artDirection.description' } },
+  { path: 'tools/url-builder', name: 'url-builder', component: () => import('./pages/UrlBuilderPage.vue'), meta: { title: 'pages.urlBuilder.title', description: 'pages.urlBuilder.description' } },
   { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue'), meta: { title: 'notFound.title' } },
 ]
 

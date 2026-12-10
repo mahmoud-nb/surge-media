@@ -1,11 +1,12 @@
 import { FORMAT_PROP, IMAGE_EVENTS, IMAGE_PROPS, IMAGE_TAIL_PROPS } from './image-props'
+import { IMAGE_SCENARIOS } from './scenarios'
 import { defineComponentDoc } from './schema'
 
 export default defineComponentDoc({
   name: 'SmImage',
   slug: 'sm-image',
   package: '@surge-media/vue',
-  kind: 'image',
+  media: { kind: 'image', prop: 'media' },
   credential: 'publishable',
   summary: {
     fr: 'Image responsive : srcset en largeurs ou en densités, recadrage par le serveur autour du point d\'intérêt, préréglages, dimensions toujours posées, repli sur l\'original.',
@@ -17,6 +18,7 @@ export default defineComponentDoc({
     ...IMAGE_TAIL_PROPS,
   },
   events: IMAGE_EVENTS,
+  scenarios: IMAGE_SCENARIOS,
   examples: [
     {
       id: 'fluid',

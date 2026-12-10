@@ -4,9 +4,10 @@
  * des composants de la page, puis l'atelier. Adresse : `/fr/images/sm-picture?media=…&aspect=…`.
  */
 import { ExternalLink } from '@lucide/vue'
+import UiAlert from '../ui/UiAlert.vue'
 import { computed, onBeforeUnmount, watchEffect } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { config, REPOSITORY_URL } from '../config'
+import { config, isDemo, REPOSITORY_URL } from '../config'
 import { DOCS, PAGE_COMPONENTS, type WorkbenchPage } from '../docs'
 import { pageDetail } from '../head'
 import { useI18n } from '../i18n'
@@ -65,5 +66,10 @@ onBeforeUnmount(() => (pageDetail.value = null))
     </ul>
   </nav>
 
-  <WorkbenchView :doc="doc" />
+  <UiAlert v-if="props.page === 'upload'" :variant="isDemo ? 'warning' : 'info'" class="mb-6">
+    <p>{{ isDemo ? t('workbench.uploadDemoNotice') : t('workbench.uploadNotice') }}</p>
+  </UiAlert>
+
+  <!-- Un atelier par page : changer de page repart d'un état neuf (catalogue, réglages de l'aperçu). -->
+  <WorkbenchView :key="props.page" :doc="doc" />
 </template>

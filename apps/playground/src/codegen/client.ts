@@ -56,8 +56,132 @@ function imageLines(props: PropValues, set: string): string[] {
   return lines
 }
 
+/** `<track>` des pistes de texte du média (sous-titres, chapitres). */
+function trackLines(element: string): string[] {
+  return [
+    'for (const track of media.textTracks) {',
+    `  ${element}.append(Object.assign(document.createElement('track'), {`,
+    '    kind: track.kind,',
+    '    srclang: track.language,',
+    '    label: track.label,',
+    '    src: track.url,',
+    '    default: track.default,',
+    '  }))',
+    '}',
+  ]
+}
+
+/** Lecteur vidéo natif : liste HLS d'abord (lecture native), puis les fichiers progressifs, affiche, pistes. */
+function videoRecipe(context: CodeContext): ClientRecipe {
+  const { props } = context
+  const ambient = props.ambient === true
+  const posterOptions: PropValues = {}
+  if (props.poster === false) posterOptions.poster = false
+  if (props.posterWidth !== undefined) posterOptions.posterWidth = props.posterWidth
+  const sizeOptions: PropValues = {}
+  if (props.width !== undefined) sizeOptions.width = props.width
+  if (props.height !== undefined) sizeOptions.height = props.height
+  const streaming = props.streaming !== 'off'
+  const tracks = props.tracks !== false
+  const imports = ['VIDEO_PLAYER_STYLE', 'videoLabel', 'videoPoster', 'videoSize']
+  if (streaming) imports.push('HLS_MIME_TYPE', 'streamingUrl')
+  if (ambient) imports.push('prefersReducedMotion')
+  const lines = [
+    `// ${context.t('code.comments.videoRecipe')}`,
+    `const video = document.createElement('video')`,
+    `video.className = 'sm-video__player'`,
+  ]
+  // Ambiance : les contrôles natifs restent (mise en pause, WCAG 2.2.2) ; SmVideo les remplace par son bouton pause.
+  if (props.controls !== false) lines.push('video.controls = true')
+  lines.push(
+    `video.preload = ${jsString(props.lazy === true ? 'none' : (props.preload as string | undefined) ?? 'metadata')}`,
+    'video.playsInline = true',
+    `const poster = videoPoster(media, ${jsLiteral(posterOptions)}, settings)`,
+    'if (poster) video.poster = poster',
+    `const { width, height } = videoSize(media${Object.keys(sizeOptions).length > 0 ? `, ${jsLiteral(sizeOptions)}` : ''})`,
+    'if (width) video.width = width',
+    'if (height) video.height = height',
+    `const label = videoLabel(media${props.label === undefined ? '' : `, ${jsString(props.label as string)}`})`,
+    `if (label) video.setAttribute('aria-label', label)`,
+  )
+  if (streaming) {
+    lines.push(
+      'const stream = streamingUrl(media)',
+      tracks ? `if (stream || media.textTracks.length > 0) video.crossOrigin = 'anonymous'` : `if (stream) video.crossOrigin = 'anonymous'`,
+      `if (stream) video.append(Object.assign(document.createElement('source'), { src: stream, type: HLS_MIME_TYPE }))`,
+    )
+  }
+  else if (tracks) {
+    lines.push(`if (media.textTracks.length > 0) video.crossOrigin = 'anonymous'`)
+  }
+  lines.push(
+    'for (const source of media.sources) {',
+    `  video.append(Object.assign(document.createElement('source'), { src: source.url, type: source.type }))`,
+    '}',
+  )
+  if (tracks) lines.push(...trackLines('video'))
+  if (ambient) {
+    lines.push(
+      'video.muted = true',
+      'video.loop = true',
+      'if (!prefersReducedMotion()) void video.play()',
+    )
+  }
+  lines.push('Object.assign(video.style, VIDEO_PLAYER_STYLE)', `document.querySelector('#media')?.append(video)`)
+  return { imports, render: lines.join('\n') }
+}
+
+/** Lecteur audio natif : sources dans l'ordre du serveur, pochette, pistes (la transcription : `bindTranscript`). */
+function audioRecipe(context: CodeContext): ClientRecipe {
+  const { props } = context
+  const size = (props.coverSize as number | undefined) ?? 96
+  const tracks = props.tracks !== false
+  const cover = props.cover !== false
+  const imports = ['AUDIO_PLAYER_STYLE', 'audioSources', 'videoLabel']
+  if (cover) imports.push('audioCoverSource', 'audioCoverStyle')
+  const lines = [`// ${context.t('code.comments.audioRecipe')}`]
+  if (cover) {
+    lines.push(
+      `const cover = audioCoverSource(media, ${size}, settings)`,
+      'if (cover) {',
+      `  const img = document.createElement('img')`,
+      `  img.className = 'sm-audio__cover'`,
+      '  img.src = cover.src',
+      '  if (cover.srcset) img.srcset = cover.srcset',
+      `  img.width = ${size}`,
+      `  img.height = ${size}`,
+      `  img.alt = ''`,
+      `  img.decoding = 'async'`,
+      `  Object.assign(img.style, audioCoverStyle(media, ${size}))`,
+      `  document.querySelector('#media')?.append(img)`,
+      '}',
+    )
+  }
+  lines.push(
+    `const audio = document.createElement('audio')`,
+    `audio.className = 'sm-audio__player'`,
+  )
+  if (props.controls !== false) lines.push('audio.controls = true')
+  lines.push(
+    `audio.preload = ${jsString((props.preload as string | undefined) ?? 'metadata')}`,
+    `const label = videoLabel(media${props.label === undefined ? '' : `, ${jsString(props.label as string)}`})`,
+    `if (label) audio.setAttribute('aria-label', label)`,
+  )
+  if (tracks) lines.push(`if (media.textTracks.length > 0) audio.crossOrigin = 'anonymous'`)
+  lines.push(
+    'for (const source of audioSources(media)) {',
+    `  audio.append(Object.assign(document.createElement('source'), { src: source.url, type: source.type }))`,
+    '}',
+  )
+  if (tracks) lines.push(...trackLines('audio'))
+  lines.push('Object.assign(audio.style, AUDIO_PLAYER_STYLE)', `document.querySelector('#media')?.append(audio)`)
+  return { imports, render: lines.join('\n') }
+}
+
 export function clientRecipe(context: CodeContext): ClientRecipe | null {
   const { props } = context
+  if (context.doc.name === 'SmVideo') return videoRecipe(context)
+  if (context.doc.name === 'SmAudio') return audioRecipe(context)
   if (context.doc.name === 'SmImage') {
     return {
       imports: ['imageSource', 'imageStyle', 'resolveAltText'],

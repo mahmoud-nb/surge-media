@@ -1,8 +1,9 @@
-import { SmImage, SmPicture } from '@surge-media/vue'
+import type { Media } from '@surge-media/client'
+import { SmAudio, SmImage, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '@surge-media/vue'
 import { describe, expect, it } from 'vitest'
 import type { Component } from 'vue'
-import { DOCS } from '../src/docs'
-import type { ComponentDoc, Localized } from '../src/docs/schema'
+import { DOCS, PAGE_COMPONENTS } from '../src/docs'
+import { type ComponentDoc, findScenario, type Localized } from '../src/docs/schema'
 import { fromQueryValue, isDefaultValue, sameValue, toQueryValue, validValue } from '../src/docs/values'
 
 /**
@@ -17,7 +18,53 @@ interface RuntimeProp {
 const COMPONENTS: [Component, ComponentDoc][] = [
   [SmImage, DOCS['sm-image']!],
   [SmPicture, DOCS['sm-picture']!],
+  [SmVideo, DOCS['sm-video']!],
+  [SmAudio, DOCS['sm-audio']!],
+  [SmMedia, DOCS['sm-media']!],
+  [SmThumbnail, DOCS['sm-thumbnail']!],
+  [SmProcessingStatus, DOCS['sm-processing-status']!],
+  [SmUploader, DOCS['sm-uploader']!],
 ]
+
+const MEDIA: Media = {
+  id: 'cmmedia1',
+  projectId: 'cmproject1',
+  kind: 'video',
+  visibility: 'public',
+  title: 'Plage',
+  altText: null,
+  filename: 'plage.mp4',
+  mimeType: 'video/mp4',
+  extension: 'mp4',
+  size: 1000,
+  width: 1280,
+  height: 720,
+  duration: 12,
+  version: 1,
+  folderId: null,
+  tags: [],
+  url: 'https://media.example.test/m/cmmedia1/v1/original/plage.mp4',
+  sources: [{ url: 'https://media.example.test/m/cmmedia1/v1/h264/plage.mp4', type: 'video/mp4', width: 1280, height: 720, bitrate: null, size: 900, rendition: 'h264' }],
+  streaming: null,
+  previewUrl: null,
+  urlTemplate: 'https://media.example.test/m/cmmedia1/v1/{transform}/plage.{format}',
+  poster: null,
+  textTracks: [],
+  processing: null,
+  focalPoint: null,
+  urlExpiresAt: null,
+  sourceRef: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+describe('fiches et pages', () => {
+  it('chaque fiche est sur une page, une seule fois', () => {
+    const slugs = Object.values(PAGE_COMPONENTS).flat()
+    expect([...slugs].sort()).toEqual(Object.keys(DOCS).sort())
+    expect(COMPONENTS.map(([, doc]) => doc.slug).sort()).toEqual(Object.keys(DOCS).sort())
+  })
+})
 
 function runtimeProps(component: Component): Record<string, RuntimeProp> {
   return (component as { props: Record<string, RuntimeProp> }).props
@@ -59,6 +106,23 @@ describe.each(COMPONENTS)('fiche de %s', (component, doc) => {
     for (const [name, prop] of Object.entries(doc.props)) expectLocalized(prop.description, name)
     for (const [name, event] of Object.entries(doc.events)) expectLocalized(event.description, name)
     for (const example of doc.examples) expectLocalized(example.title, example.id)
+    for (const [name, slot] of Object.entries(doc.slots ?? {})) expectLocalized(slot.description, `emplacement ${name}`)
+    for (const scenario of doc.scenarios ?? []) expectLocalized(scenario.title, scenario.id)
+  })
+
+  it('a des scénarios distincts qui ne changent que le média', () => {
+    const ids = (doc.scenarios ?? []).map(scenario => scenario.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    if (doc.defaultScenario) expect(ids).toContain(doc.defaultScenario)
+    for (const example of doc.examples) if (example.scenario) expect(ids, example.id).toContain(example.scenario)
+    for (const scenario of doc.scenarios ?? []) {
+      const before = structuredClone(MEDIA)
+      const after = scenario.apply(MEDIA)
+      expect(MEDIA, scenario.id).toEqual(before)
+      expect(after.id, scenario.id).toBe(MEDIA.id)
+      expect(findScenario(doc, scenario.id)).toBe(scenario)
+    }
+    expect(findScenario(doc, 'unknown')).toBeNull()
   })
 
   it('n\'a que des exemples valides et différents des valeurs par défaut', () => {

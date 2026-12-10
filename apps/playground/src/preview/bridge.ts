@@ -16,7 +16,12 @@ export type PreviewBackground = 'plain' | 'checker'
 export interface RenderRequest {
   component: string
   props: Record<string, unknown>
+  /** Média choisi, scénario appliqué. */
   media: Media | null
+  /** Prop qui reçoit le média (`processing` : son état de traitement) ; null : aucune (`SmUploader`). */
+  mediaProp: 'media' | 'processing' | null
+  /** Scénario simulé (`real` : données réelles) : un autre scénario remonte le composant. */
+  scenario: string
   /** Événements du composant à relayer (journal de l'inspecteur). */
   events: string[]
   locale: Locale

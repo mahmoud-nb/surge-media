@@ -3,21 +3,28 @@ import { jsString, vueAttribute, vueTag } from './format'
 import { type CodeBlock, type CodeContext, type CodeTarget, type GeneratedCode, MEDIA_PLACEHOLDER } from './types'
 
 /**
- * Cible Vue (PG9) : un composant `<script setup>` qui lit le média avec `useMedia()` et rend le composant avec les
- * props modifiées seulement (PG10) ; la configuration montre le plugin (`createSurgeMedia`).
+ * Cible Vue (PG9) : un composant `<script setup>` qui lit le média avec `useMedia()` (s'il en faut un) et rend le
+ * composant avec les props modifiées seulement (PG10) ; la configuration montre le plugin (`createSurgeMedia`).
  */
 function generate(context: CodeContext): GeneratedCode {
   const { doc } = context
-  const attributes = ['v-if="media"', ':media="media"', ...Object.entries(context.props).map(([name, value]) => vueAttribute(name, value))]
+  const props = Object.entries(context.props).map(([name, value]) => vueAttribute(name, value))
+  const script = doc.media
+    ? [
+        `import { ${doc.name}, useMedia } from '${doc.package}'`,
+        '',
+        `const { media } = useMedia(${jsString(context.mediaId ?? MEDIA_PLACEHOLDER)})`,
+      ]
+    : [`import { ${doc.name} } from '${doc.package}'`]
+  const binding = doc.media?.prop === 'processing' ? ':processing="media.processing"' : ':media="media"'
+  const attributes = doc.media ? ['v-if="media"', binding, ...props] : props
   const code = [
     '<script setup lang="ts">',
-    `import { ${doc.name}, useMedia } from '${doc.package}'`,
-    '',
-    `const { media } = useMedia(${jsString(context.mediaId ?? MEDIA_PLACEHOLDER)})`,
+    ...script,
     '</script>',
     '',
     '<template>',
-    vueTag(doc.name, attributes),
+    attributes.length > 0 ? vueTag(doc.name, attributes) : `  <${doc.name} />`,
     '</template>',
   ].join('\n')
   const plugin = [
@@ -32,7 +39,7 @@ function generate(context: CodeContext): GeneratedCode {
     { language: 'bash', file: 'npm', code: `npm install ${doc.package}` },
     { language: 'ts', file: 'main.ts', code: plugin },
   ]
-  if (doc.credential === 'delegated') setup.push(tokenServerBlock(context))
+  if (doc.credential !== 'publishable') setup.push(tokenServerBlock(context))
   return { main: { language: 'vue', file: `${doc.name}Example.vue`, code }, setup }
 }
 

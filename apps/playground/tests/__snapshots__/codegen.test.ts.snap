@@ -1,6 +1,68 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`code généré > reste stable (instantanés par cible) 1`] = `
+exports[`code généré > reste stable (instantanés par cible) > client SmAudio 1`] = `
+{
+  "main": {
+    "code": "import {
+  AUDIO_PLAYER_STYLE,
+  audioSources,
+  createSurgeClient,
+  displaySettings,
+  knownPresets,
+  projectSettings,
+  videoLabel,
+} from '@surge-media/client'
+
+const client = createSurgeClient({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+})
+
+// fr:code.comments.loadMedia
+const [media, project, presets] = await Promise.all([
+  client.media.get('cmimage0001'),
+  client.project(),
+  client.presets(),
+])
+const settings = displaySettings(projectSettings(project), knownPresets(presets))
+
+// fr:code.comments.audioRecipe
+const audio = document.createElement('audio')
+audio.className = 'sm-audio__player'
+audio.controls = true
+audio.preload = 'metadata'
+const label = videoLabel(media)
+if (label) audio.setAttribute('aria-label', label)
+if (media.textTracks.length > 0) audio.crossOrigin = 'anonymous'
+for (const source of audioSources(media)) {
+  audio.append(Object.assign(document.createElement('source'), { src: source.url, type: source.type }))
+}
+for (const track of media.textTracks) {
+  audio.append(Object.assign(document.createElement('track'), {
+    kind: track.kind,
+    srclang: track.language,
+    label: track.label,
+    src: track.url,
+    default: track.default,
+  }))
+}
+Object.assign(audio.style, AUDIO_PLAYER_STYLE)
+document.querySelector('#media')?.append(audio)",
+    "file": "main.ts",
+    "language": "ts",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/client",
+      "file": "npm",
+      "language": "bash",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmImage 1`] = `
 {
   "main": {
     "code": "import {
@@ -62,7 +124,9 @@ document.querySelector('#media')?.append(img)",
 }
 `;
 
-exports[`code généré > reste stable (instantanés par cible) 2`] = `
+exports[`code généré > reste stable (instantanés par cible) > client SmMedia 1`] = `null`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmPicture 1`] = `
 {
   "main": {
     "code": "import {
@@ -135,7 +199,127 @@ document.querySelector('#media')?.append(picture)",
 }
 `;
 
-exports[`code généré > reste stable (instantanés par cible) 3`] = `
+exports[`code généré > reste stable (instantanés par cible) > client SmProcessingStatus 1`] = `null`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmThumbnail 1`] = `null`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmUploader 1`] = `null`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmVideo 1`] = `
+{
+  "main": {
+    "code": "import {
+  HLS_MIME_TYPE,
+  VIDEO_PLAYER_STYLE,
+  createSurgeClient,
+  displaySettings,
+  knownPresets,
+  prefersReducedMotion,
+  projectSettings,
+  streamingUrl,
+  videoLabel,
+  videoPoster,
+  videoSize,
+} from '@surge-media/client'
+
+const client = createSurgeClient({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+})
+
+// fr:code.comments.loadMedia
+const [media, project, presets] = await Promise.all([
+  client.media.get('cmimage0001'),
+  client.project(),
+  client.presets(),
+])
+const settings = displaySettings(projectSettings(project), knownPresets(presets))
+
+// fr:code.comments.videoRecipe
+const video = document.createElement('video')
+video.className = 'sm-video__player'
+video.controls = true
+video.preload = 'metadata'
+video.playsInline = true
+const poster = videoPoster(media, {}, settings)
+if (poster) video.poster = poster
+const { width, height } = videoSize(media)
+if (width) video.width = width
+if (height) video.height = height
+const label = videoLabel(media)
+if (label) video.setAttribute('aria-label', label)
+const stream = streamingUrl(media)
+if (stream || media.textTracks.length > 0) video.crossOrigin = 'anonymous'
+if (stream) video.append(Object.assign(document.createElement('source'), { src: stream, type: HLS_MIME_TYPE }))
+for (const source of media.sources) {
+  video.append(Object.assign(document.createElement('source'), { src: source.url, type: source.type }))
+}
+for (const track of media.textTracks) {
+  video.append(Object.assign(document.createElement('track'), {
+    kind: track.kind,
+    srclang: track.language,
+    label: track.label,
+    src: track.url,
+    default: track.default,
+  }))
+}
+video.muted = true
+video.loop = true
+if (!prefersReducedMotion()) void video.play()
+Object.assign(video.style, VIDEO_PLAYER_STYLE)
+document.querySelector('#media')?.append(video)",
+    "file": "main.ts",
+    "language": "ts",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/client",
+      "file": "npm",
+      "language": "bash",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmAudio 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmAudio, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmAudio v-if="media" :media="media" :cover="false" :transcript="false" />
+</template>",
+    "file": "SmAudioExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmImage 1`] = `
 {
   "main": {
     "code": "<script setup lang="ts">
@@ -172,7 +356,44 @@ app.use(createSurgeMedia({
 }
 `;
 
-exports[`code généré > reste stable (instantanés par cible) 4`] = `
+exports[`code généré > reste stable (instantanés par cible) > vue SmMedia 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmMedia, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmMedia v-if="media" :media="media" />
+</template>",
+    "file": "SmMediaExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmPicture 1`] = `
 {
   "main": {
     "code": "<script setup lang="ts">
@@ -190,6 +411,174 @@ const { media } = useMedia('cmimage0001')
   />
 </template>",
     "file": "SmPictureExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmProcessingStatus 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmProcessingStatus, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmProcessingStatus v-if="media" :processing="media.processing" compact />
+</template>",
+    "file": "SmProcessingStatusExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmThumbnail 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmThumbnail, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmThumbnail v-if="media" :media="media" :size="64" />
+</template>",
+    "file": "SmThumbnailExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmUploader 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmUploader } from '@surge-media/vue'
+</script>
+
+<template>
+  <SmUploader :kinds="['image']" details />
+</template>",
+    "file": "SmUploaderExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  getToken: () =>
+    fetch('/api/surge-media/upload-token', { method: 'POST' }).then(response => response.json()),
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+    {
+      "code": "import express from 'express'
+import { createDelegatedToken, UPLOAD_SCOPES } from '@surge-media/client/server'
+
+const app = express()
+
+app.post('/api/surge-media/upload-token', async (req, res) => {
+  const user = req.user // fr:code.comments.auth
+  if (!user) return res.sendStatus(401)
+  res.json(await createDelegatedToken({
+    baseUrl: process.env.SURGE_MEDIA_URL!,
+    projectId: process.env.SURGE_MEDIA_PROJECT!,
+    secretKey: process.env.SURGE_MEDIA_SECRET_KEY!, // fr:code.comments.secret
+    scopes: UPLOAD_SCOPES,
+    subject: String(user.id),
+    origin: req.get('origin'),
+  }))
+})",
+      "file": "server.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmVideo 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmVideo, useMedia } from '@surge-media/vue'
+
+const { media } = useMedia('cmimage0001')
+</script>
+
+<template>
+  <SmVideo v-if="media" :media="media" ambient />
+</template>",
+    "file": "SmVideoExample.vue",
     "language": "vue",
   },
   "setup": [

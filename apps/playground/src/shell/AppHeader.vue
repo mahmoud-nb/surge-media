@@ -37,7 +37,7 @@ const links = computed(() => [
       <RouterLink :to="{ name: 'home', params: { locale } }" class="rounded-lg">
         <AppLogo />
       </RouterLink>
-      <UiBadge variant="primary" class="hidden font-mono sm:inline-flex" :title="t('app.versionTitle', config.versions)">
+      <UiBadge variant="primary" class="hidden font-mono lg:inline-flex" :title="t('app.versionTitle', config.versions)">
         {{ t('app.versionBadge', { version: config.versions.vue }) }}
       </UiBadge>
 
@@ -46,9 +46,10 @@ const links = computed(() => [
       <nav :aria-label="t('header.links')" class="hidden md:block">
         <ul class="flex items-center gap-1">
           <li v-for="link in links" :key="link.href">
-            <a :href="link.href" class="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <!-- Libellés visibles à partir de xl ; plus étroit, icône seule (nom lu et en infobulle) : l'en-tête tient sur une ligne. -->
+            <a :href="link.href" :title="link.label" class="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:px-3">
               <component :is="link.icon" class="size-4" aria-hidden="true" />
-              {{ link.label }}
+              <span class="max-xl:sr-only">{{ link.label }}</span>
             </a>
           </li>
           <li>

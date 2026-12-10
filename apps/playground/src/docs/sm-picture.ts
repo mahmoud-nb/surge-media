@@ -1,11 +1,12 @@
 import { FORMATS_PROP, IMAGE_EVENTS, IMAGE_PROPS, IMAGE_TAIL_PROPS } from './image-props'
+import { IMAGE_SCENARIOS } from './scenarios'
 import { defineComponentDoc } from './schema'
 
 export default defineComponentDoc({
   name: 'SmPicture',
   slug: 'sm-picture',
   package: '@surge-media/vue',
-  kind: 'image',
+  media: { kind: 'image', prop: 'media' },
   credential: 'publishable',
   summary: {
     fr: 'Élément picture : une source par format activé (AVIF, WebP) et une image de repli ; direction artistique par media query. Mêmes props et même repli que SmImage.',
@@ -27,6 +28,7 @@ export default defineComponentDoc({
     ...IMAGE_TAIL_PROPS,
   },
   events: IMAGE_EVENTS,
+  scenarios: IMAGE_SCENARIOS,
   examples: [
     {
       id: 'art-direction',

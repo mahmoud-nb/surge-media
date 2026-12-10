@@ -14,7 +14,8 @@ export interface ResourceDetails extends PreviewResource {
 
 const cache = new Map<string, Promise<{ type: string | null, size: number | null }>>()
 
-function head(url: string) {
+/** Type et poids d'un fichier (`HEAD`, en cache). */
+export function fetchResourceHead(url: string) {
   let request = cache.get(url)
   if (!request) {
     request = fetch(url, { method: 'HEAD', credentials: 'omit' }).then((response) => {
@@ -39,7 +40,7 @@ export function useResourceDetails(resources: Ref<PreviewResource[]>) {
   watch(resources, async (items) => {
     const current = ++request
     const unique = [...new Map(items.map(item => [item.url, item])).values()]
-    const results = await Promise.all(unique.map(async item => ({ ...item, ...await head(item.url) })))
+    const results = await Promise.all(unique.map(async item => ({ ...item, ...await fetchResourceHead(item.url) })))
     if (current === request) details.value = results
   }, { immediate: true })
   return details

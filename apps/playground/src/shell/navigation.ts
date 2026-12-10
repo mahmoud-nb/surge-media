@@ -1,8 +1,8 @@
-import { AudioLines, Crop, Film, House, Image, KeyRound, LayoutGrid, Lock, TriangleAlert, Upload } from '@lucide/vue'
+import { AudioLines, Crop, Film, Focus, House, Image, KeyRound, LayoutGrid, Layers, Link2, Lock, Package, Shapes, TriangleAlert, Upload } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { MessageKey } from '../i18n'
 
-/** Arborescence de la navigation (architecture-playground.md, § 6.1). Les ateliers des composants arrivent en PG-3. */
+/** Arborescence de la navigation (architecture-playground.md, § 6.1). */
 export interface NavItem {
   label: MessageKey
   icon: Component
@@ -20,7 +20,10 @@ export const NAVIGATION: NavSection[] = [
   {
     id: 'start',
     label: 'nav.sections.start',
-    items: [{ label: 'nav.items.home', icon: House, route: 'home' }],
+    items: [
+      { label: 'nav.items.home', icon: House, route: 'home' },
+      { label: 'nav.items.install', icon: Package, route: 'install' },
+    ],
   },
   {
     id: 'components',
@@ -29,6 +32,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'nav.items.images', icon: Image, route: 'images' },
       { label: 'nav.items.videos', icon: Film, route: 'videos' },
       { label: 'nav.items.audio', icon: AudioLines, route: 'audio' },
+      { label: 'nav.items.media', icon: Shapes, route: 'media' },
       { label: 'nav.items.upload', icon: Upload, route: 'upload' },
     ],
   },
@@ -39,7 +43,14 @@ export const NAVIGATION: NavSection[] = [
       { label: 'nav.items.private', icon: Lock, route: 'private' },
       { label: 'nav.items.publishableKey', icon: KeyRound, route: 'publishable-key' },
       { label: 'nav.items.fallbacks', icon: TriangleAlert, route: 'fallbacks' },
+      { label: 'nav.items.focalPoint', icon: Focus, route: 'focal-point' },
+      { label: 'nav.items.artDirection', icon: Layers, route: 'art-direction' },
     ],
+  },
+  {
+    id: 'tools',
+    label: 'nav.sections.tools',
+    items: [{ label: 'nav.items.urlBuilder', icon: Link2, route: 'url-builder' }],
   },
   {
     id: 'soon',
