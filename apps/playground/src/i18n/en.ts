@@ -68,6 +68,11 @@ export const en: Messages = {
     libraries: 'Libraries under the MIT license. SurgeMedia is published by Surge Up.',
     license: 'License',
     privacy: 'Privacy: no cookies, no trackers; language and theme stay in your browser.',
+    demoTerms: 'Files uploaded from the playground are received by the public demo: its terms apply.',
+    legalLabel: 'Legal information',
+    legal: 'Legal notice',
+    privacyPolicy: 'Privacy policy',
+    terms: 'Demo terms',
   },
   demo: {
     label: 'Public demo',

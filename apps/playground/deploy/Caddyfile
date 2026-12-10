@@ -1,0 +1,42 @@
+# Playground public (playground.usesurgemedia.com), sur le VPS de la démo : architecture-playground.md, § 8.1.
+# Bloc à ajouter au Caddyfile du VPS, puis : sudo systemctl reload caddy.
+# - fichiers construits (pnpm --filter @surge-media/playground build) dans /var/www/surgemedia/playground/dist ;
+# - serveur de jetons (pnpm --filter @surge-media/playground build:server, PM2 : ecosystem.config.cjs) sur 127.0.0.1:3300.
+# Les en-têtes de sécurité doivent rester identiques à server/headers.ts (vérifié par tests/deploy.test.ts).
+playground.usesurgemedia.com {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Cross-Origin-Opener-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://demo.usesurgemedia.com; media-src 'self' blob: https://demo.usesurgemedia.com; connect-src 'self' https://demo.usesurgemedia.com; worker-src 'self' blob:; frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+	}
+
+	# Serveur de jetons : POST /api/token (corps de 1 Kio au plus), GET /api/health. Caddy remplace X-Forwarded-For
+	# venu du client par la vraie adresse : le débit par adresse IP du serveur de jetons la lit là.
+	handle /api/* {
+		request_body {
+			max_size 4KB
+		}
+		reverse_proxy 127.0.0.1:3300
+	}
+
+	# Fichiers à nom haché : en cache un an ; un fichier absent reste un 404 (pas de HTML à la place d'un script).
+	handle /assets/* {
+		root * /var/www/surgemedia/playground/dist
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Pages : fichier existant, sinon index.html (adresses /fr/…, /en/…, / redirigée par l'application vers la
+	# langue du visiteur) ; revalidées à chaque visite pour qu'un déploiement soit vu aussitôt.
+	handle {
+		root * /var/www/surgemedia/playground/dist
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

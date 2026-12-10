@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { basename } from 'node:path'
+import { defineConfig, loadEnv, type HtmlTagDescriptor, type Plugin } from 'vite'
 import { nodeTokenMiddleware, readTokenConfig } from './server/tokens'
+import { robotsTxt, sitemapXml } from './src/seo'
 
 /**
  * Playground des bibliothèques front (port 5173). Deux modes (architecture-playground.md, § 4.2, PG1) :
@@ -34,12 +36,41 @@ function delegatedTokens(env: Record<string, string>): Plugin {
   }
 }
 
+/**
+ * Site public (PG15), quand `PLAYGROUND_SITE_URL` est renseignée : `sitemap.xml` et `robots.txt` produits à la
+ * construction (src/seo.ts), balises Open Graph communes dans `index.html` (titre, description et adresse de chaque
+ * page sont posés par src/head.ts). L'iframe de l'aperçu (`preview.html`) n'en reçoit pas : elle est `noindex`.
+ */
+function publicSite(siteUrl: string): Plugin {
+  const site = siteUrl.replace(/\/$/, '')
+  return {
+    name: 'surge-media-playground-site',
+    transformIndexHtml(_html, context) {
+      if (!site || basename(context.filename) !== 'index.html') return
+      const meta = (attributes: Record<string, string>): HtmlTagDescriptor => ({ tag: 'meta', attrs: attributes, injectTo: 'head' })
+      return [
+        meta({ property: 'og:type', content: 'website' }),
+        meta({ property: 'og:site_name', content: 'SurgeMedia Playground' }),
+        meta({ property: 'og:image', content: `${site}/og.png` }),
+        meta({ property: 'og:image:width', content: '1200' }),
+        meta({ property: 'og:image:height', content: '630' }),
+        meta({ name: 'twitter:card', content: 'summary_large_image' }),
+      ]
+    },
+    generateBundle() {
+      if (!site) return
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(site) })
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(site) })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), ['SURGE_', 'PLAYGROUND_'])
   const demo = mode === 'demo'
   const resetInterval = Number(env.PLAYGROUND_DEMO_RESET_INTERVAL ?? (demo ? 120 : 0))
   return {
-    plugins: [vue(), tailwindcss(), delegatedTokens({ PLAYGROUND_ORIGIN: 'http://localhost:5173', ...env })],
+    plugins: [vue(), tailwindcss(), delegatedTokens({ PLAYGROUND_ORIGIN: 'http://localhost:5173', ...env }), publicSite(env.PLAYGROUND_SITE_URL ?? '')],
     define: {
       __PLAYGROUND__: JSON.stringify({
         mode: demo ? 'demo' : 'local',
@@ -48,6 +79,7 @@ export default defineConfig(({ mode }) => {
         publishableKey: env.SURGE_PUBLISHABLE_KEY ?? '',
         demoResetInterval: Number.isInteger(resetInterval) && resetInterval > 0 ? resetInterval : 0,
         siteUrl: env.PLAYGROUND_SITE_URL ?? '',
+        catalogFolder: env.PLAYGROUND_CATALOG_FOLDER?.trim() ?? '',
         versions: {
           client: packageVersion('../../packages/client/package.json'),
           vue: packageVersion('../../packages/vue/package.json'),

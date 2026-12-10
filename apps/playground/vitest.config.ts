@@ -13,6 +13,7 @@ export default defineConfig({
       publishableKey: '',
       demoResetInterval: 0,
       siteUrl: '',
+      catalogFolder: '',
       versions: { client: '0.0.0', vue: '0.0.0' },
     }),
   },

@@ -10,6 +10,8 @@ declare module 'vue-router' {
     /** Titre de la page (onglet, annonce) ; sa description pour les moteurs de recherche. */
     title?: MessageKey
     description?: MessageKey
+    /** Atelier : composant montré sans segment (`/fr/images` = `SmImage`), donc adresse canonique de la page. */
+    defaultComponent?: string
   }
 }
 
@@ -19,11 +21,11 @@ const pages: RouteRecordRaw[] = [
   { path: '', name: 'home', component: () => import('./pages/HomePage.vue'), meta: { description: 'app.description' } },
   { path: 'install', name: 'install', component: () => import('./pages/InstallPage.vue'), meta: { title: 'pages.install.title', description: 'pages.install.description' } },
   // Ateliers : un composant par adresse, le premier de la page par défaut (`/fr/images/sm-picture`).
-  { path: 'images/:component(sm-image|sm-picture)?', name: 'images', component: workbench, props: { page: 'images' }, meta: { title: 'pages.images.title', description: 'pages.images.description' } },
-  { path: 'videos/:component(sm-video)?', name: 'videos', component: workbench, props: { page: 'videos' }, meta: { title: 'pages.videos.title', description: 'pages.videos.description' } },
-  { path: 'audio/:component(sm-audio)?', name: 'audio', component: workbench, props: { page: 'audio' }, meta: { title: 'pages.audio.title', description: 'pages.audio.description' } },
-  { path: 'media/:component(sm-media|sm-thumbnail|sm-processing-status)?', name: 'media', component: workbench, props: { page: 'media' }, meta: { title: 'pages.media.title', description: 'pages.media.description' } },
-  { path: 'upload/:component(sm-uploader)?', name: 'upload', component: workbench, props: { page: 'upload' }, meta: { title: 'pages.upload.title', description: 'pages.upload.description' } },
+  { path: 'images/:component(sm-image|sm-picture)?', name: 'images', component: workbench, props: { page: 'images' }, meta: { title: 'pages.images.title', description: 'pages.images.description', defaultComponent: 'sm-image' } },
+  { path: 'videos/:component(sm-video)?', name: 'videos', component: workbench, props: { page: 'videos' }, meta: { title: 'pages.videos.title', description: 'pages.videos.description', defaultComponent: 'sm-video' } },
+  { path: 'audio/:component(sm-audio)?', name: 'audio', component: workbench, props: { page: 'audio' }, meta: { title: 'pages.audio.title', description: 'pages.audio.description', defaultComponent: 'sm-audio' } },
+  { path: 'media/:component(sm-media|sm-thumbnail|sm-processing-status)?', name: 'media', component: workbench, props: { page: 'media' }, meta: { title: 'pages.media.title', description: 'pages.media.description', defaultComponent: 'sm-media' } },
+  { path: 'upload/:component(sm-uploader)?', name: 'upload', component: workbench, props: { page: 'upload' }, meta: { title: 'pages.upload.title', description: 'pages.upload.description', defaultComponent: 'sm-uploader' } },
   { path: 'recipes/private', name: 'private', component: () => import('./pages/PrivatePage.vue'), meta: { title: 'pages.private.title', description: 'pages.private.description' } },
   { path: 'recipes/publishable-key', name: 'publishable-key', component: () => import('./pages/PublicPage.vue'), meta: { title: 'pages.publishableKey.title', description: 'pages.publishableKey.description' } },
   { path: 'recipes/fallbacks', name: 'fallbacks', component: () => import('./pages/FallbacksPage.vue'), meta: { title: 'pages.fallbacks.title', description: 'pages.fallbacks.description' } },

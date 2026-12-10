@@ -1,6 +1,7 @@
 import '@surge-media/vue/style.css'
 import './preview.css'
 import { type AdapterHooks, mount, type MountedPreview } from './adapters/vue'
+import { formatNodes } from '../workbench/format-html'
 import { accept, type ParentMessage, type PreviewResource, type RenderRequest, send, summarizePayload } from './bridge'
 
 /**
@@ -54,8 +55,8 @@ let reportId = 0
 
 async function report() {
   const current = ++reportId
-  // Sans les commentaires de Vue (`<!---->`, ancres des v-if).
-  send(parentWindow, { type: 'rendered', html: root.innerHTML.replace(/<!--[\s\S]*?-->/g, '') })
+  // Mis en forme ici, sur le DOM vivant : le parent n'a rien à relire (CSP `style-src-attr`, § 19).
+  send(parentWindow, { type: 'rendered', html: formatNodes(root.childNodes) })
   const items = await resources()
   if (current === reportId) send(parentWindow, { type: 'resources', items })
 }
