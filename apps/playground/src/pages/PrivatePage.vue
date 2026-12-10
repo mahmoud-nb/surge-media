@@ -1,33 +1,25 @@
 <script setup lang="ts">
-import { SmImage, SmPicture } from '@surge-media/vue'
-import CatalogStatus from '../data/CatalogStatus.vue'
-import { useMediaCatalog } from '../data/catalog'
-import { useSelection } from '../data/use-selection'
+/**
+ * Recette « Médias privés » (§ 6.1) : l'atelier de SmImage sur les images privées de la démo, avec des jetons
+ * délégués. Les URL portent une signature et une date d'expiration ; le client demande un nouveau jeton à votre
+ * serveur avant qu'elles n'expirent. Le code montre aussi la route du serveur de jetons.
+ */
+import { PRIVATE_IMAGE_DOC } from '../docs'
 import { useI18n } from '../i18n'
 import UiPageHeader from '../ui/UiPageHeader.vue'
+import WorkbenchView from '../workbench/WorkbenchView.vue'
 
-/** Image privée : liste lue avec un jeton délégué, URL signées renouvelées par le client. */
 const { t } = useI18n()
-const { state, message, reload } = useMediaCatalog('image', { visibility: 'private', credential: 'delegated' })
-const { media } = useSelection(() => state.value.items)
+const POINTS = ['private.points.signed', 'private.points.renew', 'private.points.secret'] as const
 </script>
 
 <template>
-  <UiPageHeader />
-  <CatalogStatus :state="state" :message="message" @retry="reload">
-    <div v-if="media" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-6">
-      <figure class="space-y-2">
-        <SmImage :media="media" sizes="(min-width: 1100px) 520px, 100vw" />
-        <figcaption class="text-sm text-muted-foreground">
-          {{ t('scenarios.demos.private') }}
-        </figcaption>
-      </figure>
-      <figure class="space-y-2">
-        <SmPicture :media="media" aspect="4/3" sizes="(min-width: 1100px) 520px, 100vw" />
-        <figcaption class="text-sm text-muted-foreground">
-          {{ t('scenarios.demos.picture') }}
-        </figcaption>
-      </figure>
-    </div>
-  </CatalogStatus>
+  <UiPageHeader>
+    <ul class="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      <li v-for="point in POINTS" :key="point">
+        {{ t(point) }}
+      </li>
+    </ul>
+  </UiPageHeader>
+  <WorkbenchView :doc="PRIVATE_IMAGE_DOC" />
 </template>

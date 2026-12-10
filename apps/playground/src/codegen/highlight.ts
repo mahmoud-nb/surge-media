@@ -12,6 +12,7 @@ const GRAMMARS: Record<CodeLanguage, { id: string, load: () => Promise<unknown> 
   html: { id: 'html', load: () => import('shiki/langs/html.mjs') },
   bash: { id: 'bash', load: () => import('shiki/langs/bash.mjs') },
   json: { id: 'json', load: () => import('shiki/langs/json.mjs') },
+  css: { id: 'css', load: () => import('shiki/langs/css.mjs') },
 }
 
 let highlighter: Promise<HighlighterCore> | null = null

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * État d'une liste du catalogue : chargement (annoncé), erreur (alerte, nouvel essai automatique avec décompte
- * si le serveur ne répond pas, bouton « Réessayer »), liste vide ; sinon le contenu (emplacement par défaut).
+ * si le serveur ne répond pas, bouton « Réessayer »), liste vide (sauf `allowEmpty` : composant sans média, comme
+ * SmUploader) ; sinon le contenu (emplacement par défaut).
  * Le décompte n'est pas dans la région live : il n'est pas relu chaque seconde.
  */
 import { LoaderCircle, RefreshCw } from '@lucide/vue'
@@ -13,6 +14,7 @@ import type { CatalogEntry } from './catalog'
 defineProps<{
   state: CatalogEntry
   message: string | null
+  allowEmpty?: boolean
 }>()
 defineEmits<{ retry: [] }>()
 
@@ -36,7 +38,7 @@ const { t } = useI18n()
       {{ t('catalog.retry') }}
     </UiButton>
   </UiAlert>
-  <p v-else-if="state.items.length === 0" class="text-sm text-muted-foreground">
+  <p v-else-if="state.items.length === 0 && !allowEmpty" class="text-sm text-muted-foreground">
     {{ t('catalog.empty') }}
   </p>
   <slot v-else />

@@ -5,7 +5,7 @@ import { changedProps, type PropValues, sameValue, withoutKey } from '../docs/va
 import { locale, type Locale } from '../i18n'
 import { theme } from '../preferences'
 import type { PreviewBackground, PreviewResource, PreviewTheme } from '../preview/bridge'
-import { decodeQuery, encodeQuery } from './url-state'
+import { decodeQuery, encodeQuery, validScenario } from './url-state'
 
 /** Largeur de l'aperçu : préréglage ou valeur de la poignée (pixels), `full` = toute la place. */
 export type PreviewWidth = number | 'full'
@@ -41,6 +41,8 @@ export function useWorkbench(doc: Ref<ComponentDoc>) {
 
   const values = ref<PropValues>({})
   const mediaId = ref<string | null>(null)
+  /** Scénario simulé choisi ; null : celui par défaut de la fiche. */
+  const scenario = ref<string | null>(null)
   const props = computed(() => changedProps(doc.value, values.value))
 
   // Thème et langue de l'aperçu indépendants de l'interface (§ 4.3) ; au départ, ceux de l'interface.
@@ -55,6 +57,7 @@ export function useWorkbench(doc: Ref<ComponentDoc>) {
     const state = decodeQuery(doc.value, query)
     values.value = state.props
     mediaId.value = state.mediaId
+    scenario.value = state.scenario
   }
 
   // Nouvelle fiche (autre composant de la page) : état repris de l'adresse, journal vidé.
@@ -67,10 +70,10 @@ export function useWorkbench(doc: Ref<ComponentDoc>) {
 
   // L'adresse suit l'état, sans nouvelle entrée d'historique à chaque frappe.
   let timer: ReturnType<typeof setTimeout> | undefined
-  watch([props, mediaId], () => {
+  watch([props, mediaId, scenario], () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      const query = encodeQuery(doc.value, { mediaId: mediaId.value, props: props.value })
+      const query = encodeQuery(doc.value, { mediaId: mediaId.value, scenario: scenario.value, props: props.value })
       if (!sameValue(query, { ...route.query })) void router.replace({ query, hash: route.hash })
     }, 250)
   })
@@ -89,13 +92,14 @@ export function useWorkbench(doc: Ref<ComponentDoc>) {
 
   function applyExample(example: ExampleDoc) {
     values.value = structuredClone({ ...example.props })
+    scenario.value = validScenario(doc.value, example.scenario ?? null)
   }
 
   function logEvent(name: string, payload: unknown, at: number) {
     events.value = [{ id: ++eventId, name, payload, at }, ...events.value].slice(0, MAX_EVENTS)
   }
 
-  return { values, props, mediaId, preview, html, resources, events, set, reset, applyExample, logEvent }
+  return { values, props, mediaId, scenario, preview, html, resources, events, set, reset, applyExample, logEvent }
 }
 
 export type Workbench = ReturnType<typeof useWorkbench>

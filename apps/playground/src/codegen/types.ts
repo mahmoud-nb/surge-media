@@ -3,7 +3,7 @@ import type { PropValues } from '../docs/values'
 import type { MessageKey } from '../i18n'
 
 /** Langages colorés par Shiki (chargés à la demande). */
-export type CodeLanguage = 'ts' | 'vue' | 'html' | 'bash' | 'json'
+export type CodeLanguage = 'ts' | 'vue' | 'html' | 'bash' | 'json' | 'css'
 
 export interface CodeBlock {
   language: CodeLanguage
@@ -48,3 +48,5 @@ export interface CodeTarget {
 export const MEDIA_PLACEHOLDER = 'cm…'
 export const PUBLISHABLE_PLACEHOLDER = 'sm_pk_…'
 export const TOKEN_ROUTE = '/api/surge-media/token'
+/** Route des jetons d'envoi (portée `media:upload` en plus). */
+export const UPLOAD_TOKEN_ROUTE = '/api/surge-media/upload-token'

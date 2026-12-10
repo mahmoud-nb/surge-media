@@ -1,8 +1,8 @@
 <script setup lang="ts">
-/** Exemples de la fiche (§ 6.2) : chaque carte charge ses props dans l'atelier et l'annonce. */
+/** Exemples de la fiche (§ 6.2) : chaque carte charge ses props (et son scénario) dans l'atelier et l'annonce. */
 import { computed, ref, useId } from 'vue'
-import { vueTag, vueAttribute, kebabCase } from '../codegen/format'
-import type { ComponentDoc, ExampleDoc } from '../docs/schema'
+import { vueAttribute, vueTag } from '../codegen/format'
+import { type ComponentDoc, type ExampleDoc, findScenario } from '../docs/schema'
 import { useI18n } from '../i18n'
 
 const props = defineProps<{ doc: ComponentDoc }>()
@@ -12,10 +12,14 @@ const { t, locale } = useI18n()
 const titleId = useId()
 const status = ref('')
 
-const cards = computed(() => props.doc.examples.map(example => ({
-  example,
-  code: vueTag(props.doc.name, Object.entries(example.props).map(([name, value]) => vueAttribute(kebabCase(name), value)), ''),
-})))
+const cards = computed(() => props.doc.examples.map((example) => {
+  const attributes = Object.entries(example.props).map(([name, value]) => vueAttribute(name, value))
+  return {
+    example,
+    code: attributes.length > 0 ? vueTag(props.doc.name, attributes, '') : `<${props.doc.name} />`,
+    scenario: example.scenario ? findScenario(props.doc, example.scenario)?.title[locale.value] : undefined,
+  }
+}))
 
 function apply(example: ExampleDoc) {
   emit('apply', example)
@@ -43,7 +47,8 @@ function apply(example: ExampleDoc) {
           @click="apply(card.example)"
         >
           <span class="text-sm font-semibold">{{ card.example.title[locale] }}</span>
-          <code class="font-mono text-xs break-all text-muted-foreground">{{ card.code }}</code>
+          <code class="font-mono text-xs break-all whitespace-pre-wrap text-muted-foreground">{{ card.code }}</code>
+          <span v-if="card.scenario" class="text-xs text-muted-foreground">{{ t('examples.scenario', { title: card.scenario }) }}</span>
         </button>
       </li>
     </ul>

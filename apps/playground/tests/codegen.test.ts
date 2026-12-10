@@ -4,7 +4,7 @@ import { createSurgeMedia, SmImage, SmPicture } from '@surge-media/vue'
 import { describe, expect, it } from 'vitest'
 import { type Component, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { imageMedia } from '../../../packages/client/tests/fixtures'
+import { audioMedia, imageMedia, videoMedia } from '../../../packages/client/tests/fixtures'
 import { CODE_TARGETS } from '../src/codegen'
 import { clientRecipe } from '../src/codegen/client'
 import { jsLiteral, vueAttribute } from '../src/codegen/format'
@@ -29,7 +29,7 @@ function context(doc: ComponentDoc, props: PropValues, locale = 'en'): CodeConte
   }
 }
 
-function runClient(doc: ComponentDoc, props: PropValues): Element {
+function runClient(doc: ComponentDoc, props: PropValues, media: client.Media = imageMedia): Element {
   const recipe = clientRecipe(context(doc, props))!
   const container = document.createElement('div')
   container.id = 'media'
@@ -37,11 +37,11 @@ function runClient(doc: ComponentDoc, props: PropValues): Element {
   const library = client as unknown as Record<string, unknown>
   // Le code généré est du TypeScript ; sa partie « rendu » n'a qu'une annotation : `as const`.
   new Function('media', 'settings', ...recipe.imports, recipe.render.replaceAll(' as const', ''))(
-    imageMedia,
+    media,
     settings,
     ...recipe.imports.map(name => library[name]),
   )
-  return container.firstElementChild!
+  return container.lastElementChild!
 }
 
 async function runVue(component: Component, props: PropValues): Promise<Element> {
@@ -131,13 +131,73 @@ describe('code généré', () => {
   it('reste stable (instantanés par cible)', () => {
     for (const target of ready) {
       for (const [doc, props] of [[smImage, { aspect: '16/9', sizes: '100vw', priority: true, objectFit: 'cover' }], [smPicture, smPicture.examples[0]!.props]] as const) {
-        expect(target.generate!(context(doc, props, 'fr')), `${target.id} ${doc.name}`).toMatchSnapshot()
+        expect(target.generate!(context(doc, props, 'fr'))).toMatchSnapshot(`${target.id} ${doc.name}`)
       }
+      for (const doc of Object.values(DOCS).filter(item => item !== smImage && item !== smPicture)) {
+        expect(target.generate!(context(doc, doc.examples[0]?.props ?? {}, 'fr'))).toMatchSnapshot(`${target.id} ${doc.name}`)
+      }
+    }
+  })
+
+  it('suit le média de chaque fiche (aucun, état du traitement) et son identifiant', () => {
+    const vue = ready.find(target => target.id === 'vue')!
+    const uploader = vue.generate!(context(DOCS['sm-uploader']!, {}))!
+    expect(uploader.main.code).not.toContain('useMedia')
+    expect(uploader.main.code).toContain('<SmUploader />')
+    const upload = uploader.setup.map(block => block.code).join('\n')
+    expect(upload).toContain('UPLOAD_SCOPES')
+    expect(upload).toContain('/api/surge-media/upload-token')
+    expect(upload).not.toContain('sm_pk_demo')
+    expect(vue.generate!(context(DOCS['sm-processing-status']!, {}))!.main.code).toContain(':processing="media.processing"')
+    // Pas d'équivalent sans framework pour l'envoi, les vignettes, l'état du traitement ni SmMedia.
+    const js = ready.find(target => target.id === 'client')!
+    for (const slug of ['sm-uploader', 'sm-thumbnail', 'sm-processing-status', 'sm-media']) {
+      expect(js.generate!(context(DOCS[slug]!, {})), slug).toBeNull()
     }
   })
 
   it('montre React et Svelte sans code', () => {
     expect(CODE_TARGETS.filter(target => target.status === 'soon').map(target => [target.id, target.generate])).toEqual([['react', undefined], ['svelte', undefined]])
+  })
+})
+
+describe('recettes vidéo et audio (Client JavaScript)', () => {
+  const smVideo = DOCS['sm-video']!
+  const smAudio = DOCS['sm-audio']!
+
+  it('construit le lecteur vidéo natif : HLS d\'abord, fichiers progressifs, affiche, pistes', () => {
+    const video = runClient(smVideo, {}, videoMedia) as HTMLVideoElement
+    expect(video.tagName).toBe('VIDEO')
+    expect(video.hasAttribute('controls')).toBe(true)
+    expect(video.getAttribute('preload')).toBe('metadata')
+    // happy-dom ne reflète pas `poster` en attribut : propriété ou attribut.
+    expect(video.poster || video.getAttribute('poster')).toContain('/w_1280/')
+    const sources = [...video.querySelectorAll('source')].map(source => source.getAttribute('type'))
+    const stream = client.streamingUrl(videoMedia)
+    expect(sources).toEqual([...(stream ? [client.HLS_MIME_TYPE] : []), ...videoMedia.sources.map(source => source.type)])
+    expect(video.querySelectorAll('track')).toHaveLength(videoMedia.textTracks.length)
+    if (videoMedia.textTracks.length > 0 || stream) expect(video.getAttribute('crossorigin')).toBe('anonymous')
+  })
+
+  it('suit les props : ambiance, chargement différé, sans streaming ni affiche', () => {
+    const ambient = runClient(smVideo, { ambient: true }, videoMedia) as HTMLVideoElement
+    // Contrôles natifs gardés : la vidéo d'ambiance peut être mise en pause (WCAG 2.2.2).
+    expect(ambient.hasAttribute('controls')).toBe(true)
+    expect(ambient.muted && ambient.loop).toBe(true)
+    const lazy = runClient(smVideo, { lazy: true, streaming: 'off', poster: false, tracks: false }, videoMedia)
+    expect(lazy.getAttribute('preload')).toBe('none')
+    expect((lazy as HTMLVideoElement).poster || lazy.getAttribute('poster')).toBeFalsy()
+    expect(lazy.querySelector('source')?.getAttribute('type')).not.toBe(client.HLS_MIME_TYPE)
+    expect(lazy.querySelectorAll('track')).toHaveLength(0)
+  })
+
+  it('construit le lecteur audio natif et sa pochette', () => {
+    const audio = runClient(smAudio, { coverSize: 128 }, audioMedia)
+    expect(audio.tagName).toBe('AUDIO')
+    expect([...audio.querySelectorAll('source')].map(source => source.getAttribute('src'))).toEqual(client.audioSources(audioMedia).map(source => source.url))
+    const cover = document.querySelector('#media img')
+    expect(Boolean(cover)).toBe(Boolean(audioMedia.poster && audioMedia.urlTemplate))
+    if (cover) expect(cover.getAttribute('width')).toBe('128')
   })
 })
 

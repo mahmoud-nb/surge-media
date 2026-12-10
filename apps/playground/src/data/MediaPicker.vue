@@ -15,7 +15,8 @@ import UiDialog from '../ui/UiDialog.vue'
 
 const props = defineProps<{
   items: Media[]
-  kind: MediaKind
+  /** Genre proposé ; null : tous les genres. */
+  kind: MediaKind | null
 }>()
 const selected = defineModel<string | null>({ required: true })
 
@@ -52,7 +53,7 @@ function details(media: Media): string {
 
 const kindLabel = computed(() => (props.kind === 'image' || props.kind === 'video' || props.kind === 'audio')
   ? t(`picker.kinds.${props.kind}`)
-  : props.kind)
+  : t('picker.kinds.any'))
 </script>
 
 <template>

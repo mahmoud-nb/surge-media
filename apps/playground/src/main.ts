@@ -10,9 +10,9 @@ import { createPlaygroundRouter } from './router'
 import './styles/main.css'
 
 /**
- * Playground (architecture-playground.md). Le plugin des composants reçoit des jetons délégués de lecture
- * (`POST /api/token`) : il sert les pages de scénarios d'E1 et E2, en attendant l'atelier (PG-2), où chaque page
- * aura l'identifiant d'un vrai site (PG3). Les textes des composants suivent la langue de l'adresse.
+ * Playground (architecture-playground.md). Le plugin des composants de l'interface (accueil, recettes) lit les médias
+ * publics avec la clé publique, comme un vrai site (PG3) ; sans elle, avec des jetons délégués de lecture. Chaque
+ * atelier a son propre client dans l'iframe de l'aperçu. Les textes des composants suivent la langue de l'adresse.
  */
 installTheme()
 const router = createPlaygroundRouter()
@@ -22,7 +22,7 @@ if (configured) {
   app.use(createSurgeMedia({
     baseUrl: config.baseUrl,
     projectId: config.projectId,
-    getToken: () => fetchToken('read'),
+    ...(config.publishableKey ? { publishableKey: config.publishableKey } : { getToken: () => fetchToken('read') }),
     locale,
   }))
 }

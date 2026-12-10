@@ -1,21 +1,36 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
+import { DOCS } from '../src/docs'
 import smImage from '../src/docs/sm-image'
 import smPicture from '../src/docs/sm-picture'
+import smProcessingStatus from '../src/docs/sm-processing-status'
+import smVideo from '../src/docs/sm-video'
 import { changedProps } from '../src/docs/values'
 import { formatHtml } from '../src/workbench/format-html'
 import { formatLabel } from '../src/workbench/resources'
-import { decodeQuery, encodeQuery } from '../src/workbench/url-state'
+import { decodeQuery, encodeQuery, validScenario } from '../src/workbench/url-state'
 
 describe('état dans l\'adresse (PG11)', () => {
   it('relit ce qu\'il écrit, pour chaque exemple des fiches', () => {
-    for (const doc of [smImage, smPicture]) {
+    for (const doc of Object.values(DOCS)) {
       for (const example of doc.examples) {
         const props = changedProps(doc, { ...example.props })
-        const query = encodeQuery(doc, { mediaId: 'cmabc123', props })
-        expect(decodeQuery(doc, query), `${doc.name} ${example.id}`).toEqual({ mediaId: 'cmabc123', props })
+        const scenario = validScenario(doc, example.scenario ?? null)
+        const query = encodeQuery(doc, { mediaId: 'cmabc123', scenario, props })
+        expect(decodeQuery(doc, query), `${doc.name} ${example.id}`).toEqual({ mediaId: 'cmabc123', scenario, props })
       }
     }
+  })
+
+  it('garde un scénario connu, sauf celui par défaut', () => {
+    expect(encodeQuery(smVideo, { mediaId: null, scenario: 'processing', props: {} })).toEqual({ scenario: 'processing' })
+    expect(decodeQuery(smVideo, { scenario: 'processing' }).scenario).toBe('processing')
+    expect(decodeQuery(smVideo, { scenario: 'real' }).scenario).toBeNull()
+    expect(decodeQuery(smVideo, { scenario: '<script>' }).scenario).toBeNull()
+    expect(decodeQuery(smImage, { scenario: 'processing' }).scenario).toBeNull()
+    // SmProcessingStatus montre un traitement en cours par défaut : « real » s'écrit, « processing » non.
+    expect(encodeQuery(smProcessingStatus, { mediaId: null, scenario: 'processing', props: {} })).toEqual({})
+    expect(encodeQuery(smProcessingStatus, { mediaId: null, scenario: 'real', props: {} })).toEqual({ scenario: 'real' })
   })
 
   it('ignore les valeurs refusées, inconnues ou par défaut', () => {
@@ -29,12 +44,12 @@ describe('état dans l\'adresse (PG11)', () => {
       onLoad: 'alert(1)',
       fetchpriority: ['high', 'low'],
     })
-    expect(state).toEqual({ mediaId: null, props: { sizes: '100vw', fetchpriority: 'high' } })
+    expect(state).toEqual({ mediaId: null, scenario: null, props: { sizes: '100vw', fetchpriority: 'high' } })
   })
 
   it('n\'écrit que le média et les props modifiées', () => {
-    expect(encodeQuery(smImage, { mediaId: null, props: {} })).toEqual({})
-    expect(encodeQuery(smPicture, { mediaId: 'cm1', props: { sources: [{ media: '(max-width: 640px)', aspect: '1' }] } }))
+    expect(encodeQuery(smImage, { mediaId: null, scenario: null, props: {} })).toEqual({})
+    expect(encodeQuery(smPicture, { mediaId: 'cm1', scenario: null, props: { sources: [{ media: '(max-width: 640px)', aspect: '1' }] } }))
       .toEqual({ media: 'cm1', sources: '[{"media":"(max-width: 640px)","aspect":"1"}]' })
   })
 })
