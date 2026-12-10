@@ -1,10 +1,12 @@
 ---
 /**
- * Header links: primary navigation (Docs, Pricing) before Starlight's social icons. Starlight shows
- * this group in the header on wide screens and in the menu footer on small ones.
+ * Header links: primary navigation (Docs, FAQ, Pricing, Playground) before Starlight's social icons.
+ * Starlight shows this group in the header on wide screens and in the menu footer on small ones. The
+ * playground is another site: it has no section here, so it is never the current page.
  */
 import Default from '@astrojs/starlight/components/SocialIcons.astro';
 import { localePath } from '../../lib/paths';
+import { playgroundUrl } from '../../lib/site';
 
 const { locale } = Astro.locals.starlightRoute;
 const { pathname } = Astro.url;
@@ -13,13 +15,18 @@ const links = [
   { label: Astro.locals.t('nav.docs'), href: localePath('/guides/getting-started/', locale), section: '/guides/' },
   { label: Astro.locals.t('nav.faq'), href: localePath('/faq/', locale), section: '/faq/' },
   { label: Astro.locals.t('nav.pricing'), href: localePath('/pricing/', locale), section: '/pricing/' },
+  { label: Astro.locals.t('nav.playground'), href: playgroundUrl(locale), section: undefined, wide: true },
 ];
 ---
 
 <nav aria-label={Astro.locals.t('nav.primary')} class="primary-nav">
   {
-    links.map(({ label, href, section }) => (
-      <a href={href} aria-current={pathname.includes(section) ? 'page' : undefined}>
+    links.map(({ label, href, section, wide }) => (
+      <a
+        href={href}
+        aria-current={section && pathname.includes(section) ? 'page' : undefined}
+        data-wide={wide ? '' : undefined}
+      >
         {label}
       </a>
     ))
@@ -40,6 +47,22 @@ const links = [
     font-size: var(--sl-text-sm);
     font-weight: 500;
     text-decoration: none;
+  }
+
+  /* In the menu of small screens, the links wrap so the GitHub icon stays on screen at 320px. */
+  @media (width < 50rem) {
+    .primary-nav {
+      flex-wrap: wrap;
+      row-gap: 0.75rem;
+    }
+  }
+
+  /* Between Starlight's menu breakpoint (50rem) and 64rem, the header has no room for this link: the
+     logo would shrink to nothing. It stays in the menu below 50rem, on the home page and in the footer. */
+  @media (50rem <= width < 64rem) {
+    .primary-nav a[data-wide] {
+      display: none;
+    }
   }
 
   .primary-nav a:hover,
