@@ -45,6 +45,7 @@ export type ParentMessage = { channel: typeof CHANNEL, type: 'render', request: 
 export type PreviewMessage
   = | { channel: typeof CHANNEL, type: 'ready' }
     | { channel: typeof CHANNEL, type: 'event', name: string, payload: unknown, at: number }
+    // HTML du composant, déjà indenté par l'iframe (formatNodes) : le parent ne le relit pas.
     | { channel: typeof CHANNEL, type: 'rendered', html: string }
     | { channel: typeof CHANNEL, type: 'resources', items: PreviewResource[] }
     | { channel: typeof CHANNEL, type: 'size', height: number }

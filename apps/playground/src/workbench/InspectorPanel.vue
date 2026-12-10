@@ -9,7 +9,6 @@ import { computed, ref, toRef, useId } from 'vue'
 import { useI18n } from '../i18n'
 import UiCodeBlock from '../ui/UiCodeBlock.vue'
 import UiTabs, { type TabItem } from '../ui/UiTabs.vue'
-import { formatHtml } from './format-html'
 import { formatLabel, type ResourceDetails, useResourceDetails } from './resources'
 import type { LoggedEvent } from './state'
 import type { PreviewResource } from '../preview/bridge'
@@ -34,7 +33,8 @@ const items = computed<TabItem<Tab>[]>(() => [
   { value: 'events', label: t('inspector.events'), badge: props.events.length > 0 ? String(props.events.length) : undefined },
 ])
 
-const pretty = computed(() => (props.html ? formatHtml(props.html) : ''))
+// Déjà indenté par l'iframe (formatNodes) : rien n'est relu ici.
+const pretty = computed(() => props.html)
 
 function saving(resource: ResourceDetails): string | null {
   const original = props.media?.size

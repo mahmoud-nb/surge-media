@@ -1,4 +1,4 @@
-import { createSurgeClient, type SurgeClient, type TokenResult } from '@surge-media/client'
+import { createSurgeClient, SurgeApiError, type SurgeClient, type TokenResult } from '@surge-media/client'
 import { config, configured } from '../config'
 
 /**
@@ -8,15 +8,40 @@ import { config, configured } from '../config'
 export type TokenPurpose = 'read' | 'upload'
 export type CredentialChoice = 'publishable' | 'delegated' | 'auto'
 
-/** Jeton délégué émis par `POST /api/token` (serveur Vite en local, server/index.ts en production). */
+/**
+ * Jeton délégué émis par `POST /api/token` (serveur Vite en local, server/index.ts en production). Les refus du
+ * serveur de jetons deviennent des `SurgeApiError` (message traduit par le client, `retryAfter` du débit) ; la démo
+ * injoignable (remise à zéro : 502, 503, 504 ou réseau) devient `NETWORK_ERROR`, que le catalogue réessaie.
+ */
 export async function fetchToken(purpose: TokenPurpose): Promise<TokenResult> {
-  const response = await fetch('/api/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ purpose }),
+  let response: Response
+  try {
+    response = await fetch('/api/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ purpose }),
+    })
+  }
+  catch (cause) {
+    throw new SurgeApiError({ status: 0, code: 'NETWORK_ERROR', cause })
+  }
+  if (response.ok) return response.json() as Promise<TokenResult>
+  throw await tokenError(response)
+}
+
+/** Erreur d'une réponse refusée du serveur de jetons (`{ error, retryAfter? }`). */
+export async function tokenError(response: Response): Promise<SurgeApiError> {
+  const body = await response.json().catch(() => null) as { error?: unknown, retryAfter?: unknown } | null
+  const retryAfter = Number(response.headers.get('retry-after') ?? body?.retryAfter)
+  const code = [502, 503, 504].includes(response.status) && body?.error !== 'NOT_CONFIGURED'
+    ? 'NETWORK_ERROR'
+    : typeof body?.error === 'string' ? body.error : 'UNKNOWN'
+  return new SurgeApiError({
+    status: response.status,
+    code,
+    detail: `Delegated token: HTTP ${response.status}`,
+    retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
   })
-  if (!response.ok) throw new Error(`Delegated token: HTTP ${response.status}`)
-  return response.json() as Promise<TokenResult>
 }
 
 export const publicClient: SurgeClient | null = configured && config.publishableKey

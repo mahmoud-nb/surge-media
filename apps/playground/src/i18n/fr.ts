@@ -69,6 +69,11 @@ export const fr = {
     libraries: 'Bibliothèques sous licence MIT. SurgeMedia est publié par Surge Up.',
     license: 'Licence',
     privacy: 'Confidentialité : aucun cookie, aucun traceur ; langue et thème restent dans votre navigateur.',
+    demoTerms: 'Les fichiers envoyés depuis le playground sont reçus par la démo publique : ses conditions s\'appliquent.',
+    legalLabel: 'Informations légales',
+    legal: 'Mentions légales',
+    privacyPolicy: 'Politique de confidentialité',
+    terms: 'Conditions de la démo',
   },
   demo: {
     label: 'Démo publique',

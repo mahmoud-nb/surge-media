@@ -1,5 +1,6 @@
 import type { Media, MediaKind, MediaVisibility, Project } from '@surge-media/client'
 import { computed, reactive, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { config } from '../config'
 import { locale } from '../i18n'
 import { clientFor, type CredentialChoice } from './clients'
 import { isUnreachable, nextRetryDelay } from './retry'
@@ -46,7 +47,9 @@ function createSlot(kind: MediaKind | null, visibility: MediaVisibility | undefi
         return
       }
       try {
-        const { items } = await client.media.list({ kind: kind ?? undefined, visibility, limit: 50 })
+        // Plus anciens d'abord : le contenu de référence avant les ajouts ; en démo, seulement les médias hors dossier
+        // (les envois du playground vont dans un dossier imposé et la démo ne les sert pas : DM8, PG14).
+        const { items } = await client.media.list({ kind: kind ?? undefined, visibility, folder: config.catalogFolder || undefined, sort: 'oldest', limit: 50 })
         state.items = items
         state.status = 'ready'
         state.error = null

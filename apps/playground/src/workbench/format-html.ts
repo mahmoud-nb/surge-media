@@ -1,6 +1,6 @@
 /**
  * HTML rendu par l'aperçu, indenté pour l'inspecteur (PG16) : un élément par ligne, attributs sur une ligne ou un
- * par ligne au-delà de 80 caractères. Lecture par `<template>` : rien n'est exécuté ni chargé.
+ * par ligne au-delà de 80 caractères. Mis en forme dans l'iframe, sur le DOM du composant (`formatNodes`).
  */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 const MAX_LINE = 80
@@ -43,10 +43,20 @@ function formatNode(node: Node, depth: number, lines: string[]): void {
   lines.push(`${indent}</${name}>`)
 }
 
+/**
+ * Nœuds du DOM vivant, indentés : appelé dans l'iframe de l'aperçu sur le rendu du composant. Rien n'est relu
+ * depuis une chaîne, donc aucun attribut `style` n'est analysé sous la CSP du playground (`style-src-attr`).
+ * Commentaires (ancres des `v-if` de Vue) ignorés.
+ */
+export function formatNodes(nodes: Iterable<Node>): string {
+  const lines: string[] = []
+  for (const node of nodes) formatNode(node, 0, lines)
+  return lines.join('\n')
+}
+
+/** Même mise en forme depuis du HTML (tests) : lecture par `<template>`, rien n'est exécuté ni chargé. */
 export function formatHtml(html: string): string {
   const template = document.createElement('template')
   template.innerHTML = html
-  const lines: string[] = []
-  for (const node of template.content.childNodes) formatNode(node, 0, lines)
-  return lines.join('\n')
+  return formatNodes(template.content.childNodes)
 }
