@@ -78,7 +78,11 @@ FROM base AS slim
 # `upgrade` : correctifs de sécurité de Debian publiés après l'image de base (ex. zlib1g, relevé par Trivy).
 # npm, npx, corepack et yarn retirés : l'image ne lance que `node` (entrypoint, CLI, serveur) et leurs propres
 # dépendances (undici, brace-expansion…) faisaient échouer l'analyse de l'image sans jamais servir.
-RUN apt-get update \
+# APT_REFRESH (le jour, passé par la CI) : refait cette couche au moins une fois par jour, sinon le cache de la CI
+# garde un ancien `upgrade` et Trivy relève des correctifs déjà publiés (ex. libc-bin, CVE-2026-136270).
+ARG APT_REFRESH=
+RUN echo "apt: ${APT_REFRESH:-sans cache}" \
+ && apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates openssl tini \
  && rm -rf /var/lib/apt/lists/* \
