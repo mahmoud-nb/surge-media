@@ -6,6 +6,7 @@ import {
   DEMO_RESET_INTERVAL_DEFAULT,
   DEMO_UPLOAD_QUOTA_DEFAULT,
   demoQuotaPerAddress,
+  demoReferenceWhere,
   isDemoReference,
   mailtoAddress,
   nextDemoReset,
@@ -113,6 +114,16 @@ describe('contenu de référence de la démo', () => {
     expect(isDemoReference(new Date('2026-10-30T11:59:59Z'), reference)).toBe(true)
     expect(isDemoReference(reference, reference)).toBe(true)
     expect(isDemoReference(new Date('2026-10-30T12:00:00.001Z'), reference)).toBe(false)
+  })
+
+  it('filtre des listes (DM8) : même borne que isDemoReference, à la milliseconde', () => {
+    const reference = at('2026-10-30T12:00:00Z')
+    const where = demoReferenceWhere(reference)
+    expect(where).toEqual({ createdAt: { lte: new Date(reference) } })
+    for (const offset of [-86_400_000, -1, 0, 1, 86_400_000]) {
+      const createdAt = new Date(reference + offset)
+      expect(createdAt.getTime() <= where.createdAt.lte.getTime(), String(offset)).toBe(isDemoReference(createdAt, reference))
+    }
   })
 })
 
