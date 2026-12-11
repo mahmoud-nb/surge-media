@@ -54,9 +54,17 @@ export interface MediaPage {
 }
 
 /** Médias actifs d'un projet (hors corbeille) selon les filtres de l'API v1. */
-export async function listApiMedia(projectId: string, query: ApiMediaListQuery, publicOnly: boolean, tagWhere: Prisma.MediaWhereInput | null = null): Promise<MediaPage> {
-  // Filtre d'étiquettes déjà résolu par la route (server/lib/tags/service.ts, `tagFilterWhere`).
-  const base: Prisma.MediaWhereInput = { projectId, deletedAt: null, ...(tagWhere ? { AND: [tagWhere] } : {}) }
+export async function listApiMedia(
+  projectId: string,
+  query: ApiMediaListQuery,
+  publicOnly: boolean,
+  tagWhere: Prisma.MediaWhereInput | null = null,
+  demoWhere: Prisma.MediaWhereInput | null = null,
+): Promise<MediaPage> {
+  // Filtre d'étiquettes déjà résolu par la route (server/lib/tags/service.ts, `tagFilterWhere`) ; en démo sans
+  // session, médias de référence seulement (DM8, `demoVisibleMediaWhere`), comme la diffusion.
+  const restrictions = [tagWhere, demoWhere].filter((where): where is Prisma.MediaWhereInput => where !== null)
+  const base: Prisma.MediaWhereInput = { projectId, deletedAt: null, ...(restrictions.length ? { AND: restrictions } : {}) }
   if (publicOnly) {
     if (query.visibility === 'private') return { items: [], nextCursor: null, ...(query.withTotal ? { total: 0 } : {}) }
     base.visibility = 'PUBLIC'
