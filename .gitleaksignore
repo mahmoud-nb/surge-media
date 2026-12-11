@@ -12,3 +12,6 @@ apps/core/cli/import.ts:generic-api-key:66
 apps/core/tests/import-cli.test.ts:generic-api-key:246
 # Première rédaction de l'un des commentaires ci-dessus, qui citait ce nom après le mot-clé de la règle.
 .gitleaksignore:generic-api-key:7
+# Clé publique (sm_pk_…) du projet « Playground » de la démo : publique par nature (elle est dans les fichiers servis
+# du playground), versionnée exprès dans apps/playground/.env.demo. Jamais de clé secrète dans ce fichier.
+apps/playground/.env.demo:generic-api-key:6

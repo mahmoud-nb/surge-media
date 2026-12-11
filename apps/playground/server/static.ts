@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, join, resolve, sep } from 'node:path'
+import { extname, join, relative, resolve, sep } from 'node:path'
 import { IMMUTABLE_CACHE, REVALIDATE_CACHE } from './headers'
 
 /**
@@ -9,6 +9,9 @@ import { IMMUTABLE_CACHE, REVALIDATE_CACHE } from './headers'
  * sinon `index.html` (adresses de l'application), sauf sous `/assets/` (un fichier manquant y reste un 404, pour
  * qu'un ancien onglet ne reçoive pas du HTML à la place d'un script). Sert à vérifier en local le site construit
  * avec ses en-têtes (`PLAYGROUND_STATIC_DIR=dist`) ; en production, Caddy s'en charge.
+ *
+ * Seuls les fichiers trouvés dans `root` au premier appel sont servis (index construit une fois) : aucune valeur de
+ * la requête n'atteint le système de fichiers. Après un nouveau build, redémarrer le serveur.
  */
 
 const TYPES: Record<string, string> = {
@@ -42,24 +45,27 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
   return target === base || target.startsWith(base + sep) ? target : null
 }
 
-async function fileAt(path: string | null): Promise<string | null> {
-  if (!path) return null
-  try {
-    const info = await stat(path)
-    if (info.isFile()) return path
-    if (info.isDirectory()) {
-      const index = join(path, 'index.html')
-      return (await stat(index).catch(() => null))?.isFile() ? index : null
-    }
+/** Fichiers de `root` (récursif), par chemin d'adresse (`/assets/index-abc.js`). */
+async function indexFiles(root: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>()
+  for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const path = join(entry.parentPath, entry.name)
+    files.set(`/${relative(root, path).split(sep).join('/')}`, path)
   }
-  catch {
-    // Absent : null.
-  }
-  return null
+  return files
+}
+
+/** Chemin d'adresse normalisé (`/a/b.js`, `/` pour la racine), ou null s'il sortirait de `root`. */
+function urlKey(root: string, urlPath: string): string | null {
+  const target = resolveStaticPath(root, urlPath)
+  return target === null ? null : `/${relative(root, target).split(sep).join('/')}`
 }
 
 /** Gestionnaire `GET` / `HEAD` des fichiers de `root` ; `headers` : en-têtes de sécurité à ajouter. */
 export function createStaticHandler(root: string, headers: Record<string, string>) {
+  const base = resolve(root)
+  let index: Promise<Map<string, string>> | null = null
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const method = request.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') {
@@ -69,8 +75,11 @@ export function createStaticHandler(root: string, headers: Record<string, string
     }
     const urlPath = (request.url ?? '/').split(/[?#]/)[0] || '/'
     const assets = urlPath.startsWith('/assets/')
-    const file = await fileAt(resolveStaticPath(root, urlPath))
-      ?? (assets ? null : await fileAt(join(resolve(root), 'index.html')))
+    index ??= indexFiles(base)
+    const files = await index
+    const key = urlKey(base, urlPath)
+    const file = (key === null ? undefined : files.get(key) ?? files.get(`${key.replace(/\/$/, '')}/index.html`))
+      ?? (assets ? undefined : files.get('/index.html'))
     if (!file) {
       response.writeHead(404, { ...headers, 'content-type': 'text/plain; charset=utf-8', 'cache-control': REVALIDATE_CACHE })
       response.end('Not Found')
