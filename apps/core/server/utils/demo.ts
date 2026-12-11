@@ -4,6 +4,7 @@ import {
   type DemoAccount,
   type DemoErrorCode,
   type DemoLegal,
+  demoReferenceWhere,
   isDemoReference,
   nextDemoReset,
   parseDemoAccounts,
@@ -13,7 +14,7 @@ import {
   parseDemoReference,
   safeDemoLink,
 } from '#shared/utils/demo'
-import type { User } from '../generated/prisma/client'
+import type { Prisma, User } from '../generated/prisma/client'
 import { createDemoUploadQuota, type DemoUploadQuota } from '../lib/demo/quota'
 
 /**
@@ -100,10 +101,46 @@ export async function isDemoReferenceItem(createdAt: Date | number): Promise<boo
   return isDemoReference(createdAt, await demoReferenceAt())
 }
 
-/** Compte de la session courante, ou null (sans lever d'erreur ni effacer le cookie, contrairement à `requireAuth`). */
+/**
+ * Médias des visiteurs (DM8, architecture démo § 7) — règle unique de la diffusion (`/m/`, 404) et des listes de
+ * l'API v1 : en démo, un média créé après la référence n'est servi et listé qu'à une session de la démo.
+ */
+
+/** Ce média est-il un média de visiteur (démo, créé après la référence) ? Toujours faux hors démo. */
+export async function isDemoVisitorMedia(createdAt: Date | number): Promise<boolean> {
+  return useDemo().enabled && !await isDemoReferenceItem(createdAt)
+}
+
+/** Cette requête doit-elle ignorer les médias des visiteurs (démo, sans session valide) ? Toujours faux hors démo. */
+export async function demoHidesVisitorMedia(event: H3Event): Promise<boolean> {
+  return useDemo().enabled && !await currentSessionUser(event)
+}
+
+/**
+ * Filtre à ajouter à une liste de médias pour cette requête (`AND`), ou null (hors démo, ou session valide) : les
+ * médias que `/m/` refuserait (404) n'y figurent pas.
+ */
+export async function demoVisibleMediaWhere(event: H3Event): Promise<Prisma.MediaWhereInput | null> {
+  if (!await demoHidesVisitorMedia(event)) return null
+  return demoReferenceWhere(await demoReferenceAt())
+}
+
+/** La requête présente-t-elle une session scellée (cookie, ou en-tête de session de h3) ? */
+function carriesSession(event: H3Event): boolean {
+  // Nom fixé dans nuxt.config.ts (`session.name`) ; à défaut, celui de nuxt-auth-utils.
+  const name = String(useRuntimeConfig().session?.name || 'nuxt-auth-session')
+  return Boolean(getCookie(event, name)) || typeof getRequestHeader(event, `x-${name.toLowerCase()}-session`) === 'string'
+}
+
+/**
+ * Compte de la session courante, ou null (sans lever d'erreur ni effacer le cookie, contrairement à `requireAuth`).
+ * Sans session présentée, rien n'est lu : la lecture en créerait une vide et poserait son cookie sur la réponse
+ * (API v1, médias refusés).
+ */
 export async function currentSessionUser(event: H3Event): Promise<User | null> {
   const known = event.context.authUser as User | undefined
   if (known) return known
+  if (!carriesSession(event)) return null
   const user = await resolveSession(await getUserSession(event))
   if (user) event.context.authUser = user
   return user

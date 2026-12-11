@@ -93,6 +93,8 @@ export interface ListTagsOptions {
    * (`all`, réservé à l'ADMIN), ou rien (`none`).
    */
   counts: 'project' | 'all' | 'none'
+  /** Restriction des médias comptés (démo sans session : contenu de référence, `demoVisibleMediaWhere`). */
+  mediaWhere?: Prisma.MediaWhereInput | null
 }
 
 /** Étiquettes utilisables dans un espace (globales + projet), visibles par le lecteur, triées. */
@@ -114,7 +116,11 @@ export async function listTagRecords(options: ListTagsOptions): Promise<{ tags: 
   if (options.counts === 'none') return { tags, counts: null }
   if (tags.length === 0) return { tags, counts: new Map() }
 
-  const media: Prisma.MediaWhereInput = { deletedAt: null, ...(options.counts === 'project' ? { projectId: options.projectId } : {}) }
+  const media: Prisma.MediaWhereInput = {
+    deletedAt: null,
+    ...(options.counts === 'project' ? { projectId: options.projectId } : {}),
+    ...(options.mediaWhere ? { AND: [options.mediaWhere] } : {}),
+  }
   const rows = await prisma.mediaTag.groupBy({
     by: ['tagId'],
     where: { tagId: { in: tags.map(tag => tag.id) }, media },

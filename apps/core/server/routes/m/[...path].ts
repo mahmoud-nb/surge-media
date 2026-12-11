@@ -173,11 +173,11 @@ export default defineEventHandler(async (event) => {
  * Mode démo : un média envoyé par un visiteur n'est servi qu'à une session de la démo, jamais à un lien partagé
  * ou intégré ailleurs (la démo ne doit pas servir d'hébergement gratuit) ; sinon 404, comme un média inconnu
  * (architecture démo, § 7). Le contenu de référence est servi comme partout ailleurs. Renvoie true pour un
- * contenu de visiteur (réponse propre à la session).
+ * contenu de visiteur (réponse propre à la session). Même règle que les listes de l'API v1 (server/utils/demo.ts).
  */
 async function demoVisitorGuard(event: H3Event, media: Media): Promise<boolean> {
-  const visitorContent = useDemo().enabled && !await isDemoReferenceItem(media.createdAt)
-  if (visitorContent && !await currentSessionUser(event)) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+  const visitorContent = await isDemoVisitorMedia(media.createdAt)
+  if (visitorContent && await demoHidesVisitorMedia(event)) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
   return visitorContent
 }
 

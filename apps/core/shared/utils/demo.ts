@@ -128,6 +128,15 @@ export function isDemoReference(createdAt: Date | number, referenceAt: number): 
 }
 
 /**
+ * Même règle que `isDemoReference`, en filtre de requête (Prisma : `where`) : le contenu de référence, créé au plus
+ * tard à la capture. Sert aux listes de l'API v1 en démo, pour n'y montrer que ce que la diffusion sert sans session
+ * (DM8). Toute modification de l'une se fait dans l'autre (test d'équivalence dans tests/demo.test.ts).
+ */
+export function demoReferenceWhere(referenceAt: number): { createdAt: { lte: Date } } {
+  return { createdAt: { lte: new Date(referenceAt) } }
+}
+
+/**
  * Informations légales de la démo publique (NUXT_DEMO_LEGAL_*) : pages mentions légales, confidentialité et
  * conditions de la démo. Valeurs fournies par l'exploitant, jamais écrites dans le dépôt.
  */

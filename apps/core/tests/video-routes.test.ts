@@ -14,7 +14,7 @@ import { processingDetail } from '../server/lib/video-processing/jobs'
  * api-video.test.ts.
  */
 
-const mocks = vi.hoisted(() => ({ active: true, revision: 7 }))
+const mocks = vi.hoisted(() => ({ active: true, revision: 7, demoWhere: null as null | { createdAt: { lte: Date } } }))
 vi.mock('../server/lib/storage', () => ({ useMediaStorage: vi.fn() }))
 vi.mock('../server/lib/video-processing/status', () => ({ videoProcessingActive: vi.fn(async () => mocks.active) }))
 vi.mock('../server/lib/video-processing/runner', () => ({ notifyJobQueued: vi.fn() }))
@@ -63,6 +63,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
   mocks.active = true
   mocks.revision = 7
+  mocks.demoWhere = null
   audit = vi.fn(async () => {})
   requireAuth = vi.fn(async () => ({ id: 'admin', role: 'ADMIN' }))
   requireMediaAccess = vi.fn(async (_event: H3Event, find: () => Promise<unknown>) => {
@@ -82,6 +83,8 @@ beforeEach(() => {
   vi.stubGlobal('recordAudit', audit)
   vi.stubGlobal('getRouterParam', (event: FakeEvent, name: string) => event.params[name])
   vi.stubGlobal('getRequestHeader', (event: FakeEvent, name: string) => event.headers[name])
+  // Règle DM8 (server/utils/demo.ts, testée dans demo-visitor-media.test.ts) : null hors démo ou avec une session.
+  vi.stubGlobal('demoVisibleMediaWhere', async () => mocks.demoWhere)
   vi.stubGlobal('readValidatedBody', async (event: FakeEvent, parse: (body: unknown) => unknown) => parse(event.body))
   vi.stubGlobal('setResponseStatus', (event: FakeEvent, status: number) => { event.response.status = status })
   vi.stubGlobal('setResponseHeader', (event: FakeEvent, name: string, value: string) => { event.response.headers[name] = value })
@@ -205,6 +208,20 @@ describe('GET /api/v1/projects/:projectId/media : revalidation pendant un traite
     const pending = fakeEvent()
     await call(listRoute, pending)
     expect(pending.response.headers.ETag).not.toBe(idle.response.headers.ETag)
+  })
+
+  it('démo sans session (DM8) : médias de référence seulement, ETag distinct ; hors démo, requête sans filtre', async () => {
+    page(video())
+    const outside = fakeEvent()
+    await call(listRoute, outside)
+    expect(vi.mocked(listApiMedia).mock.calls[0]![4]).toBeNull()
+
+    mocks.demoWhere = { createdAt: { lte: NOW } }
+    const demo = fakeEvent({ headers: { 'if-none-match': outside.response.headers.ETag! } })
+    await call(listRoute, demo)
+    expect(demo.response.status).toBe(200)
+    expect(vi.mocked(listApiMedia).mock.calls[1]![4]).toEqual({ createdAt: { lte: NOW } })
+    expect(demo.response.headers.ETag).not.toBe(outside.response.headers.ETag)
   })
 })
 
