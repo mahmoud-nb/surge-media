@@ -24,6 +24,7 @@ bill and no media leaving your infrastructure.
 
 [Website and documentation](https://mahmoud-nb.github.io/surge-media/) ·
 [Live demo](https://demo.usesurgemedia.com) ·
+[Component playground](https://playground.usesurgemedia.com) ·
 [Installation and operations guide](setup.md) ·
 [Changelog](apps/core/CHANGELOG.md) ·
 [Documentation en français](https://mahmoud-nb.github.io/surge-media/fr/)
@@ -54,7 +55,7 @@ bill and no media leaving your infrastructure.
 | [`@surge-media/client`](packages/client) | Framework-free TypeScript client: API, responsive image, video and audio URLs, uploads, shared component logic and theme | MIT |
 | [`@surge-media/vue`](packages/vue) | Vue 3 components: images, `<picture>`, videos, audio with transcript, uploads, processing status | MIT |
 | [`apps/website`](apps/website) | Public website and documentation (Astro Starlight, English and French) | — |
-| [`apps/playground`](apps/playground) | Example application built with the libraries | — |
+| [`apps/playground`](apps/playground) | Interactive playground for the components, live at [playground.usesurgemedia.com](https://playground.usesurgemedia.com) (connected to the demo) | — |
 
 Components for React and Svelte are planned, on the same `@surge-media/client` base.
 
