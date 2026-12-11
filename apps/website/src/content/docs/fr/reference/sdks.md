@@ -10,13 +10,13 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 | Paquet | Pour | Licence | État |
 | --- | --- | --- | --- |
 | `@surge-media/core` | Serveur : administration, API REST, diffusion, traitements | BUSL-1.1 | **Disponible** |
-| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge | MIT | En développement (première version 0.1) |
-| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | En développement (première version 0.1) |
+| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge | MIT | **Disponible** (0.2) |
+| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | **Disponible** (0.2) |
 | `@surge-media/nuxt` | Module Nuxt (auto-imports, route des jetons) | MIT | Plus tard (Nuxt fonctionne dès aujourd’hui avec `@surge-media/vue`) |
 | `@surge-media/react` | React, Next.js | MIT | Prévu |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Prévu |
 
-Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont prêts ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) suivent avant la première version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
+Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont disponibles ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) viendront dans une prochaine version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
 
 Pour essayer chaque composant sur de vrais médias avant d’installer quoi que ce soit, ouvrez le [playground](https://playground.usesurgemedia.com/fr) : props modifiables en direct, code généré pour Vue et pour JavaScript sans framework, recettes et générateur d’URL d’images.
 

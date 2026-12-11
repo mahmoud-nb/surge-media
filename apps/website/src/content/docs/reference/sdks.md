@@ -10,13 +10,13 @@ SurgeMedia is API-first: everything the admin does with media, your code can do 
 | Package | For | License | Status |
 | --- | --- | --- | --- |
 | `@surge-media/core` | Server: admin, REST API, delivery, processing | BUSL-1.1 | **Available** |
-| `@surge-media/client` | Any JavaScript runtime: browser, Node.js, edge | MIT | In development (first release: 0.1) |
-| `@surge-media/vue` | Vue 3.5+, including Nuxt | MIT | In development (first release: 0.1) |
+| `@surge-media/client` | Any JavaScript runtime: browser, Node.js, edge | MIT | **Available** (0.2) |
+| `@surge-media/vue` | Vue 3.5+, including Nuxt | MIT | **Available** (0.2) |
 | `@surge-media/nuxt` | Nuxt module (auto-imports, token route) | MIT | Later. Nuxt already works with `@surge-media/vue` |
 | `@surge-media/react` | React, Next.js | MIT | Planned |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Planned |
 
-The display components (images, `<picture>`, videos, audio, thumbnails, processing status) and uploads are ready; media pickers and editing (focal point, crop, poster, subtitles) will follow before the first release. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
+The display components (images, `<picture>`, videos, audio, thumbnails, processing status) and uploads are available; media pickers and editing (focal point, crop, poster, subtitles) will come in a later version. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
 
 To try each component on real media before installing anything, open the [playground](https://playground.usesurgemedia.com/en): props you can change live, the generated code for Vue and for plain JavaScript, recipes and an image URL builder.
 
