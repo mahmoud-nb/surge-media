@@ -1,0 +1,24 @@
+{
+  "name": "@surge-media/example-next",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example app: Next.js 16 (App Router) with the SurgeMedia image loader (@surge-media/client/next).",
+  "license": "BUSL-1.1",
+  "scripts": {
+    "dev": "next dev --port 3102",
+    "build": "next build",
+    "start": "next start --port 3102"
+  },
+  "dependencies": {
+    "@surge-media/client": "workspace:*",
+    "next": "16.5.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "@types/react": "19.3.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,21 @@
+---
+import type { Media } from '@surge-media/client'
+import { surgeImage } from '@surge-media/client/astro'
+import { Picture } from 'astro:assets'
+import Layout from '../../components/Layout.astro'
+import { surge } from '../../lib/surge'
+
+export async function getStaticPaths() {
+  const { items } = await surge.media.list({ kind: 'image', limit: 6 })
+  return items.map(media => ({ params: { id: media.id }, props: { media } }))
+}
+
+const { media } = Astro.props as { media: Media }
+---
+<Layout title={media.title ?? media.filename}>
+  <main>
+    <a href="/">Back</a>
+    <h1>{media.title ?? media.filename}</h1>
+    <Picture {...surgeImage(media)} formats={['avif', 'webp']} fallbackFormat="jpg" layout="full-width" />
+  </main>
+</Layout>

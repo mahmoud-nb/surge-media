@@ -1,0 +1,5 @@
+# Fichiers générés par les frameworks des applications d'exemple (.nuxt, .output et dist : .gitignore racine)
+.next/
+next-env.d.ts
+.astro/
+*.tsbuildinfo

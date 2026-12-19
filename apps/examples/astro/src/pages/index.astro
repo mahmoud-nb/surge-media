@@ -1,0 +1,47 @@
+---
+import { surgeImage } from '@surge-media/client/astro'
+import { Image, Picture } from 'astro:assets'
+import Layout from '../components/Layout.astro'
+import { surge } from '../lib/surge'
+
+const { items } = await surge.media.list({ kind: 'image', limit: 6 })
+const first = items[0]
+---
+<Layout title="SurgeMedia × Astro">
+  <main>
+    <h1>SurgeMedia × Astro</h1>
+    {!first && <p>No public image in the test project: check `.env.local` and the project listing.</p>}
+    {first && (
+      <>
+        <section>
+          <h2>Responsive image (layout constrained)</h2>
+          <Image {...surgeImage(first, { width: 640 })} layout="constrained" priority />
+        </section>
+        <section>
+          <h2>Fixed size, densities</h2>
+          <Image {...surgeImage(first, { width: 320 })} densities={[1, 2]} />
+        </section>
+        <section>
+          <h2>Crop on the focal point</h2>
+          <Image src={first.urlTemplate ?? first.url} alt={first.altText ?? ''} width={240} height={240} fit="cover" />
+        </section>
+        <section>
+          <h2>Multi-format picture (AVIF, WebP)</h2>
+          <Picture {...surgeImage(first, { width: 480 })} formats={['avif', 'webp']} fallbackFormat="jpg" />
+        </section>
+        <section>
+          <h2>All images</h2>
+          <ul>
+            {items.map(media => (
+              <li>
+                <a href={`/media/${media.id}/`}>
+                  <Image src={media.urlTemplate ?? media.url} alt={media.altText ?? ''} width={200} height={150} gravity="attention" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </>
+    )}
+  </main>
+</Layout>
