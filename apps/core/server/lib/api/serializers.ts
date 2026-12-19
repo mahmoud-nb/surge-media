@@ -13,6 +13,7 @@ import { findHlsStream } from '../media/streaming'
 import { HLS_PLAYLIST_TYPE } from '../video-processing/hls'
 import { TEXT_TRACK_ORDER } from '../media/tracks'
 import { derivedPathTemplate, mediaPath, posterPath, renditionPath, streamMasterPath, trackPath, type UrlSource } from '../media/urls'
+import { mediaPlaceholder } from '../media/placeholder'
 import { hasDerivedFiles, mediaFocalPoint } from '../media/variants'
 import { compareTags, type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import type { PresetSummary } from '../transforms/service'
@@ -108,6 +109,7 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
     textTracks: media.textTracks.map(track => toApiTextTrack(media, track, base, expires)),
     processing: toApiProcessing(media, media.jobs[0]),
     focalPoint: mediaFocalPoint(media),
+    placeholder: mediaPlaceholder(media),
     urlExpiresAt: signed ? new Date(expires * 1000).toISOString() : null,
     sourceRef: viewer && seesSourceRef(viewer) ? media.sourceRef : null,
     createdAt: media.createdAt.toISOString(),
@@ -252,9 +254,10 @@ export function weakEtag(parts: readonly unknown[]): string {
 
 /**
  * Champs d'un média lus pour son ETag : identité, version, date, visibilité, traitement (état, dernière
- * tâche), étiquettes (renommer une étiquette ne touche pas le média : sa date entre dans l'ETag).
+ * tâche), étiquettes (renommer une étiquette ne touche pas le média : sa date entre dans l'ETag), aperçu de
+ * chargement (écrit sans changer la date du média : placeholder.ts).
  */
-export type EtagMedia = Pick<Media, 'id' | 'version' | 'updatedAt' | 'visibility' | 'processingState'>
+export type EtagMedia = Pick<Media, 'id' | 'version' | 'updatedAt' | 'visibility' | 'processingState' | 'placeholderVersion'>
   & { jobs: readonly Pick<MediaJob, 'id' | 'updatedAt'>[], tags?: readonly MediaTagLink[] }
 
 /** Part « étiquettes » d'un ETag : empreinte des étiquettes visibles par l'API et de leur date. */
@@ -278,12 +281,14 @@ function processingTag(media: EtagMedia): string {
 }
 
 /**
- * ETag du détail d'un média : identifiant, version, date de modification, traitement ; pour un média
- * privé, aussi l'échéance des URL signées (une réponse 304 ne doit pas prolonger des URL expirées).
+ * ETag du détail d'un média : identifiant, version, date de modification, traitement, présence de l'aperçu de
+ * chargement (calculé une fois par version, sans changer la date) ; pour un média privé, aussi l'échéance des
+ * URL signées (une réponse 304 ne doit pas prolonger des URL expirées).
  */
 export function mediaEtag(media: EtagMedia, expires: number): string {
   const bucket = media.visibility === 'PRIVATE' ? `-${expires}` : ''
-  return `W/"${media.id}-${media.version}-${media.updatedAt.getTime()}${processingTag(media)}${tagsTag(media)}${bucket}"`
+  const placeholder = media.placeholderVersion === media.version ? '-p' : ''
+  return `W/"${media.id}-${media.version}-${media.updatedAt.getTime()}${placeholder}${processingTag(media)}${tagsTag(media)}${bucket}"`
 }
 
 /**

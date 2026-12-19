@@ -83,6 +83,8 @@ export interface DatabaseInfo {
     renditions: number
     renditionsSize: number
     auditEvents: number
+    /** Médias à dérivés sans aperçu de chargement valable (reprise en cours) ; null : migration non appliquée. */
+    placeholdersMissing: number | null
   } | null
   sqlite: { size: number | null, journalMode: string | null } | null
 }
