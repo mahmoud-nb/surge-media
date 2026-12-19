@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { checkExceptions, classify, isShipped, parsePath, summary } from './audit.mjs'
+import { checkExceptions, classify, isShipped, parsePath, productionDependencies, summary } from './audit.mjs'
 
 const production = { 'packages/client': new Set(['ofetch']), 'packages/vue': new Set(['@surge-media/client', 'vue']) }
 
@@ -21,6 +21,22 @@ describe('audit des dépendances npm', () => {
     assert.equal(isShipped(['packages__vue>vue>@vue/shared'], production), true)
     assert.equal(isShipped(['packages__vue>@vue/test-utils>glob'], production), false)
     assert.equal(isShipped(['apps__website>astro>undici', '.>release-it>basic-ftp'], production), false)
+  })
+
+  it('compte les pairs obligatoires, pas les pairs facultatifs', () => {
+    const manifests = {
+      'packages/client': {
+        dependencies: { 'hls.js': '^1.7.5' },
+        peerDependencies: { 'astro': '>=5.0.0', '@nuxt/image': '^2.0.0' },
+        peerDependenciesMeta: { 'astro': { optional: true }, '@nuxt/image': { optional: true } },
+        devDependencies: { astro: '7.4.14' },
+      },
+      'packages/vue': { dependencies: { '@surge-media/client': 'workspace:*' }, peerDependencies: { vue: '^3.5.0' } },
+    }
+    const sets = productionDependencies(project => manifests[project] ?? {})
+    assert.deepEqual([...sets['packages/client']], ['hls.js'])
+    assert.deepEqual([...sets['packages/vue']], ['@surge-media/client', 'vue'])
+    assert.equal(isShipped(['packages__client>astro>css-what'], sets), false)
   })
 
   it('bloque une alerte élevée livrée sans exception, pas le reste', () => {

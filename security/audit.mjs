@@ -5,8 +5,9 @@
  * (security/audit-exceptions.json) et échoue (code 1) s'il reste une alerte élevée ou critique dans ce qui est livré.
  *
  *   - livrés : le core (toutes ses dépendances : la build Nuxt embarque aussi des dépendances de développement),
- *     @surge-media/client et @surge-media/vue (dépendances de production seulement) ;
- *   - non livrés (signalés sans bloquer) : la racine (outils de publication), le site, le bac à sable.
+ *     @surge-media/client et @surge-media/vue (dépendances de production et pairs obligatoires seulement) ;
+ *   - non livrés (signalés sans bloquer) : la racine (outils de publication), le site, le bac à sable, les
+ *     applications d'exemple.
  *
  * Usage : node security/audit.mjs [--input audit.json]   (sans --input : lance pnpm audit)
  * Code de sortie : 0 conforme · 1 alerte bloquante ou exception invalide · 2 audit impossible (registre injoignable).
@@ -45,11 +46,17 @@ function readManifest(project) {
   }
 }
 
-/** Dépendances de production directes de chaque projet livré en `prod`. */
+/**
+ * Dépendances de production directes de chaque projet livré en `prod`, pairs obligatoires compris (`vue` de
+ * @surge-media/vue). Un pair facultatif (`peerDependenciesMeta.optional` : Nuxt Image et Astro pour les intégrations
+ * du client) n'est pas livré : seul le site qui a choisi ce framework l'installe.
+ */
 export function productionDependencies(read = readManifest) {
   return Object.fromEntries(Object.entries(SHIPPED_PROJECTS).filter(([, scope]) => scope === 'prod').map(([project]) => {
     const manifest = read(project)
-    return [project, new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})])]
+    const optional = manifest.peerDependenciesMeta ?? {}
+    const peers = Object.keys(manifest.peerDependencies ?? {}).filter(name => !optional[name]?.optional)
+    return [project, new Set([...Object.keys(manifest.dependencies ?? {}), ...peers])]
   }))
 }
 
