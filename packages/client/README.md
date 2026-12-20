@@ -20,6 +20,10 @@ and upload files.
   a framework-free queue (concurrency, cancel, retry, poster captured from the video during the upload).
 - **Server entry** `@surge-media/client/server`: `createDelegatedToken()` issues delegated tokens with your secret
   key (`DISPLAY_SCOPES`, `UPLOAD_SCOPES`); it refuses to run in a browser and the main entry never imports it.
+- **Framework integrations**: keep the image component of your framework. `@surge-media/client/nuxt-image` (Nuxt
+  Image 2 provider), `@surge-media/client/next` (`next/image` loader) and `@surge-media/client/astro` (Astro image
+  service) turn its parameters into SurgeMedia derivative URLs, with widths rounded up to the same ladder as the
+  components (320 to 2560 px). They import nothing from their framework.
 - **Component logic** shared by every component library (Vue today, React and Svelte next, or your own): French
   (default) and English strings (`createTranslate()`), icon paths (`ICONS`), image attributes and inline styles
   (`imageSource()`, `pictureSources()`, `thumbnailSource()`, `imageStyle()`), alternative text and fallback steps,
@@ -60,6 +64,37 @@ const token = await createDelegatedToken({
   scopes: UPLOAD_SCOPES,
   subject: String(user.id),
   upload: { maxFiles: 10, maxSize: 50 * 1024 * 1024 },
+})
+```
+
+## Framework integrations
+
+Pass the media `urlTemplate` (or its `url`) as the image source; `surgeImage(media)` gives `src`, `width`, `height`
+and `alt` from an API media. Free transformations need the project policy `OPEN` (the default); private media need
+the signed `urlTemplate`, read on the server.
+
+```ts
+// nuxt.config.ts (Nuxt Image 2)
+export default defineNuxtConfig({
+  modules: ['@nuxt/image'],
+  image: {
+    provider: 'surgeMedia',
+    providers: { surgeMedia: { provider: '@surge-media/client/nuxt-image', options: { baseURL: 'https://media.example.com' } } },
+  },
+})
+```
+
+```ts
+// image-loader.ts (Next.js: images: { loader: 'custom', loaderFile: './image-loader.ts' })
+'use client'
+import { createSurgeLoader } from '@surge-media/client/next'
+export default createSurgeLoader()
+```
+
+```js
+// astro.config.mjs (Astro 5 or later)
+export default defineConfig({
+  image: { service: { entrypoint: '@surge-media/client/astro', config: {} } },
 })
 ```
 

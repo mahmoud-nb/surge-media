@@ -1,0 +1,17 @@
+{
+  "name": "@surge-media/example-astro",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example app: Astro 7 with the SurgeMedia image service (@surge-media/client/astro), static build.",
+  "license": "BUSL-1.1",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@surge-media/client": "workspace:*",
+    "astro": "7.4.14"
+  }
+}
