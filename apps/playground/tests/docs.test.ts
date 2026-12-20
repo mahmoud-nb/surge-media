@@ -52,6 +52,7 @@ const MEDIA: Media = {
   textTracks: [],
   processing: null,
   focalPoint: null,
+  placeholder: null,
   urlExpiresAt: null,
   sourceRef: null,
   createdAt: '2026-01-01T00:00:00.000Z',
