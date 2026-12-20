@@ -1,6 +1,7 @@
 import { WEBHOOK_SECRET_OVERLAP_MS } from '#shared/utils/webhooks'
 import { openSecret, SecretBoxError } from '../crypto/secret-box'
 import { useWorkerId } from '../video-processing/worker-id'
+import { onWebhookDisabled } from './notify'
 import { webhookMessageId } from './payload'
 import {
   type AttemptRecord,
@@ -100,9 +101,7 @@ export async function processDelivery(lease: DeliveryLease, options: DeliveryOpt
   const outcome = await recordAttempt(prisma, lease, result, now, Math.random())
   if (outcome.kind === 'lost') return result
   const reason = await endpointVerdict(prisma, endpoint.id, result, now)
-  if (reason && await disableEndpoint(prisma, endpoint.id, reason, now)) {
-    await recordSystemAudit({ action: 'webhook.disabled', projectId: endpoint.projectId, targetType: 'webhook', targetId: endpoint.id, data: { label: endpoint.url, reason } })
-  }
+  if (reason && await disableEndpoint(prisma, endpoint.id, reason, now)) await onWebhookDisabled(endpoint.id, reason, now)
   return result
 }
 

@@ -8,7 +8,7 @@ import {
 } from '#shared/utils/webhooks'
 import type { Prisma, WebhookDelivery, WebhookEndpoint } from '../../generated/prisma/client'
 import { SECRET_KEY_MIN_LENGTH, sealSecret } from '../crypto/secret-box'
-import { previousSecretExpiry, processDelivery, wakeWebhookDispatcher, WEBHOOK_SECRET_CONTEXT } from './dispatcher'
+import { endpointSecrets, previousSecretExpiry, processDelivery, wakeWebhookDispatcher, WEBHOOK_SECRET_CONTEXT } from './dispatcher'
 import { checkWebhookUrl } from './network'
 import { webhookBody, webhookMessageId } from './payload'
 import { cancelQueuedDeliveries, retryDelivery, retryFailedDeliveries } from './queue'
@@ -41,6 +41,22 @@ function checkedUrl(raw: string): string {
   const check = checkWebhookUrl(raw, { allowed: useWebhookSettings().allowed })
   if (!check.ok) throw webhookError(422, check.code)
   return check.url
+}
+
+/**
+ * État du service pour l'interface : `enabled` (faux : réglage NUXT_WEBHOOKS_ENABLED=off ou démo, `disabledBy`),
+ * `internalNetworks` (réseaux internes ouverts par l'exploitant : http:// permis vers eux), `keyMissing` (clé de
+ * chiffrement absente : création et rotation impossibles, secrets existants illisibles).
+ */
+export function webhookService() {
+  const settings = useWebhookSettings()
+  const key = secretKeyMaterial()
+  return {
+    enabled: settings.enabled,
+    disabledBy: settings.disabledBy,
+    internalNetworks: settings.allowed !== null,
+    keyMissing: !key || key.length < SECRET_KEY_MIN_LENGTH,
+  }
 }
 
 export function toWebhookSummary(endpoint: WebhookEndpoint, queued = 0, now = Date.now()) {
@@ -84,6 +100,20 @@ export async function findWebhook(projectId: string, id: string): Promise<Webhoo
   const endpoint = await prisma.webhookEndpoint.findFirst({ where: { id, projectId } })
   if (!endpoint) throw createError({ statusCode: 404, statusMessage: 'Webhook not found' })
   return endpoint
+}
+
+/**
+ * Le secret se déchiffre-t-il avec la clé actuelle ? Faux sans clé ou après une restauration de la base avec une autre
+ * clé (étude § 13) : aucun message ne part (erreur `secret`) tant que le secret n'est pas changé.
+ */
+export function webhookSecretReadable(endpoint: WebhookEndpoint): boolean {
+  try {
+    endpointSecrets({ ...endpoint, previousSecret: null }, secretKeyMaterial(), Date.now())
+    return true
+  }
+  catch {
+    return false
+  }
 }
 
 export async function webhookSummary(endpoint: WebhookEndpoint): Promise<WebhookSummary> {

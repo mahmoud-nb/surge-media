@@ -274,6 +274,9 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
   const placeholders = await one(
     `SELECT COUNT(*) AS ${q('n')} FROM ${q('Media')} WHERE ${q('deletedAt')} IS NULL AND (${q('kind')} = 'IMAGE' OR ${q('posterKey')} IS NOT NULL) AND (${q('placeholderVersion')} IS NULL OR ${q('placeholderVersion')} < ${q('version')})`,
   ).catch(() => null)
+  // Webhooks : destinations, désactivées par le serveur, livraisons en attente ; null sans la migration `webhooks`.
+  const endpoints = await one(`SELECT COUNT(*) AS ${q('n')}, SUM(CASE WHEN ${q('enabled')} = FALSE AND ${q('disabledReason')} IS NOT NULL THEN 1 ELSE 0 END) AS ${q('d')} FROM ${q('WebhookEndpoint')}`).catch(() => null)
+  const queued = endpoints ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('WebhookDelivery')} WHERE ${q('status')} = 'QUEUED'`).catch(() => null) : null
   return {
     users: users.total ?? 0,
     activeUsers: users.active ?? 0,
@@ -289,6 +292,7 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
     renditionsSize: renditions.s ?? 0,
     auditEvents: audit.total ?? 0,
     placeholdersMissing: placeholders ? placeholders.n ?? 0 : null,
+    webhooks: endpoints ? { endpoints: endpoints.n ?? 0, disabled: endpoints.d ?? 0, queued: queued?.n ?? 0 } : null,
   }
 }
 
