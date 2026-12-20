@@ -110,7 +110,7 @@ export const PRESENCE_RETENTION_MS = 24 * 3600_000
 const REAP_BATCH = 50
 const CATCH_UP_BATCH = 200
 /** Détail enregistré quand le bail d'une tâche expire (processus arrêté net pendant le calcul). */
-const LEASE_EXPIRED_DETAIL = 'Traitement interrompu : le processus qui l\'exécutait s\'est arrêté (bail expiré).'
+export const LEASE_EXPIRED_DETAIL = 'Traitement interrompu : le processus qui l\'exécutait s\'est arrêté (bail expiré).'
 
 /** Priorité d'une tâche : `base`, relevée à HELD_PRIORITY si la vidéo a une piste de métadonnées. */
 export function jobPriority(metadata: unknown, base = 0): number {

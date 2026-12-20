@@ -32,5 +32,5 @@ export default defineApiHandler(async (event, principal) => {
   const body = await readApiBody(event, apiMediaTagsBulkSchema)
   const add = await resolveTagSlugs(project.id, body.add, API_TAG_VIEWER, true)
   const remove = await resolveTagSlugs(project.id, body.remove, API_TAG_VIEWER, true)
-  return bulkTagMedia({ type: 'project', id: project.id }, body.ids, add, remove, API_TAG_VIEWER)
+  return bulkTagMedia({ type: 'project', id: project.id }, body.ids, add, remove, API_TAG_VIEWER, requestActor(event))
 })

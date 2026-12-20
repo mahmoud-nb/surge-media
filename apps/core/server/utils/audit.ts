@@ -12,7 +12,7 @@ import type { Prisma, User } from '../generated/prisma/client'
 export interface AuditEntry {
   action: AuditAction
   projectId?: string | null
-  targetType?: 'project' | 'member' | 'token' | 'origin' | 'media' | 'user' | 'preset' | 'tag'
+  targetType?: 'project' | 'member' | 'token' | 'origin' | 'media' | 'user' | 'preset' | 'tag' | 'webhook'
   targetId?: string
   data?: { label?: string } & Record<string, unknown>
 }
@@ -36,6 +36,28 @@ export async function recordAudit(event: H3Event, entry: AuditEntry): Promise<vo
         targetId: entry.targetId ?? null,
         ipAddress: getRequestIP(event)?.slice(0, 191) ?? null,
         data: data as Prisma.InputJsonValue | undefined,
+      },
+    })
+  }
+  catch (error) {
+    console.error(`[surge-media] Journal d'audit : échec de l'enregistrement de « ${entry.action} ».`, error)
+  }
+}
+
+/**
+ * Entrée sans requête ni auteur (action du système : désactivation automatique d'une destination de webhooks) ;
+ * l'interface l'affiche « Système ». Même règle d'échec que `recordAudit`.
+ */
+export async function recordSystemAudit(entry: AuditEntry): Promise<void> {
+  try {
+    const prisma = await usePrisma()
+    await prisma.auditEvent.create({
+      data: {
+        action: entry.action,
+        projectId: entry.projectId ?? null,
+        targetType: entry.targetType ?? null,
+        targetId: entry.targetId ?? null,
+        data: entry.data as Prisma.InputJsonValue | undefined,
       },
     })
   }

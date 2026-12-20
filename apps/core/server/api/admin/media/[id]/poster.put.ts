@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
   const upload = await receiveUpload(event, uploadRules(POSTER_TYPES))
   try {
     const time = media.kind === 'VIDEO' ? posterTimeField(upload.fields.time, media.duration) : null
-    return { media: toMediaDetail(await setMediaPoster(media, upload, time), await sessionTagViewer(event)) }
+    return { media: toMediaDetail(await setMediaPoster(media, upload, time, requestActor(event)), await sessionTagViewer(event)) }
   }
   finally {
     await upload.cleanup()

@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const rules = uploadRules(undefined, undefined, acceptedMimeTypes(await videoProcessingActive()))
   const upload = await receiveUpload(event, { ...rules, expectedKind: media.kind })
   try {
-    const replaced = await replaceMediaFile(media, upload, { acceptedTypes: rules.acceptedTypes, maxSizeFor: rules.maxSizeFor })
+    const replaced = await replaceMediaFile(media, upload, { acceptedTypes: rules.acceptedTypes, maxSizeFor: rules.maxSizeFor }, requestActor(event))
     return { media: toMediaDetail(replaced, await sessionTagViewer(event)) }
   }
   finally {

@@ -10,5 +10,5 @@ import { deleteFolder } from '../../../lib/folders/service'
 export default defineEventHandler(async (event) => {
   const { folder } = await requireFolderAccess(event, getRouterParam(event, 'id') ?? '', 'media:write')
   const { content } = await getValidatedQuery(event, value => deleteFolderQuerySchema.parse(value))
-  return deleteFolder(folder, { moveContentToParent: content === 'parent' })
+  return deleteFolder(folder, { moveContentToParent: content === 'parent' }, requestActor(event))
 })

@@ -5,9 +5,9 @@ import { apiProblem } from '../../../../../../lib/api/problem'
 import { findApiMedia } from '../../../../../../lib/api/queries'
 import { apiLinkExpiry, mediaEtag, toApiMedia } from '../../../../../../lib/api/serializers'
 import { toMetadataInput } from '../../../../../../lib/api/writes'
-import { findMedia, updateMediaMetadata } from '../../../../../../lib/media/service'
+import { updateMediaMetadata } from '../../../../../../lib/media/service'
 import { mediaBaseUrl } from '../../../../../../lib/media/urls'
-import { applyMediaTags, planMediaTags, resolveTagSlugs } from '../../../../../../lib/tags/service'
+import { planMediaTags, resolveTagSlugs } from '../../../../../../lib/tags/service'
 
 defineRouteMeta({
   openAPI: {
@@ -60,11 +60,7 @@ export default defineApiHandler(async (event, principal) => {
   const tagsPlan = body.tags === undefined
     ? null
     : await planMediaTags(media, await resolveTagSlugs(project.id, body.tags, API_TAG_VIEWER, true), API_TAG_VIEWER)
-  let updated = await updateMediaMetadata(media, toMetadataInput(body))
-  if (tagsPlan?.changed) {
-    await applyMediaTags(tagsPlan)
-    updated = (await findMedia(media.id)) ?? updated
-  }
+  const updated = await updateMediaMetadata(media, toMetadataInput(body), requestActor(event), tagsPlan)
   if (updated.visibility !== media.visibility) {
     await recordAudit(event, {
       action: 'media.visibility_changed',

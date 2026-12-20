@@ -40,7 +40,7 @@ export default defineApiHandler(async (event, principal) => {
   const { project } = await requireApiProject(event, principal, 'media:write')
   const { content } = parseApiQuery(event, apiFolderDeleteQuerySchema)
   const folder = await requireFolderInSpace({ type: 'project', id: project.id }, getRouterParam(event, 'folderId') ?? '')
-  await deleteFolder(folder, { moveContentToParent: content === 'parent' })
+  await deleteFolder(folder, { moveContentToParent: content === 'parent' }, requestActor(event))
   setResponseStatus(event, 204)
   return null
 })
