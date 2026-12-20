@@ -40,7 +40,7 @@ import { focalPointSchema } from './media'
  * anglaise, appliquée par `GET /api/v1/openapi.json?lang=en` (extension `x-i18n`, retirée du
  * document servi ; server/lib/api/openapi.ts).
  */
-function doc(fr: string, en: string) {
+export function doc(fr: string, en: string) {
   return { 'description': fr, 'x-i18n': { en: { description: en } } }
 }
 

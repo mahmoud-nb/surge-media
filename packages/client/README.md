@@ -19,7 +19,8 @@ and upload files.
   sending (`checkFile()`, `acceptAttribute()`), `media.upload()` with progress in browsers, and `createUploadQueue()`,
   a framework-free queue (concurrency, cancel, retry, poster captured from the video during the upload).
 - **Server entry** `@surge-media/client/server`: `createDelegatedToken()` issues delegated tokens with your secret
-  key (`DISPLAY_SCOPES`, `UPLOAD_SCOPES`); it refuses to run in a browser and the main entry never imports it.
+  key (`DISPLAY_SCOPES`, `UPLOAD_SCOPES`), and `verifyWebhook()` checks the signature of a webhook and returns the
+  typed event (SurgeMedia 0.3.0 or later). It refuses to run in a browser and the main entry never imports it.
 - **Framework integrations**: keep the image component of your framework. `@surge-media/client/nuxt-image` (Nuxt
   Image 2 provider), `@surge-media/client/next` (`next/image` loader) and `@surge-media/client/astro` (Astro image
   service) turn its parameters into SurgeMedia derivative URLs, with widths rounded up to the same ladder as the
@@ -66,6 +67,41 @@ const token = await createDelegatedToken({
   upload: { maxFiles: 10, maxSize: 50 * 1024 * 1024 },
 })
 ```
+
+## Verify a webhook
+
+SurgeMedia 0.3.0 or later can notify your server when the media of a project change (project › **Webhooks** in the
+administration). `verifyWebhook()` checks the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers
+([Standard Webhooks](https://www.standardwebhooks.com/)) with WebCrypto, so it runs on Node.js 18+, Bun, Deno and edge
+runtimes. Pass the **raw** body, never an object parsed then serialized again.
+
+```ts
+import { verifyWebhook, WebhookVerificationError } from '@surge-media/client/server'
+
+export async function POST(request: Request) {
+  try {
+    const event = await verifyWebhook({
+      body: await request.text(),
+      headers: request.headers,
+      secret: process.env.SURGE_MEDIA_WEBHOOK_SECRET!,
+    })
+    if (event.type === 'media.processing.completed') await markVideoReady(event.data.media.id)
+    return new Response(null, { status: 204 })
+  }
+  catch (error) {
+    if (error instanceof WebhookVerificationError) return new Response(error.code, { status: 400 })
+    throw error
+  }
+}
+```
+
+- Error codes: `missing-headers`, `timestamp` (more than 5 minutes off; `tolerance` in seconds), `signature`,
+  `payload`. A missing or malformed secret throws a `TypeError`.
+- With Express, read the body with `express.raw({ type: 'application/json' })` and pass `req.body` and
+  `req.headers`.
+- Messages arrive at least once and in no guaranteed order: ignore a `webhook-id` you already handled. An endpoint
+  subscribed to all events also receives types added later: ignore an unknown `type`.
+- The event types (`SurgeWebhookEvent` and one type per event) are also exported by the main entry.
 
 ## Framework integrations
 

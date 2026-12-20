@@ -24,7 +24,7 @@ SurgeMedia has two levels of roles: a **platform role** for each user, and a **p
 
 - **Admin** runs the platform (users, library, settings, audit) and acts as owner of every project.
 - **Manager** runs their projects and their teams: creates projects, invites developers and editors, and is always owner of the projects they belong to.
-- **Developer** handles integration: API keys, origins and media of the projects they are a member of.
+- **Developer** handles integration: API keys, origins, webhooks and media of the projects they are a member of.
 - **Editor**, the default role, has the least privilege: uploads, organizes and describes media.
 
 ## Project roles
@@ -32,7 +32,7 @@ SurgeMedia has two levels of roles: a **platform role** for each user, and a **p
 | <span class="sr-only">Permission</span> | Owner | Developer | Editor |
 | --- | :---: | :---: | :---: |
 | Read, upload, edit and delete media | ✓ | ✓ | ✓ |
-| API keys and allowed origins | ✓ | ✓ | |
+| API keys, allowed origins and webhooks | ✓ | ✓ | |
 | Assign tags to media | ✓ | ✓ | ✓ |
 | Project tags (create, rename, delete) | ✓ | | |
 | Members | ✓ | | |

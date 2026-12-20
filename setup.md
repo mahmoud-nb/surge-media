@@ -330,7 +330,7 @@ over `.env`.
 | `NUXT_PUBLIC_TRUSTED_DEVICE_DAYS` | `15` | Days during which a browser marked "Trust this device" is not asked again for the password before sensitive actions (365 maximum, `0` disables the option) |
 | `NUXT_MEDIA_SIGNING_SECRET` | generated | Secret of signed media URLs and delegated tokens. Changing it invalidates links already shared |
 | `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET` | — | Previous signing secret, still accepted during a rotation (keep it 7 days) |
-| `NUXT_MFA_ENCRYPTION_KEY` | generated | Encrypts two-factor secrets in the database (32 characters minimum). Back it up: if it is lost or changed, codes can no longer be checked and every account must set two-factor authentication up again (`surge-media user mfa-reset --all`). Missing: two-factor authentication cannot be turned on |
+| `NUXT_MFA_ENCRYPTION_KEY` | generated | Encrypts two-factor secrets and webhook signing secrets in the database (32 characters minimum). Back it up: if it is lost or changed, codes can no longer be checked and every account must set two-factor authentication up again (`surge-media user mfa-reset --all`). Missing: two-factor authentication cannot be turned on. Webhooks stop sending without it: restore the key, or change the secret of each webhook |
 | `NUXT_BOOTSTRAP_ADMIN_EMAIL`, `NUXT_BOOTSTRAP_ADMIN_PASSWORD` | — | First administrator (§ 6); remove after the first sign-in |
 
 "Generated" means: by `surge-media init` (npm) or on the container's first start (Docker), and never replaced
@@ -516,6 +516,30 @@ docker compose -f docker/compose.demo.yaml up -d demo
 The archive (`docker/snapshot/demo.tar.gz`) holds the database and the media folder, without sessions, trusted
 devices, password links, audit log or secrets. A snapshot taken with an older version is migrated at each start;
 capture a new one after an update to save that time. Snapshots work with SQLite and local storage only.
+
+### 7.12 Webhooks
+
+Projects can register up to 20 HTTPS endpoints that receive signed messages when their media change (project ›
+**Webhooks** in the administration, for project owners and developers). Messages follow the
+[Standard Webhooks](https://www.standardwebhooks.com/) format; applications check them with `verifyWebhook()` of
+`@surge-media/client/server` (guide on the website). They are always off in demo mode.
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_WEBHOOKS_ENABLED` | `on` | `off`: no event is recorded and no outgoing call is made; the administration says so |
+| `NUXT_WEBHOOKS_DISPATCH` | `on` | This process delivers messages. Every process (web server and workers) delivers by default and the queue in the database shares the work without sending twice; `off` on a process leaves delivery to the others |
+| `NUXT_WEBHOOKS_ALLOWED_NETWORKS` | — | Internal networks allowed as destinations, `http://` included: same syntax as `NUXT_TRUST_PROXY` (`loopback`, `private`, addresses and CIDR ranges). Empty: only public addresses over `https://` |
+| `NUXT_WEBHOOKS_RETENTION_DAYS` | `30` | Days of event and delivery history kept (purged every hour) |
+
+- **Outgoing calls**: the server must reach the endpoints over HTTPS (port 443, or the port of the URL). Loopback,
+  private, link-local (cloud metadata), shared and reserved addresses are refused unless listed in
+  `NUXT_WEBHOOKS_ALLOWED_NETWORKS`, and each resolved address is checked again at connection time. Redirects are
+  never followed. Open only the networks your own applications need: a project developer chooses the URL.
+- **Signing secrets** are encrypted with `NUXT_MFA_ENCRYPTION_KEY` (§ 7.3): back it up with the other secrets.
+- **Deliveries**: 15 s per call, 10 attempts over about 3 days. An endpoint is disabled automatically when it
+  answers `410`, after 3 days of failures (10 in a row), or when more than 50,000 deliveries wait. The project
+  owners and the creator of the endpoint receive an e-mail when SMTP is set up (§ 7.8), the dashboard shows it, and
+  the audit log records it.
 
 ## 8. Database
 
@@ -823,6 +847,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Backups of the database, the media storage and the secrets, with a restore test (§ 15).
 - [ ] `/api/health` monitored; logs collected (§ 14).
 - [ ] Video processing: ffmpeg up to date, workers supervised and hardened (§ 10).
+- [ ] Webhooks: outgoing HTTPS allowed towards your applications; `NUXT_WEBHOOKS_ALLOWED_NETWORKS` limited to the
+      internal networks that really receive webhooks, or empty (§ 7.12).
 - [ ] Adaptive streaming: CPU and storage planned, or `NUXT_VIDEO_HLS` tuned; CDN able to cache large files (§ 10.1, § 11.3).
 - [ ] A retention policy for the audit log: there is no automatic purge yet.
 - [ ] Users invited with the minimum role they need; API secret keys only on your servers.
@@ -867,6 +893,9 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   server almost nothing.
 - `NUXT_MEDIA_PROCESSING_CONCURRENCY` bounds image work per process: lower it on machines with little memory (a
   decoded 100-megapixel image takes several hundred MB).
+- **Webhooks** are delivered by every process (16 calls at a time per process, 4 per endpoint) from a queue in the
+  database. With SQLite and a large import, set `NUXT_WEBHOOKS_DISPATCH=off` on the web server to leave delivery
+  to a worker (§ 7.12).
 
 ## 14. Health checks and monitoring
 
@@ -886,7 +915,10 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   in French only.
 - The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
   pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
-  problems (**Settings › Video processing**).
+  problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server.
+- Each webhook keeps its delivery history (30 days by default): status, attempts, HTTP code, duration, start of the
+  response, body sent; failures can be sent again from there. `surge-media diagnose` counts endpoints, disabled
+  endpoints and queued deliveries (§ 17.1).
 - The audit log (`/admin/audit`) records changes to users, projects and members, API keys, tokens and origins,
   presets and settings, and sensitive media actions (visibility, move, deletion), with the real client address
   when `NUXT_TRUST_PROXY` is right. Sign-ins are not recorded there yet.
@@ -998,6 +1030,10 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | Audit log or rate limits see the proxy address (`172.x`, `10.x`) | Proxy on a public address not listed in `NUXT_TRUST_PROXY`, or proxy not appending `X-Forwarded-For` |
 | 413 on uploads | Proxy body limit below the upload limit (`client_max_body_size`) |
 | 408 `UPLOAD_TIMEOUT` | No data for 60 s: connection lost, or proxy buffering the whole body (`proxy_request_buffering off`) |
+| Webhook URL refused: "on an internal network the operator hasn’t opened" | The endpoint resolves to a loopback or private address: add its network to `NUXT_WEBHOOKS_ALLOWED_NETWORKS` (§ 7.12) if it is one of your applications |
+| "Webhook disabled by the server" | The endpoint answered `410`, failed for 3 days, or had more than 50,000 deliveries waiting: fix it, **Turn back on**, then **Resend the failures of the last 7 days** on its page |
+| Webhook page: "Secret cannot be read" | `NUXT_MFA_ENCRYPTION_KEY` missing or changed since the secret was created: restore the key, or **Change the secret** and update your application |
+| Your application rejects every webhook signature | It checks a body parsed then serialized again (pass the raw body), uses an old secret, or its clock is more than 5 minutes off |
 | Video upload cut after exactly 5 minutes | `NUXT_MEDIA_UPLOAD_TIMEOUT` or the proxy timeouts too low |
 | 503 `SERVER_BUSY` | Image queue full: retry after `Retry-After`; adjust `NUXT_MEDIA_PROCESSING_*` |
 | 429 `TRANSFORM_QUOTA` on `/m/` | 50 derivatives for this media version (reuse sizes or presets), or too many new transformations from one address (CDN: raise `NUXT_MEDIA_TRANSFORM_RATE_LIMIT`, list it in `NUXT_TRUST_PROXY`) |

@@ -47,7 +47,21 @@ import {
   apiUploadConstraintsSchema,
   delegatedTokenClaimsSchema,
 } from '#shared/schemas/api'
+import {
+  mediaCreatedEventSchema,
+  mediaDeletedEventSchema,
+  mediaProcessingCompletedEventSchema,
+  mediaProcessingFailedEventSchema,
+  mediaRestoredEventSchema,
+  mediaTrashedEventSchema,
+  mediaUpdatedEventSchema,
+  webhookActorSchema,
+  webhookDeletedMediaSchema,
+  webhookMediaSchema,
+  webhookTestEventSchema,
+} from '#shared/schemas/webhook-events'
 import { API_ERRORS, type ApiCredentialType, type ApiErrorCode, type OpenApiLang } from '#shared/utils/api'
+import { WEBHOOK_EVENT_TYPES, WEBHOOK_MAX_ATTEMPTS, type WebhookEventType } from '#shared/utils/webhooks'
 
 /**
  * Spécification OpenAPI 3.1 de l'API v1, générée depuis le code (GET /api/v1/openapi.json) :
@@ -133,6 +147,7 @@ const TAGS = [
   texts({ 'name': 'tags', 'x-displayName': 'Étiquettes', 'description': 'Étiquettes des médias : globales (communes à l\'installation) et propres au projet ; filtre `tags` de la liste des médias.' }, { 'x-displayName': 'Tags', 'description': 'Media tags: global ones (shared by the installation) and those of the project; `tags` filter of the media list.' }),
   texts({ 'name': 'transformations', 'x-displayName': 'Transformations', 'description': 'Préréglages et politique des transformations d\'images par URL de diffusion.' }, { 'x-displayName': 'Transformations', 'description': 'Presets and policy of image transformations through delivery URLs.' }),
   texts({ 'name': 'delegated-tokens', 'x-displayName': 'Jetons délégués', 'description': 'Jetons de quelques minutes pour les composants dans le navigateur, émis par votre serveur.' }, { 'x-displayName': 'Delegated tokens', 'description': 'Short-lived tokens for in-browser components, issued by your server.' }),
+  texts({ 'name': 'webhooks', 'x-displayName': 'Webhooks', 'description': 'Messages que l\'installation envoie à votre serveur quand les médias d\'un projet changent (voir « Webhooks » dans l\'introduction).' }, { 'x-displayName': 'Webhooks', 'description': 'Messages the installation sends to your server when the media of a project change (see “Webhooks” in the introduction).' }),
   texts({ 'name': 'reference', 'x-displayName': 'Référence', 'description': 'Documents publics : catalogue des erreurs et cette spécification.' }, { 'x-displayName': 'Reference', 'description': 'Public documents: error catalog and this specification.' }),
 ]
 
@@ -187,7 +202,7 @@ Les vidéos MP4, WebM et QuickTime (MOV) sont stockées et servies sans réencod
 
 Les URL d'une vidéo privée (\`url\`, \`sources\`, pistes) sont signées pour environ une heure et le lecteur les réutilise pendant toute la lecture : pour une longue vidéo, demandez un lien plus durable (\`POST …/signed-url\`, cible \`file\`, \`expiresIn\` au moins égal à la durée, 7 jours au plus), dont la réponse contient aussi \`sources\`, signées jusqu'à la même échéance.
 
-**Attendre le traitement** : aucune notification n'est envoyée (pas de webhook) ; relisez le média (\`GET …/media/{mediaId}\`) avec \`If-None-Match\`, pas plus d'une fois toutes les 5 s, tant que \`processing.status\` vaut \`pending\` ou \`processing\` : \`304\` tant que rien n'a changé, l'\`ETag\` suit l'avancement. À \`ready\`, reprenez \`url\`, \`sources\` et \`poster\` (nouvelles URL si la version a changé). Les listes suivent aussi l'état du traitement, mais le suivi d'une vidéo passe par son média.
+**Attendre le traitement** : abonnez votre serveur aux webhooks \`media.processing.completed\` et \`media.processing.failed\` (voir « Webhooks »). Sans serveur joignable, relisez le média (\`GET …/media/{mediaId}\`) avec \`If-None-Match\`, pas plus d'une fois toutes les 5 s, tant que \`processing.status\` vaut \`pending\` ou \`processing\` : \`304\` tant que rien n'a changé, l'\`ETag\` suit l'avancement. À \`ready\`, reprenez \`url\`, \`sources\` et \`poster\` (nouvelles URL si la version a changé). Les listes suivent aussi l'état du traitement, mais le suivi d'une vidéo passe par son média.
 
 **Formats convertis** : seulement pendant que le traitement est actif, le serveur accepte aussi MKV, AVI, 3GP/3G2, MPEG-TS (et M2TS), OGV et WMV, que les navigateurs ne lisent pas. L'original est servi en téléchargement (\`Content-Disposition: attachment\`), \`width\`, \`height\` et \`duration\` valent \`null\` jusqu'à son analyse, et \`sources\` reste vide tant que le rendu H.264 n'existe pas. Traitement inactif : ces formats sont refusés (\`415 UNSUPPORTED_TYPE\`), même pour un jeton délégué qui les cite.
 
@@ -245,7 +260,26 @@ Chaque image se décline par son URL de diffusion, dont \`urlTemplate\` donne le
 
 Une URL non canonique (ordre des paramètres, valeurs par défaut, \`dpr\`, \`jpeg\`) est redirigée (\`301\`) vers sa forme canonique ; une URL valable est mise en cache sans limite (une semaine, puis revalidée, pour un préréglage du projet ou de l'installation, modifiable). Selon la politique du projet (\`transformPolicy\`), les paramètres libres sont acceptés (\`open\`), seulement signés (\`signed\` : \`POST …/signed-url\`, ou signature de \`urlTemplate\` pour un média privé) ou refusés (\`presets\`) ; les préréglages sont toujours servis. Les erreurs de \`/m/\` sont en JSON avec un code dans \`data.code\` : \`INVALID_TRANSFORM\` (400), \`TRANSFORM_NOT_ALLOWED\`, \`MEDIA_FORBIDDEN\`, \`SIGNATURE_INVALID\`, \`SIGNATURE_EXPIRED\` (403), \`TRANSFORM_QUOTA\` (429 : 50 dérivés libres par version, débit de nouvelles générations par adresse IP), \`SERVER_BUSY\` (503), \`PROCESSING_PENDING\` (503 avec \`Retry-After\` : original ou rendu d'une vidéo retenu pendant le retrait de ses métadonnées, voir « Vidéos »).
 
-**Aperçu pendant le chargement** : chaque média qui a un aperçu (\`previewUrl\`) reçoit, quelques instants après l'envoi, un champ \`placeholder\` calculé par le serveur : une ThumbHash (\`thumbhash\`, une trentaine de caractères en base64, à décoder en petite image floue avec le paquet \`thumbhash\`) et une couleur moyenne (\`color\`, \`rrggbb\`, null pour une image transparente). Une couleur de fond suffit le plus souvent (une trentaine d'octets dans le HTML) ; la ThumbHash donne un aperçu flou fidèle, au prix d'environ 5 Kio par image une fois décodée. Les médias envoyés avant la version 0.3.0 reçoivent le leur en tâche de fond au démarrage du serveur.`
+**Aperçu pendant le chargement** : chaque média qui a un aperçu (\`previewUrl\`) reçoit, quelques instants après l'envoi, un champ \`placeholder\` calculé par le serveur : une ThumbHash (\`thumbhash\`, une trentaine de caractères en base64, à décoder en petite image floue avec le paquet \`thumbhash\`) et une couleur moyenne (\`color\`, \`rrggbb\`, null pour une image transparente). Une couleur de fond suffit le plus souvent (une trentaine d'octets dans le HTML) ; la ThumbHash donne un aperçu flou fidèle, au prix d'environ 5 Kio par image une fois décodée. Les médias envoyés avant la version 0.3.0 reçoivent le leur en tâche de fond au démarrage du serveur.
+
+## Webhooks
+Plutôt que de relire l'API, votre serveur peut être prévenu. Dans l'administration (projet › **Webhooks**), une destination HTTPS s'abonne aux événements des médias du projet ; leur liste et le contenu de chaque message sont dans la section **Webhooks** de cette documentation. Chaque message est un \`POST\` JSON \`{ type, timestamp, data }\` au format [Standard Webhooks](https://www.standardwebhooks.com/), signé avec le secret de la destination (\`whsec_…\`, montré une seule fois) dans les en-têtes \`webhook-id\`, \`webhook-timestamp\` et \`webhook-signature\` :
+
+\`\`\`js
+import { verifyWebhook } from '@surge-media/client/server'
+
+const event = await verifyWebhook({
+  body: await request.text(), // corps brut, avant tout JSON.parse
+  headers: request.headers,
+  secret: process.env.SURGE_MEDIA_WEBHOOK_SECRET,
+})
+\`\`\`
+
+- Vérifiez la signature sur le **corps brut**, avant de le lire en JSON. Les bibliothèques officielles du standard (plusieurs langages) vérifient aussi ces messages.
+- Répondez \`2xx\` en moins de 15 s, puis faites le travail long. Sinon, nouvel essai : ${WEBHOOK_MAX_ATTEMPTS} essais sur environ 3 jours, \`Retry-After\` respecté jusqu'à 1 h ; \`410\` désactive la destination.
+- Au moins une fois, sans ordre garanti : ignorez un \`webhook-id\` déjà traité ; si l'ordre compte, relisez le média par l'API.
+- Aucun lien signé dans un message : pour un média privé, les champs d'URL valent \`null\`.
+- \`data.actor\` dit qui a fait le changement : votre application reconnaît ses propres écritures et évite les boucles.`
 
 const INFO_EN = `Public API of SurgeMedia: media, folders and projects, for your applications.
 
@@ -298,7 +332,7 @@ MP4, WebM and QuickTime (MOV) videos are stored and served without re-encoding. 
 
 The URLs of a private video (\`url\`, \`sources\`, tracks) are signed for about one hour and the player reuses them during the whole playback: for a long video, request a longer-lived link (\`POST …/signed-url\`, target \`file\`, \`expiresIn\` at least equal to the duration, 7 days at most), whose response also contains \`sources\`, signed until the same expiry.
 
-**Waiting for processing**: no notification is sent (no webhook); read the media item again (\`GET …/media/{mediaId}\`) with \`If-None-Match\`, no more than once every 5 s, while \`processing.status\` is \`pending\` or \`processing\`: \`304\` while nothing changed, the \`ETag\` follows the progress. At \`ready\`, take \`url\`, \`sources\` and \`poster\` again (new URLs if the version changed). Lists also follow the processing state, but following a video goes through its media item.
+**Waiting for processing**: subscribe your server to the \`media.processing.completed\` and \`media.processing.failed\` webhooks (see “Webhooks”). Without a reachable server, read the media item again (\`GET …/media/{mediaId}\`) with \`If-None-Match\`, no more than once every 5 s, while \`processing.status\` is \`pending\` or \`processing\`: \`304\` while nothing changed, the \`ETag\` follows the progress. At \`ready\`, take \`url\`, \`sources\` and \`poster\` again (new URLs if the version changed). Lists also follow the processing state, but following a video goes through its media item.
 
 **Converted formats**: only while processing is active, the server also accepts MKV, AVI, 3GP/3G2, MPEG-TS (and M2TS), OGV and WMV, which browsers do not play. The original is served as a download (\`Content-Disposition: attachment\`), \`width\`, \`height\` and \`duration\` are \`null\` until it is analysed, and \`sources\` stays empty until the H.264 rendition exists. Processing inactive: these formats are rejected (\`415 UNSUPPORTED_TYPE\`), even for a delegated token that lists them.
 
@@ -356,7 +390,26 @@ Every image can be derived through its delivery URL, whose template is given by 
 
 A non-canonical URL (parameter order, default values, \`dpr\`, \`jpeg\`) is redirected (\`301\`) to its canonical form; a valid URL is cached without limit (one week, then revalidated, for a project or installation preset, which can change). Depending on the project policy (\`transformPolicy\`), free parameters are accepted (\`open\`), signed only (\`signed\`: \`POST …/signed-url\`, or the signature of \`urlTemplate\` for a private media item) or refused (\`presets\`); presets are always served. Errors of \`/m/\` are JSON with a code in \`data.code\`: \`INVALID_TRANSFORM\` (400), \`TRANSFORM_NOT_ALLOWED\`, \`MEDIA_FORBIDDEN\`, \`SIGNATURE_INVALID\`, \`SIGNATURE_EXPIRED\` (403), \`TRANSFORM_QUOTA\` (429: 50 free derivatives per version, rate of new generations per IP address), \`SERVER_BUSY\` (503), \`PROCESSING_PENDING\` (503 with \`Retry-After\`: original or rendition of a video held while its metadata is removed, see “Videos”).
 
-**Placeholder while loading**: every media item that has a preview (\`previewUrl\`) gets, a few moments after the upload, a \`placeholder\` field computed by the server: a ThumbHash (\`thumbhash\`, about thirty base64 characters, decoded into a small blurred image with the \`thumbhash\` package) and an average color (\`color\`, \`rrggbb\`, null for a transparent image). A background color is usually enough (about thirty bytes in the HTML); the ThumbHash gives a faithful blurred preview, at a cost of about 5 KiB per image once decoded. Media uploaded before version 0.3.0 get theirs in the background when the server starts.`
+**Placeholder while loading**: every media item that has a preview (\`previewUrl\`) gets, a few moments after the upload, a \`placeholder\` field computed by the server: a ThumbHash (\`thumbhash\`, about thirty base64 characters, decoded into a small blurred image with the \`thumbhash\` package) and an average color (\`color\`, \`rrggbb\`, null for a transparent image). A background color is usually enough (about thirty bytes in the HTML); the ThumbHash gives a faithful blurred preview, at a cost of about 5 KiB per image once decoded. Media uploaded before version 0.3.0 get theirs in the background when the server starts.
+
+## Webhooks
+Instead of reading the API again, your server can be notified. In the administration (project › **Webhooks**), an HTTPS endpoint subscribes to the events of the project's media; their list and the content of each message are in the **Webhooks** section of this documentation. Each message is a JSON \`POST\` \`{ type, timestamp, data }\` in the [Standard Webhooks](https://www.standardwebhooks.com/) format, signed with the endpoint's secret (\`whsec_…\`, shown only once) in the \`webhook-id\`, \`webhook-timestamp\` and \`webhook-signature\` headers:
+
+\`\`\`js
+import { verifyWebhook } from '@surge-media/client/server'
+
+const event = await verifyWebhook({
+  body: await request.text(), // raw body, before any JSON.parse
+  headers: request.headers,
+  secret: process.env.SURGE_MEDIA_WEBHOOK_SECRET,
+})
+\`\`\`
+
+- Verify the signature on the **raw body**, before reading it as JSON. The standard's official libraries (several languages) verify these messages too.
+- Answer \`2xx\` within 15 s, then do the long work. Otherwise, another attempt: ${WEBHOOK_MAX_ATTEMPTS} attempts over about 3 days, \`Retry-After\` honoured up to 1 h; \`410\` disables the endpoint.
+- At least once, no guaranteed order: ignore a \`webhook-id\` you already handled; if order matters, read the media item again through the API.
+- No signed link in a message: for a private media item, the URL fields are \`null\`.
+- \`data.actor\` tells who made the change: your application recognises its own writes and avoids loops.`
 
 // ─── Schémas zod → JSON Schema ───────────────────────────────────────────────
 
@@ -508,6 +561,10 @@ function buildComponents() {
   registry.add(apiUploadConstraintsSchema, { id: 'UploadConstraints' })
   registry.add(apiErrorCatalogSchema, { id: 'ErrorCatalog' })
   registry.add(apiProblemSchema, { id: 'Problem' })
+  registry.add(webhookActorSchema, { id: 'WebhookActor' })
+  registry.add(webhookMediaSchema, { id: 'WebhookMedia' })
+  registry.add(webhookDeletedMediaSchema, { id: 'WebhookDeletedMedia' })
+  for (const { schema, id } of Object.values(WEBHOOK_OPERATIONS)) registry.add(schema, { id })
   const { schemas } = z.toJSONSchema(registry, { uri: id => `#/components/schemas/${id}`, unrepresentable: 'any' }) as { schemas: Record<string, Json> }
 
   const json = (schema: string, description: Json, headers?: Json) => ({
@@ -535,6 +592,30 @@ function buildComponents() {
       folderId: { name: 'folderId', in: 'path', required: true, ...t('Identifiant du dossier.', 'Folder id.'), schema: { type: 'string' } },
       trackId: { name: 'trackId', in: 'path', required: true, ...t('Identifiant de la piste de texte.', 'Text track id.'), schema: { type: 'string' } },
       tagId: { name: 'tagId', in: 'path', required: true, ...t('Identifiant de l\'étiquette.', 'Tag id.'), schema: { type: 'string' } },
+      webhookId: {
+        name: 'webhook-id',
+        in: 'header',
+        required: true,
+        ...t('Identifiant du message (`evt_…`), le même à chaque essai et pour chaque destination : ignorez un message déjà traité.', 'Message id (`evt_…`), the same on every attempt and for every endpoint: ignore a message you already handled.'),
+        schema: { type: 'string' },
+      },
+      webhookTimestamp: {
+        name: 'webhook-timestamp',
+        in: 'header',
+        required: true,
+        ...t('Heure de l\'envoi en secondes depuis 1970 (UTC), signée : refusez un message trop ancien (5 min par défaut avec `verifyWebhook`).', 'Time of sending in seconds since 1970 (UTC), signed: reject a message that is too old (5 min by default with `verifyWebhook`).'),
+        schema: { type: 'string', pattern: '^\\d+$' },
+      },
+      webhookSignature: {
+        name: 'webhook-signature',
+        in: 'header',
+        required: true,
+        ...t(
+          'Signature `v1,<base64>` : HMAC-SHA256 de `<webhook-id>.<webhook-timestamp>.<corps brut>` avec le secret de la destination (octets du base64 qui suit `whsec_`). Pendant les 24 h qui suivent un changement de secret, deux signatures séparées par une espace (nouveau secret d\'abord) : une seule doit correspondre.',
+          'Signature `v1,<base64>`: HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<raw body>` with the endpoint\'s secret (bytes of the base64 after `whsec_`). For 24 h after a secret change, two signatures separated by a space (new secret first): one must match.',
+        ),
+        schema: { type: 'string' },
+      },
     },
     headers: {
       ETag: { ...t('Étiquette de version (faible), à renvoyer dans `If-None-Match`.', 'Weak version tag, to send back in `If-None-Match`.'), schema: { type: 'string' } },
@@ -587,6 +668,49 @@ function buildComponents() {
       NotModified: t('Inchangé depuis l\'`ETag` fourni (`If-None-Match`).', 'Unchanged since the given `ETag` (`If-None-Match`).'),
     },
   }
+}
+
+// ─── Webhooks ────────────────────────────────────────────────────────────────
+
+/** Une opération par type d'événement (section `webhooks` d'OpenAPI 3.1) : schéma du corps et résumé. */
+const WEBHOOK_OPERATIONS: Record<WebhookEventType, { schema: z.ZodType, id: string, summary: [string, string] }> = {
+  'media.created': { schema: mediaCreatedEventSchema, id: 'MediaCreatedEvent', summary: ['Nouveau média', 'New media item'] },
+  'media.updated': { schema: mediaUpdatedEventSchema, id: 'MediaUpdatedEvent', summary: ['Média modifié', 'Media item updated'] },
+  'media.trashed': { schema: mediaTrashedEventSchema, id: 'MediaTrashedEvent', summary: ['Média mis à la corbeille', 'Media item moved to the trash'] },
+  'media.restored': { schema: mediaRestoredEventSchema, id: 'MediaRestoredEvent', summary: ['Média restauré', 'Media item restored'] },
+  'media.deleted': { schema: mediaDeletedEventSchema, id: 'MediaDeletedEvent', summary: ['Média sorti du projet', 'Media item left the project'] },
+  'media.processing.completed': { schema: mediaProcessingCompletedEventSchema, id: 'MediaProcessingCompletedEvent', summary: ['Traitement vidéo terminé', 'Video processing completed'] },
+  'media.processing.failed': { schema: mediaProcessingFailedEventSchema, id: 'MediaProcessingFailedEvent', summary: ['Traitement vidéo en échec', 'Video processing failed'] },
+  'webhook.test': { schema: webhookTestEventSchema, id: 'WebhookTestEvent', summary: ['Message d\'essai', 'Test message'] },
+}
+
+/** Section `webhooks` : un `POST` par type, en-têtes signés, réponses attendues. */
+function describeWebhooks(): Json {
+  const responses = {
+    '2XX': t(
+      'Message reçu. Répondez en moins de 15 s, puis faites le travail long ; le corps de la réponse est ignoré (son début apparaît dans l\'historique des livraisons).',
+      'Message received. Answer within 15 s, then do the long work; the response body is ignored (its start appears in the delivery history).',
+    ),
+    '410': t('Destination supprimée de votre côté : elle est désactivée, sans nouvel essai.', 'Endpoint removed on your side: it is disabled, with no further attempt.'),
+    'default': t(
+      `Toute autre réponse (redirection comprise : aucune n'est suivie), ou aucune réponse dans les 15 s : nouvel essai, ${WEBHOOK_MAX_ATTEMPTS} au plus sur environ 3 jours ; \`Retry-After\` respecté jusqu'à 1 h.`,
+      `Any other response (redirects included: none is followed), or no response within 15 s: another attempt, ${WEBHOOK_MAX_ATTEMPTS} at most over about 3 days; \`Retry-After\` honoured up to 1 h.`,
+    ),
+  }
+  return Object.fromEntries(WEBHOOK_EVENT_TYPES.map((type) => {
+    const { id, summary: [fr, en] } = WEBHOOK_OPERATIONS[type]
+    return [type, {
+      post: {
+        ...texts({ summary: fr }, { summary: en }),
+        operationId: `webhook${id}`,
+        tags: ['webhooks'],
+        security: [],
+        parameters: [ref('parameters', 'webhookId'), ref('parameters', 'webhookTimestamp'), ref('parameters', 'webhookSignature')],
+        requestBody: { required: true, content: jsonContent(ref('schemas', id)) },
+        responses,
+      },
+    }]
+  }))
 }
 
 // ─── Opérations ──────────────────────────────────────────────────────────────
@@ -766,6 +890,7 @@ export function describeApi(routes: RouteMetaEntry[], serverUrl: string): Built 
     security: [{ bearerAuth: [] }],
     tags: TAGS,
     paths,
+    webhooks: describeWebhooks(),
     components,
   }
 

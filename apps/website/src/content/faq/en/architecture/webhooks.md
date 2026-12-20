@@ -1,9 +1,12 @@
 ---
 question: "Does SurgeMedia send notifications (webhooks)?"
 order: 8
-status: planned
-keywords: ["webhook","event","notification","callback","bus"]
+status: available
+keywords: ["webhook","event","notification","callback","bus","standard webhooks","signature"]
+related:
+  - label: "Webhooks guide"
+    href: "/guides/webhooks/"
 ---
-Not yet. To follow a video conversion, your app polls the media item with `If-None-Match`, no more than once every 5 seconds: the response is a `304` until something changes.
+Yes, since version 0.3.0. Each project can register up to 20 HTTPS endpoints that receive a signed `POST` when its media change: upload, edit, trash, restore, deletion, and the end of video processing (success or failure).
 
-Notifications when processing finishes are on the roadmap.
+Messages follow the open **Standard Webhooks** format: `verifyWebhook()` of `@surge-media/client/server`, or the standard's official libraries, check them in a few lines. SurgeMedia tries again for about 3 days, disables an endpoint that keeps failing and tells the project owners, and keeps a delivery history you can resend from. Internal networks are refused unless the operator opens them.
