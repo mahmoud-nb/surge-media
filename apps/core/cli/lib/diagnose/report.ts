@@ -85,6 +85,8 @@ export interface DatabaseInfo {
     auditEvents: number
     /** Médias à dérivés sans aperçu de chargement valable (reprise en cours) ; null : migration non appliquée. */
     placeholdersMissing: number | null
+    /** Webhooks (.claude/architecture-webhooks.md § 13) : null tant que la migration `webhooks` n'est pas appliquée. */
+    webhooks?: { endpoints: number, disabled: number, queued: number } | null
   } | null
   sqlite: { size: number | null, journalMode: string | null } | null
 }

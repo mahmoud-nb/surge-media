@@ -109,6 +109,7 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
         [t('diagnose.database.audit'), number(c.auditEvents)],
       )
       if (c.placeholdersMissing !== null) rows.push([t('diagnose.database.placeholders'), number(c.placeholdersMissing)])
+      if (c.webhooks) rows.push([t('diagnose.database.webhooks'), t('diagnose.database.webhooksValue', { endpoints: number(c.webhooks.endpoints), disabled: number(c.webhooks.disabled), queued: number(c.webhooks.queued) })])
     }
     table(rows)
     const pending = db.migrations ? [...db.migrations.failed.map(name => `${name} (${t('diagnose.database.failedMigration')})`), ...db.migrations.pending, ...db.migrations.unknown.map(name => `${name} (${t('diagnose.database.unknownMigration')})`)] : []

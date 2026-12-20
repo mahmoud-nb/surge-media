@@ -2,7 +2,8 @@
 /**
  * Identifiant d'API tout juste créé (jeton personnel, clé secrète ou publique) : valeur à copier,
  * affichée une seule fois pour les secrets (seule l'empreinte est conservée). À son apparition,
- * le focus est placé sur le titre pour que les lecteurs d'écran l'annoncent.
+ * le focus est placé sur le titre pour que les lecteurs d'écran l'annoncent. Le slot par défaut accueille des
+ * compléments (exemple d'utilisation).
  */
 import { TriangleAlert } from '@lucide/vue'
 
@@ -13,6 +14,8 @@ defineProps<{
   value: string
   /** Secret : avertissement « ne sera plus affiché ». */
   secret?: boolean
+  /** Texte de l'avertissement, si celui des identifiants d'API ne convient pas (ex. secret d'un webhook). */
+  notice?: string
 }>()
 
 const { t } = useI18n()
@@ -43,7 +46,10 @@ defineExpose({ focus })
 
     <p v-if="secret" class="flex items-start gap-2 text-sm font-medium text-foreground">
       <TriangleAlert class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-      {{ t('credentials.secretOnce') }}
+      {{ notice ?? t('credentials.secretOnce') }}
     </p>
+
+    <!-- Compléments (ex. exemple de vérification d'une signature de webhook). -->
+    <slot />
   </section>
 </template>

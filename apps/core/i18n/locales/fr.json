@@ -260,6 +260,8 @@
         "manageTokens": "Gérer mes jetons personnels",
         "expiringKeys": "{count} clé secrète expire d'ici {days} jours | {count} clés secrètes expirent d'ici {days} jours",
         "keyLine": "{name} ({environment}) · {project}",
+        "disabledWebhooks": "{count} webhook désactivé par le serveur | {count} webhook désactivé par le serveur | {count} webhooks désactivés par le serveur",
+        "webhookLine": "{url} · {project}",
         "invitations": "{count} invitation en attente | {count} invitations en attente",
         "invitationsExpired": "dont {count} avec un lien expiré : générez-en un nouveau | dont {count} avec un lien expiré : générez-en de nouveaux",
         "manageInvitations": "Voir les invitations en attente",
@@ -1418,6 +1420,7 @@
       "members": "Membres",
       "keys": "Clés d'API",
       "origins": "Origines autorisées",
+      "webhooks": "Webhooks",
       "transforms": "Transformations",
       "tags": "Étiquettes"
     },
@@ -2724,6 +2727,19 @@
         "intro": "Un code de secours a servi à vous connecter à {app} ({email}) le {date}. Il vous en reste {remaining}. Si vous avez perdu votre application, réactivez la double authentification depuis « Mon compte »."
       },
       "notYou": "Si vous n'êtes pas à l'origine de ce changement, prévenez sans attendre votre administrateur."
+    },
+    "webhookDisabled": {
+      "subject": "Webhook désactivé sur {app}",
+      "heading": "Un webhook a été désactivé",
+      "intro": "Le webhook {url} du projet « {project} » a été désactivé automatiquement le {date}.",
+      "reasons": {
+        "failing": "Raison : il n'a reçu aucune réponse réussie depuis 3 jours et ses 10 derniers essais ont échoué.",
+        "gone": "Raison : la destination a répondu 410 (Gone), ce qui signifie qu'elle n'existe plus.",
+        "backlog": "Raison : plus de 50 000 livraisons étaient en attente pour cette destination."
+      },
+      "next": "Les livraisons en attente ont été annulées. Une fois la destination réparée, réactivez le webhook : vous pourrez alors renvoyer les échecs des 7 derniers jours.",
+      "action": "Ouvrir le webhook",
+      "textAction": "Pour ouvrir le webhook dans l'administration, utilisez ce lien :"
     }
   },
   "mfa": {
@@ -3026,6 +3042,212 @@
     }
   },
   "webhooks": {
+    "meta": {
+      "title": "Webhooks · {name}"
+    },
+    "title": "Webhooks",
+    "description": "Prévenez vos applications quand un média de ce projet est envoyé, modifié, mis à la corbeille, supprimé ou traité. Chaque message est signé (Standard Webhooks) et renvoyé en cas d'échec pendant environ 3 jours.",
+    "archived": "Ce projet est archivé : ses webhooks ne peuvent plus être modifiés.",
+    "loadError": "Impossible de charger les webhooks.",
+    "listTitle": "Aucun webhook (sur {max}) | {count} webhook sur {max} | {count} webhooks sur {max}",
+    "empty": "Aucun webhook pour l'instant. Ajoutez une URL de votre application pour recevoir les événements des médias de ce projet.",
+    "never": "Jamais",
+    "allEvents": "Tous les événements",
+    "backToList": "← Webhooks du projet",
+    "backToWebhook": "← Retour au webhook",
+    "new": {
+      "open": "Ajouter un webhook",
+      "metaTitle": "Nouveau webhook · {name}",
+      "title": "Nouveau webhook",
+      "description": "Le secret de signature sera affiché une seule fois après l'enregistrement. Votre mot de passe peut vous être redemandé.",
+      "submit": "Créer le webhook",
+      "created": "Webhook créé."
+    },
+    "edit": {
+      "metaTitle": "Modifier le webhook · {url}",
+      "title": "Modifier le webhook",
+      "saved": "Webhook enregistré."
+    },
+    "fields": {
+      "events": "Événements",
+      "lastSuccess": "Dernier succès",
+      "lastFailure": "Dernier échec",
+      "failureStreak": "{count} échec de suite | {count} échec de suite | {count} échecs de suite",
+      "queued": "Livraisons en attente",
+      "createdAt": "Créé le",
+      "previousSecret": "Changement de secret en cours",
+      "previousSecretUntil": "L'ancien secret signe encore les messages jusqu'au {date}."
+    },
+    "states": {
+      "active": "Actif",
+      "paused": "En pause",
+      "disabled": "Désactivé par le serveur"
+    },
+    "disabledReasons": {
+      "failing": "Désactivé : aucune réponse réussie depuis 3 jours et 10 échecs de suite.",
+      "gone": "Désactivé : la destination a répondu 410 (Gone).",
+      "backlog": "Désactivé : plus de 50 000 livraisons étaient en attente."
+    },
+    "deliveryStatuses": {
+      "QUEUED": "En attente",
+      "RUNNING": "En cours",
+      "SUCCEEDED": "Réussie",
+      "FAILED": "Échouée",
+      "CANCELLED": "Annulée"
+    },
+    "events": {
+      "mediaCreated": {
+        "label": "Média ajouté",
+        "description": "Envoi, duplication ou déplacement vers ce projet."
+      },
+      "mediaUpdated": {
+        "label": "Média modifié",
+        "description": "Fichier, affiche, point focal, visibilité, dossier, étiquettes, textes ou sous-titres."
+      },
+      "mediaTrashed": {
+        "label": "Média mis à la corbeille",
+        "description": "Le média peut encore être restauré."
+      },
+      "mediaRestored": {
+        "label": "Média restauré",
+        "description": "Sorti de la corbeille."
+      },
+      "mediaDeleted": {
+        "label": "Média supprimé",
+        "description": "Supprimé définitivement ou déplacé vers un autre projet."
+      },
+      "mediaProcessingCompleted": {
+        "label": "Traitement vidéo terminé",
+        "description": "Variantes et streaming prêts."
+      },
+      "mediaProcessingFailed": {
+        "label": "Traitement vidéo en échec",
+        "description": "Le traitement s'est arrêté sur une erreur."
+      },
+      "webhookTest": {
+        "label": "Test",
+        "description": "Message envoyé par le bouton « Envoyer un test »."
+      }
+    },
+    "form": {
+      "url": "URL de destination",
+      "urlHint": "URL en https:// de votre application, qui reçoit les messages en POST.",
+      "urlHintInternal": "URL de votre application, qui reçoit les messages en POST : https://, ou http:// vers les réseaux internes ouverts par l'exploitant.",
+      "description": "Description",
+      "descriptionHint": "Facultatif. Pour reconnaître ce webhook, par exemple « Synchronisation du site ».",
+      "events": "Événements envoyés",
+      "modeAll": "Tous les événements",
+      "modeAllHint": "Y compris les types ajoutés par les prochaines versions.",
+      "modeSelected": "Certains événements",
+      "modeSelectedHint": "Choisissez les types à recevoir.",
+      "groups": {
+        "changes": "Envois et modifications",
+        "trash": "Corbeille et suppression",
+        "processing": "Traitement vidéo"
+      }
+    },
+    "service": {
+      "offTitle": "Webhooks désactivés",
+      "setting": "L'exploitant a désactivé les webhooks sur cette installation (NUXT_WEBHOOKS_ENABLED=off) : aucun message n'est envoyé et rien ne peut être modifié.",
+      "demo": "Les webhooks ne sont pas disponibles en mode démo.",
+      "keyTitle": "Clé de chiffrement absente",
+      "key": "La clé de chiffrement du serveur (NUXT_MFA_ENCRYPTION_KEY) n'est pas définie : impossible de créer un webhook ou de changer un secret, et les secrets existants sont illisibles. Demandez à l'exploitant de la définir."
+    },
+    "detail": {
+      "metaTitle": "Webhook · {url}",
+      "secretUnreadableTitle": "Secret illisible",
+      "secretUnreadable": "Le secret de ce webhook ne se déchiffre pas avec la clé actuelle du serveur (base restaurée avec une autre clé, par exemple) : aucun message ne part. Changez le secret, puis mettez à jour votre application.",
+      "disabledTitle": "Webhook désactivé par le serveur",
+      "disabledNext": "Les livraisons en attente ont été annulées. Réparez la destination, puis réactivez le webhook.",
+      "resumed": "Webhook réactivé : les nouveaux événements lui sont de nouveau envoyés.",
+      "paused": "Webhook mis en pause : les nouveaux événements ne lui sont plus envoyés jusqu'à sa reprise.",
+      "retriedFailed": "Aucun échec des 7 derniers jours à renvoyer. | {count} livraison remise en file. | {count} livraisons remises en file.",
+      "retryFailed": "Renvoyer les échecs des 7 derniers jours",
+      "actions": "Actions",
+      "pause": "Mettre en pause",
+      "resume": "Réactiver",
+      "rotate": "Changer le secret",
+      "edit": "Modifier",
+      "remove": "Supprimer",
+      "removed": "Webhook {url} supprimé.",
+      "info": "Informations"
+    },
+    "secret": {
+      "title": "Secret de signature",
+      "description": "Votre application vérifie avec lui que chaque message vient bien de cette installation. Gardez-le dans ses variables d'environnement.",
+      "label": "Secret",
+      "once": "Copiez-le maintenant et conservez-le en lieu sûr : il ne sera plus affiché. En cas de perte, changez le secret.",
+      "verifyIntro": "Exemple en Node.js avec la bibliothèque standardwebhooks : passez le corps brut de la requête (texte, avant tout JSON.parse) et ses en-têtes ; verify lève une erreur si la signature est fausse ou trop ancienne.",
+      "verifyLabel": "Exemple de vérification de la signature",
+      "copyExample": "Copier l'exemple",
+      "testHint": "Vérifiez ensuite la réception avec « Envoyer un test »."
+    },
+    "test": {
+      "send": "Envoyer un test",
+      "resultTitle": "Résultat du test",
+      "success": "La destination a répondu {status} en {duration} ms.",
+      "httpFailure": "La destination a répondu {status} en {duration} ms : seule une réponse 2xx compte comme un succès.",
+      "failure": "Échec : {error}.",
+      "response": "Début de la réponse"
+    },
+    "rotate": {
+      "title": "Changer le secret ?",
+      "description": "Un nouveau secret est créé et affiché une seule fois. Pendant 24 heures, chaque message porte les deux signatures : mettez à jour votre application dans ce délai. Votre mot de passe peut vous être redemandé.",
+      "confirm": "Changer le secret"
+    },
+    "remove": {
+      "title": "Supprimer ce webhook ?",
+      "description": "{url} ne recevra plus aucun message. Son historique de livraisons est supprimé avec lui.",
+      "confirm": "Supprimer le webhook"
+    },
+    "deliveries": {
+      "title": "Livraisons",
+      "description": "Conservées 30 jours par défaut. Cliquez sur une date pour voir le corps envoyé et la réponse.",
+      "filterLabel": "Filtrer les livraisons",
+      "filters": {
+        "all": "Toutes",
+        "failed": "Échecs",
+        "queued": "En attente"
+      },
+      "loadError": "Impossible de charger les livraisons.",
+      "empty": {
+        "all": "Aucune livraison pour le moment.",
+        "failed": "Aucune livraison en échec.",
+        "queued": "Aucune livraison en attente."
+      },
+      "caption": "Livraisons du webhook, de la plus récente à la plus ancienne",
+      "columns": {
+        "date": "Date",
+        "type": "Événement",
+        "media": "Média",
+        "status": "État",
+        "attempts": "Essais",
+        "http": "Code HTTP",
+        "duration": "Durée",
+        "next": "Prochain essai"
+      },
+      "ms": "{value} ms",
+      "shown": "Aucune livraison affichée | {count} livraison affichée | {count} livraisons affichées",
+      "loadMore": "Afficher les livraisons suivantes"
+    },
+    "delivery": {
+      "metaTitle": "Livraison · {type}",
+      "title": "Livraison : {type}",
+      "retry": "Renvoyer",
+      "retried": "Livraison remise en file : elle part dans quelques secondes.",
+      "attemptsValue": "{count} sur {max}",
+      "lastResult": "Dernier résultat",
+      "httpValue": "Réponse {status}",
+      "finishedAt": "Terminée le",
+      "response": "Réponse de la destination",
+      "noResponse": "Aucune réponse enregistrée.",
+      "headers": "En-têtes envoyés",
+      "headersHint": "L'horodatage et la signature sont recalculés à chaque essai et ne sont pas conservés.",
+      "timestampValue": "(heure de chaque essai, en secondes Unix)",
+      "signatureValue": "(v1,… : HMAC-SHA256 de l'identifiant, de l'horodatage et du corps)",
+      "body": "Corps envoyé",
+      "copyBody": "Copier le corps"
+    },
     "errors": {
       "WEBHOOK_LIMIT_REACHED": "Ce projet a déjà 20 webhooks : supprimez-en un avant d'en ajouter.",
       "WEBHOOK_URL_INVALID": "Saisissez une URL complète (https://…), sans identifiants ni fragment, de 191 caractères au plus.",

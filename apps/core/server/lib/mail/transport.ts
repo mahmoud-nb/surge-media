@@ -23,7 +23,7 @@ export interface MailMessage {
   html: string
 }
 
-export function smtpConfig(event: H3Event): SmtpConfig {
+export function smtpConfig(event?: H3Event): SmtpConfig {
   const config = useRuntimeConfig(event).smtp
   // Mode démo : envoi coupé quel que soit le réglage, sinon la démo publique servirait de relais de spam.
   const demo = useDemo().enabled
@@ -38,7 +38,7 @@ export function smtpConfig(event: H3Event): SmtpConfig {
 }
 
 /** L'envoi d'e-mails est-il configuré (hôte et expéditeur) ? */
-export function mailEnabled(event: H3Event): boolean {
+export function mailEnabled(event?: H3Event): boolean {
   const config = smtpConfig(event)
   return Boolean(config.host && config.from)
 }
@@ -65,8 +65,11 @@ function transporterFor(config: SmtpConfig): Transporter {
   return cached.transporter
 }
 
-/** Envoie un e-mail ; lève l'erreur du serveur SMTP (à journaliser sans la renvoyer telle quelle). */
-export async function sendMail(event: H3Event, message: MailMessage): Promise<void> {
+/**
+ * Envoie un e-mail ; lève l'erreur du serveur SMTP (à journaliser sans la renvoyer telle quelle). Sans requête
+ * (`event` absent) : tâche de fond, comme la désactivation automatique d'un webhook.
+ */
+export async function sendMail(event: H3Event | undefined, message: MailMessage): Promise<void> {
   const config = smtpConfig(event)
   if (!config.host || !config.from) throw new Error('SMTP non configuré')
   await transporterFor(config).sendMail({ from: config.from, ...message })

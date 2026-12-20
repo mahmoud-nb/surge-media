@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Points d'attention (assemblés par le serveur selon les droits) : base SQLite sous pression, jetons et
- * clés qui expirent, invitations en attente ou expirées, corbeille, configuration incomplète, licence commerciale
+ * * clés qui expirent, webhooks désactivés automatiquement, invitations en attente ou expirées, corbeille, configuration incomplète, licence commerciale
  * qui expire ou n'est plus valable, horloge du serveur en retard, usage de l'instance à déclarer, à confirmer ou
  * commercial sans licence (information, jamais bloquant). Chaque point mène à
  * l'écran où agir ; une icône et un libellé distinguent ce qui demande d'agir de ce qui renseigne.
@@ -90,6 +90,20 @@ const number = (value: number) => new Intl.NumberFormat(locale.value).format(val
                   {{ t('admin.dashboard.attention.keyLine', { name: key.name, project: key.project.name, environment: environmentLabel(key.environment ?? '') }) }}
                 </NuxtLink>
                 <span class="text-muted-foreground"> — {{ when(key.expiresAt) }}</span>
+              </li>
+            </ul>
+          </template>
+
+          <template v-else-if="item.kind === 'disabledWebhooks'">
+            <p class="font-medium">
+              {{ t('admin.dashboard.attention.disabledWebhooks', { count: item.items.length }, item.items.length) }}
+            </p>
+            <ul class="grid gap-1">
+              <li v-for="webhook in item.items" :key="webhook.id" class="min-w-0">
+                <NuxtLink :to="`/admin/projects/${webhook.project.id}/webhooks/${webhook.id}`" class="break-all text-primary underline-offset-4 hover:underline">
+                  {{ t('admin.dashboard.attention.webhookLine', { url: webhook.url, project: webhook.project.name }) }}
+                </NuxtLink>
+                <span class="text-muted-foreground"> — {{ t(`webhooks.disabledReasons.${webhook.reason}`) }}</span>
               </li>
             </ul>
           </template>
