@@ -942,6 +942,12 @@ docker compose -f docker/compose.postgres.yaml up -d   # the server applies migr
 Update the web server and the workers to the same version. Downgrading is not supported once new migrations
 have run: restore the backup instead.
 
+Some updates finish in the background after the restart. Since 0.3.0, the web server computes the loading
+placeholder (ThumbHash and average color) of existing images, and of videos and audio files with a poster, one
+media item at a time and only while no image work is waiting. The startup log gives the number of media items
+to process, and `surge-media diagnose` shows how many remain. Until then, the API returns `placeholder: null`
+for them.
+
 ## 17. Troubleshooting
 
 ### 17.1 Diagnostic report

@@ -52,6 +52,16 @@ export interface Tag extends TagRef {
   updatedAt: string
 }
 
+/**
+ * Aperçu pendant le chargement, calculé par le serveur depuis l'aperçu `preview` (core 0.3.0 et suivants).
+ */
+export interface MediaPlaceholder {
+  /** ThumbHash en base64 (une trentaine de caractères) : petite image floue une fois décodée. */
+  thumbhash: string
+  /** Couleur moyenne `rrggbb` (sans `#`) ; null quand l'image a de la transparence. */
+  color: string | null
+}
+
 /** Point d'intérêt : fractions (0 à 1) de la largeur et de la hauteur, depuis le coin haut gauche. */
 export interface FocalPoint {
   x: number
@@ -161,6 +171,12 @@ export interface Media {
   textTracks: TextTrack[]
   processing: MediaProcessing | null
   focalPoint: FocalPoint | null
+  /**
+   * Aperçu pendant le chargement (ThumbHash et couleur moyenne) ; null tant que le serveur ne l'a pas calculé pour
+   * la version courante, ou sans aperçu (vidéo ou son sans affiche). Absent d'un serveur antérieur à la 0.3.0 : le
+   * traiter comme null.
+   */
+  placeholder: MediaPlaceholder | null
   /** Échéance des URL signées ; null pour un média public (URL permanentes). */
   urlExpiresAt: string | null
   /**

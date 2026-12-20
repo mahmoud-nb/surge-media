@@ -436,6 +436,21 @@ export const apiPosterSchema = z.object({
 })
 
 /**
+ * Aperçu pendant le chargement (.claude/architecture-integrations.md § 9, IN18) : ThumbHash et couleur moyenne
+ * calculées par le serveur depuis l'aperçu `preview`.
+ */
+export const apiPlaceholderSchema = z.object({
+  thumbhash: z.string().meta(doc(
+    'ThumbHash en base64 (une trentaine de caractères) : se décode en une petite image floue de 32 px au plus (`thumbHashToDataURL` du paquet `thumbhash`), à afficher étirée pendant le chargement. Le PNG décodé n\'est pas compressé : jusqu\'à ≈ 5 Kio par image dans le HTML.',
+    'ThumbHash in base64 (about thirty characters): decodes to a small blurred image of 32 px at most (`thumbHashToDataURL` of the `thumbhash` package), shown stretched while loading. The decoded PNG is not compressed: up to ≈ 5 KiB per image in the HTML.',
+  )),
+  color: z.string().nullable().meta(doc(
+    'Couleur moyenne `rrggbb` (sans `#`), pour un fond uni pendant le chargement ; null quand l\'image a de la transparence (le fond d\'un logo ne se colore pas).',
+    'Average color `rrggbb` (without `#`), for a plain background while loading; null when the image has transparency (the background of a logo is not colored).',
+  )),
+})
+
+/**
  * Source de lecture d'une vidéo (phase D3) ou d'un son (architecture-audio.md § 10) : élément `<source src type>`,
  * rendu produit par le serveur ou fichier original (server/lib/media/sources.ts).
  */
@@ -575,6 +590,10 @@ export const apiMediaSchema = z.object({
   focalPoint: z.object({ x: z.number(), y: z.number() }).nullable().meta(doc(
     'Point d\'intérêt (fractions 0 à 1 de la largeur et de la hauteur, depuis le coin haut gauche ; image d\'affiche pour une vidéo ou un son) : centre des recadrages `fit_cover` ; `null` = centre de l\'image.',
     'Focal point (fractions 0 to 1 of the width and height, from the top left corner; poster image for a video or audio file): center of `fit_cover` crops; `null` = center of the image.',
+  )),
+  placeholder: apiPlaceholderSchema.nullable().meta(doc(
+    'Aperçu pendant le chargement, tiré de l\'aperçu `preview` (image d\'affiche d\'une vidéo, pochette d\'un son) : `null` tant qu\'il n\'est pas calculé pour la version courante (quelques instants après l\'envoi, un remplacement ou un nouveau point d\'intérêt), ou sans aperçu (vidéo ou son sans affiche). Ne dépend pas de la visibilité : un média privé a aussi le sien.',
+    'Placeholder while loading, taken from the `preview` (poster image of a video, cover art of an audio file): `null` until it is computed for the current version (a few moments after the upload, a replacement or a new focal point), or without a preview (video or audio file without a poster). Does not depend on visibility: a private media item has one too.',
   )),
   urlExpiresAt: isoDate.nullable().meta(doc('Échéance des URL signées ; null pour un média public (URL permanentes).', 'Expiry of the signed URLs; null for a public media item (permanent URLs).')),
   sourceRef: z.string().nullable().meta(doc(

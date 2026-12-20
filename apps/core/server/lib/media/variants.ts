@@ -17,6 +17,7 @@ import { handlerFor } from './handlers'
 import { imageHandler } from './handlers/image'
 import type { MediaTypeHandler } from './handlers/types'
 import { variantKey } from './keys'
+import { recordPlaceholder } from './placeholder'
 import { runProcessing, useMediaProcessing } from './processing'
 import { planTransform, type TransformPlan, type TransformSource } from './transform-plan'
 import { useTransformSettings } from './transform-settings'
@@ -32,6 +33,9 @@ import { useTransformSettings } from './transform-settings'
  *
  * Source des dérivés : l'original d'une image ; l'**image d'affiche** d'une vidéo (phase D2), traitée par
  * le gestionnaire des images. Une vidéo sans affiche n'a pas de dérivés.
+ *
+ * Quand l'aperçu `preview` (WebP) est rendu, l'aperçu de chargement du média (ThumbHash et couleur,
+ * placeholder.ts) en est tiré dans la foulée, depuis le fichier encore en mémoire.
  */
 
 export interface DeliverableObject {
@@ -157,7 +161,7 @@ export async function resolveDeliverable(media: Media, request: 'original' | Der
         await assertVariantQuota(media)
         request.beforeGenerate?.()
       }
-      return renderVariant(media, derived, plan, transformation, etag)
+      return renderVariant(media, derived, plan, transformation, etag, isPlaceholderSource(plan, derived.source))
     })().finally(() => pendingVariants.delete(cacheKey))
     pendingVariants.set(cacheKey, pending)
   }
@@ -176,12 +180,22 @@ async function assertVariantQuota(media: Media): Promise<void> {
   }
 }
 
+/**
+ * Le dérivé à rendre est-il l'aperçu `preview` en WebP, source des aperçus de chargement ? Comparaison des
+ * opérations effectives : une demande libre qui produit la même image (même fichier) compte aussi.
+ */
+function isPlaceholderSource(plan: TransformPlan, source: TransformSource): boolean {
+  const preview = planTransform(builtinPresetTransformation('preview')!, source, 'webp', useTransformSettings().maxDimension)
+  return preview.ok && preview.plan.key === plan.key
+}
+
 async function renderVariant(
   media: Media,
   derived: DerivedSource,
   plan: TransformPlan,
   transformation: string,
   etag: string,
+  placeholderSource: boolean,
 ): Promise<DeliverableObject> {
   const storage = await useMediaStorage()
   // Le fichier source n'est ouvert qu'une fois la place obtenue dans la file.
@@ -207,6 +221,8 @@ async function renderVariant(
     // Déjà enregistré par un autre processus : même fichier, même clé.
     if (!isUniqueViolation(error)) throw error
   }
+  // Quelques millisecondes sur une image de 480 px ; un échec est journalisé, jamais propagé.
+  if (placeholderSource) await recordPlaceholder(media, rendered.data)
   return { key, mimeType: rendered.mimeType, size: rendered.data.length, etag }
 }
 

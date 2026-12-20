@@ -30,6 +30,7 @@ export const imageMedia: Media = {
   textTracks: [],
   processing: null,
   focalPoint: { x: 0.3, y: 0.6 },
+  placeholder: { thumbhash: '1lkCBoCGhHkK0lfDSLhozlh4Rg0l8YY=', color: '845731' },
   urlExpiresAt: null,
   sourceRef: null,
   createdAt: '2026-10-01T10:00:00.000Z',
@@ -84,6 +85,7 @@ export const videoMedia: Media = {
   ],
   processing: { status: 'ready', progress: null, error: null, updatedAt: '2026-10-02T11:00:00.000Z' },
   focalPoint: null,
+  placeholder: null,
 }
 
 const AUDIO = 'https://media.example.com/m/cmaudio0001/v1'
@@ -115,6 +117,7 @@ export const audioMedia: Media = {
     { id: 'cmtrack0004', kind: 'chapters', language: 'fr', label: 'Chapitres', default: false, url: `${AUDIO}/tracks/cmtrack0004.vtt`, size: 300, cueCount: 4, createdAt: '2026-12-06T10:00:00.000Z' },
   ],
   focalPoint: null,
+  placeholder: null,
 }
 
 export const project: Project = {

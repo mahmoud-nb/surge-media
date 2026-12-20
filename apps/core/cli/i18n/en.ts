@@ -297,6 +297,7 @@ export const en: Record<MessageKey, string> = {
   'diagnose.database.variants': 'Variants',
   'diagnose.database.renditions': 'Video renditions',
   'diagnose.database.audit': 'Audit events',
+  'diagnose.database.placeholders': 'Loading placeholders to compute',
   'diagnose.database.migrationList': 'Migrations to look at',
   'diagnose.database.failedMigration': 'failed',
   'diagnose.database.unknownMigration': 'unknown to this version',
