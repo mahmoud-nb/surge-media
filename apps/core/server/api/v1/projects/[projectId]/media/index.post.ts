@@ -4,9 +4,9 @@ import { defineApiHandler, requireApiProject } from '../../../../../lib/api/cont
 import { apiProblem, invalidRequest } from '../../../../../lib/api/problem'
 import { apiLinkExpiry, mediaEtag, seesSourceRef, toApiMedia } from '../../../../../lib/api/serializers'
 import { apiMediaLocation, principalProvenance, toMetadataInput, withApiUpload } from '../../../../../lib/api/writes'
-import { createMedia, findMedia } from '../../../../../lib/media/service'
+import { createMedia } from '../../../../../lib/media/service'
 import { mediaBaseUrl } from '../../../../../lib/media/urls'
-import { applyMediaTags, resolveTagSlugs, resolveTags } from '../../../../../lib/tags/service'
+import { resolveTagSlugs, resolveTags } from '../../../../../lib/tags/service'
 
 defineRouteMeta({
   openAPI: {
@@ -70,10 +70,7 @@ export default defineApiHandler(async (event, principal) => {
     const input = toMetadataInput(fields.data, principal.delegated?.upload)
     const tagIds = fields.data.tags ? await resolveTagSlugs(project.id, fields.data.tags, API_TAG_VIEWER, true) : []
     await resolveTags(project.id, tagIds, API_TAG_VIEWER)
-    const created = await createMedia({ type: 'project', id: project.id }, upload, input, { ...principalProvenance(principal), sourceRef }, options)
-    if (tagIds.length === 0) return created
-    await applyMediaTags({ mediaId: created.id, space: { type: 'project', id: project.id }, tagIds, changed: true })
-    return (await findMedia(created.id)) ?? created
+    return createMedia({ type: 'project', id: project.id }, upload, input, { ...principalProvenance(principal), sourceRef }, { ...options, tagIds })
   })
 
   const expires = apiLinkExpiry()

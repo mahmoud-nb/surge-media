@@ -9,6 +9,7 @@ import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
 import type { TagViewer } from '#shared/utils/tags'
+import { type MediaChangeField, SYSTEM_ACTOR, type WebhookActor } from '#shared/utils/webhooks'
 import {
   BACKFILL_PRIORITY,
   IMPORT_PRIORITY,
@@ -25,7 +26,8 @@ import type { Space } from '../../utils/access'
 import { folderWhere, requireFolderInSpace } from '../folders/service'
 import { useMediaStorage } from '../storage'
 import { type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
-import { carriedTags, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
+import { applyMediaTags, carriedTags, type MediaTagsPlan, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
+import { emitMediaEvents } from '../webhooks/emit'
 import type { ProbeResult } from '../video-processing/ffprobe'
 import { HLS_PLAYLIST_TYPE, parseStreamVariants, type StreamVariant, streamingRungs } from '../video-processing/hls'
 import { findHlsStream } from './streaming'
@@ -41,6 +43,7 @@ import {
   type JobFailure,
   type JobLease,
   JobLost,
+  LEASE_EXPIRED_DETAIL,
   jobPriority,
   type JobResult,
   type MediaStateWrite,
@@ -151,6 +154,28 @@ export interface MediaProvenance {
 export interface UploadOptions {
   acceptedTypes?: readonly string[]
   maxSizeFor?: (mimeType: string) => number
+}
+
+export interface CreateMediaOptions extends UploadOptions {
+  /** Étiquettes déjà vérifiées (`resolveTags`), posées avant la notification des webhooks. */
+  tagIds?: readonly string[]
+}
+
+/** Auteur d'une création (webhooks, `data.actor`) d'après sa provenance : identifiant d'API, sinon compte. */
+export function provenanceActor(provenance: MediaProvenance): WebhookActor {
+  if (provenance.tokenId) return provenance.subject ? { type: 'credential', id: provenance.tokenId, subject: provenance.subject } : { type: 'credential', id: provenance.tokenId }
+  return provenance.userId ? { type: 'user', id: provenance.userId } : SYSTEM_ACTOR
+}
+
+/** Champs changés par un nouveau fichier : l'affiche aussi quand la pochette d'un son l'a posée. */
+function fileChanges(before: Pick<Media, 'posterKey'>, after: Pick<Media, 'posterKey'>): MediaChangeField[] {
+  return after.posterKey !== before.posterKey ? ['file', 'poster'] : ['file']
+}
+
+/** `media.updated` d'un média, avec les champs changés (aucun : rien). */
+async function emitUpdated(media: Pick<Media, 'id' | 'projectId'>, changes: readonly MediaChangeField[], actor: WebhookActor): Promise<void> {
+  if (changes.length === 0) return
+  await emitMediaEvents([{ type: 'media.updated', mediaId: media.id, projectId: media.projectId, actor, changes }])
 }
 
 function provenanceData(provenance: MediaProvenance) {
@@ -587,7 +612,7 @@ export async function createMedia(
   upload: ReceivedUpload,
   input: MediaMetadataInput,
   provenance: MediaProvenance,
-  options: UploadOptions = {},
+  options: CreateMediaOptions = {},
 ): Promise<MediaWithUploader> {
   const folderId = input.folderId ?? null
   if (folderId) await requireFolderInSpace(space, folderId)
@@ -625,8 +650,12 @@ export async function createMedia(
       include: MEDIA_INCLUDE,
     })
     // Pochette d'un son (A1-2) : affiche du nouveau média, sans nouvelle version (aucun dérivé n'existe).
-    const result = stored.cover && await attachCover(created, stored.cover) ? await findMediaOrFail(created.id) : created
+    const covered = Boolean(stored.cover && await attachCover(created, stored.cover))
+    const tagIds = options.tagIds ?? []
+    if (tagIds.length) await prisma.mediaTag.createMany({ data: tagIds.map(tagId => ({ mediaId: created.id, tagId })) })
+    const result = covered || tagIds.length ? await findMediaOrFail(created.id) : created
     await mediaChanged([created.id], space)
+    await emitMediaEvents([{ type: 'media.created', mediaId: created.id, projectId: created.projectId, actor: provenanceActor(provenance), origin: 'upload' }])
     if (processing) notifyJobQueued()
     pregenerateVariants(result)
     return result
@@ -642,12 +671,14 @@ export async function createMedia(
  * alternatif, visibilité). Nouvelle clé + version incrémentée : les URL changent, les caches ne
  * servent jamais l'ancien fichier. Mise à jour conditionnée à la version lue (409 si concurrente).
  */
-export async function replaceMediaFile(media: Media, upload: ReceivedUpload, options: UploadOptions = {}): Promise<MediaWithUploader> {
+export async function replaceMediaFile(media: Media, upload: ReceivedUpload, options: UploadOptions = {}, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
   const analyzed = await analyzeUpload(upload, options)
   if (analyzed.kind !== media.kind) throw mediaError(422, 'KIND_MISMATCH')
   const stored = await storeOriginal(upload, analyzed)
-  return withCover(await commitNewFile(media, fileData(upload, analyzed, stored)), stored.cover)
+  const replaced = await withCover(await commitNewFile(media, fileData(upload, analyzed, stored)), stored.cover)
+  await emitUpdated(replaced, fileChanges(media, replaced), actor)
+  return replaced
 }
 
 interface CommitOptions {
@@ -779,7 +810,7 @@ function withProcessingMetadata(
  * depuis) : même chemin qu'un remplacement par le même fichier — nouvelle version, anciennes URL redirigées.
  * Rien à faire : le média est seulement marqué comme examiné (`metadata.prepared = []`), même version.
  */
-export async function prepareStoredMedia(media: Media): Promise<MediaWithUploader> {
+export async function prepareStoredMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
   const storage = await useMediaStorage()
   const upload = await temporaryCopy(await storage.getStream(media.storageKey), media.originalName)
@@ -793,7 +824,9 @@ export async function prepareStoredMedia(media: Media): Promise<MediaWithUploade
     if (prepared.file) {
       const stored = await storeOriginal(upload, analyzed, prepared)
       const data = fileData(upload, analyzed, stored)
-      return await withCover(await commitNewFile(media, { ...data, metadata: metadataOf(stored.inspected) }), stored.cover)
+      const rewritten = await withCover(await commitNewFile(media, { ...data, metadata: metadataOf(stored.inspected) }), stored.cover)
+      await emitUpdated(rewritten, fileChanges(media, rewritten), actor)
+      return rewritten
     }
     const prisma = await usePrisma()
     const { count } = await prisma.media.updateMany({
@@ -823,8 +856,20 @@ async function deleteVersionVariants(media: Pick<Media, 'id' | 'version'>): Prom
  * URL changent (les anciennes redirigent), les dérivés de l'ancienne version sont supprimés et
  * régénérés à la demande. Mise à jour conditionnée à la version lue (409 si concurrente).
  */
-export async function updateMediaMetadata(media: Media, input: Omit<MediaMetadataInput, 'tagIds'>): Promise<MediaWithUploader> {
+export async function updateMediaMetadata(
+  media: Media,
+  input: Omit<MediaMetadataInput, 'tagIds'>,
+  actor: WebhookActor = SYSTEM_ACTOR,
+  tags: MediaTagsPlan | null = null,
+): Promise<MediaWithUploader> {
   const { focalPoint, ...fields } = input
+  // Champs visibles dans l'API qui changent vraiment (`media.updated`, un seul événement pour la requête).
+  const changes: MediaChangeField[] = []
+  if (fields.title !== undefined && (fields.title ?? null) !== media.title) changes.push('title')
+  if (fields.altText !== undefined && (fields.altText ?? null) !== media.altText) changes.push('altText')
+  if (fields.visibility !== undefined && fields.visibility !== media.visibility) changes.push('visibility')
+  if (fields.folderId !== undefined && (fields.folderId ?? null) !== media.folderId) changes.push('folder')
+  if (tags?.changed) changes.push('tags')
   if (fields.folderId) await requireFolderInSpace(spaceOfMedia(media), fields.folderId)
   const data: Prisma.MediaUncheckedUpdateManyInput = { ...fields }
   if (fields.title !== undefined) data.searchTitle = fields.title ? normalizeSearchText(fields.title) : null
@@ -840,14 +885,21 @@ export async function updateMediaMetadata(media: Media, input: Omit<MediaMetadat
     })
     if (count !== 1) throw mediaError(409, 'VERSION_CONFLICT')
     await deleteVersionVariants(media)
+    if (tags?.changed) await applyMediaTags(tags)
     await mediaChanged([media.id], spaceOfMedia(media))
     const updated = await findMediaOrFail(media.id)
+    await emitUpdated(media, [...changes, 'focalPoint'], actor)
     pregenerateVariants(updated)
     return updated
   }
 
-  const updated = await prisma.media.update({ where: { id: media.id }, data, include: MEDIA_INCLUDE })
+  let updated = await prisma.media.update({ where: { id: media.id }, data, include: MEDIA_INCLUDE })
+  if (tags?.changed) {
+    await applyMediaTags(tags)
+    updated = await findMediaOrFail(media.id)
+  }
   await mediaChanged([media.id], spaceOfMedia(media))
+  await emitUpdated(media, changes, actor)
   return updated
 }
 
@@ -855,7 +907,7 @@ export async function updateMediaMetadata(media: Media, input: Omit<MediaMetadat
  * Corbeille : le média n'est plus diffusé mais reste restaurable. Ses tâches vidéo sont annulées (aucun
  * calcul pour un média en corbeille, ffmpeg arrêté au prochain contrôle) ; son état est gardé.
  */
-export async function trashMedia(media: Media): Promise<void> {
+export async function trashMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<void> {
   const prisma = await usePrisma()
   const now = new Date()
   await prisma.$transaction(async (tx) => {
@@ -863,6 +915,7 @@ export async function trashMedia(media: Media): Promise<void> {
     if (media.kind === 'VIDEO') await cancelActiveJobs(tx, media.id, now)
   }, JOB_TRANSACTION)
   await mediaChanged([media.id], spaceOfMedia(media))
+  if (!media.deletedAt) await emitMediaEvents([{ type: 'media.trashed', mediaId: media.id, projectId: media.projectId, actor }])
 }
 
 /**
@@ -871,7 +924,7 @@ export async function trashMedia(media: Media): Promise<void> {
  * sans tâche, repris par le rattrapage quand le traitement redevient actif. Média hors de la corbeille
  * (double clic, deux onglets) : rien ne change — surtout pas l'annulation d'un traitement en cours.
  */
-export async function restoreMedia(media: Media): Promise<MediaWithUploader> {
+export async function restoreMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   const prisma = await usePrisma()
   const now = new Date()
   const active = media.kind === 'VIDEO' && await videoProcessingActive()
@@ -891,7 +944,10 @@ export async function restoreMedia(media: Media): Promise<MediaWithUploader> {
     await enqueueJob(tx, { mediaId: media.id, sourceKey: restored.storageKey, priority: jobPriority(restored.metadata) }, now)
     return 'queued' as const
   }, JOB_TRANSACTION)
-  if (outcome !== 'unchanged') await mediaChanged([media.id], spaceOfMedia(media))
+  if (outcome !== 'unchanged') {
+    await mediaChanged([media.id], spaceOfMedia(media))
+    await emitMediaEvents([{ type: 'media.restored', mediaId: media.id, projectId: media.projectId, actor }])
+  }
   if (outcome === 'queued') notifyJobQueued()
   return findMediaOrFail(media.id)
 }
@@ -900,11 +956,12 @@ export async function restoreMedia(media: Media): Promise<MediaWithUploader> {
  * Suppression définitive (depuis la corbeille uniquement) : enregistrement d'abord (plus aucune
  * référence), fichiers ensuite. Un échec de suppression physique ne laisse qu'un fichier orphelin.
  */
-export async function purgeMedia(media: Media): Promise<void> {
+export async function purgeMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<void> {
   if (!media.deletedAt) throw mediaError(409, 'NOT_IN_TRASH')
   const prisma = await usePrisma()
   await prisma.media.delete({ where: { id: media.id } })
   await mediaChanged([media.id], spaceOfMedia(media))
+  await emitMediaEvents([{ type: 'media.deleted', mediaId: media.id, projectId: media.projectId, actor, reason: 'purged', gone: media }])
   await deleteStoredFiles([media])
 }
 
@@ -989,6 +1046,7 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
     })
     const duplicate = media.kind === 'VIDEO' || media.kind === 'AUDIO' || tagIds.length ? await findMediaOrFail(copy.id) : withPoster
     await mediaChanged([copy.id], target)
+    await emitMediaEvents([{ type: 'media.created', mediaId: copy.id, projectId: copy.projectId, actor: provenanceActor(provenance), origin: 'duplicate' }])
     if (queued) notifyJobQueued()
     pregenerateVariants(duplicate)
     return duplicate
@@ -1005,7 +1063,7 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
  * l'espace cible, racine par défaut). Étiquettes (TG9) : globales gardées, celles de l'ancien projet
  * remplacées par leurs homonymes du projet cible, sinon retirées.
  */
-export async function moveMedia(media: Media, target: Space, folderId: string | null = null): Promise<MediaWithUploader> {
+export async function moveMedia(media: Media, target: Space, folderId: string | null = null, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
   if (folderId) await requireFolderInSpace(target, folderId)
   const prisma = await usePrisma()
@@ -1019,6 +1077,13 @@ export async function moveMedia(media: Media, target: Space, folderId: string | 
     })
   })
   await mediaChanged([media.id], spaceOfMedia(media), target)
+  // Chaque projet ne voit que le sien : départ (`media.deleted`, moved) et arrivée (`media.created`, move).
+  if (media.projectId !== moved.projectId) {
+    await emitMediaEvents([
+      { type: 'media.deleted', mediaId: media.id, projectId: media.projectId, actor, reason: 'moved', gone: media },
+      { type: 'media.created', mediaId: media.id, projectId: moved.projectId, actor, origin: 'move' },
+    ])
+  }
   return moved
 }
 
@@ -1112,7 +1177,7 @@ async function withCover(media: MediaWithUploader, cover: Buffer | null): Promis
  * servirait l'ancienne image à la même URL. `time` : instant capturé (secondes, vidéo), null pour une image
  * envoyée, toujours null pour un son.
  */
-export async function setMediaPoster(media: Media, upload: ReceivedUpload, time: number | null): Promise<MediaWithUploader> {
+export async function setMediaPoster(media: Media, upload: ReceivedUpload, time: number | null, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   requirePosterTarget(media)
   const poster = await normalizedPosterImage(upload.path)
 
@@ -1142,12 +1207,13 @@ export async function setMediaPoster(media: Media, upload: ReceivedUpload, time:
   }
   await mediaChanged([media.id], spaceOfMedia(media))
   const updated = await findMediaOrFail(media.id)
+  await emitUpdated(media, ['poster'], actor)
   pregenerateVariants(updated)
   return updated
 }
 
 /** Retire l'affiche d'une vidéo ou d'un son : nouvelle version, dérivés et point d'intérêt supprimés. Sans affiche : rien. */
-export async function removeMediaPoster(media: Media): Promise<MediaWithUploader> {
+export async function removeMediaPoster(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   requirePosterTarget(media)
   if (!media.posterKey) return findMediaOrFail(media.id)
   const prisma = await usePrisma()
@@ -1160,6 +1226,7 @@ export async function removeMediaPoster(media: Media): Promise<MediaWithUploader
   const storage = await useMediaStorage()
   await storage.delete(media.posterKey)
   await mediaChanged([media.id], spaceOfMedia(media))
+  await emitUpdated(media, media.focalX === null ? ['poster'] : ['poster', 'focalPoint'], actor)
   return findMediaOrFail(media.id)
 }
 
@@ -1290,6 +1357,16 @@ async function processingChanged(ids: readonly string[]): Promise<void> {
   await mediaChanged(unique, ...rows.map(spaceOfMedia))
 }
 
+/**
+ * Fin d'un traitement vidéo pour les webhooks (auteur système), dans le processus qui exécute la tâche. Le résumé
+ * d'erreur est celui de la tâche, tronqué comme en base.
+ */
+async function emitProcessingEvents(ids: readonly string[], type: 'media.processing.completed' | 'media.processing.failed', error?: { code: string, detail: string | null }): Promise<void> {
+  const prisma = await usePrisma()
+  const rows = await prisma.media.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, projectId: true } })
+  await emitMediaEvents(rows.map(row => ({ type, mediaId: row.id, projectId: row.projectId, actor: SYSTEM_ACTOR, ...(error ? { error: { code: error.code, detail: error.detail?.slice(0, 191) ?? null } } : {}) })))
+}
+
 /** État de traitement d'un média, si son fichier est toujours `sourceKey` (et hors corbeille). false sinon. */
 export async function setProcessingState(mediaId: string, state: ProcessingStateValue, sourceKey: string): Promise<boolean> {
   const prisma = await usePrisma()
@@ -1308,7 +1385,10 @@ export async function claimProcessingJob(workerId: string): Promise<JobLease | n
 /** Tâche réussie : média « prêt » (avertissements dans `result`). */
 export async function completeProcessingJob(lease: JobLease, result: JobResult): Promise<boolean> {
   const done = await completeJob(await usePrisma(), lease, new Date(), result, writeProcessingState)
-  if (done) await processingChanged([lease.mediaId])
+  if (done) {
+    await processingChanged([lease.mediaId])
+    await emitProcessingEvents([lease.mediaId], 'media.processing.completed')
+  }
   return done
 }
 
@@ -1316,6 +1396,7 @@ export async function completeProcessingJob(lease: JobLease, result: JobResult):
 export async function failProcessingJob(lease: JobLease, failure: JobFailure, result: JobResult): Promise<FailOutcome> {
   const outcome = await failJob(await usePrisma(), lease, new Date(), failure, result, writeProcessingState)
   if (outcome !== 'lost') await processingChanged([lease.mediaId])
+  if (outcome === 'failed') await emitProcessingEvents([lease.mediaId], 'media.processing.failed', { code: failure.code, detail: failure.detail })
   return outcome
 }
 
@@ -1330,6 +1411,8 @@ export async function releaseProcessingJob(lease: JobLease, result: JobResult): 
 export async function reapProcessingJobs(): Promise<ReapedJob[]> {
   const reaped = await reapExpiredLeases(await usePrisma(), new Date(), writeProcessingState)
   await processingChanged(reaped.map(job => job.mediaId))
+  const failed = reaped.filter(job => job.outcome === 'failed').map(job => job.mediaId)
+  if (failed.length) await emitProcessingEvents(failed, 'media.processing.failed', { code: 'CONVERSION_FAILED', detail: LEASE_EXPIRED_DETAIL })
   return reaped
 }
 

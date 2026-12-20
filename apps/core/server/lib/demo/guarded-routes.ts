@@ -86,6 +86,14 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'DELETE', path: '/api/admin/license', target: SETTING },
   { method: 'PUT', path: '/api/admin/license/usage', target: SETTING },
   { method: 'POST', path: '/api/admin/video-processing/backfill', target: SETTING },
+  // Webhooks : coupés en démo (appels sortants), toutes leurs écritures refusées.
+  { method: 'POST', path: '/api/admin/projects/:id/webhooks', target: SETTING },
+  { method: 'PATCH', path: '/api/admin/projects/:id/webhooks/:webhookId', target: SETTING },
+  { method: 'DELETE', path: '/api/admin/projects/:id/webhooks/:webhookId', target: SETTING },
+  { method: 'POST', path: '/api/admin/projects/:id/webhooks/:webhookId/secret', target: SETTING },
+  { method: 'POST', path: '/api/admin/projects/:id/webhooks/:webhookId/test', target: SETTING },
+  { method: 'POST', path: '/api/admin/projects/:id/webhooks/:webhookId/deliveries/retry-failed', target: SETTING },
+  { method: 'POST', path: '/api/admin/projects/:id/webhooks/:webhookId/deliveries/:deliveryId/retry', target: SETTING },
   // API v1.
   { method: 'DELETE', path: '/api/v1/projects/:projectId/folders/:folderId', target: { kind: 'param', resource: 'folder', param: 'folderId' } },
   { method: 'PATCH', path: '/api/v1/projects/:projectId/folders/:folderId', target: { kind: 'param', resource: 'folder', param: 'folderId' } },

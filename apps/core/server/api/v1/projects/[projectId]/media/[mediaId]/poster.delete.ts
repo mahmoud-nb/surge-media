@@ -30,7 +30,7 @@ export default defineApiHandler(async (event, principal) => {
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   if (!POSTER_KINDS.includes(media.kind)) throw apiProblem('KIND_MISMATCH', 'Only videos and audio files have a poster image.')
-  const updated = await removeMediaPoster(media)
+  const updated = await removeMediaPoster(media, requestActor(event))
   const expires = apiLinkExpiry()
   setResponseHeader(event, 'ETag', mediaEtag(updated, expires))
   return toApiMedia(updated, mediaBaseUrl(event), expires, principal)

@@ -12,5 +12,5 @@ export default defineEventHandler(async (event) => {
   const { project } = await getValidatedQuery(event, value => spaceQuerySchema.parse(value))
   const access = await requireSpaceAccess(event, spaceFor(project), 'media:write')
   const { ids, folderId } = await readValidatedBody(event, body => assignFolderSchema.parse(body))
-  return { moved: await assignMediaFolder(access.space, ids, folderId) }
+  return { moved: await assignMediaFolder(access.space, ids, folderId, requestActor(event)) }
 })

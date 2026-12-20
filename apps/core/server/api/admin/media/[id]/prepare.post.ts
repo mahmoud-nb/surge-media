@@ -28,5 +28,5 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 400, statusMessage: 'Video preparation is disabled on this server (NUXT_MEDIA_VIDEO_PREPARE).' })
     }
   }
-  return { media: toMediaDetail(await prepareStoredMedia(media), await sessionTagViewer(event)) }
+  return { media: toMediaDetail(await prepareStoredMedia(media, requestActor(event)), await sessionTagViewer(event)) }
 })

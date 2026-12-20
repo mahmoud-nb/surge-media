@@ -7,12 +7,14 @@ import {
   folderDepth,
   indexFolders,
 } from '#shared/utils/folders'
+import { SYSTEM_ACTOR, type WebhookActor } from '#shared/utils/webhooks'
 import type { Folder, Prisma } from '../../generated/prisma/client'
 import type { Space } from '../../utils/access'
 import { folderError } from '../../utils/folders'
 import { createLruCache } from '../cache/lru'
 import { bumpRevision, getRevision, revisionScope } from '../cache/revisions'
 import { mediaChanged } from '../media/cache'
+import { emitMediaEvents } from '../webhooks/emit'
 
 /**
  * Dossiers d'un espace (architecture § 11) : lecture de l'arbre, création, renommage, déplacement,
@@ -150,7 +152,7 @@ export async function updateFolder(folder: Folder, input: { name?: string, paren
  * dossier parent (409 FOLDER_NAME_TAKEN si un sous-dossier y trouve un homonyme).
  * Renvoie le nombre de médias et de sous-dossiers remontés.
  */
-export async function deleteFolder(folder: Folder, options: { moveContentToParent?: boolean } = {}): Promise<{ media: number, folders: number }> {
+export async function deleteFolder(folder: Folder, options: { moveContentToParent?: boolean } = {}, actor: WebhookActor = SYSTEM_ACTOR): Promise<{ media: number, folders: number }> {
   const space = spaceOfFolder(folder)
   const prisma = await usePrisma()
   const moved = await prisma.$transaction(async (tx) => {
@@ -159,33 +161,42 @@ export async function deleteFolder(folder: Folder, options: { moveContentToParen
       const media = await tx.media.count({ where: { folderId: folder.id, deletedAt: null } })
       if (children.length > 0 || media > 0) throw folderError(409, 'FOLDER_NOT_EMPTY')
       await tx.folder.delete({ where: { id: folder.id } })
-      return { media: 0, folders: 0 }
+      return { media: 0, folders: 0, mediaIds: [] as string[] }
     }
 
     for (const child of children) {
       if (await siblingNameTaken(tx, space, folder.parentId, child.name, folder.id)) throw folderError(409, 'FOLDER_NAME_TAKEN')
     }
     const { count: folders } = await tx.folder.updateMany({ where: { parentId: folder.id }, data: { parentId: folder.parentId } })
+    const contained = await tx.media.findMany({ where: { folderId: folder.id }, select: { id: true } })
     const { count: media } = await tx.media.updateMany({ where: { folderId: folder.id }, data: { folderId: folder.parentId } })
     await tx.folder.delete({ where: { id: folder.id } })
-    return { media, folders }
+    return { media, folders, mediaIds: contained.map(item => item.id) }
   })
   await bumpRevision(space)
-  return moved
+  const projectId = projectIdOf(space)
+  await emitMediaEvents(moved.mediaIds.map(mediaId => ({ type: 'media.updated', mediaId, projectId, actor, changes: ['folder'] })))
+  return { media: moved.media, folders: moved.folders }
 }
 
 /**
  * Range des médias actifs d'un espace dans un dossier (null = racine) ; les identifiants d'un autre
  * espace ou de la corbeille sont ignorés. Renvoie le nombre de médias rangés.
  */
-export async function assignMediaFolder(space: Space, mediaIds: readonly string[], folderId: string | null): Promise<number> {
+export async function assignMediaFolder(space: Space, mediaIds: readonly string[], folderId: string | null, actor: WebhookActor = SYSTEM_ACTOR): Promise<number> {
   if (folderId) await requireFolderInSpace(space, folderId)
   const ids = [...new Set(mediaIds)]
   const prisma = await usePrisma()
+  const projectId = projectIdOf(space)
+  // Webhooks : seulement les médias qui changent vraiment de dossier.
+  // (Une comparaison SQL avec NULL n'est jamais vraie : la racine se teste à part.)
+  const differs: Prisma.MediaWhereInput = folderId === null ? { folderId: { not: null } } : { OR: [{ folderId: null }, { folderId: { not: folderId } }] }
+  const changing = await prisma.media.findMany({ where: { id: { in: ids }, projectId, deletedAt: null, ...differs }, select: { id: true } })
   const { count } = await prisma.media.updateMany({
-    where: { id: { in: ids }, projectId: projectIdOf(space), deletedAt: null },
+    where: { id: { in: ids }, projectId, deletedAt: null },
     data: { folderId },
   })
   if (count > 0) await mediaChanged(ids, space)
+  await emitMediaEvents(changing.map(item => ({ type: 'media.updated', mediaId: item.id, projectId, actor, changes: ['folder'] })))
   return count
 }

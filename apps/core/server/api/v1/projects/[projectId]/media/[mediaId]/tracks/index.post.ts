@@ -58,7 +58,7 @@ export default defineApiHandler(async (event, principal) => {
   if (!fields.success) {
     throw apiProblem('INVALID_REQUEST', fields.error.issues.map(issue => `${issue.path.join('.') || 'body'}: ${issue.message}`).join('; '))
   }
-  const track = await addTextTrack(media, file, toTrackInput(fields.data))
+  const track = await addTextTrack(media, file, toTrackInput(fields.data), requestActor(event))
   setResponseStatus(event, 201)
   return toApiTextTrack(media, track, mediaBaseUrl(event), apiLinkExpiry())
 })

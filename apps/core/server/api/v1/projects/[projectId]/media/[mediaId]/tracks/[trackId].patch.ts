@@ -33,6 +33,6 @@ export default defineApiHandler(async (event, principal) => {
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   const body = await readApiBody(event, apiTextTrackUpdateSchema)
-  const track = await updateTextTrack(media, getRouterParam(event, 'trackId') ?? '', toTrackUpdate(body))
+  const track = await updateTextTrack(media, getRouterParam(event, 'trackId') ?? '', toTrackUpdate(body), requestActor(event))
   return toApiTextTrack(media, track, mediaBaseUrl(event), apiLinkExpiry())
 })

@@ -68,6 +68,7 @@ model User {
   issuedPasswordTokens PasswordToken[] @relation("PasswordTokenCreatedBy")
   trustedDevices       TrustedDevice[]
   mfaRecoveryCodes     MfaRecoveryCode[]
+  createdWebhooks      WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
 
   @@index([invitedById])
 }
@@ -193,6 +194,8 @@ model Project {
   transformPresets TransformPreset[]
   /// Étiquettes propres au projet (les globales ont projectId null)
   tags             Tag[]
+  /// Destinations des webhooks (.claude/architecture-webhooks.md)
+  webhookEndpoints WebhookEndpoint[]
 }
 
 /// Politique des transformations libres (paramètres dans l'URL) d'un espace ; les préréglages sont
@@ -320,6 +323,100 @@ model AllowedOrigin {
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, origin])
+}
+
+// ─── Webhooks ────────────────────────────────────────────────────────────────
+
+/// Destination des webhooks d'un projet (.claude/architecture-webhooks.md, WH1) : URL appelée à chaque événement
+/// auquel elle est abonnée, signée avec son secret (format Standard Webhooks).
+model WebhookEndpoint {
+  id                      String    @id @default(cuid())
+  projectId               String
+  /// URL de réception (https, ou http vers un réseau autorisé par l'exploitant) ; 191 caractères au plus
+  url                     String
+  description             String?
+  /// Types d'événements séparés par des espaces, ou « * » (tous, y compris ceux ajoutés plus tard)
+  events                  String
+  /// Secret chiffré (server/lib/crypto/secret-box.ts, contexte surge-media/webhooks/v1, identifiant en données associées)
+  secret                  String
+  /// Ancien secret pendant une rotation (signature en double jusqu'à previousSecretExpiresAt)
+  previousSecret          String?
+  previousSecretExpiresAt DateTime?
+  /// Mise en pause par une personne ou désactivation automatique (disabledReason)
+  enabled                 Boolean   @default(true)
+  /// Désactivation automatique : failing | gone | backlog ; null = active, ou mise en pause par une personne
+  disabledReason          String?
+  disabledAt              DateTime?
+  lastSuccessAt           DateTime?
+  lastFailureAt           DateTime?
+  /// Essais échoués d'affilée, remis à 0 au premier succès
+  failureStreak           Int       @default(0)
+  createdById             String?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy  User?             @relation("WebhookEndpointCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries WebhookDelivery[]
+
+  @@index([projectId])
+  @@index([createdById])
+}
+
+/// Événement émis : corps figé à l'émission, envoyé octet pour octet à chaque essai et à chaque destination
+model WebhookEvent {
+  id        String   @id @default(cuid())
+  projectId String
+  type      String
+  /// Média concerné, sans clé étrangère : l'événement survit à la suppression du média
+  mediaId   String?
+  /// Corps compact déjà sérialisé ({ type, timestamp, data }), rangé comme une chaîne JSON : une colonne JSON ne
+  /// borne pas la taille (VARCHAR(191) sous MySQL) et la chaîne garde ses octets (jsonb réordonnerait les clés d'un objet)
+  payload   Json
+  createdAt DateTime @default(now())
+
+  deliveries WebhookDelivery[]
+
+  @@index([createdAt])
+  @@index([projectId, createdAt])
+}
+
+/// Statut d'une livraison (file persistante, même méthode que MediaJob)
+enum WebhookDeliveryStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+/// Livraison d'un événement à une destination : prise atomique, bail, essais différés (server/lib/webhooks/queue.ts)
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  eventId        String
+  endpointId     String
+  status         WebhookDeliveryStatus @default(QUEUED)
+  attempts       Int                   @default(0)
+  runAfter       DateTime              @default(now())
+  /// Processus qui envoie (hôte, pid, aléa ; 191 caractères au plus)
+  lockedBy       String?
+  leaseUntil     DateTime?
+  /// Dernier essai : code HTTP (null = pas de réponse), durée, code d'erreur, début de la réponse (191 caractères)
+  lastStatus     Int?
+  lastDurationMs Int?
+  lastError      String?
+  lastResponse   String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  finishedAt     DateTime?
+
+  event    WebhookEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAfter])
+  @@index([endpointId, status])
+  @@index([endpointId, createdAt])
+  @@index([eventId])
 }
 
 /// Journal d'audit des actions sensibles (identifiants, membres, projets, visibilité, suppressions,

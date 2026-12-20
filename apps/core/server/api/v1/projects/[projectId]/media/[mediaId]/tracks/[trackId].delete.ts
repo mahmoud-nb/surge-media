@@ -27,7 +27,7 @@ export default defineApiHandler(async (event, principal) => {
   const { project } = await requireApiProject(event, principal, 'media:write')
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
-  await deleteTextTrack(media, getRouterParam(event, 'trackId') ?? '')
+  await deleteTextTrack(media, getRouterParam(event, 'trackId') ?? '', requestActor(event))
   setResponseStatus(event, 204)
   return null
 })

@@ -10,6 +10,6 @@ import { updateTextTrack } from '../../../../../lib/media/tracks'
 export default defineEventHandler(async (event) => {
   const { media } = await requireMediaAccess(event, () => findMedia(getRouterParam(event, 'id') ?? ''), 'media:write')
   const update = await readValidatedBody(event, body => textTrackUpdateSchema.parse(body))
-  await updateTextTrack(media, getRouterParam(event, 'trackId') ?? '', update)
+  await updateTextTrack(media, getRouterParam(event, 'trackId') ?? '', update, requestActor(event))
   return { media: toMediaDetail((await findMedia(media.id))!, await sessionTagViewer(event)) }
 })

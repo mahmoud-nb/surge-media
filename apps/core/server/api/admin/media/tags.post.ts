@@ -14,5 +14,5 @@ export default defineEventHandler(async (event) => {
   const { project } = await getValidatedQuery(event, value => spaceQuerySchema.parse(value))
   const access = await requireSpaceAccess(event, spaceFor(project), 'media:write')
   const { ids, add, remove } = await readValidatedBody(event, body => mediaTagsBulkSchema.parse(body))
-  return bulkTagMedia(access.space, ids, add, remove, tagViewerFor(access.user))
+  return bulkTagMedia(access.space, ids, add, remove, tagViewerFor(access.user), requestActor(event))
 })
