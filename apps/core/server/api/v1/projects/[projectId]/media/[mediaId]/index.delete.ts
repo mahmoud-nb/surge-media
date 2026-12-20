@@ -31,7 +31,7 @@ export default defineApiHandler(async (event, principal) => {
   const { project } = await requireApiProject(event, principal, 'media:delete')
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
-  await trashMedia(media)
+  await trashMedia(media, requestActor(event))
   setResponseStatus(event, 204)
   return null
 })

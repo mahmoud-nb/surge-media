@@ -15,3 +15,5 @@ apps/core/tests/import-cli.test.ts:generic-api-key:246
 # Clé publique (sm_pk_…) du projet « Playground » de la démo : publique par nature (elle est dans les fichiers servis
 # du playground), versionnée exprès dans apps/playground/.env.demo. Jamais de clé secrète dans ce fichier.
 apps/playground/.env.demo:generic-api-key:6
+# Secret d'exemple publié par la spécification Standard Webhooks (vecteur de test de la signature), pas un secret réel.
+apps/core/tests/webhooks.test.ts:generic-api-key:131

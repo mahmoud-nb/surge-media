@@ -12,6 +12,6 @@ import { receiveSmallUpload } from '../../../../../../lib/media/upload'
 export default defineEventHandler(async (event) => {
   const { media } = await requireMediaAccess(event, () => findMedia(getRouterParam(event, 'id') ?? ''), 'media:write')
   const file = await receiveSmallUpload(event, TEXT_TRACK_MAX_SIZE)
-  await replaceTextTrackFile(media, getRouterParam(event, 'trackId') ?? '', file)
+  await replaceTextTrackFile(media, getRouterParam(event, 'trackId') ?? '', file, requestActor(event))
   return { media: toMediaDetail((await findMedia(media.id))!, await sessionTagViewer(event)) }
 })

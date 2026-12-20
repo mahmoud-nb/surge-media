@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto'
 import { Readable } from 'node:stream'
 import type { TextTrackInput, TextTrackUpdate } from '#shared/schemas/media'
 import { TEXT_TRACK_KINDS, TEXT_TRACKS_MAX, textTrackGroup, type TextTrackKind, textTrackKindsFor } from '#shared/utils/text-tracks'
+import { SYSTEM_ACTOR, type WebhookActor } from '#shared/utils/webhooks'
 import type { Media, MediaTextTrack, Prisma } from '../../generated/prisma/client'
 import { useMediaStorage } from '../storage'
+import { emitMediaEvents } from '../webhooks/emit'
 import { mediaChanged } from './cache'
 import { mediaError } from './errors'
 import { trackKey } from './keys'
@@ -100,7 +102,7 @@ export async function listTextTracks(mediaId: string): Promise<MediaTextTrack[]>
 }
 
 /** Ajoute une piste à une vidéo ou à un son (20 au plus : 409 TRACK_LIMIT_REACHED). */
-export async function addTextTrack(media: Media, file: TextTrackFile, input: TextTrackInput): Promise<MediaTextTrack> {
+export async function addTextTrack(media: Media, file: TextTrackFile, input: TextTrackInput, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaTextTrack> {
   requireTrackTarget(media)
   requireTrackKind(media, input.kind)
   const prisma = await usePrisma()
@@ -126,6 +128,7 @@ export async function addTextTrack(media: Media, file: TextTrackFile, input: Tex
       return track
     })
     await mediaChanged([media.id], spaceOfMedia(media))
+    await tracksChanged(media, actor)
     return created
   }
   catch (error) {
@@ -136,7 +139,7 @@ export async function addTextTrack(media: Media, file: TextTrackFile, input: Tex
 }
 
 /** Type, langue, libellé, « par défaut » : le fichier et son URL ne changent pas. */
-export async function updateTextTrack(media: Media, trackId: string, update: TextTrackUpdate): Promise<MediaTextTrack> {
+export async function updateTextTrack(media: Media, trackId: string, update: TextTrackUpdate, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaTextTrack> {
   requireTrackTarget(media)
   if (update.kind) requireTrackKind(media, update.kind)
   const track = await findTrack(media, trackId)
@@ -150,6 +153,7 @@ export async function updateTextTrack(media: Media, trackId: string, update: Tex
     return row
   })
   await mediaChanged([media.id], spaceOfMedia(media))
+  await tracksChanged(media, actor)
   return updated
 }
 
@@ -157,7 +161,7 @@ export async function updateTextTrack(media: Media, trackId: string, update: Tex
  * Remplace le fichier d'une piste : nouvelle piste (nouvel identifiant, nouvelle URL) aux mêmes type,
  * langue, libellé et « par défaut », l'ancienne est supprimée.
  */
-export async function replaceTextTrackFile(media: Media, trackId: string, file: TextTrackFile): Promise<MediaTextTrack> {
+export async function replaceTextTrackFile(media: Media, trackId: string, file: TextTrackFile, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaTextTrack> {
   requireTrackTarget(media)
   const track = await findTrack(media, trackId)
   const parsed = parseFile(file)
@@ -191,10 +195,11 @@ export async function replaceTextTrackFile(media: Media, trackId: string, file: 
   const storage = await useMediaStorage()
   await storage.delete(track.storageKey)
   await mediaChanged([media.id], spaceOfMedia(media))
+  await tracksChanged(media, actor)
   return created
 }
 
-export async function deleteTextTrack(media: Media, trackId: string): Promise<void> {
+export async function deleteTextTrack(media: Media, trackId: string, actor: WebhookActor = SYSTEM_ACTOR): Promise<void> {
   requireTrackTarget(media)
   const track = await findTrack(media, trackId)
   const prisma = await usePrisma()
@@ -205,6 +210,12 @@ export async function deleteTextTrack(media: Media, trackId: string): Promise<vo
   const storage = await useMediaStorage()
   await storage.delete(track.storageKey)
   await mediaChanged([media.id], spaceOfMedia(media))
+  await tracksChanged(media, actor)
+}
+
+/** `media.updated` (tracks) pour les webhooks. */
+async function tracksChanged(media: Pick<Media, 'id' | 'projectId'>, actor: WebhookActor): Promise<void> {
+  await emitMediaEvents([{ type: 'media.updated', mediaId: media.id, projectId: media.projectId, actor, changes: ['tracks'] }])
 }
 
 /** Copie les pistes d'une vidéo ou d'un son vers sa copie (duplication) ; un échec est seulement journalisé. */

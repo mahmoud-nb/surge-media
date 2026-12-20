@@ -1,6 +1,6 @@
 import { mediaMetadataSchema } from '#shared/schemas/media'
 import { findMedia, toMediaDetail, updateMediaMetadata } from '../../../lib/media/service'
-import { applyMediaTags, planMediaTags } from '../../../lib/tags/service'
+import { planMediaTags } from '../../../lib/tags/service'
 
 /**
  * PATCH /api/admin/media/:id — { title?, altText?, visibility?, folderId?, focalPoint?, tagIds? } (portée
@@ -19,11 +19,7 @@ export default defineEventHandler(async (event) => {
   const viewer = tagViewerFor(access.user)
   // Étiquettes vérifiées avant toute écriture : une étiquette refusée ne laisse rien à moitié fait.
   const tagsPlan = tagIds === undefined ? null : await planMediaTags(media, tagIds, viewer)
-  let updated = await updateMediaMetadata(media, input)
-  if (tagsPlan?.changed) {
-    await applyMediaTags(tagsPlan)
-    updated = (await findMedia(media.id))!
-  }
+  const updated = await updateMediaMetadata(media, input, requestActor(event), tagsPlan)
   if (updated.visibility !== media.visibility) {
     await recordAudit(event, {
       action: 'media.visibility_changed',

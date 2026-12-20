@@ -14,11 +14,13 @@ import {
   type TagViewer,
   visibleTags,
 } from '#shared/utils/tags'
+import { SYSTEM_ACTOR, type WebhookActor } from '#shared/utils/webhooks'
 import type { Media, Prisma, Tag } from '../../generated/prisma/client'
 import type { Space } from '../../utils/access'
 import { tagError } from '../../utils/tags'
 import { bumpGlobalTagsRevision, bumpRevision } from '../cache/revisions'
 import { mediaChanged } from '../media/cache'
+import { emitMediaEvents } from '../webhooks/emit'
 import { compareTags, type MediaTagLink } from './include'
 
 export { compareTags, type MediaTagLink, TAG_LINK_INCLUDE } from './include'
@@ -289,7 +291,10 @@ export async function planMediaTags(media: Pick<Media, 'id' | 'projectId'>, ids:
   return { mediaId: media.id, space: spaceOfProjectId(media.projectId), tagIds, changed }
 }
 
-/** Écrit un remplacement préparé (rien si l'ensemble ne change pas). */
+/**
+ * Écrit un remplacement préparé (rien si l'ensemble ne change pas). Sans webhook : `updateMediaMetadata`, qui l'appelle,
+ * émet un seul `media.updated` pour toute la requête.
+ */
 export async function applyMediaTags(plan: MediaTagsPlan): Promise<void> {
   if (!plan.changed) return
   const prisma = await usePrisma()
@@ -310,7 +315,7 @@ export async function applyMediaTags(plan: MediaTagsPlan): Promise<void> {
  * limite est laissé tel quel et compté dans `skipped`. Les étiquettes doivent être visibles par le
  * lecteur : une confidentielle qu'il ne voit pas n'est jamais ajoutée ni retirée.
  */
-export async function bulkTagMedia(space: Space, ids: readonly string[], add: readonly string[], remove: readonly string[], viewer: TagViewer) {
+export async function bulkTagMedia(space: Space, ids: readonly string[], add: readonly string[], remove: readonly string[], viewer: TagViewer, actor: WebhookActor = SYSTEM_ACTOR) {
   const projectId = projectIdOf(space)
   await resolveTags(projectId, [...add, ...remove], viewer)
   const prisma = await usePrisma()
@@ -343,6 +348,7 @@ export async function bulkTagMedia(space: Space, ids: readonly string[], add: re
     return { updated, skipped }
   })
   if (result.updated.length) await mediaChanged(result.updated, space)
+  await emitMediaEvents(result.updated.map(mediaId => ({ type: 'media.updated', mediaId, projectId, actor, changes: ['tags'] })))
   return { updated: result.updated.length, skipped: result.skipped }
 }
 

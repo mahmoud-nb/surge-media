@@ -53,7 +53,7 @@ export default defineApiHandler(async (event, principal) => {
   const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
 
-  const replaced = await withApiUpload(event, principal, (upload, options) => replaceMediaFile(media, upload, options), media.kind)
+  const replaced = await withApiUpload(event, principal, (upload, options) => replaceMediaFile(media, upload, options, requestActor(event)), media.kind)
   const expires = apiLinkExpiry()
   setResponseHeader(event, 'ETag', mediaEtag(replaced, expires))
   return toApiMedia(replaced, mediaBaseUrl(event), expires, principal)
