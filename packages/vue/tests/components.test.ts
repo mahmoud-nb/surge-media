@@ -56,6 +56,33 @@ describe('SmImage', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  it('aperçu pendant le chargement : retiré au chargement, remis pour une nouvelle version', async () => {
+    const wrapper = mount(SmImage, { props: { media: imageMedia } })
+    expect(wrapper.find('img').attributes('style')).toContain('background-color: #845731')
+    await wrapper.find('img').trigger('load')
+    expect(wrapper.find('img').attributes('style')).not.toContain('background')
+    expect(wrapper.emitted('load')).toHaveLength(1)
+    await wrapper.setProps({ media: { ...imageMedia, version: imageMedia.version + 1 } })
+    expect(wrapper.find('img').attributes('style')).toContain('background-color: #845731')
+  })
+
+  it('aperçu pendant le chargement : retiré dès le montage pour une image déjà chargée (rendu serveur, cache)', () => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
+    vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(1280)
+    const wrapper = mount(SmImage, { props: { media: imageMedia } })
+    return nextTick().then(() => {
+      expect(wrapper.find('img').attributes('style') ?? '').not.toContain('background')
+    })
+  })
+
+  it('aperçu : reste sur l\'original après une erreur du dérivé, jamais sur l\'état d\'erreur', async () => {
+    const wrapper = mount(SmImage, { props: { media: imageMedia } })
+    await wrapper.find('img').trigger('error')
+    expect(wrapper.find('img').attributes('style')).toContain('background-color: #845731')
+    await wrapper.find('img').trigger('error')
+    expect(wrapper.find('.sm-image--error').attributes('style')).not.toContain('background')
+  })
+
   it('recadrage CSS sur le point d\'intérêt', () => {
     const wrapper = mount(SmImage, { props: { media: imageMedia, objectFit: 'cover', aspect: 1 } })
     const style = wrapper.find('img').attributes('style')
@@ -102,6 +129,13 @@ describe('SmProcessingStatus', () => {
 const progressiveVideo: Media = { ...videoMedia, streaming: null }
 
 describe('SmVideo', () => {
+  it('aperçu de l\'affiche en fond du lecteur, retiré au lancement de la lecture', async () => {
+    const wrapper = mount(SmVideo, { props: { media: { ...videoMedia, placeholder: imageMedia.placeholder }, watch: false } })
+    expect(wrapper.find('video').attributes('style')).toContain('background-color: #845731')
+    await wrapper.find('video').trigger('play')
+    expect(wrapper.find('video').attributes('style')).not.toContain('background')
+  })
+
   it('mode ambiant : muet, en boucle, sans commandes, bouton pause nommé ; rien si les animations sont limitées', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))

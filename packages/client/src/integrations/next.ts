@@ -47,4 +47,5 @@ const surgeLoader: (props: SurgeLoaderProps) => string = createSurgeLoader()
 export default surgeLoader
 
 export { surgeImage } from './core'
+export { placeholderColor, placeholderDataUrl, placeholderStyle } from '../ui/placeholder'
 export type { SurgeImageProps, SurgeIntegrationOptions } from './core'

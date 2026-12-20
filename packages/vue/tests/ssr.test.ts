@@ -16,6 +16,24 @@ async function render(component: Component, props: Record<string, unknown>, opti
 }
 
 describe('rendu serveur', () => {
+  it('aperçu pendant le chargement : couleur par défaut, ThumbHash ou rien, propriété puis réglage global', async () => {
+    expect(await render(SmImage, { media: imageMedia, placeholder: 'none' })).not.toContain('background')
+    const blurred = await render(SmPicture, { media: imageMedia }, { defaults: { placeholder: 'thumbhash' } })
+    expect(blurred).toContain('background-image:url(&quot;data:image/png;base64,')
+    expect(blurred).toContain('background-position:30% 60%')
+    expect(await render(SmImage, { media: imageMedia, placeholder: 'color' }, { defaults: { placeholder: 'none' } })).toContain('background-color:#845731')
+    // Image transparente (pas de couleur) ou média sans aperçu calculé : aucun fond.
+    expect(await render(SmImage, { media: { ...imageMedia, placeholder: { thumbhash: imageMedia.placeholder!.thumbhash, color: null } } })).not.toContain('background')
+    expect(await render(SmImage, { media: { ...imageMedia, placeholder: null } })).not.toContain('background')
+    // Vignette, pochette et affiche : même fond.
+    const withPlaceholder = { placeholder: imageMedia.placeholder }
+    expect(await render(SmThumbnail, { media: { ...videoMedia, ...withPlaceholder } })).toContain('background-color:#845731')
+    expect(await render(SmAudio, { media: { ...audioMedia, ...withPlaceholder } })).toContain('background-color:#845731')
+    expect(await render(SmVideo, { media: { ...videoMedia, ...withPlaceholder } })).toContain('background-color:#845731')
+    // Affiche fournie en URL : l'aperçu du média ne lui correspond pas.
+    expect(await render(SmVideo, { media: { ...videoMedia, ...withPlaceholder }, poster: 'https://example.com/affiche.jpg' })).not.toContain('background-color')
+  })
+
   it('SmImage : srcset, sizes, dimensions et texte alternatif, sans plugin configuré', async () => {
     const html = await render(SmImage, { media: imageMedia, widths: [640, 1280], sizes: '(min-width: 800px) 50vw, 100vw' })
     expect(html).toContain('srcset="https://media.example.com/m/cmimage0001/v3/w_640/plage-au-crepuscule.webp 640w, https://media.example.com/m/cmimage0001/v3/w_1280/plage-au-crepuscule.webp 1280w"')
@@ -23,7 +41,8 @@ describe('rendu serveur', () => {
     expect(html).toContain('width="1280" height="853"')
     expect(html).toContain('alt="Une plage au coucher du soleil"')
     expect(html).toContain('loading="lazy"')
-    expect(html).toContain('style="max-width:100%;height:auto;"')
+    // Aperçu `color` par défaut (core 0.3.0) : couleur moyenne en fond tant que l'image n'est pas chargée.
+    expect(html).toContain('style="max-width:100%;height:auto;background-color:#845731;"')
     // Rendu identique à chaque fois (hydratation sans écart).
     expect(await render(SmImage, { media: imageMedia, widths: [640, 1280] })).toBe(await render(SmImage, { media: imageMedia, widths: [640, 1280] }))
   })

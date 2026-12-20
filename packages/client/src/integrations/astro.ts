@@ -234,4 +234,5 @@ const service: SurgeAstroService = {
 export default service
 
 export { surgeImage } from './core'
+export { placeholderColor, placeholderDataUrl, placeholderStyle } from '../ui/placeholder'
 export type { SurgeImageProps, SurgeIntegrationOptions } from './core'

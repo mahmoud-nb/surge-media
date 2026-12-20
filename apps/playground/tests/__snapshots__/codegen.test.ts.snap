@@ -68,6 +68,7 @@ exports[`code généré > reste stable (instantanés par cible) > client SmImage
     "code": "import {
   createSurgeClient,
   displaySettings,
+  imagePlaceholderStyle,
   imageSource,
   imageStyle,
   knownPresets,
@@ -110,6 +111,9 @@ img.loading = 'eager'
 img.setAttribute('fetchpriority', 'high')
 img.decoding = 'async'
 Object.assign(img.style, imageStyle(media, set, options))
+// fr:code.comments.placeholder
+Object.assign(img.style, imagePlaceholderStyle(media, options, settings))
+img.addEventListener('load', () => { img.style.background = '' }, { once: true })
 document.querySelector('#media')?.append(img)",
     "file": "main.ts",
     "language": "ts",
@@ -132,6 +136,7 @@ exports[`code généré > reste stable (instantanés par cible) > client SmPictu
     "code": "import {
   createSurgeClient,
   displaySettings,
+  imagePlaceholderStyle,
   imageStyle,
   knownPresets,
   pictureSources,
@@ -184,6 +189,9 @@ img.alt = resolveAltText(media)
 img.loading = 'lazy'
 img.decoding = 'async'
 Object.assign(img.style, imageStyle(media, fallback, options))
+// fr:code.comments.placeholder
+Object.assign(img.style, imagePlaceholderStyle(media, options, settings))
+img.addEventListener('load', () => { img.style.background = '' }, { once: true })
 picture.append(img)
 document.querySelector('#media')?.append(picture)",
     "file": "main.ts",
@@ -214,6 +222,7 @@ exports[`code généré > reste stable (instantanés par cible) > client SmVideo
   createSurgeClient,
   displaySettings,
   knownPresets,
+  placeholderStyle,
   prefersReducedMotion,
   projectSettings,
   streamingUrl,
@@ -268,6 +277,11 @@ video.muted = true
 video.loop = true
 if (!prefersReducedMotion()) void video.play()
 Object.assign(video.style, VIDEO_PLAYER_STYLE)
+if (poster) {
+  // fr:code.comments.placeholder
+  Object.assign(video.style, placeholderStyle(media, 'color'))
+  video.addEventListener('play', () => { video.style.background = '' }, { once: true })
+}
 document.querySelector('#media')?.append(video)",
     "file": "main.ts",
     "language": "ts",
