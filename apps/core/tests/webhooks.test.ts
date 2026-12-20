@@ -128,7 +128,7 @@ describe('réglages', () => {
 
 describe('signature Standard Webhooks', () => {
   // Vecteur des bibliothèques de référence du standard.
-  const secret = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw'
+  const secret = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw' // gitleaks:allow (vecteur public de la spécification)
   const id = 'msg_p5jXN8AQM9LWM0D4loKWxJek'
   const timestamp = 1614265330
   const body = '{"test": 2432232314}'
