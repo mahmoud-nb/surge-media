@@ -6,7 +6,9 @@
  *   3. installation des deux archives (et de Vue) dans un dossier vide, comme chez un utilisateur ;
  *   4. import des modules publiés (dont l'entrée serveur `@surge-media/client/server`, absente de l'entrée
  *      principale), pré-contrôle et file d'envoi, logique des composants (textes) partagée par le client et la
- *      librairie Vue, rendu serveur d'un SmImage, thème (`style.css` du client, repris par Vue) et déclarations.
+ *      librairie Vue, rendu serveur d'un SmImage, thème (`style.css` du client, repris par Vue), intégrations
+ *      Nuxt Image, Next.js et Astro (importables sans leur framework, dépendances « pair » facultatives) et
+ *      déclarations.
  *
  *   node packages/scripts/pack-smoke.mjs [--out <dossier des archives>] [--keep]
  *
@@ -91,6 +93,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildTransform, checkFile, COMPONENT_MESSAGES, createSurgeClient, createTranslate, createUploadQueue } from '@surge-media/client'
 import { createDelegatedToken, UPLOAD_SCOPES } from '@surge-media/client/server'
+import astroService from '@surge-media/client/astro'
+import surgeLoader from '@surge-media/client/next'
+import surgeMediaProvider from '@surge-media/client/nuxt-image'
 import { BUILTIN_MESSAGES, createSurgeMedia, SmImage } from '@surge-media/vue'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -125,14 +130,20 @@ const app = createSSRApp({ render: () => h(SmImage, { media, widths: [640] }) })
 app.use(createSurgeMedia())
 const html = await renderToString(app)
 if (!html.includes('/w_640/smoke.webp 640w')) throw new Error('rendu serveur : ' + html)
-for (const file of ['@surge-media/vue/dist/style.css', '@surge-media/client/dist/style.css', '@surge-media/vue/dist/index.d.ts', '@surge-media/client/dist/index.d.mts', '@surge-media/client/dist/server.d.mts']) {
+
+// Intégrations de frameworks : sans Nuxt Image, Next.js ni Astro installés, même URL que SmImage (largeur arrondie).
+const expected = 'https://media.example.com/m/cmimage0001/v1/w_640/smoke.webp'
+if (surgeLoader({ src: media.urlTemplate, width: 600 }) !== expected) throw new Error('chargeur Next.js')
+if (surgeMediaProvider().getImage(media.url, { modifiers: { width: 600 } }).url !== expected) throw new Error('fournisseur Nuxt Image')
+if (astroService.getURL(astroService.validateOptions({ src: media.url, width: 600 }, {}), {}) !== expected) throw new Error('service Astro')
+for (const file of ['@surge-media/vue/dist/style.css', '@surge-media/client/dist/style.css', '@surge-media/vue/dist/index.d.ts', '@surge-media/client/dist/index.d.mts', '@surge-media/client/dist/server.d.mts', '@surge-media/client/dist/nuxt-image.d.mts', '@surge-media/client/dist/next.d.mts', '@surge-media/client/dist/astro.d.mts']) {
   if (!existsSync(new URL('./node_modules/' + file, import.meta.url))) throw new Error(file + ' absent')
 }
 for (const file of ['@surge-media/client/style.css', '@surge-media/vue/style.css']) {
   const css = readFileSync(fileURLToPath(import.meta.resolve(file)), 'utf8')
   if (!css.includes('--sm-color-bg') || !css.includes('.sm-uploader')) throw new Error(file + ' : thème incomplet')
 }
-console.log('✔ Modules publiés : import, envoi, entrée serveur, textes partagés, rendu serveur, thèmes et déclarations')
+console.log('✔ Modules publiés : import, envoi, entrée serveur, textes partagés, rendu serveur, intégrations, thèmes et déclarations')
 `)
   process.stdout.write(run(process.execPath, ['smoke.mjs'], sandbox))
 }

@@ -1,0 +1,22 @@
+{
+  "name": "@surge-media/example-nuxt",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Example app: Nuxt 4 + Nuxt Image 2 with the SurgeMedia provider (@surge-media/client/nuxt-image).",
+  "license": "BUSL-1.1",
+  "scripts": {
+    "dev": "nuxt dev --dotenv .env.local",
+    "build": "nuxt build --dotenv .env.local",
+    "preview": "nuxt preview --dotenv .env.local"
+  },
+  "dependencies": {
+    "@nuxt/image": "2.2.1",
+    "@surge-media/client": "workspace:*",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4"
+  }
+}

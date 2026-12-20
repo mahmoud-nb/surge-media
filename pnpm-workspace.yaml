@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  # Applications d'exemple des intégrations de frameworks (Nuxt Image, Next.js, Astro) : privées, jamais publiées
+  - apps/examples/*
   - packages/*
 allowBuilds:
   '@prisma/engines': true

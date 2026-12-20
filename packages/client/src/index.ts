@@ -125,6 +125,8 @@ export {
 export type { FileLike } from './upload/rules'
 export { canCaptureVideoFrame, captureVideoFrame } from './upload/video-frame'
 export type { CapturedFrame } from './upload/video-frame'
+export { surgeImage } from './integrations/core'
+export type { SurgeImageProps } from './integrations/core'
 export { focalObjectPosition, focusPosition, objectPosition } from './urls/focal'
 export { imageSourceSet, parseAspect } from './urls/image-sources'
 export type { ImageSourceRequest, ImageSourceSet, ImageTransform } from './urls/image-sources'
