@@ -80,6 +80,7 @@ export default defineConfig({
           items: [
             { slug: 'reference/image-transformations' },
             { slug: 'reference/sdks' },
+            { slug: 'reference/image-components' },
             { slug: 'reference/framework-integration' },
           ],
         },

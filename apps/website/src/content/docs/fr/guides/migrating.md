@@ -77,7 +77,7 @@ Le manifeste est un simple fichier CSV (UTF-8, séparateur virgule, une ligne d�
 \copy (SELECT url AS source, 'img:' || id AS ref, title, alt_text AS alt FROM images) TO 'uploads.csv' WITH (FORMAT csv, HEADER true)
 ```
 
-Choisissez bien `ref` : c’est ainsi que l’import reconnaît un fichier déjà importé, et que vous retrouverez vos lignes à l’étape 5. Votre propre clé primaire (`img:4812`) est le choix le plus sûr.
+Choisissez bien `ref` : c’est ainsi que l’import reconnaît un fichier déjà importé, et que vous retrouverez vos lignes à l’étape 5. Votre propre clé primaire (`img:4812`) est le choix le plus sûr.
 
 ## 3. Essai à blanc
 
@@ -90,7 +90,7 @@ L’essai à blanc fait tout sauf l’envoi : il lit chaque fichier, applique l
 
 ## 4. Importer
 
-Relancez la même commande sans `--dry-run` :
+Relancez la même commande sans `--dry-run` :
 
 ```bash
 npx surge-media import run uploads.csv --root /var/www/uploads --url https://media.example.com --create-folders
@@ -99,7 +99,7 @@ npx surge-media import run uploads.csv --root /var/www/uploads --url https://med
 Pour chaque ligne, la commande lit le fichier (une URL ou un objet `s3://` est d’abord téléchargé dans un dossier temporaire), le saute si sa référence est déjà sur le serveur, le rattache au média existant si le projet contient déjà le même contenu (`--no-dedupe` pour l’envoyer quand même), et sinon l’envoie.
 
 - **Interrompre et reprendre.** Un Ctrl+C : les envois en cours se terminent, la table de correspondance est écrite, et la commande s’arrête avec le code `2`. Relancez la même commande pour reprendre là où elle s’est arrêtée. Même si le fichier de progression est perdu, rien n’est dupliqué : le serveur refuse une référence qu’il connaît déjà.
-- **Codes de sortie.** `0` : toutes les lignes sont réglées, refus définitifs compris. `2` : des lignes ont échoué ou restent à traiter, relancez la commande. `1` : la commande n’a pas pu tourner (adresse, clé, manifeste).
+- **Codes de sortie.** `0` : toutes les lignes sont réglées, refus définitifs compris. `2` : des lignes ont échoué ou restent à traiter, relancez la commande. `1` : la commande n’a pas pu tourner (adresse, clé, manifeste).
 - **Les vidéos** sont traitées en arrière-plan avec une priorité plus basse que vos envois courants : un long import ne retarde jamais le travail de vos équipes.
 - **Options.** `--concurrency` (2 par défaut, 8 au plus), `--visibility`, `--create-tags`, `--public-url` (voir plus bas), `--retry-rejected` après un changement de réglage du serveur, `--json` pour un script.
 
@@ -185,6 +185,36 @@ Affichez ensuite les médias par leur identifiant, par exemple avec le [client J
 Les URL de la table utilisent l’adresse publique de votre instance (`NUXT_MEDIA_PUBLIC_URL`, sinon `NUXT_SITE_URL`). Si aucune n’est définie, par exemple quand vous lancez l’import sur le serveur lui-même, passez `--public-url https://media.example.com`.
 :::
 
+### Changer vos composants d’image
+
+Si vos pages obtiennent leurs tailles d’images d’un chargeur Cloudinary ou imgix, remplacez le chargeur et gardez vos composants :
+
+| Avant | Avec SurgeMedia |
+| --- | --- |
+| Nuxt Image avec `provider: 'cloudinary'` ou `'imgix'` | Le fournisseur `@surge-media/client/nuxt-image` |
+| Next.js avec `images.loader: 'cloudinary'` ou `'imgix'`, ou un fichier de chargeur | `createSurgeLoader()` de `@surge-media/client/next` |
+| Astro avec un service ou un composant d’images Cloudinary ou imgix | Le service d’images `@surge-media/client/astro` |
+| Vos propres composants Vue | `SmImage` et `SmPicture` de `@surge-media/vue` |
+
+La source de l’image devient le `urlTemplate` du média, lu par l’API d’après son identifiant. Pour un média public, la colonne `url` de la table de correspondance convient aussi. La configuration est décrite dans [Nuxt Image, Next.js et Astro](../../reference/image-components/).
+
+Les URL construites à la main se traduisent ainsi (équivalent le plus proche) :
+
+| Cloudinary | imgix | SurgeMedia |
+| --- | --- | --- |
+| `w_800`, `h_450` | `w=800`, `h=450` | `w_800`, `h_450` |
+| `c_fill` | `fit=crop` | `fit_cover` (par défaut) |
+| `c_fit`, `c_limit` | `fit=clip`, `fit=max` | `fit_inside` |
+| `c_pad` avec `b_rgb:ffffff` | `fit=fill` avec `fill-color=ffffff` | `fit_contain,bg_ffffff` |
+| `c_scale` avec les deux dimensions | `fit=scale` | `fit_fill` |
+| `g_auto` | `crop=entropy`, `crop=faces` | `g_attention` ou `g_entropy` ; par défaut, le point d’intérêt choisi par vos éditeurs |
+| `q_80` | `q=80` | `q_80` (sans lui, le défaut du serveur pour chaque format) |
+| `dpr_2` | `dpr=2` | `dpr_2` |
+| `f_auto` | `auto=format` | Pas d’équivalent : un `<picture>` avec AVIF et WebP, ou WebP pour une URL unique |
+| Une petite image floue comme aperçu | `blur=` sur une petite image | Le `placeholder` renvoyé par l’API (couleur moyenne et ThumbHash) |
+
+Les superpositions, le texte, les effets artistiques et les transformations génératives n’ont pas d’équivalent. La référence des [transformations d’images](../../reference/image-transformations/) liste tous les paramètres.
+
 ## 6. Rediriger les anciennes adresses
 
 Quand les anciennes URL sont servies par un domaine que vous contrôlez, transformez la table de correspondance en redirections permanentes (301), pour que les liens des e-mails, des moteurs de recherche et des autres sites continuent de fonctionner :
@@ -201,7 +231,7 @@ npx surge-media import redirects uploads.mapping.csv --format nginx --prefix /up
 | `cloudflare` | Le CSV des Bulk Redirects (demande `--origin https://www.example.com`) |
 | `json` | La liste brute, pour tout autre outil |
 
-L’ancienne adresse d’un fichier est le chemin de son URL quand `source` est une URL ; pour un chemin ou une clé `s3://`, c’est `--prefix` suivi du chemin, ou de la clé entière (`s3://old-media/uploads/a.jpg` donne `uploads/a.jpg` : omettez `--prefix` si le bucket était servi depuis sa racine). Les règles portent sur le chemin exact, casse comprise, et ignorent la chaîne de requête (Apache la transmet à la nouvelle URL, qui l’ignore). Les adresses qui contiennent un caractère interprété par la syntaxe de configuration sont écartées et listées. Testez toujours le fichier avant de le charger (`nginx -t`, `caddy validate`, `apachectl configtest`).
+L’ancienne adresse d’un fichier est le chemin de son URL quand `source` est une URL ; pour un chemin ou une clé `s3://`, c’est `--prefix` suivi du chemin, ou de la clé entière (`s3://old-media/uploads/a.jpg` donne `uploads/a.jpg` : omettez `--prefix` si le bucket était servi depuis sa racine). Les règles portent sur le chemin exact, casse comprise, et ignorent la chaîne de requête (Apache la transmet à la nouvelle URL, qui l’ignore). Les adresses qui contiennent un caractère interprété par la syntaxe de configuration sont écartées et listées. Testez toujours le fichier avant de le charger (`nginx -t`, `caddy validate`, `apachectl configtest`).
 
 Si les anciennes URL appartiennent à un service que vous quittez (un CDN ou une plateforme de médias SaaS), vous ne pouvez pas les rediriger : gardez l’ancien service en lecture seule jusqu’à ce que votre base et vos pages ne contiennent plus que les nouvelles URL.
 

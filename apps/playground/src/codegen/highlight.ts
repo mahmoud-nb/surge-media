@@ -8,7 +8,9 @@ import type { CodeLanguage } from './types'
  */
 const GRAMMARS: Record<CodeLanguage, { id: string, load: () => Promise<unknown> }> = {
   ts: { id: 'typescript', load: () => import('shiki/langs/typescript.mjs') },
+  tsx: { id: 'tsx', load: () => import('shiki/langs/tsx.mjs') },
   vue: { id: 'vue', load: () => import('shiki/langs/vue.mjs') },
+  astro: { id: 'astro', load: () => import('shiki/langs/astro.mjs') },
   html: { id: 'html', load: () => import('shiki/langs/html.mjs') },
   bash: { id: 'bash', load: () => import('shiki/langs/bash.mjs') },
   json: { id: 'json', load: () => import('shiki/langs/json.mjs') },

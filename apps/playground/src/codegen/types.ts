@@ -3,7 +3,7 @@ import type { PropValues } from '../docs/values'
 import type { MessageKey } from '../i18n'
 
 /** Langages colorés par Shiki (chargés à la demande). */
-export type CodeLanguage = 'ts' | 'vue' | 'html' | 'bash' | 'json' | 'css'
+export type CodeLanguage = 'ts' | 'tsx' | 'vue' | 'astro' | 'html' | 'bash' | 'json' | 'css'
 
 export interface CodeBlock {
   language: CodeLanguage

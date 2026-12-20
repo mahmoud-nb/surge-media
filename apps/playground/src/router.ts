@@ -20,6 +20,7 @@ const workbench = () => import('./pages/ComponentPage.vue')
 const pages: RouteRecordRaw[] = [
   { path: '', name: 'home', component: () => import('./pages/HomePage.vue'), meta: { description: 'app.description' } },
   { path: 'install', name: 'install', component: () => import('./pages/InstallPage.vue'), meta: { title: 'pages.install.title', description: 'pages.install.description' } },
+  { path: 'frameworks', name: 'frameworks', component: () => import('./pages/FrameworksPage.vue'), meta: { title: 'pages.frameworks.title', description: 'pages.frameworks.description' } },
   // Ateliers : un composant par adresse, le premier de la page par défaut (`/fr/images/sm-picture`).
   { path: 'images/:component(sm-image|sm-picture)?', name: 'images', component: workbench, props: { page: 'images' }, meta: { title: 'pages.images.title', description: 'pages.images.description', defaultComponent: 'sm-image' } },
   { path: 'videos/:component(sm-video)?', name: 'videos', component: workbench, props: { page: 'videos' }, meta: { title: 'pages.videos.title', description: 'pages.videos.description', defaultComponent: 'sm-video' } },
@@ -30,6 +31,7 @@ const pages: RouteRecordRaw[] = [
   { path: 'recipes/publishable-key', name: 'publishable-key', component: () => import('./pages/PublicPage.vue'), meta: { title: 'pages.publishableKey.title', description: 'pages.publishableKey.description' } },
   { path: 'recipes/fallbacks', name: 'fallbacks', component: () => import('./pages/FallbacksPage.vue'), meta: { title: 'pages.fallbacks.title', description: 'pages.fallbacks.description' } },
   { path: 'recipes/focal-point', name: 'focal-point', component: () => import('./pages/FocalPointPage.vue'), meta: { title: 'pages.focalPoint.title', description: 'pages.focalPoint.description' } },
+  { path: 'recipes/placeholders', name: 'placeholders', component: () => import('./pages/PlaceholdersPage.vue'), meta: { title: 'pages.placeholders.title', description: 'pages.placeholders.description' } },
   { path: 'recipes/art-direction', name: 'art-direction', component: () => import('./pages/ArtDirectionPage.vue'), meta: { title: 'pages.artDirection.title', description: 'pages.artDirection.description' } },
   { path: 'tools/url-builder', name: 'url-builder', component: () => import('./pages/UrlBuilderPage.vue'), meta: { title: 'pages.urlBuilder.title', description: 'pages.urlBuilder.description' } },
   { path: ':pathMatch(.*)*', name: 'not-found', component: () => import('./pages/NotFoundPage.vue'), meta: { title: 'notFound.title' } },
