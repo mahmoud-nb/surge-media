@@ -4,7 +4,8 @@
  * vidéos et de sons (transformations canoniques, srcset, `<picture>`, point d'intérêt) et envoi de fichiers (règles
  * du serveur, file d'envoi avec progression, affiche capturée). Logique des composants commune à toutes les
  * librairies (Vue, React, Svelte…) : textes fr / en, icônes, attributs et styles en ligne, états. Thème
- * facultatif : `@surge-media/client/style.css`. Côté serveur : `@surge-media/client/server`.
+ * facultatif : `@surge-media/client/style.css`. Côté serveur : `@surge-media/client/server` (jetons délégués, vérification des
+ * webhooks).
  */
 export { createSurgeClient, normalizeBaseUrl } from './client'
 export type { PosterOptions, SurgeClient, SurgeClientOptions, UploadOptions } from './client'
@@ -22,6 +23,22 @@ export { isProcessing, watchMedia } from './processing'
 export type { WatchMediaOptions } from './processing'
 export { DEFAULT_REFRESH_BEFORE_MS, refreshDelay } from './refresh'
 export type * from './types'
+export type {
+  MediaCreatedEvent,
+  MediaDeletedEvent,
+  MediaProcessingCompletedEvent,
+  MediaProcessingFailedEvent,
+  MediaRestoredEvent,
+  MediaTrashedEvent,
+  MediaUpdatedEvent,
+  SurgeWebhookEvent,
+  SurgeWebhookEventType,
+  WebhookActor,
+  WebhookDeletedMedia,
+  WebhookMedia,
+  WebhookMediaChange,
+  WebhookTestEvent,
+} from './webhooks'
 export {
   activeCueIndex,
   AUDIO_FRAME_STYLE,

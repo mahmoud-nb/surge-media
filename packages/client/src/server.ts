@@ -1,11 +1,13 @@
 /**
  * @surge-media/client/server — aide côté serveur (architecture phase E, ED37) : émission des jetons
- * délégués qu'une application remet au navigateur (`getToken` du client, composants). Utilise la clé
- * secrète du projet (ou un jeton personnel) : **jamais dans un navigateur** — l'entrée refuse de s'y
- * exécuter, et l'entrée principale du paquet ne l'importe jamais.
+ * délégués qu'une application remet au navigateur (`getToken` du client, composants), et vérification des
+ * webhooks (.claude/architecture-webhooks.md § 12). Utilise la clé secrète du projet (ou un jeton personnel) ou
+ * le secret d'une destination : **jamais dans un navigateur** — l'entrée refuse de s'y exécuter, et l'entrée
+ * principale du paquet ne l'importe jamais.
  *
- *   import { createDelegatedToken, UPLOAD_SCOPES } from '@surge-media/client/server'
+ *   import { createDelegatedToken, UPLOAD_SCOPES, verifyWebhook } from '@surge-media/client/server'
  *   const token = await createDelegatedToken({ baseUrl, projectId, secretKey, scopes: UPLOAD_SCOPES, subject: user.id })
+ *   const event = await verifyWebhook({ body: await request.text(), headers: request.headers, secret })
  */
 import { normalizeBaseUrl } from './base-url'
 import { errorFromResponse, SurgeApiError } from './errors'
@@ -89,3 +91,5 @@ export async function createDelegatedToken(options: CreateDelegatedTokenOptions)
 
 export { isSurgeApiError, SurgeApiError } from './errors'
 export type { TokenScope, UploadConstraints } from './types'
+export { verifyWebhook, WebhookVerificationError } from './webhooks'
+export type * from './webhooks'

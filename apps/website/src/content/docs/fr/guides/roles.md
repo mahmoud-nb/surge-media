@@ -24,7 +24,7 @@ SurgeMedia distingue deux niveaux de rôles : un **rôle de plateforme** pour c
 
 - L’**Administrateur** pilote la plateforme : utilisateurs, bibliothèque, réglages, audit. Il est propriétaire de tous les projets.
 - Le **Gestionnaire** pilote ses projets et ses équipes : il crée des projets, invite des développeurs et des éditeurs, et est toujours propriétaire des projets dont il est membre.
-- Le **Développeur** s’occupe de l’intégration : clés d’API, origines et médias des projets dont il est membre.
+- Le **Développeur** s’occupe de l’intégration : clés d’API, origines, webhooks et médias des projets dont il est membre.
 - L’**Éditeur** a le rôle par défaut, celui du moindre privilège : il envoie, range et décrit les médias.
 
 ## Rôles de projet
@@ -32,7 +32,7 @@ SurgeMedia distingue deux niveaux de rôles : un **rôle de plateforme** pour c
 | <span class="sr-only">Permission</span> | Propriétaire | Développeur | Éditeur |
 | --- | :---: | :---: | :---: |
 | Lire, envoyer, modifier et supprimer des médias | ✓ | ✓ | ✓ |
-| Clés d’API et origines autorisées | ✓ | ✓ | |
+| Clés d’API, origines autorisées et webhooks | ✓ | ✓ | |
 | Affecter des étiquettes aux médias | ✓ | ✓ | ✓ |
 | Étiquettes du projet (créer, renommer, supprimer) | ✓ | | |
 | Membres | ✓ | | |
