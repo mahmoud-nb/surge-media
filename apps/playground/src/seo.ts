@@ -14,6 +14,7 @@ export const SITE_LOCALES = ['fr', 'en'] as const
 export const INDEXED_PATHS = [
   '',
   'install',
+  'frameworks',
   'images',
   'images/sm-picture',
   'videos',
@@ -27,6 +28,7 @@ export const INDEXED_PATHS = [
   'recipes/fallbacks',
   'recipes/focal-point',
   'recipes/art-direction',
+  'recipes/placeholders',
   'tools/url-builder',
 ] as const
 

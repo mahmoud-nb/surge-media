@@ -159,8 +159,8 @@ export const IMAGE_TAIL_PROPS = {
     },
   },
   placeholder: placeholderProp({
-    fr: 'Aperçu pendant le chargement : color (couleur moyenne, par défaut), thumbhash (image floue, 6 Kio environ dans le HTML) ou none ; sinon le réglage global (defaults.placeholder). Retiré une fois l\'image chargée ; jamais de couleur pour une image transparente.',
-    en: 'Placeholder while loading: color (average color, the default), thumbhash (blurred image, about 6 KiB in the HTML) or none; otherwise the global setting (defaults.placeholder). Removed once the image has loaded; never a color for a transparent image.',
+    fr: 'Aperçu pendant le chargement : color (couleur moyenne, par défaut), thumbhash (image floue, 4 à 6 Kio dans le HTML) ou none ; sinon le réglage global (defaults.placeholder). Retiré une fois l\'image chargée ; jamais de couleur pour une image transparente.',
+    en: 'Placeholder while loading: color (average color, the default), thumbhash (blurred image, 4 to 6 KiB in the HTML) or none; otherwise the global setting (defaults.placeholder). Removed once the image has loaded; never a color for a transparent image.',
   }),
 } satisfies Record<string, PropDoc>
 

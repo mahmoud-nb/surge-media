@@ -54,7 +54,7 @@ app.use(createSurgeMedia({
 ```
 
 While an image loads, the components show its average color behind it (SurgeMedia 0.3.0 or later), removed once it
-has loaded: `placeholder="thumbhash"` shows a blurred preview instead (about 6 KiB more HTML per image),
+has loaded: `placeholder="thumbhash"` shows a blurred preview instead (4 to 6 KiB more HTML per image),
 `placeholder="none"` nothing. Set it for the whole app with `createSurgeMedia({ defaults: { placeholder: 'thumbhash' } })`.
 
 With server-side rendering, create the plugin for each request: delegated tokens belong to one user. Issue upload

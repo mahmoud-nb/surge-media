@@ -48,6 +48,7 @@ export const en: Messages = {
     items: {
       home: 'Home',
       install: 'Installation',
+      frameworks: 'Nuxt Image, Next.js, Astro',
       images: 'Images',
       videos: 'Videos',
       audio: 'Audio',
@@ -58,6 +59,7 @@ export const en: Messages = {
       fallbacks: 'Fallbacks and errors',
       focalPoint: 'Focal point and cropping',
       artDirection: 'Art direction',
+      placeholders: 'Loading placeholders',
       urlBuilder: 'URL builder',
       browse: 'Browse and pick',
       edit: 'Editing',
@@ -186,6 +188,14 @@ export const en: Messages = {
       title: 'Art direction',
       description: 'One framing per screen size with SmPicture: square on mobile, 4/3 on tablets, 21/9 beyond.',
     },
+    placeholders: {
+      title: 'Loading placeholders',
+      description: 'The average color or blurred preview computed by the server, shown until the image arrives.',
+    },
+    frameworks: {
+      title: 'Nuxt Image, Next.js and Astro',
+      description: 'Keep your framework’s image component: SurgeMedia produces every size and format.',
+    },
     urlBuilder: {
       title: 'URL builder',
       description: 'Transformation URLs, no SDK needed: settings, live canonical URL, preview, weight and code.',
@@ -245,6 +255,7 @@ export const en: Messages = {
     next: {
       title: 'Next',
       workbench: 'Try the components in the workbench',
+      frameworks: 'Keep the image component of Nuxt Image, Next.js or Astro',
       nuxt: 'Nuxt and other frameworks (documentation)',
       sdks: 'SDK reference (documentation)',
     },
@@ -296,6 +307,56 @@ export const en: Messages = {
     },
     code: 'Code',
     open: 'Open in the SmPicture workbench',
+  },
+  placeholders: {
+    points: {
+      server: 'The server computes the average color and a ThumbHash of each image; the API returns them in the placeholder field.',
+      default: 'The components show the color by default; the blurred preview is one option away.',
+      removed: 'The background goes as soon as the image is displayed, and a transparent image never gets a color.',
+    },
+    missing: 'This media item has no placeholder yet: the server computes it in the background. Nothing is shown until then.',
+    before: 'Before the image arrives',
+    beforeText: 'What visitors see while the image loads, for each value of placeholder. The checkerboard means no background.',
+    modes: {
+      color: { title: 'Color (default)', text: 'The image’s average color, as an inline style.' },
+      thumbhash: { title: 'ThumbHash', text: 'A blurred preview of the image, decoded into a small PNG image.' },
+      none: { title: 'None', text: 'No background: the space stays reserved, but empty.' },
+    },
+    weight: 'Added to the HTML: {weight}',
+    noWeight: 'nothing',
+    open: 'Open “{mode}” in the workbench',
+    after: 'Once the image has loaded',
+    afterText: 'SmImage removes the background on load: it never stays behind the image.',
+  },
+  frameworks: {
+    points: {
+      keep: 'A provider for Nuxt Image, a loader for Next.js, an image service for Astro: the framework’s component stays the same.',
+      scale: 'Requested widths follow the scale of the SurgeMedia components: the same URLs, shared by the caches.',
+      noPreview: 'No live preview here: each framework needs its own server. The code uses a media item of the demo.',
+    },
+    install: {
+      title: 'Install the client',
+      text: 'The three integrations are part of @surge-media/client; your framework stays your project’s own.',
+    },
+    setup: {
+      title: 'Configure your framework',
+      tabs: 'Framework',
+      nuxt: 'Declare the SurgeMedia provider in nuxt.config.ts, then pass the media item to NuxtImg with surgeImage().',
+      next: 'A custom loader turns each width next/image asks for into a SurgeMedia URL, in server components too.',
+      astro: 'The external image service handles Image, Picture and getImage(); a static build generates no image file.',
+    },
+    comments: {
+      sizes: 'A breakpoint prefix for every size; blurred preview until the image loads',
+      scale: 'The client’s width scale: one SurgeMedia derivative per width',
+      color: 'Average color behind the image (opaque images only)',
+      picture: 'AVIF and WebP, JPEG fallback',
+    },
+    next: {
+      title: 'Next steps',
+      docs: 'Widths, policies and private media (documentation)',
+      placeholders: 'See loading placeholders',
+      urlBuilder: 'Build transformation URLs by hand',
+    },
   },
   urlBuilder: {
     settings: 'URL settings',
