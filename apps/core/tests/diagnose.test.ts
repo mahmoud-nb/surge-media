@@ -144,7 +144,7 @@ function sampleReport(overrides: Partial<DiagnoseReport> = {}): Omit<DiagnoseRep
     demo: false,
     system: { install: 'package', node: 'v24.20.0', nodeRequired: 24, platform: 'linux', release: '6.8', arch: 'x64', cpus: 4, memory: { total: 8 * 1024 ** 3, free: 4 * 1024 ** 3 }, container: false, disks: [{ role: 'instance', path: '/opt/surge-media', free: 50 * 1024 ** 3, total: 100 * 1024 ** 3 }] },
     configuration: { variables: [], unknown: [] },
-    database: { ok: true, data: { provider: 'sqlite', url: 'file:./data/surge-media.db', serverVersion: 'SQLite 3.50.0', latencyMs: 0.2, migrations: { available: 18, applied: 18, pending: [], failed: [], unknown: [] }, counts: { users: 2, activeUsers: 2, admins: 1, projects: 1, archivedProjects: 0, media: { IMAGE: 3 }, mediaSize: 3000, trash: 0, variants: 2, variantsSize: 400, renditions: 0, renditionsSize: 0, auditEvents: 12 }, sqlite: { size: 4096, journalMode: 'wal' } } },
+    database: { ok: true, data: { provider: 'sqlite', url: 'file:./data/surge-media.db', serverVersion: 'SQLite 3.50.0', latencyMs: 0.2, migrations: { available: 18, applied: 18, pending: [], failed: [], unknown: [] }, counts: { users: 2, activeUsers: 2, admins: 1, projects: 1, archivedProjects: 0, media: { IMAGE: 3 }, mediaSize: 3000, trash: 0, variants: 2, variantsSize: 400, renditions: 0, renditionsSize: 0, auditEvents: 12, placeholdersMissing: 1 }, sqlite: { size: 4096, journalMode: 'wal' } } },
     storage: { driver: 'local', prefix: null, local: { path: '/opt/surge-media/data/media', exists: true, writable: true, creatable: false }, s3: null },
     processing: { sharp: { version: '0.35.5', vips: '8.18.7', error: null }, ffmpeg: { path: 'ffmpeg', version: '7.1', error: null }, ffprobe: { path: 'ffprobe', version: '7.1', error: null }, videoMode: 'off', workers: 0 },
     mail: { configured: false, host: null, port: '587', secure: false, user: false, password: false, from: false },
@@ -244,6 +244,7 @@ describe('rendu du rapport', () => {
     expect(markdown).toContain('| `NUXT_APP_SECRET` | défini (37 caractères) | environnement |')
     expect(markdown).toContain('| `NUXT_SMTP_USER` | défini | environnement |')
     expect(markdown).toContain('faute de frappe pour `NUXT_SMTP_HOST` ?')
+    expect(markdown).toContain('| Aperçus de chargement à calculer | 1 |')
     for (const secret of ['session-secret-value', 'mailer@example.com']) expect(markdown).not.toContain(secret)
   })
 
@@ -257,6 +258,13 @@ describe('rendu du rapport', () => {
     const markdown = renderMarkdown(report, createTranslator('en'), 'en')
     expect(markdown).toContain('# SurgeMedia diagnostic report')
     expect(markdown).toContain('set (37 characters)')
+    expect(markdown).toContain('| Loading placeholders to compute | 1 |')
+  })
+
+  it('sans la ligne des aperçus sur une base dont la migration n\'est pas appliquée', () => {
+    const counts = { ...(report.database.ok ? report.database.data.counts! : {}), placeholdersMissing: null } as NonNullable<DatabaseInfo['counts']>
+    const older: DiagnoseReport = { ...report, database: { ok: true, data: { ...(report.database as { data: DatabaseInfo }).data, counts } } }
+    expect(renderMarkdown(older, t, 'fr')).not.toContain('Aperçus de chargement')
   })
 })
 

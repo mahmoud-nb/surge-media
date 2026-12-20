@@ -108,6 +108,7 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
         [t('diagnose.database.renditions'), `${number(c.renditions)} — ${bytes(c.renditionsSize)}`],
         [t('diagnose.database.audit'), number(c.auditEvents)],
       )
+      if (c.placeholdersMissing !== null) rows.push([t('diagnose.database.placeholders'), number(c.placeholdersMissing)])
     }
     table(rows)
     const pending = db.migrations ? [...db.migrations.failed.map(name => `${name} (${t('diagnose.database.failedMigration')})`), ...db.migrations.pending, ...db.migrations.unknown.map(name => `${name} (${t('diagnose.database.unknownMigration')})`)] : []
