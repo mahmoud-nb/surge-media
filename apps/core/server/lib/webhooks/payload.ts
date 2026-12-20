@@ -1,4 +1,5 @@
-import type { ApiMedia, ApiTextTrack } from '#shared/schemas/api'
+import type { z } from 'zod'
+import type { webhookDeletedMediaSchema, webhookMediaSchema } from '#shared/schemas/webhook-events'
 import type { MediaChangeField, MediaCreatedOrigin, MediaDeletedReason, WebhookActor, WebhookEventType } from '#shared/utils/webhooks'
 import type { Media } from '../../generated/prisma/client'
 import { type ApiMediaRecord, toApiMedia } from '../api/serializers'
@@ -9,21 +10,15 @@ import { type ApiMediaRecord, toApiMedia } from '../api/serializers'
  * signé** (média privé : champs d'URL à null). Fonctions pures, testées (tests/webhooks.test.ts).
  */
 
-/** Objet média d'un message : celui de l'API v1, URL nulles pour un média privé. */
-export type WebhookMedia = Omit<ApiMedia, 'url' | 'poster' | 'textTracks'> & {
-  url: string | null
-  poster: (Omit<NonNullable<ApiMedia['poster']>, 'url'> & { url: string | null }) | null
-  textTracks: (Omit<ApiTextTrack, 'url'> & { url: string | null })[]
-}
+/**
+ * Objet média d'un message : celui de l'API v1, URL nulles pour un média privé. Types tirés des schémas de la section
+ * `webhooks` de l'OpenAPI (shared/schemas/webhook-events.ts) : un écart entre ce qui est envoyé et ce qui est documenté
+ * ne compile pas.
+ */
+export type WebhookMedia = z.input<typeof webhookMediaSchema>
 
 /** Objet réduit d'un média qui a quitté le projet (`media.deleted`). */
-export interface WebhookDeletedMedia {
-  id: string
-  kind: string
-  version: number
-  sourceRef: string | null
-  deletedAt: string
-}
+export type WebhookDeletedMedia = z.input<typeof webhookDeletedMediaSchema>
 
 const SECRET_VIEWER = { type: 'secret' } as const
 

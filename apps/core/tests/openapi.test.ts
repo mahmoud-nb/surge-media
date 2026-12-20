@@ -98,8 +98,10 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(upload.required).toEqual(['file'])
     expect(Object.keys(upload.properties)).toEqual(['file', 'title', 'altText', 'visibility', 'folderId', 'tags', 'sourceRef'])
     expect(Object.keys(fr.components.schemas).sort()).toEqual([
-      'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'HlsStream', 'Me', 'Media', 'MediaList', 'MediaProcessing', 'MediaSource', 'MediaStreaming', 'MediaTagsBulkResult', 'Preset', 'PresetList', 'Problem',
+      'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'HlsStream', 'Me', 'Media', 'MediaCreatedEvent', 'MediaDeletedEvent', 'MediaList', 'MediaProcessing',
+      'MediaProcessingCompletedEvent', 'MediaProcessingFailedEvent', 'MediaRestoredEvent', 'MediaSource', 'MediaStreaming', 'MediaTagsBulkResult', 'MediaTrashedEvent', 'MediaUpdatedEvent', 'Preset', 'PresetList', 'Problem',
       'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
+      'WebhookActor', 'WebhookDeletedMedia', 'WebhookMedia', 'WebhookTestEvent',
     ])
   })
 
@@ -117,6 +119,26 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     const delegate = fr.paths['/projects/{projectId}/delegated-tokens'].post
     expect(delegate.description).toContain('**Identifiants** : clé secrète, jeton personnel')
     expect(delegate.responses[403].description).not.toContain('LISTING_DISABLED')
+  })
+
+  it('décrit les webhooks (OpenAPI 3.1) : un POST par type, en-têtes signés, corps typé, sans identifiant', () => {
+    expect(Object.keys(fr.webhooks)).toEqual([
+      'media.created', 'media.updated', 'media.trashed', 'media.restored', 'media.deleted', 'media.processing.completed', 'media.processing.failed', 'webhook.test',
+    ])
+    const created = fr.webhooks['media.created'].post
+    expect(created.security).toEqual([])
+    expect(created.tags).toEqual(['webhooks'])
+    expect(created.requestBody.content['application/json'].schema).toEqual({ $ref: '#/components/schemas/MediaCreatedEvent' })
+    expect(created.parameters.map((parameter: Doc) => parameter.$ref)).toEqual([
+      '#/components/parameters/webhookId', '#/components/parameters/webhookTimestamp', '#/components/parameters/webhookSignature',
+    ])
+    expect(fr.components.parameters.webhookSignature).toMatchObject({ name: 'webhook-signature', in: 'header', required: true })
+    expect(Object.keys(created.responses).sort()).toEqual(['2XX', '410', 'default'])
+    expect(fr.components.schemas.MediaCreatedEvent.properties.data.properties.media).toEqual({ $ref: '#/components/schemas/WebhookMedia' })
+    expect(fr.components.schemas.WebhookMedia.properties.url.description).toContain('null')
+    expect(en.webhooks['media.deleted'].post.summary).toBe('Media item left the project')
+    expect(en.info.description).toContain('## Webhooks')
+    expect(en.info.description).not.toContain('no webhook')
   })
 
   it('laisse les documents publics sans identifiant', () => {

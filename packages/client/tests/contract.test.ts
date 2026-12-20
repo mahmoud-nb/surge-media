@@ -15,11 +15,40 @@ import type {
   apiUploadRulesSchema,
 } from '../../../apps/core/shared/schemas/api'
 import { apiMediaSchema, apiPresetSchema, apiProjectSchema } from '../../../apps/core/shared/schemas/api'
+import type {
+  mediaCreatedEventSchema,
+  mediaDeletedEventSchema,
+  mediaProcessingCompletedEventSchema,
+  mediaProcessingFailedEventSchema,
+  mediaRestoredEventSchema,
+  mediaTrashedEventSchema,
+  mediaUpdatedEventSchema,
+  webhookActorSchema,
+  webhookDeletedMediaSchema,
+  webhookMediaSchema,
+  webhookTestEventSchema,
+} from '../../../apps/core/shared/schemas/webhook-events'
 import { API_ERRORS } from '../../../apps/core/shared/utils/api'
+import type { MediaChangeField, WebhookEventType } from '../../../apps/core/shared/utils/webhooks'
 import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
 import type { HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
 import { possibleTypes, UPLOAD_FILE_TYPES } from '../src/upload/file-types'
+import type {
+  MediaCreatedEvent,
+  MediaDeletedEvent,
+  MediaProcessingCompletedEvent,
+  MediaProcessingFailedEvent,
+  MediaRestoredEvent,
+  MediaTrashedEvent,
+  MediaUpdatedEvent,
+  SurgeWebhookEventType,
+  WebhookActor,
+  WebhookDeletedMedia,
+  WebhookMedia,
+  WebhookMediaChange,
+  WebhookTestEvent,
+} from '../src/webhooks'
 import { audioMedia, imageMedia, presets, privateImage, project, videoMedia } from './fixtures'
 
 /**
@@ -62,6 +91,29 @@ describe('types du client = schémas de l\'API', () => {
     expectTypeOf<keyof UploadRules>().toEqualTypeOf<keyof Input<typeof apiUploadRulesSchema>>()
     expectTypeOf<UploadRules>().toExtend<Input<typeof apiUploadRulesSchema>>()
     expectTypeOf<keyof UploadTypeRule>().toEqualTypeOf<keyof Input<typeof apiUploadRulesSchema>['types'][number]>()
+  })
+
+  it('webhooks : types des messages = schémas des corps envoyés par le serveur (section webhooks de l\'OpenAPI)', () => {
+    expectTypeOf<SurgeWebhookEventType>().toEqualTypeOf<WebhookEventType>()
+    expectTypeOf<WebhookMediaChange>().toEqualTypeOf<MediaChangeField>()
+    expectTypeOf<WebhookActor>().toEqualTypeOf<Input<typeof webhookActorSchema>>()
+    expectTypeOf<keyof WebhookMedia>().toEqualTypeOf<keyof Input<typeof webhookMediaSchema>>()
+    expectTypeOf<WebhookMedia>().toExtend<Input<typeof webhookMediaSchema>>()
+    expectTypeOf<keyof WebhookDeletedMedia>().toEqualTypeOf<keyof Input<typeof webhookDeletedMediaSchema>>()
+    expectTypeOf<WebhookDeletedMedia>().toExtend<Input<typeof webhookDeletedMediaSchema>>()
+    expectTypeOf<MediaCreatedEvent>().toExtend<Input<typeof mediaCreatedEventSchema>>()
+    expectTypeOf<keyof MediaCreatedEvent['data']>().toEqualTypeOf<keyof Input<typeof mediaCreatedEventSchema>['data']>()
+    expectTypeOf<MediaUpdatedEvent>().toExtend<Input<typeof mediaUpdatedEventSchema>>()
+    expectTypeOf<keyof MediaUpdatedEvent['data']>().toEqualTypeOf<keyof Input<typeof mediaUpdatedEventSchema>['data']>()
+    expectTypeOf<MediaTrashedEvent>().toExtend<Input<typeof mediaTrashedEventSchema>>()
+    expectTypeOf<MediaRestoredEvent>().toExtend<Input<typeof mediaRestoredEventSchema>>()
+    expectTypeOf<MediaDeletedEvent>().toExtend<Input<typeof mediaDeletedEventSchema>>()
+    expectTypeOf<keyof MediaDeletedEvent['data']>().toEqualTypeOf<keyof Input<typeof mediaDeletedEventSchema>['data']>()
+    expectTypeOf<MediaProcessingCompletedEvent>().toExtend<Input<typeof mediaProcessingCompletedEventSchema>>()
+    expectTypeOf<MediaProcessingFailedEvent>().toExtend<Input<typeof mediaProcessingFailedEventSchema>>()
+    expectTypeOf<keyof MediaProcessingFailedEvent['data']>().toEqualTypeOf<keyof Input<typeof mediaProcessingFailedEventSchema>['data']>()
+    expectTypeOf<WebhookTestEvent>().toExtend<Input<typeof webhookTestEventSchema>>()
+    expectTypeOf<keyof WebhookTestEvent['data']>().toEqualTypeOf<keyof Input<typeof webhookTestEventSchema>['data']>()
   })
 
   it('types de fichiers du client = ceux que le serveur sait recevoir (extension, genre, format converti)', () => {

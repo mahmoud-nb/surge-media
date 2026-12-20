@@ -23,6 +23,7 @@ import { sendWebhook } from '../server/lib/webhooks/send'
 import { resolveWebhookSettings, switchValue } from '../server/lib/webhooks/settings'
 import { generateWebhookSecret, signWebhook, webhookSignature, webhookSignatureMatches } from '../server/lib/webhooks/signature'
 import { createWebhookSchema, updateWebhookSchema } from '../shared/schemas/webhooks'
+import { WEBHOOK_EVENT_SCHEMAS, webhookEventSchema } from '../shared/schemas/webhook-events'
 import {
   formatWebhookEvents,
   normalizeChanges,
@@ -31,6 +32,7 @@ import {
   WEBHOOK_FAILING_WINDOW_MS,
   WEBHOOK_MAX_ATTEMPTS,
   WEBHOOK_RETRY_AFTER_MAX_MS,
+  WEBHOOK_EVENT_TYPES,
   WEBHOOK_RETRY_DELAYS_MS,
   webhookFailing,
   webhookRetryDelay,
@@ -554,5 +556,32 @@ describe('corps des messages', () => {
       data: { projectId: 'p1', actor: { type: 'system' }, reason: 'purged', media: { id: 'm1', kind: 'video', version: 3, sourceRef: null, deletedAt: '2026-12-20T12:00:00.000Z' } },
     })
     expect(webhookMessageId('abc')).toBe('evt_abc')
+  })
+
+  it('contrat : chaque corps produit respecte le schéma de son type (section webhooks de l’OpenAPI)', () => {
+    expect(Object.keys(WEBHOOK_EVENT_SCHEMAS)).toEqual([...WEBHOOK_EVENT_TYPES])
+    const at = new Date('2026-12-20T12:00:00Z')
+    const base = 'https://media.example.com'
+    const actor = { type: 'credential', id: 'key1', subject: 'user-42' } as const
+    const publicMedia = toWebhookMedia(image(), base)
+    const privateMedia = toWebhookMedia(image({ visibility: 'PRIVATE' }), base)
+    const bodies = [
+      webhookBody('media.created', at, { projectId: 'p1', actor, origin: 'upload', media: publicMedia }),
+      webhookBody('media.updated', at, { projectId: 'p1', actor: { type: 'user', id: 'u1' }, changes: ['visibility', 'tags'], media: privateMedia }),
+      webhookBody('media.trashed', at, { projectId: 'p1', actor, media: publicMedia }),
+      webhookBody('media.restored', at, { projectId: 'p1', actor, media: privateMedia }),
+      webhookBody('media.deleted', at, { projectId: 'p1', actor, reason: 'moved', media: toWebhookDeletedMedia({ id: 'm1', kind: 'IMAGE', version: 2, sourceRef: 'legacy/42' }, at) }),
+      webhookBody('media.processing.completed', at, { projectId: 'p1', actor: { type: 'system' }, media: publicMedia }),
+      webhookBody('media.processing.failed', at, { projectId: 'p1', actor: { type: 'system' }, error: { code: 'TOO_LONG', detail: null }, media: publicMedia }),
+      webhookBody('webhook.test', at, { projectId: 'p1', endpointId: 'e1', actor: { type: 'user', id: 'u1' } }),
+    ]
+    for (const body of bodies) {
+      const parsed = JSON.parse(body) as { type: keyof typeof WEBHOOK_EVENT_SCHEMAS }
+      const result = WEBHOOK_EVENT_SCHEMAS[parsed.type].strict().safeParse(parsed)
+      expect(result.success, `${parsed.type} : ${result.error?.message}`).toBe(true)
+      expect(webhookEventSchema.safeParse(parsed).success).toBe(true)
+    }
+    // Un champ manquant est vu : le schéma n'accepte pas n'importe quoi.
+    expect(webhookEventSchema.safeParse({ type: 'media.created', timestamp: at.toISOString(), data: { projectId: 'p1', actor } }).success).toBe(false)
   })
 })

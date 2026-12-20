@@ -12,4 +12,5 @@ Une API REST JSON versionnée (`/api/v1`) pour lister, rechercher, envoyer, modi
 - authentification par jeton `Bearer`, jamais dans l’URL ;
 - pagination par curseur, `ETag` et réponses `304`, en-têtes `RateLimit` ;
 - erreurs au format `application/problem+json` avec un `code` stable ;
-- document **OpenAPI 3.1** en français et en anglais, et une référence interactive dans l’administration.
+- document **OpenAPI 3.1** en français et en anglais, et une référence interactive dans l’administration ;
+- **webhooks** signés quand les médias changent, décrits dans le même document.
