@@ -5,6 +5,8 @@ description: Utilisez @surge-media/client pour écrire vos propres composants Su
 
 Les paquets officiels couvrent Vue ; React et Svelte sont prévus (voir [SDK et composants](../sdks/)). Pour un autre framework (Angular, SolidJS, Qwik, Lit, Ember) ou pour votre propre design system, créez une petite librairie locale au-dessus de **`@surge-media/client`**. Le client porte toute la logique : appels à l’API, identifiants, URL, `srcset`, politique de transformation, sources vidéo. Il porte aussi celle des composants (textes en français et en anglais, icônes, attributs et styles en ligne, repli d’une image, états d’une vidéo) ainsi que leur thème CSS. Votre librairie se contente de la relier aux composants du framework. Les paquets officiels sont construits exactement ainsi.
 
+Pour garder le composant d’image de Nuxt Image, de Next.js ou d’Astro, aucune librairie n’est à écrire : voir [Nuxt Image, Next.js et Astro](../image-components/).
+
 ## Ce que le client vous apporte
 
 ### L’API et les URL
@@ -43,6 +45,7 @@ Les composants officiels ne contiennent que le rendu : tout ce qui suit est dan
 | Relire un média privé avant l’échéance de ses URL signées | `refreshDelay(media)` |
 | Textes des composants en français (par défaut) et en anglais | `createTranslate(locale, overrides)` → `t(key, params)`, `COMPONENT_MESSAGES` |
 | Icônes (tracés SVG, toujours décoratives) | `ICONS`, `iconSvgAttributes(name, size)` |
+| Un aperçu de chargement derrière une image : couleur moyenne ou aperçu flou | `imagePlaceholderStyle(media, options, settings)`, `placeholderStyle(media, mode)`, `placeholderDataUrl()`, `placeholderColor()` |
 | Styles en ligne minimaux | `imageStyle()`, `imageErrorFrameStyle()`, `VIDEO_PLAYER_STYLE`, `AUDIO_PLAYER_STYLE`, `transcriptCueStyle()`…, `VISUALLY_HIDDEN`, `cssText()` |
 
 Les styles en ligne sont des objets aux propriétés en camelCase, acceptés tels quels par Vue et React ; `cssText()` en fait une chaîne (`max-width: 100%; height: auto`) pour les frameworks qui attendent un style en texte : SolidJS, Angular, Lit, Svelte. Sans feuille de style, ils gardent corrects les tailles, les rapports et les textes réservés aux lecteurs d’écran (`VISUALLY_HIDDEN`).
@@ -496,6 +499,7 @@ Ce que garantissent les paquets officiels, et que votre intégration doit garant
 - **Identifiants** : une clé publique, ou des jetons délégués obtenus par `getToken`, émis par votre serveur avec la clé secrète. Jamais de clé secrète ni de jeton personnel dans un navigateur.
 - **Rendu serveur** : un client et un contexte par requête (un jeton délégué appartient à un seul visiteur), et les réglages du projet connus **avant** le rendu. Lisez-les dans une initialisation (`provideAppInitializer` d’Angular, une ressource Solid dans `Suspense`…) ou passez-les depuis votre configuration (`DisplayDefaults`). Sinon le serveur construit les URL de la politique par défaut. Une image en échec avant l’hydratation se repère au montage avec `imageFailedEarly(img)`.
 - **Images** : `width` et `height` toujours posés (aucun décalage au chargement), `max-width: 100%; height: auto` pour une image fluide (`imageSource()` et `imageStyle()` s’en chargent) et un `sizes` conforme à votre mise en page.
+- **Aperçu de chargement** : ajoutez `imagePlaceholderStyle()` au style de l’image, retirez-le à `load` (ou au montage, quand `img.complete` est déjà vrai) et remettez-le quand le média ou sa version change. Jamais sur le cadre du texte alternatif. Le mode vient du composant, puis de `DisplaySettings.placeholder`, puis `color`.
 - **Texte alternatif** : `resolveAltText()` retient un `alt` explicite, sinon l’`altText` du média ; le texte n’est vide qu’avec `decorative`, pour une image purement décorative. Une image sans texte alternatif est signalée en développement.
 - **Repli** : `nextImageStage()` enchaîne le dérivé, puis `media.url`, puis le texte alternatif affiché à la place de l’image (`imageErrorFrameStyle()`). À réinitialiser quand le média change.
 - **Textes** : aucun texte en dur. Libellés, annonces et `aria-label` passent par `t()` : le français par défaut, l’anglais, et vos langues en surcharge.
@@ -511,5 +515,6 @@ Vous avez créé une intégration pour un framework ? Dites-le-nous sur [GitHub
 ## Voir aussi
 
 - [SDK et composants](../sdks/)
+- [Nuxt Image, Next.js et Astro](../image-components/)
 - [Transformations d’images](../image-transformations/)
 - [Sécurité et contrôle d’accès](../../guides/security/)

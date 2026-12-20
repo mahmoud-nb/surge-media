@@ -5,6 +5,8 @@ description: Use @surge-media/client to write your own SurgeMedia components for
 
 The official packages cover Vue; React and Svelte are planned (see [SDKs and components](../sdks/)). For another framework (Angular, SolidJS, Qwik, Lit, Ember) or for your own design system, build a small local library on top of **`@surge-media/client`**. The client holds all the logic: API calls, credentials, URLs, `srcset`, transformation policy and video sources. It also holds the components' own logic (French and English texts, icons, attributes and inline styles, image fallback, video states) and their CSS theme. Your library only connects it to the framework's components. The official packages are built exactly this way.
 
+To keep the image component of Nuxt Image, Next.js or Astro, you need no library of your own: see [Nuxt Image, Next.js and Astro](../image-components/).
+
 ## What the client gives you
 
 ### The API and URLs
@@ -43,6 +45,7 @@ The official components only handle rendering. Everything below lives in the cli
 | Read a private media item again before its signed URLs expire | `refreshDelay(media)` |
 | Component texts in French (default) and English | `createTranslate(locale, overrides)` → `t(key, params)`, `COMPONENT_MESSAGES` |
 | Icons (SVG paths, always decorative) | `ICONS`, `iconSvgAttributes(name, size)` |
+| A loading placeholder behind an image: average color or blurred preview | `imagePlaceholderStyle(media, options, settings)`, `placeholderStyle(media, mode)`, `placeholderDataUrl()`, `placeholderColor()` |
 | Minimal inline styles | `imageStyle()`, `imageErrorFrameStyle()`, `VIDEO_PLAYER_STYLE`, `AUDIO_PLAYER_STYLE`, `transcriptCueStyle()`…, `VISUALLY_HIDDEN`, `cssText()` |
 
 Inline styles are objects with camelCase properties, which Vue and React accept as is. For frameworks that expect a style string (SolidJS, Angular, Lit, Svelte), `cssText()` converts them (`max-width: 100%; height: auto`). Even without a stylesheet, they keep sizes, aspect ratios and screen reader text (`VISUALLY_HIDDEN`) correct.
@@ -496,6 +499,7 @@ What the official packages guarantee, and your integration should too:
 - **Credentials**: a publishable key, or delegated tokens from `getToken`, issued by your server with the secret key. Never a secret key or a personal token in a browser.
 - **Server-side rendering**: one client and one context per request (a delegated token belongs to one visitor), and the project settings known **before** rendering. Read them in an initializer (Angular `provideAppInitializer`, a Solid resource inside `Suspense`…) or pass them from your configuration (`DisplayDefaults`); otherwise the server builds URLs for the default policy. An image that failed before hydration is detected on mount with `imageFailedEarly(img)`.
 - **Images**: `width` and `height` always set (no layout shift), `max-width: 100%; height: auto` for fluid images (`imageSource()` and `imageStyle()` take care of both), and `sizes` values that match your layout.
+- **Loading placeholder**: add `imagePlaceholderStyle()` to the image style, then remove it on `load` (or on mount, when `img.complete` is already true) and set it again when the media or its version changes. Never on the alternative text frame. The mode comes from the component, then from `DisplaySettings.placeholder`, then `color`.
 - **Alternative text**: `resolveAltText()` returns an explicit `alt`, or else the media's `altText`; it is empty only with `decorative`, for a purely decorative image. An image without alternative text is reported in development.
 - **Fallback**: `nextImageStage()` goes from the derivative to `media.url`, then to the alternative text shown in place of the image (`imageErrorFrameStyle()`). Reset it when the media changes.
 - **Text**: nothing hard-coded. Labels, announcements and `aria-label` go through `t()`: French by default, English, and your own languages as overrides.
@@ -511,5 +515,6 @@ Built an integration for a framework? Tell us on [GitHub](https://github.com/mah
 ## Related
 
 - [SDKs and components](../sdks/)
+- [Nuxt Image, Next.js and Astro](../image-components/)
 - [Image transformations](../image-transformations/)
 - [Security & access control](../../guides/security/)

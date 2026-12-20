@@ -115,6 +115,12 @@ const TEXT = 'max-w-3xl text-muted-foreground'
             </RouterLink>
           </li>
           <li>
+            <RouterLink :to="{ name: 'frameworks', params: { locale } }" class="inline-flex items-center gap-1.5 font-medium text-primary underline underline-offset-2">
+              {{ t('install.next.frameworks') }}
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </RouterLink>
+          </li>
+          <li>
             <a :href="websiteUrl(locale, 'reference/framework-integration/')" class="inline-flex items-center gap-1.5 font-medium text-primary underline underline-offset-2">
               {{ t('install.next.nuxt') }}
               <ExternalLink class="size-4" aria-hidden="true" />

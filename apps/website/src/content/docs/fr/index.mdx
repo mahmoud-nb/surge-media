@@ -91,7 +91,7 @@ import CtaBand from '../../../components/landing/CtaBand.astro';
       Développement, préproduction et production lisent la même médiathèque, avec des clés d’API par environnement : fini les envois en double et les synchronisations de buckets.
     </Feature>
     <Feature icon="setting" title="Traitements à la demande">
-      Redimensionnement, recadrage, point d’intérêt, AVIF et WebP avec Sharp, en changeant simplement l’URL. Rendus vidéo (H.264, AV1), streaming adaptatif HLS, affiches et sous-titres avec FFmpeg, hors du chemin des requêtes.
+      Redimensionnement, recadrage, point d’intérêt, AVIF et WebP avec Sharp, en changeant simplement l’URL, et un aperçu flou affiché pendant le chargement de chaque image. Rendus vidéo (H.264, AV1), streaming adaptatif HLS, affiches et sous-titres avec FFmpeg, hors du chemin des requêtes.
     </Feature>
     <Feature icon="padlock" title="Des API verrouillées par conception">
       Clés publiques et secrètes, portées, échéances et rotation, origines autorisées (CORS), URL signées et jetons d’envoi éphémères. Les responsables de projet gèrent tout, sans ticket à l’exploitation.
@@ -279,12 +279,13 @@ POSTGRES_PASSWORD='a-changer' docker compose -f docker/compose.postgres.yaml up 
   id="sdks"
   eyebrow="SDK"
   title="Compatible avec toutes les stacks aujourd’hui. Des composants natifs en route."
-  lead="L’API REST parle à tous les langages. Des composants Vue et un client JavaScript sous licence MIT arrivent sur npm, pour réduire images responsives, vidéos et envois à une seule ligne."
+  lead="L’API REST parle à tous les langages. Des composants Vue et un client JavaScript sous licence MIT, publiés sur npm, réduisent images responsives, vidéos et envois à une seule ligne."
 >
 
 <CardGrid>
   <LinkCard title="@surge-media/vue" description="Disponible. Images responsives, vidéos, sons et envois pour Vue 3 et Nuxt. MIT." href="reference/sdks/" />
   <LinkCard title="@surge-media/client" description="Disponible. Le client sans framework pour navigateurs, Node.js et environnements edge. MIT." href="reference/sdks/#surge-mediaclient" />
+  <LinkCard title="Nuxt Image, Next.js, Astro" description="Disponible. Gardez le composant d’image de votre framework, SurgeMedia sert chaque taille et chaque format. MIT." href="reference/image-components/" />
   <LinkCard title="@surge-media/react" description="Prévu. Les mêmes composants pour React et Next.js." href="reference/sdks/" />
   <LinkCard title="@surge-media/svelte" description="Prévu. Les mêmes composants pour Svelte et SvelteKit." href="reference/sdks/" />
   <LinkCard title="API REST v1" description="Disponible. OpenAPI 3.1, tous les langages, tous les frameworks." href="guides/architecture/" />

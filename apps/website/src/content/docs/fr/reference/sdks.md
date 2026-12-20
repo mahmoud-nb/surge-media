@@ -1,6 +1,6 @@
 ---
 title: SDK et composants
-description: '@surge-media/vue et @surge-media/client : images responsives, vidéos, sons et accès à l’API pour Vue 3 et Nuxt, sous licence MIT. L’API REST fonctionne avec tous les langages.'
+description: '@surge-media/vue et @surge-media/client : images responsives, vidéos, sons et accès à l’API pour Vue 3 et Nuxt, intégrations d’images pour Nuxt Image, Next.js et Astro, sous licence MIT. L’API REST fonctionne avec tous les langages.'
 ---
 
 SurgeMedia est conçu « API d’abord » : tout ce que l’administration fait avec les médias, votre code peut le faire avec l’API REST v1. Les paquets front-end officiels ramènent à quelques lignes les intégrations les plus courantes (images responsives, vidéos, sons, envois, sélecteurs).
@@ -10,13 +10,15 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 | Paquet | Pour | Licence | État |
 | --- | --- | --- | --- |
 | `@surge-media/core` | Serveur : administration, API REST, diffusion, traitements | BUSL-1.1 | **Disponible** |
-| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge | MIT | **Disponible** (0.2) |
-| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | **Disponible** (0.2) |
+| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge ; intégrations d’images pour Nuxt Image, Next.js et Astro | MIT | **Disponible** (0.3) |
+| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | **Disponible** (0.3) |
 | `@surge-media/nuxt` | Module Nuxt (auto-imports, route des jetons) | MIT | Plus tard (Nuxt fonctionne dès aujourd’hui avec `@surge-media/vue`) |
-| `@surge-media/react` | React, Next.js | MIT | Prévu |
+| `@surge-media/react` | React, Next.js | MIT | Prévu. `next/image` fonctionne déjà avec le [chargeur](../image-components/#nextjs) du client |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Prévu |
 
 Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont disponibles ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) viendront dans une prochaine version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
+
+Vous utilisez déjà `<NuxtImg>`, `next/image` ou `<Image>` d’Astro ? Gardez-les : [Nuxt Image, Next.js et Astro](../image-components/) explique comment y brancher SurgeMedia.
 
 Pour essayer chaque composant sur de vrais médias avant d’installer quoi que ce soit, ouvrez le [playground](https://playground.usesurgemedia.com/fr) : props modifiables en direct, code généré pour Vue et pour JavaScript sans framework, recettes et générateur d’URL d’images.
 
@@ -102,6 +104,23 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmUploader` | Envoi d’images, de vidéos et de sons avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
 
 Les composants respectent la politique de transformation du projet : en **préréglages seulement**, ils construisent leur `srcset` à partir des préréglages ; en **signées seulement**, également à partir des préréglages, sauf pour un média privé (ses URL sont déjà signées). Si un dérivé ne se charge pas, l’image se replie sur le fichier original, puis sur son texte alternatif.
+
+### Aperçus pendant le chargement
+
+Depuis SurgeMedia 0.3.0, chaque image est accompagnée d’un aperçu calculé par le serveur : sa couleur moyenne et une [ThumbHash](https://evanw.github.io/thumbhash/), un aperçu flou d’une trentaine de caractères. Les composants l’affichent en fond pendant le chargement du fichier, puis le retirent dès que l’image est affichée.
+
+```vue
+<!-- Couleur moyenne (par défaut) : une trentaine d'octets de HTML -->
+<SmImage :media="hero" sizes="100vw" />
+
+<!-- Aperçu flou : 4 à 6 Kio de HTML par image -->
+<SmImage :media="hero" sizes="100vw" placeholder="thumbhash" />
+```
+
+- `placeholder` vaut `color` (par défaut), `thumbhash` ou `none`, sur `SmImage`, `SmPicture`, `SmThumbnail`, `SmAudio` (pochette) et `SmVideo` (image d’affiche, jusqu’au lancement de la lecture). Réglez-le pour toute l’application avec `createSurgeMedia({ defaults: { placeholder: 'thumbhash' } })`.
+- Une image transparente n’a jamais de couleur, et le fond n’apparaît jamais derrière le texte alternatif d’une image qui n’a pas pu se charger.
+- Le fond est posé dès le rendu serveur, donc présent au premier affichage, et retiré une fois l’image chargée, y compris quand elle l’a été avant l’hydratation.
+- Les médias envoyés avant la 0.3.0 reçoivent leur aperçu en tâche de fond après la mise à jour ; d’ici là, l’API renvoie `placeholder: null` et rien n’est affiché.
 
 `useMedia(id)` charge un média dans le navigateur, renouvelle les URL signées d’un média privé avant leur échéance et suit le traitement d’une vidéo jusqu’à ce qu’elle soit prête.
 
@@ -213,6 +232,8 @@ Pour l’envoi, `client.media.upload()` envoie un fichier (avec sa progression d
 
 La logique des composants est elle aussi dans le client, commune à toutes les librairies : réglages d’affichage du projet (`displaySettings()`), texte alternatif et repli d’une image (`resolveAltText()`, `nextImageStage()`), balises `<source>` d’un `<picture>` (`pictureSources()`), affiche, messages et nouvel essai d’une vidéo (`videoPoster()`, `heldVideoDelay()`), sources, pochette et transcription d’un son (`audioSources()`, `audioCoverSource()`, `bindTranscript()`), état du traitement, affichage de l’envoi, textes en français et en anglais (`createTranslate()`), icônes (`ICONS`) et styles en ligne (`cssText()` pour les frameworks à styles en texte). Le thème aussi : `@surge-media/client/style.css` (classes `sm-*`, jetons `--sm-*`). `@surge-media/vue` n’y ajoute que le rendu et la réactivité.
 
+Le client branche aussi SurgeMedia sur les composants d’image de [Nuxt Image, Next.js et Astro](../image-components/), et décode les aperçus de chargement (`placeholderColor()`, `placeholderDataUrl()`, `placeholderStyle()`).
+
 Pas encore de paquet pour votre framework (Angular, SolidJS, Qwik…) ? [Créez une intégration pour un framework](../framework-integration/) au-dessus du client et de son thème, comme le sont les paquets officiels.
 
 ## Tous les langages
@@ -227,6 +248,8 @@ npx openapi-typescript https://media.example.com/api/v1/openapi.json \
 Les URL d’images ne demandent aucun SDK : remplacez `{transform}` et `{format}` dans le `urlTemplate` d’un média (voir [Transformations d’images](../image-transformations/)).
 
 ## Nuxt
+
+Si votre projet Nuxt utilise déjà `<NuxtImg>` de Nuxt Image, vous pouvez aussi le garder avec le [fournisseur SurgeMedia](../image-components/#nuxt-image), pour les images seulement.
 
 `@surge-media/vue` fonctionne dans Nuxt (avec Vue 3.5 ou plus récent) et avec son rendu serveur : un plugin Nuxt s’exécute une fois par requête côté serveur, exactement ce dont la librairie a besoin (un jeton délégué appartient à un seul visiteur). Un module `@surge-media/nuxt` dédié pourra venir plus tard ; rien de ce qui suit ne devra changer.
 
@@ -365,6 +388,7 @@ Le client demande un jeton à la première utilisation et le renouvelle avant so
 ## Voir aussi
 
 - [Playground](https://playground.usesurgemedia.com/fr)
+- [Nuxt Image, Next.js et Astro](../image-components/)
 - [Architecture et API](../../guides/architecture/)
 - [Sécurité et contrôle d’accès](../../guides/security/)
 - [Transformations d’images](../image-transformations/)

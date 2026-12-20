@@ -11,7 +11,7 @@ import { focusPosition } from '../urls/focal'
 
 /**
  * Aperçu affiché : `color` (fond uni, une trentaine d'octets dans le HTML, par défaut), `thumbhash` (image floue,
- * 6 Kio environ par image dans le HTML), `none` (aucun).
+ * 4 à 6 Kio par image dans le HTML), `none` (aucun).
  */
 export type PlaceholderMode = 'color' | 'thumbhash' | 'none'
 
@@ -50,8 +50,8 @@ function decodeBase64(value: string): Uint8Array {
 }
 
 /**
- * ThumbHash du média décodée en image PNG (`data:image/png;base64,…`, 32 px au plus, non compressée : 6 Kio
- * environ), ou null sans aperçu ou pour une valeur illisible. Pour `blurDataURL` / `placeholder` de Next.js,
+ * ThumbHash du média décodée en image PNG (`data:image/png;base64,…`, 32 px au plus, non compressée : 4 à
+ * 6 Kio), ou null sans aperçu ou pour une valeur illisible. Pour `blurDataURL` / `placeholder` de Next.js,
  * `placeholder` de Nuxt Image. Résultat mis en cache par valeur.
  */
 export function placeholderDataUrl(media: PlaceholderSource): string | null {
