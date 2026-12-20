@@ -98,6 +98,18 @@ export default defineConfig({
 })
 ```
 
+Loading placeholders (SurgeMedia 0.3.0 or later): `placeholderDataUrl(media)` decodes the media ThumbHash into a small
+PNG `data:` URL, for `placeholder` / `blurDataURL` of Next.js `<Image>` or `placeholder` of Nuxt Image's
+`<NuxtImg>`; `placeholderColor(media)` gives its average color (`null` for a transparent image). With Astro,
+`surgeImage(media, { placeholder: 'color' })` adds a `style` with the background. All three subpaths export them.
+
+```tsx
+import { placeholderDataUrl, surgeImage } from '@surge-media/client/next'
+
+const blur = placeholderDataUrl(media)
+<Image {...surgeImage(media)} placeholder={blur ?? 'empty'} />
+```
+
 Vue components built on this client: [`@surge-media/vue`](https://www.npmjs.com/package/@surge-media/vue) (its
 `style.css` is this theme).
 Changes: [CHANGELOG](https://github.com/mahmoud-nb/surge-media/blob/main/packages/CHANGELOG.md).

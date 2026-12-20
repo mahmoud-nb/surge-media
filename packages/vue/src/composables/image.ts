@@ -3,6 +3,7 @@ import {
   type ImageStage,
   type Media,
   nextImageStage,
+  type PlaceholderStyle,
   resolveAltText,
   transformMode,
   type TransformMode,
@@ -22,6 +23,29 @@ export function useTransformMode(media: () => Pick<Media, 'urlTemplate'>): Compu
  */
 export function useAltText(props: { media: Media, alt?: string, decorative?: boolean }): ComputedRef<string> {
   return computed(() => resolveAltText(props.media, props))
+}
+
+/**
+ * Fond d'aperçu d'une image (couleur ou ThumbHash, core 0.3.0) tant qu'elle n'est pas chargée : retiré à son
+ * événement `load`, ou dès le montage pour une image déjà chargée avant l'hydratation (rendu serveur, cache). Il ne
+ * reste jamais derrière une image affichée (une image transparente laisserait voir la couleur). `key` : un
+ * nouveau média (ou une nouvelle version) remet le fond jusqu'à son chargement.
+ */
+export function usePlaceholder(
+  style: () => PlaceholderStyle,
+  element: Ref<HTMLImageElement | null>,
+  key: () => string,
+): { style: ComputedRef<PlaceholderStyle>, markLoaded: () => void } {
+  const loaded = ref(false)
+  watch(key, () => { loaded.value = false })
+  onMounted(() => {
+    const image = element.value
+    if (image?.complete && image.naturalWidth > 0) loaded.value = true
+  })
+  return {
+    style: computed(() => (loaded.value ? {} : style())),
+    markLoaded: () => { loaded.value = true },
+  }
 }
 
 /**

@@ -1,5 +1,7 @@
 import type { Media, TransformFormat } from '../types'
 import { DEV_MODE } from '../ui/dev'
+import { placeholderOpaque, placeholderStyle } from '../ui/placeholder'
+import { cssText } from '../ui/styles'
 import { mediaUrl, PRESET_NAME_PATTERN } from '../urls/media-url'
 import { derivedSourceSize, DEFAULT_WIDTHS } from '../urls/srcset'
 import { DEFAULT_MAX_DIMENSION, type TransformFit, type TransformGravity, type TransformOptions } from '../urls/transform'
@@ -201,15 +203,23 @@ export interface SurgeImageProps {
   height?: number
   /** Texte alternatif du média (`''` sans texte : à compléter, ou image décorative). */
   alt: string
+  /**
+   * Fond d'aperçu en texte CSS (`background-color: #845731`), seulement avec l'option `placeholder` et pour une
+   * image opaque : attribut `style` d'un `<Image>` d'Astro ou d'une page HTML. Pas pour React (objet attendu) :
+   * avec Next.js, passer `placeholderDataUrl(media)` à la propriété `placeholder`.
+   */
+  style?: string
 }
 
 /**
  * Source, dimensions et texte alternatif d'un média pour le composant d'image d'un framework, sans téléchargement
  * pour mesurer l'image (`inferSize` inutile). `width` : largeur d'affichage voulue, hauteur au même rapport.
+ * `placeholder` (`color` ou `thumbhash`) : ajoute `style`, le fond d'aperçu en texte CSS. Sans script pour le
+ * retirer, il reste derrière l'image : il n'est donc posé que sur une image opaque, qu'il ne traverse jamais.
  */
 export function surgeImage(
-  media: Pick<Media, 'url' | 'urlTemplate' | 'kind' | 'width' | 'height' | 'poster' | 'altText'>,
-  options: { width?: number } = {},
+  media: Pick<Media, 'url' | 'urlTemplate' | 'kind' | 'width' | 'height' | 'poster' | 'altText'> & Partial<Pick<Media, 'focalPoint' | 'placeholder'>>,
+  options: { width?: number, placeholder?: 'color' | 'thumbhash' | 'none' } = {},
 ): SurgeImageProps {
   const props: SurgeImageProps = { src: media.urlTemplate ?? media.url, alt: media.altText ?? '' }
   const size = derivedSourceSize(media)
@@ -217,6 +227,10 @@ export function surgeImage(
     const width = options.width && options.width > 0 ? Math.round(options.width) : size.width
     props.width = width
     props.height = Math.max(1, Math.round(width * size.height / size.width))
+  }
+  if (options.placeholder && options.placeholder !== 'none' && placeholderOpaque(media)) {
+    const style = cssText(placeholderStyle({ ...media, focalPoint: media.focalPoint ?? null }, options.placeholder))
+    if (style) props.style = style
   }
   return props
 }

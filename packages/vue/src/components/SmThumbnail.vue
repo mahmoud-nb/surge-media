@@ -11,7 +11,10 @@ import {
   kindIcon,
   kindLabelKey,
   type Media,
+  type PlaceholderMode,
+  placeholderStyle,
   processingVisible,
+  resolvePlaceholderMode,
   thumbnailBadge,
   thumbnailFrameStyle,
   thumbnailIconSizes,
@@ -20,6 +23,7 @@ import {
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
 import { computed, type CSSProperties, ref } from 'vue'
+import { usePlaceholder } from '../composables/image'
 import { useDisplaySettings, useSurgeMedia } from '../context'
 import { ICON_COMPONENTS } from '../icons'
 import SmProcessingStatus from './SmProcessingStatus.vue'
@@ -31,15 +35,19 @@ const props = withDefaults(defineProps<{
   /** Texte alternatif (sinon celui du média ; vide si le contexte nomme déjà le média). */
   alt?: string
   loading?: 'lazy' | 'eager'
+  /** Aperçu pendant le chargement : `color` (défaut), `thumbhash`, `none` ; sinon le réglage global. */
+  placeholder?: PlaceholderMode
 }>(), {
   size: 160,
   alt: undefined,
   loading: 'lazy',
+  placeholder: undefined,
 })
 
 const { locale, t } = useSurgeMedia()
 const display = useDisplaySettings()
 const failed = ref(false)
+const element = ref<HTMLImageElement | null>(null)
 
 const hasImage = computed(() => Boolean(props.media.urlTemplate) && !failed.value)
 const set = computed(() => thumbnailSource(props.media, props.size, display.value))
@@ -54,12 +62,19 @@ const badge = computed(() => {
 })
 const alt = computed(() => props.alt ?? props.media.altText ?? '')
 const showStatus = computed(() => processingVisible(props.media.processing))
+// Vignette carrée recadrée sur le point d'intérêt : la ThumbHash l'est de la même façon (rapport 1).
+const placeholder = usePlaceholder(
+  () => placeholderStyle(props.media, resolvePlaceholderMode(props.placeholder, display.value.placeholder), { aspect: 1 }),
+  element,
+  () => `${props.media.id}:${props.media.version}`,
+)
 </script>
 
 <template>
   <span class="sm-thumbnail" :class="`sm-thumbnail--${props.media.kind}`" :style="frame">
     <img
       v-if="hasImage"
+      ref="element"
       class="sm-thumbnail__image"
       :src="set.src"
       :srcset="set.srcset"
@@ -68,7 +83,8 @@ const showStatus = computed(() => processingVisible(props.media.processing))
       :alt="alt"
       :loading="props.loading"
       decoding="async"
-      :style="imageStyle"
+      :style="[imageStyle, placeholder.style.value]"
+      @load="placeholder.markLoaded()"
       @error="failed = true"
     >
     <span v-else class="sm-thumbnail__placeholder" role="img" :aria-label="alt || kindLabel">
