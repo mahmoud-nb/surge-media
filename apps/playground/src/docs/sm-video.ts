@@ -1,3 +1,4 @@
+import { placeholderProp } from './image-props'
 import { VIDEO_SCENARIOS } from './scenarios'
 import { defineComponentDoc } from './schema'
 
@@ -104,6 +105,10 @@ export default defineComponentDoc({
         en: 'Adaptive streaming: auto (native, otherwise hls.js), native only, hlsjs first, or off (progressive playback).',
       },
     },
+    placeholder: placeholderProp({
+      fr: 'Aperçu de l\'affiche du média en fond du lecteur : color (par défaut), thumbhash ou none ; sinon le réglage global. Retiré au lancement de la lecture ; aucun avec une affiche fournie en URL.',
+      en: 'Placeholder of the media poster behind the player: color (the default), thumbhash or none; otherwise the global setting. Removed when playback starts; none with a poster given as a URL.',
+    }),
   },
   events: {
     update: {

@@ -33,6 +33,11 @@ if (error.value?.statusCode === 404) {
 const { data: rules } = await useApiFetch('/api/admin/config/media')
 
 const media = computed(() => data.value?.media)
+// Aperçus pendant le chargement (§ 9) : l'image originale (boîte au rapport de l'image) et la pochette d'un son.
+const originalEl = useTemplateRef<HTMLImageElement>('originalEl')
+const originalPlaceholder = useLoadingPlaceholder(() => media.value?.placeholder, originalEl, () => media.value?.url, 'cover')
+const coverEl = useTemplateRef<HTMLImageElement>('coverEl')
+const coverPlaceholder = useLoadingPlaceholder(() => media.value?.placeholder, coverEl, () => media.value?.previewUrl)
 const displayName = computed(() => media.value?.title || media.value?.originalName || '')
 const inTrash = computed(() => Boolean(media.value?.deletedAt))
 
@@ -983,9 +988,12 @@ const pageFlash = flash.consume()
             <div v-else-if="isAudio" class="flex flex-col items-center gap-4 p-5 sm:flex-row">
               <img
                 v-if="media.poster && media.previewUrl"
+                ref="coverEl"
                 :src="media.previewUrl"
                 alt=""
                 class="size-28 shrink-0 rounded-lg border border-border bg-surface object-contain"
+                :style="coverPlaceholder.style.value"
+                @load="coverPlaceholder.onLoad"
               >
               <div v-else class="flex size-28 shrink-0 items-center justify-center rounded-lg border border-border bg-surface">
                 <AudioLines class="size-10 text-muted-foreground" aria-hidden="true" />
@@ -1032,11 +1040,14 @@ const pageFlash = flash.consume()
             </div>
             <img
               v-else
+              ref="originalEl"
               :src="media.url"
               :alt="media.altText ?? ''"
               :width="media.width ?? undefined"
               :height="media.height ?? undefined"
               class="mx-auto max-h-[28rem] w-auto object-contain"
+              :style="originalPlaceholder.style.value"
+              @load="originalPlaceholder.onLoad"
             >
             <p v-if="isTimed && media.altText" :id="playerDescriptionId" class="sr-only">
               {{ media.altText }}

@@ -15,6 +15,7 @@
  * Étiquettes (architecture-tags.md) : les 3 premières, puis « +n » dont le texte nomme les autres.
  */
 import { AudioLines, Film, Folders, Lock, PencilOff, Play } from '@lucide/vue'
+import type { LoadingPlaceholder } from '~/composables/useLoadingPlaceholder'
 import { processingInProgress } from '~/composables/useProcessingPoll'
 
 const props = defineProps<{
@@ -36,6 +37,8 @@ const props = defineProps<{
     deletedAt?: string | null
     /** Étiquettes visibles par l'utilisateur (globales d'abord). */
     tags?: { id: string, name: string, color: string, confidential: boolean }[]
+    /** Aperçu pendant le chargement de la vignette (ThumbHash, couleur) ; null s'il n'est pas encore calculé. */
+    placeholder?: LoadingPlaceholder | null
   }
   /** Affiche une case de sélection (actions groupées). */
   selectable?: boolean
@@ -51,6 +54,9 @@ const selected = defineModel<boolean>('selected', { default: false })
 
 const { t, locale } = useI18n()
 const name = computed(() => props.media.title || props.media.originalName)
+const previewEl = useTemplateRef<HTMLImageElement>('previewEl')
+// Vignette en `object-contain` : la ThumbHash, au rapport de l'image, est ajustée de la même façon.
+const preview = useLoadingPlaceholder(() => props.media.placeholder, previewEl, () => props.media.previewUrl)
 const isVideo = computed(() => props.media.kind === 'VIDEO')
 const isAudio = computed(() => props.media.kind === 'AUDIO')
 /** Vidéo ou son : fond neutre (pas de damier), pastille de durée. */
@@ -86,7 +92,17 @@ const processing = computed<ProcessingStateValue | null>(() => {
   >
     <!-- Image en position absolue : un aspect-ratio seul se laisserait étirer par une image haute. -->
     <div :class="cn('relative aspect-[4/3] overflow-hidden border-b border-border', isTimed ? 'bg-muted' : 'bg-checker')">
-      <img v-if="media.previewUrl" :src="media.previewUrl" alt="" loading="lazy" decoding="async" class="absolute inset-0 size-full object-contain">
+      <img
+        v-if="media.previewUrl"
+        ref="previewEl"
+        :src="media.previewUrl"
+        alt=""
+        loading="lazy"
+        decoding="async"
+        class="absolute inset-0 size-full object-contain"
+        :style="preview.style.value"
+        @load="preview.onLoad"
+      >
       <div v-else-if="isTimed" class="absolute inset-0 flex items-center justify-center">
         <AudioLines v-if="isAudio" class="size-10 text-muted-foreground" aria-hidden="true" />
         <Film v-else class="size-10 text-muted-foreground" aria-hidden="true" />

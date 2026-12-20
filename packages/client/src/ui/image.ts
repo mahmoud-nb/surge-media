@@ -4,6 +4,7 @@ import { focusPosition } from '../urls/focal'
 import { type ImageSourceRequest, type ImageSourceSet, imageSourceSet, type ImageTransform, parseAspect } from '../urls/image-sources'
 import { imageFormat } from '../urls/picture'
 import { DEV_MODE } from './dev'
+import { type PlaceholderMode, type PlaceholderStyle, placeholderStyle, resolvePlaceholderMode } from './placeholder'
 import type { DisplaySettings } from './settings'
 
 /**
@@ -29,6 +30,8 @@ export interface ImageOptions {
   format?: TransformFormat
   widths?: readonly number[]
   sizes?: string
+  /** Aperçu pendant le chargement (sinon le réglage global, sinon `color`). */
+  placeholder?: PlaceholderMode
 }
 
 /** Requête d'URL d'image, sans le format, d'après les propriétés d'un composant et les réglages du projet. */
@@ -130,6 +133,19 @@ export function imageStyle(
     return { width: '100%', height: '100%', objectFit: options.objectFit, objectPosition: focusPosition(media, parseAspect(options.aspect)) }
   }
   return set.responsive ? { maxWidth: '100%', height: 'auto' } : {}
+}
+
+/**
+ * Fond d'aperçu d'une image d'après la propriété `placeholder` du composant et le réglage global, centré comme le
+ * recadrage (`aspect`). À retirer une fois l'image chargée ; jamais sur le cadre d'erreur (le texte alternatif y est
+ * écrit avec les couleurs du thème).
+ */
+export function imagePlaceholderStyle(
+  media: Pick<Media, 'placeholder' | 'width' | 'height' | 'focalPoint'>,
+  options: Pick<ImageOptions, 'placeholder' | 'aspect'>,
+  display: Pick<DisplaySettings, 'placeholder'>,
+): PlaceholderStyle {
+  return placeholderStyle(media, resolvePlaceholderMode(options.placeholder, display.placeholder), { aspect: parseAspect(options.aspect) })
 }
 
 /** Style du cadre d'une image en erreur. */

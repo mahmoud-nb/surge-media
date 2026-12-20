@@ -1,4 +1,5 @@
 import type { Preset, Project, TransformFormat, TransformPolicy } from '../types'
+import type { PlaceholderMode } from './placeholder'
 import { ALL_FORMATS } from '../urls/picture'
 import { BUILTIN_PRESETS } from '../urls/srcset'
 import { DEFAULT_MAX_DIMENSION } from '../urls/transform'
@@ -15,6 +16,8 @@ export interface DisplayDefaults {
   widths?: number[]
   /** Format des images seules (`<img>`) : WebP par défaut. */
   imageFormat?: TransformFormat
+  /** Aperçu pendant le chargement des images (`color` par défaut, `thumbhash`, `none`). */
+  placeholder?: PlaceholderMode
 }
 
 /** Réglages effectifs du projet pour construire les URL. */
@@ -32,6 +35,8 @@ export interface DisplaySettings extends ProjectSettings {
   widths?: readonly number[]
   /** Format des images seules (`<img>`) : WebP par défaut. */
   imageFormat?: TransformFormat
+  /** Aperçu pendant le chargement des images (`color` par défaut). */
+  placeholder?: PlaceholderMode
 }
 
 /** Réglages du projet lu, sinon les valeurs par défaut de l'application, sinon celles du serveur. */
@@ -52,7 +57,7 @@ export function knownPresets(projectPresets: readonly Preset[] | null | undefine
   return [...BUILTIN_PRESETS.filter(builtin => !custom.some(preset => preset.name === builtin.name)), ...custom]
 }
 
-/** Réglages complets des composants d'affichage : `projectSettings` + `knownPresets` + largeurs et format par défaut. */
+/** Réglages complets des composants d'affichage : `projectSettings` + `knownPresets` + largeurs, format et aperçu par défaut. */
 export function displaySettings(settings: ProjectSettings, presets: readonly Preset[], defaults: DisplayDefaults = {}): DisplaySettings {
-  return { ...settings, presets, widths: defaults.widths, imageFormat: defaults.imageFormat }
+  return { ...settings, presets, widths: defaults.widths, imageFormat: defaults.imageFormat, placeholder: defaults.placeholder }
 }

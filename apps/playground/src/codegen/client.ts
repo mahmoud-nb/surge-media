@@ -31,8 +31,23 @@ function altExpression(props: PropValues): string {
   return Object.keys(options).length > 0 ? `resolveAltText(media, ${jsLiteral(options)})` : 'resolveAltText(media)'
 }
 
+/** Mode d'aperçu choisi (`color` par défaut, comme les composants sans réglage global). */
+function placeholderMode(props: PropValues): string {
+  return (props.placeholder as string | undefined) ?? 'color'
+}
+
+/** Fond d'aperçu de l'élément, retiré à l'événement `event` (`load` d'une image, `play` d'une vidéo). */
+function placeholderLines(context: CodeContext, element: string, style: string, event: string, indent = ''): string[] {
+  return [
+    `// ${context.t('code.comments.placeholder')}`,
+    `Object.assign(${element}.style, ${style})`,
+    `${element}.addEventListener('${event}', () => { ${element}.style.background = '' }, { once: true })`,
+  ].map(line => indent + line)
+}
+
 /** Lignes communes de l'`<img>` (attributs de SmImage et de l'image de repli de SmPicture). */
-function imageLines(props: PropValues, set: string): string[] {
+function imageLines(context: CodeContext, set: string): string[] {
+  const { props } = context
   const priority = props.priority === true
   const lines = [
     `const img = document.createElement('img')`,
@@ -53,6 +68,7 @@ function imageLines(props: PropValues, set: string): string[] {
     `img.decoding = ${jsString((props.decoding as string | undefined) ?? 'async')}`,
     `Object.assign(img.style, imageStyle(media, ${set}, options))`,
   )
+  if (placeholderMode(props) !== 'none') lines.push(...placeholderLines(context, 'img', 'imagePlaceholderStyle(media, options, settings)', 'load'))
   return lines
 }
 
@@ -84,6 +100,9 @@ function videoRecipe(context: CodeContext): ClientRecipe {
   const streaming = props.streaming !== 'off'
   const tracks = props.tracks !== false
   const imports = ['VIDEO_PLAYER_STYLE', 'videoLabel', 'videoPoster', 'videoSize']
+  // Aperçu de l'affiche du média seulement (pas d'une affiche fournie en URL), comme SmVideo.
+  const posterPlaceholder = placeholderMode(props) !== 'none' && (props.poster === undefined || props.poster === true)
+  if (posterPlaceholder) imports.push('placeholderStyle')
   if (streaming) imports.push('HLS_MIME_TYPE', 'streamingUrl')
   if (ambient) imports.push('prefersReducedMotion')
   const lines = [
@@ -127,7 +146,11 @@ function videoRecipe(context: CodeContext): ClientRecipe {
       'if (!prefersReducedMotion()) void video.play()',
     )
   }
-  lines.push('Object.assign(video.style, VIDEO_PLAYER_STYLE)', `document.querySelector('#media')?.append(video)`)
+  lines.push('Object.assign(video.style, VIDEO_PLAYER_STYLE)')
+  if (posterPlaceholder) {
+    lines.push('if (poster) {', ...placeholderLines(context, 'video', `placeholderStyle(media, ${jsString(placeholderMode(props))})`, 'play', '  '), '}')
+  }
+  lines.push(`document.querySelector('#media')?.append(video)`)
   return { imports, render: lines.join('\n') }
 }
 
@@ -139,6 +162,8 @@ function audioRecipe(context: CodeContext): ClientRecipe {
   const cover = props.cover !== false
   const imports = ['AUDIO_PLAYER_STYLE', 'audioSources', 'videoLabel']
   if (cover) imports.push('audioCoverSource', 'audioCoverStyle')
+  const coverPlaceholder = cover && placeholderMode(props) !== 'none'
+  if (coverPlaceholder) imports.push('placeholderStyle')
   const lines = [`// ${context.t('code.comments.audioRecipe')}`]
   if (cover) {
     lines.push(
@@ -153,6 +178,7 @@ function audioRecipe(context: CodeContext): ClientRecipe {
       `  img.alt = ''`,
       `  img.decoding = 'async'`,
       `  Object.assign(img.style, audioCoverStyle(media, ${size}))`,
+      ...(coverPlaceholder ? placeholderLines(context, 'img', `placeholderStyle(media, ${jsString(placeholderMode(props))}, { aspect: 1 })`, 'load', '  ') : []),
       `  document.querySelector('#media')?.append(img)`,
       '}',
     )
@@ -184,19 +210,19 @@ export function clientRecipe(context: CodeContext): ClientRecipe | null {
   if (context.doc.name === 'SmAudio') return audioRecipe(context)
   if (context.doc.name === 'SmImage') {
     return {
-      imports: ['imageSource', 'imageStyle', 'resolveAltText'],
+      imports: ['imageSource', 'imageStyle', 'resolveAltText', ...(placeholderMode(props) === 'none' ? [] : ['imagePlaceholderStyle'])],
       render: [
         optionsDeclaration(props),
         'const set = imageSource(media, options, settings)',
         '',
-        ...imageLines(props, 'set'),
+        ...imageLines(context, 'set'),
         `document.querySelector('#media')?.append(img)`,
       ].join('\n'),
     }
   }
   if (context.doc.name === 'SmPicture') {
     return {
-      imports: ['imageStyle', 'pictureSources', 'resolveAltText'],
+      imports: ['imageStyle', 'pictureSources', 'resolveAltText', ...(placeholderMode(props) === 'none' ? [] : ['imagePlaceholderStyle'])],
       render: [
         optionsDeclaration(props),
         'const { sources, fallback } = pictureSources(media, options, settings)',
@@ -213,7 +239,7 @@ export function clientRecipe(context: CodeContext): ClientRecipe | null {
         '  if (tag.height) source.height = tag.height',
         '  picture.append(source)',
         '}',
-        ...imageLines(props, 'fallback'),
+        ...imageLines(context, 'fallback'),
         'picture.append(img)',
         `document.querySelector('#media')?.append(picture)`,
       ].join('\n'),

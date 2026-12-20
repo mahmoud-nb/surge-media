@@ -22,6 +22,9 @@ import {
   prefersReducedMotion,
   processingVisible,
   type StreamingHandle,
+  type PlaceholderMode,
+  placeholderStyle,
+  resolvePlaceholderMode,
   type StreamingMode,
   type StreamingPlayback,
   streamingEnvironment,
@@ -70,6 +73,8 @@ const props = withDefaults(defineProps<{
   height?: number
   /** Streaming adaptatif : `auto` (natif, sinon hls.js), `native` seulement, `hlsjs` d'abord, ou `off` (lecture progressive). */
   streaming?: StreamingMode
+  /** Aperçu de l'affiche du média pendant son chargement : `color` (défaut), `thumbhash`, `none` ; sinon le réglage global. */
+  placeholder?: PlaceholderMode
 }>(), {
   controls: true,
   preload: 'metadata',
@@ -81,6 +86,7 @@ const props = withDefaults(defineProps<{
   width: undefined,
   height: undefined,
   streaming: 'auto',
+  placeholder: undefined,
 })
 
 const emit = defineEmits<{
@@ -169,6 +175,13 @@ watchSource(() => streamingUrl(live.value), () => {
 
 // ─── Affiche, dimensions, nom, pistes ───
 const posterSrc = computed(() => videoPoster(live.value, props, display.value))
+// Aperçu de l'affiche du média (pas d'une affiche fournie en URL) en fond du lecteur, retiré au lancement : l'affiche
+// opaque le recouvre une fois chargée, et aucun fond ne reste autour de l'image en plein écran une fois la lecture lancée.
+const started = ref(false)
+watchSource(() => `${live.value.id}:${live.value.version}`, () => { started.value = false })
+const posterPlaceholder = computed<CSSProperties>(() => (started.value || props.poster !== true || !posterSrc.value
+  ? {}
+  : placeholderStyle(live.value, resolvePlaceholderMode(props.placeholder, display.value.placeholder))))
 const size = computed(() => videoSize(live.value, props))
 const label = computed(() => videoLabel(live.value, props.label))
 const textTracks = computed(() => props.tracks ? live.value.textTracks : [])
@@ -266,8 +279,8 @@ function onPause() {
         :height="size.height"
         :aria-label="label || undefined"
         :crossorigin="crossOrigin"
-        :style="playerStyle"
-        @play="paused = false"
+        :style="[playerStyle, posterPlaceholder]"
+        @play="paused = false; started = true"
         @pause="onPause"
         @ended="onPause"
       >

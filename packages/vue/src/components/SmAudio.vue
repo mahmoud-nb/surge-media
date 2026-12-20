@@ -26,6 +26,9 @@ import {
   formatDuration,
   initialTranscriptTrack,
   type Media,
+  type PlaceholderMode,
+  placeholderStyle,
+  resolvePlaceholderMode,
   revealActiveCue,
   TRANSCRIPT_LIST_STYLE,
   TRANSCRIPT_TIME_STYLE,
@@ -37,6 +40,7 @@ import {
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
 import { computed, type CSSProperties, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { usePlaceholder } from '../composables/image'
 import { useDisplaySettings, useSurgeMedia } from '../context'
 
 const props = withDefaults(defineProps<{
@@ -57,6 +61,8 @@ const props = withDefaults(defineProps<{
   tracks?: boolean
   /** Nom accessible du lecteur (sinon le titre du média, puis sa description courte). */
   label?: string
+  /** Aperçu de la pochette pendant son chargement : `color` (défaut), `thumbhash`, `none` ; sinon le réglage global. */
+  placeholder?: PlaceholderMode
 }>(), {
   controls: true,
   preload: 'metadata',
@@ -66,6 +72,7 @@ const props = withDefaults(defineProps<{
   transcriptOpen: true,
   tracks: true,
   label: undefined,
+  placeholder: undefined,
 })
 
 const emit = defineEmits<{
@@ -89,6 +96,13 @@ const crossOrigin = computed(() => (textTracks.value.length > 0 ? 'anonymous' : 
 const cover = computed(() => (props.cover ? audioCoverSource(props.media, props.coverSize, display.value) : null))
 const coverFailed = ref(false)
 const coverStyle = computed<CSSProperties>(() => audioCoverStyle(props.media, props.coverSize))
+const coverElement = ref<HTMLImageElement | null>(null)
+// Pochette carrée recadrée sur le point d'intérêt (rapport 1), comme une vignette.
+const coverPlaceholder = usePlaceholder(
+  () => placeholderStyle(props.media, resolvePlaceholderMode(props.placeholder, display.value.placeholder), { aspect: 1 }),
+  coverElement,
+  () => `${props.media.id}:${props.media.version}`,
+)
 const frame: CSSProperties = AUDIO_FRAME_STYLE
 const main: CSSProperties = AUDIO_MAIN_STYLE
 const playerStyle: CSSProperties = AUDIO_PLAYER_STYLE
@@ -178,6 +192,7 @@ function optionLabel(track: { label: string, kind: string }) {
       <div class="sm-audio__main" :style="main">
         <img
           v-if="cover && !coverFailed"
+          ref="coverElement"
           class="sm-audio__cover"
           :src="cover.src"
           :srcset="cover.srcset"
@@ -185,7 +200,8 @@ function optionLabel(track: { label: string, kind: string }) {
           :height="props.coverSize"
           alt=""
           decoding="async"
-          :style="coverStyle"
+          :style="[coverStyle, coverPlaceholder.style.value]"
+          @load="coverPlaceholder.markLoaded()"
           @error="coverFailed = true"
         >
         <audio
