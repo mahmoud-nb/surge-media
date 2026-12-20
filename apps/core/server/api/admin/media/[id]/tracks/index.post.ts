@@ -18,6 +18,6 @@ export default defineEventHandler(async (event) => {
   if (!input.success) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid text track fields', data: { issues: input.error.issues.map(issue => ({ path: issue.path.join('.'), message: issue.message })) } })
   }
-  await addTextTrack(media, file, input.data)
+  await addTextTrack(media, file, input.data, requestActor(event))
   return { media: toMediaDetail((await findMedia(media.id))!, await sessionTagViewer(event)) }
 })

@@ -1903,6 +1903,7 @@
       "key": "API keys",
       "token": "Personal tokens",
       "origin": "Allowed origins",
+      "webhook": "Webhooks",
       "media": "Media",
       "user": "Accounts",
       "preset": "Presets",
@@ -1951,6 +1952,13 @@
       "origin": {
         "added": "Origin allowed",
         "removed": "Origin removed"
+      },
+      "webhook": {
+        "created": "Webhook created",
+        "updated": "Webhook updated",
+        "secret_rotated": "Webhook secret rotated",
+        "deleted": "Webhook deleted",
+        "disabled": "Webhook disabled automatically"
       },
       "media": {
         "visibility_changed": "Media visibility changed",
@@ -3015,6 +3023,31 @@
       "TAG_READ_ONLY": "Only an administrator can change a global tag.",
       "TOO_MANY_TAGS": "A media item can have at most 50 tags.",
       "usedInProjects": "Already used in: {names}."
+    }
+  },
+  "webhooks": {
+    "errors": {
+      "WEBHOOK_LIMIT_REACHED": "This project already has 20 webhooks. Delete one before adding another.",
+      "WEBHOOK_URL_INVALID": "Enter a full URL (https://…), with no credentials or fragment, of 191 characters at most.",
+      "WEBHOOK_URL_INSECURE": "Use an https:// URL. http:// is only allowed towards internal networks the operator has opened.",
+      "WEBHOOK_URL_FORBIDDEN": "This address is on an internal network the operator hasn’t opened to webhooks.",
+      "WEBHOOK_EVENTS_INVALID": "Choose at least one event type.",
+      "WEBHOOK_ENCRYPTION_KEY_MISSING": "The server encryption key (NUXT_MFA_ENCRYPTION_KEY) is missing. Ask the operator to set it.",
+      "WEBHOOKS_DISABLED": "Webhooks are turned off on this installation.",
+      "WEBHOOK_DELIVERY_NOT_RETRYABLE": "This delivery is still queued or running: there’s nothing to resend."
+    },
+    "validation": {
+      "events": "Choose at least one event type."
+    },
+    "deliveryErrors": {
+      "timeout": "Timed out (15 s)",
+      "connection": "Connection failed",
+      "tls": "TLS certificate rejected",
+      "forbidden_address": "Forbidden address",
+      "redirect": "Redirect refused",
+      "http_status": "Error response",
+      "disabled": "Webhook disabled",
+      "secret": "Unreadable secret"
     }
   }
 }

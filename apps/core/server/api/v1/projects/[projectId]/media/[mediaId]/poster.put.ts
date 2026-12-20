@@ -62,7 +62,7 @@ export default defineApiHandler(async (event, principal) => {
 
   const upload = await receiveUpload(event, uploadRules(POSTER_TYPES))
   try {
-    const updated = await setMediaPoster(media, upload, media.kind === 'VIDEO' ? posterTimeField(upload.fields.time, media.duration) : null)
+    const updated = await setMediaPoster(media, upload, media.kind === 'VIDEO' ? posterTimeField(upload.fields.time, media.duration) : null, requestActor(event))
     const expires = apiLinkExpiry()
     setResponseHeader(event, 'ETag', mediaEtag(updated, expires))
     return toApiMedia(updated, mediaBaseUrl(event), expires, principal)

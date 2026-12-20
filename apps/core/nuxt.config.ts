@@ -107,6 +107,14 @@ export default defineNuxtConfig({
         authFailures: 30, // échecs d'authentification par IP — NUXT_API_RATE_LIMIT_AUTH_FAILURES
       },
     },
+    // Webhooks signés (.claude/architecture-webhooks.md) : appels sortants vers les destinations configurées par
+    // les projets, coupés en mode démo (server/lib/webhooks/settings.ts) — NUXT_WEBHOOKS_*
+    webhooks: {
+      enabled: 'on', // on | off : off = aucun événement écrit, aucune destination appelée — NUXT_WEBHOOKS_ENABLED
+      dispatch: 'on', // on | off : ce processus livre les messages (off sur le serveur web si un processus de travail livre) — NUXT_WEBHOOKS_DISPATCH
+      allowedNetworks: '', // réseaux internes permis comme destinations (loopback, private, adresses, CIDR ; vide = aucun) — NUXT_WEBHOOKS_ALLOWED_NETWORKS
+      retentionDays: 30, // conservation des événements et livraisons — NUXT_WEBHOOKS_RETENTION_DAYS
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',

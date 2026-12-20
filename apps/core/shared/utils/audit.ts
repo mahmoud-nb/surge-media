@@ -21,6 +21,13 @@ export const AUDIT_ACTIONS = [
   'token.deleted',
   'origin.added',
   'origin.removed',
+  // Webhooks (.claude/architecture-webhooks.md) : data.label = URL ; data.changes (url, events, description, enabled) ;
+  // webhook.disabled = désactivation automatique (auteur système), data.reason = failing | gone | backlog. Jamais de secret.
+  'webhook.created',
+  'webhook.updated',
+  'webhook.secret_rotated',
+  'webhook.deleted',
+  'webhook.disabled',
   'media.visibility_changed',
   'media.moved',
   'media.deleted',
@@ -61,7 +68,7 @@ export const AUDIT_ACTIONS = [
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 
-export const AUDIT_CATEGORIES = ['project', 'member', 'key', 'token', 'origin', 'media', 'user', 'preset', 'tag', 'settings'] as const
+export const AUDIT_CATEGORIES = ['project', 'member', 'key', 'token', 'origin', 'webhook', 'media', 'user', 'preset', 'tag', 'settings'] as const
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number]
 
 export function auditCategory(action: string): AuditCategory | null {

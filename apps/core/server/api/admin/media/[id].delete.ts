@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const { media } = await requireMediaAccess(event, () => findMedia(getRouterParam(event, 'id') ?? ''), 'media:delete')
 
   if (getQuery(event).permanent === 'true') {
-    await purgeMedia(media)
+    await purgeMedia(media, requestActor(event))
     await recordAudit(event, {
       action: 'media.deleted',
       projectId: media.projectId,
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
     })
   }
   else {
-    await trashMedia(media)
+    await trashMedia(media, requestActor(event))
   }
 
   setResponseStatus(event, 204)

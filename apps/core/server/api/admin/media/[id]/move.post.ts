@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   const target = await requireSpaceAccess(event, spaceFor(projectId), 'media:upload')
   if (sameSpace(access.space, target.space)) return { media: toMediaDetail(media, await sessionTagViewer(event)) }
 
-  const moved = await moveMedia(media, target.space, folderId ?? null)
+  const moved = await moveMedia(media, target.space, folderId ?? null, requestActor(event))
   await recordAudit(event, {
     action: 'media.moved',
     projectId: media.projectId ?? moved.projectId,

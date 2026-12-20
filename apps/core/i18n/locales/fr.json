@@ -1903,6 +1903,7 @@
       "key": "Clés d'API",
       "token": "Jetons personnels",
       "origin": "Origines autorisées",
+      "webhook": "Webhooks",
       "media": "Médias",
       "user": "Comptes",
       "preset": "Préréglages",
@@ -1951,6 +1952,13 @@
       "origin": {
         "added": "Origine autorisée",
         "removed": "Origine retirée"
+      },
+      "webhook": {
+        "created": "Webhook créé",
+        "updated": "Webhook modifié",
+        "secret_rotated": "Secret du webhook renouvelé",
+        "deleted": "Webhook supprimé",
+        "disabled": "Webhook désactivé automatiquement"
       },
       "media": {
         "visibility_changed": "Visibilité d'un média modifiée",
@@ -3015,6 +3023,31 @@
       "TAG_READ_ONLY": "Seul un administrateur peut modifier une étiquette globale.",
       "TOO_MANY_TAGS": "Un média porte au plus 50 étiquettes.",
       "usedInProjects": "Déjà utilisé dans : {names}."
+    }
+  },
+  "webhooks": {
+    "errors": {
+      "WEBHOOK_LIMIT_REACHED": "Ce projet a déjà 20 webhooks : supprimez-en un avant d'en ajouter.",
+      "WEBHOOK_URL_INVALID": "Saisissez une URL complète (https://…), sans identifiants ni fragment, de 191 caractères au plus.",
+      "WEBHOOK_URL_INSECURE": "Utilisez une URL en https://. Le http:// n'est permis que vers les réseaux internes ouverts par l'exploitant.",
+      "WEBHOOK_URL_FORBIDDEN": "Cette adresse est sur un réseau interne que l'exploitant n'a pas ouvert aux webhooks.",
+      "WEBHOOK_EVENTS_INVALID": "Choisissez au moins un type d'événement.",
+      "WEBHOOK_ENCRYPTION_KEY_MISSING": "La clé de chiffrement du serveur (NUXT_MFA_ENCRYPTION_KEY) manque : demandez à l'exploitant de la définir.",
+      "WEBHOOKS_DISABLED": "Les webhooks sont désactivés sur cette installation.",
+      "WEBHOOK_DELIVERY_NOT_RETRYABLE": "Cette livraison est encore en file ou en cours : rien à renvoyer."
+    },
+    "validation": {
+      "events": "Choisissez au moins un type d'événement."
+    },
+    "deliveryErrors": {
+      "timeout": "Délai dépassé (15 s)",
+      "connection": "Connexion impossible",
+      "tls": "Certificat TLS refusé",
+      "forbidden_address": "Adresse interdite",
+      "redirect": "Redirection refusée",
+      "http_status": "Réponse en erreur",
+      "disabled": "Webhook désactivé",
+      "secret": "Secret illisible"
     }
   }
 }
