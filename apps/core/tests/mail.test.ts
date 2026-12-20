@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { formatExpiry, passwordLinkMail } from '../server/lib/mail/password-link'
+import { webhookDisabledMail } from '../server/lib/mail/webhook-disabled'
 import { emailPasswordLinkSchema } from '../shared/schemas/users'
 import { EMAIL_LOCALES } from '../shared/utils/users'
 
@@ -59,5 +60,52 @@ describe('e-mail d\'un lien de mot de passe', () => {
     expect(emailPasswordLinkSchema.safeParse({ token: '../x', locale: 'fr' }).success).toBe(false)
     expect(emailPasswordLinkSchema.safeParse({ token: 'abc', locale: 'de' }).success).toBe(false)
     expect(emailPasswordLinkSchema.safeParse({ token: '', locale: 'en' }).success).toBe(false)
+  })
+})
+
+describe('e-mail d\'un webhook désactivé', () => {
+  const input = {
+    to: 'owner@example.com',
+    url: 'https://hooks.example.com/surge?a=1&b=2',
+    project: 'Site <vitrine>',
+    date: new Date('2026-12-20T10:00:00Z'),
+    site: 'https://media.example.com',
+    link: 'https://media.example.com/admin/projects/p1/webhooks/w1',
+  } as const
+
+  it('en français : objet, projet, URL, raison, lien vers la fiche', () => {
+    const mail = webhookDisabledMail({ ...input, locale: 'fr', reason: 'gone' })
+    expect(mail.to).toBe('owner@example.com')
+    expect(mail.subject).toBe('Webhook désactivé sur SurgeMedia')
+    expect(mail.text).toContain('Le webhook https://hooks.example.com/surge?a=1&b=2 du projet « Site <vitrine> »')
+    expect(mail.text).toContain('410 (Gone)')
+    expect(mail.text).toContain(`${input.link}\n`)
+    expect(mail.text).toContain('20 décembre 2026')
+    expect(mail.text).not.toMatch(/\{\w+\}/)
+    expect(mail.html).toContain('<html lang="fr">')
+    expect(mail.html).toContain(`href="${input.link}"`)
+    expect(mail.html).not.toMatch(/\{\w+\}/)
+  })
+
+  it('en anglais, chaque raison a son texte', () => {
+    const texts = (['failing', 'gone', 'backlog'] as const).map(reason => webhookDisabledMail({ ...input, locale: 'en', reason }).text)
+    expect(texts[0]).toContain('last 10 attempts failed')
+    expect(texts[1]).toContain('410 (Gone)')
+    expect(texts[2]).toContain('50,000')
+    expect(new Set(texts).size).toBe(3)
+    expect(webhookDisabledMail({ ...input, locale: 'en', reason: 'gone' }).subject).toBe('Webhook disabled on SurgeMedia')
+  })
+
+  it('échappe les valeurs dans la version HTML', () => {
+    const mail = webhookDisabledMail({ ...input, locale: 'fr', reason: 'failing' })
+    expect(mail.html).not.toContain('<vitrine>')
+    expect(mail.html).toContain('Site &lt;vitrine&gt;')
+    expect(mail.html).toContain('a=1&amp;b=2')
+  })
+
+  it('sans origine connue : pas de bouton ni de lien', () => {
+    const mail = webhookDisabledMail({ ...input, site: '', link: undefined, locale: 'fr', reason: 'backlog' })
+    expect(mail.html).not.toContain('<a ')
+    expect(mail.text).not.toContain('/admin/projects/')
   })
 })

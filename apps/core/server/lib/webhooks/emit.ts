@@ -10,6 +10,7 @@ import {
 import type { Media } from '../../generated/prisma/client'
 import { API_MEDIA_INCLUDE } from '../api/serializers'
 import { wakeWebhookDispatcher } from './dispatcher'
+import { onWebhookDisabled } from './notify'
 import { type MediaEventData, toWebhookDeletedMedia, toWebhookMedia, webhookBody } from './payload'
 import { backlogExceeded, disableEndpoint } from './queue'
 import { useWebhookSettings } from './settings'
@@ -59,10 +60,8 @@ async function overflowing(endpointIds: readonly string[]): Promise<Set<string>>
     backlogChecks.set(id, now)
     if (!await backlogExceeded(prisma, id)) continue
     blocked.add(id)
-    const endpoint = await prisma.webhookEndpoint.findUnique({ where: { id }, select: { projectId: true, url: true } })
-    if (await disableEndpoint(prisma, id, 'backlog', new Date()) && endpoint) {
-      await recordSystemAudit({ action: 'webhook.disabled', projectId: endpoint.projectId, targetType: 'webhook', targetId: id, data: { label: endpoint.url, reason: 'backlog' } })
-    }
+    const at = new Date()
+    if (await disableEndpoint(prisma, id, 'backlog', at)) await onWebhookDisabled(id, 'backlog', at)
   }
   return blocked
 }

@@ -11,6 +11,8 @@ export const LOW_DISK_BYTES = 1024 ** 3
 /** nuxt-auth-utils refuse un secret de session plus court. */
 /** Longueur minimale de NUXT_APP_SECRET exigée par Nuxt 4.6 (deriveSecret). */
 export const APP_SECRET_MIN_LENGTH = 32
+/** Livraisons de webhooks en attente au-delà desquelles le diagnostic le signale (étude des webhooks § 13). */
+export const WEBHOOK_QUEUE_WARNING = 10_000
 const DAY_MS = 86_400_000
 
 const ORDER: Record<FindingLevel, number> = { error: 0, warning: 1, info: 2 }
@@ -58,6 +60,14 @@ export function computeFindings(report: Omit<DiagnoseReport, 'findings'>, variab
     if (failed.length) add('error', 'migrationsFailed', { count: failed.length })
     if (pending.length) add('error', 'migrationsPending', { count: pending.length })
     if (unknown.length) add('warning', 'migrationsUnknown', { count: unknown.length })
+  }
+  // Webhooks : secrets illisibles sans la clé, destinations coupées par le serveur, file qui s'allonge.
+  const webhooks = report.database.ok ? report.database.data.counts?.webhooks ?? null : null
+  if (webhooks && webhooks.endpoints > 0) {
+    if (!value('NUXT_MFA_ENCRYPTION_KEY')) add('error', 'webhookKeyMissing', { count: webhooks.endpoints })
+    if (webhooks.disabled > 0) add('warning', 'webhooksDisabled', { count: webhooks.disabled })
+    if (webhooks.queued > WEBHOOK_QUEUE_WARNING) add('warning', 'webhooksBacklog', { count: webhooks.queued })
+    if (['off', 'false', '0', 'no'].includes((value('NUXT_WEBHOOKS_DISPATCH') ?? '').trim().toLowerCase())) add('info', 'webhooksDispatchOff')
   }
 
   // ─── Stockage ─────────────────────────────────────────────────────────────

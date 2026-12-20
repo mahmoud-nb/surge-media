@@ -260,6 +260,8 @@
         "manageTokens": "Manage my personal tokens",
         "expiringKeys": "{count} secret key expires within {days} days | {count} secret keys expire within {days} days",
         "keyLine": "{name} ({environment}) · {project}",
+        "disabledWebhooks": "{count} webhook disabled by the server | {count} webhook disabled by the server | {count} webhooks disabled by the server",
+        "webhookLine": "{url} · {project}",
         "invitations": "{count} pending invitation | {count} pending invitations",
         "invitationsExpired": "including {count} whose link has expired: generate a new one | including {count} whose link has expired: generate new ones",
         "manageInvitations": "See pending invitations",
@@ -1418,6 +1420,7 @@
       "members": "Members",
       "keys": "API keys",
       "origins": "Allowed origins",
+      "webhooks": "Webhooks",
       "transforms": "Transformations",
       "tags": "Tags"
     },
@@ -2724,6 +2727,19 @@
         "intro": "A recovery code was used to sign in to {app} ({email}) on {date}. You have {remaining} left. If you lost your app, set up two-factor authentication again from “My account”."
       },
       "notYou": "If you did not make this change, tell your administrator right away."
+    },
+    "webhookDisabled": {
+      "subject": "Webhook disabled on {app}",
+      "heading": "A webhook was disabled",
+      "intro": "The webhook {url} of the project “{project}” was disabled automatically on {date}.",
+      "reasons": {
+        "failing": "Reason: it has had no successful response for 3 days and its last 10 attempts failed.",
+        "gone": "Reason: the endpoint answered 410 (Gone), which means it no longer exists.",
+        "backlog": "Reason: more than 50,000 deliveries were queued for this endpoint."
+      },
+      "next": "Queued deliveries were cancelled. Once the endpoint is fixed, turn the webhook back on: you can then resend the failures of the last 7 days.",
+      "action": "Open the webhook",
+      "textAction": "To open the webhook in the admin, use this link:"
     }
   },
   "mfa": {
@@ -3026,6 +3042,212 @@
     }
   },
   "webhooks": {
+    "meta": {
+      "title": "Webhooks · {name}"
+    },
+    "title": "Webhooks",
+    "description": "Let your applications know when a media item of this project is uploaded, changed, moved to the trash, deleted or processed. Every message is signed (Standard Webhooks) and retried on failure for about 3 days.",
+    "archived": "This project is archived: its webhooks can no longer be changed.",
+    "loadError": "Could not load the webhooks.",
+    "listTitle": "No webhooks (out of {max}) | {count} webhook out of {max} | {count} webhooks out of {max}",
+    "empty": "No webhooks yet. Add a URL of your application to receive the media events of this project.",
+    "never": "Never",
+    "allEvents": "All events",
+    "backToList": "← Project webhooks",
+    "backToWebhook": "← Back to the webhook",
+    "new": {
+      "open": "Add a webhook",
+      "metaTitle": "New webhook · {name}",
+      "title": "New webhook",
+      "description": "The signing secret is shown only once, after you save. You may be asked for your password.",
+      "submit": "Create the webhook",
+      "created": "Webhook created."
+    },
+    "edit": {
+      "metaTitle": "Edit the webhook · {url}",
+      "title": "Edit the webhook",
+      "saved": "Webhook saved."
+    },
+    "fields": {
+      "events": "Events",
+      "lastSuccess": "Last success",
+      "lastFailure": "Last failure",
+      "failureStreak": "{count} failure in a row | {count} failure in a row | {count} failures in a row",
+      "queued": "Queued deliveries",
+      "createdAt": "Created",
+      "previousSecret": "Secret change in progress",
+      "previousSecretUntil": "The old secret still signs messages until {date}."
+    },
+    "states": {
+      "active": "Active",
+      "paused": "Paused",
+      "disabled": "Disabled by the server"
+    },
+    "disabledReasons": {
+      "failing": "Disabled: no successful response for 3 days and 10 failures in a row.",
+      "gone": "Disabled: the endpoint answered 410 (Gone).",
+      "backlog": "Disabled: more than 50,000 deliveries were queued."
+    },
+    "deliveryStatuses": {
+      "QUEUED": "Queued",
+      "RUNNING": "Sending",
+      "SUCCEEDED": "Succeeded",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled"
+    },
+    "events": {
+      "mediaCreated": {
+        "label": "Media added",
+        "description": "Upload, duplicate or move into this project."
+      },
+      "mediaUpdated": {
+        "label": "Media changed",
+        "description": "File, poster, focal point, visibility, folder, tags, texts or captions."
+      },
+      "mediaTrashed": {
+        "label": "Media moved to the trash",
+        "description": "The media item can still be restored."
+      },
+      "mediaRestored": {
+        "label": "Media restored",
+        "description": "Taken out of the trash."
+      },
+      "mediaDeleted": {
+        "label": "Media deleted",
+        "description": "Deleted for good or moved to another project."
+      },
+      "mediaProcessingCompleted": {
+        "label": "Video processing completed",
+        "description": "Variants and streaming are ready."
+      },
+      "mediaProcessingFailed": {
+        "label": "Video processing failed",
+        "description": "Processing stopped on an error."
+      },
+      "webhookTest": {
+        "label": "Test",
+        "description": "Message sent by the “Send a test” button."
+      }
+    },
+    "form": {
+      "url": "Endpoint URL",
+      "urlHint": "An https:// URL of your application, which receives the messages as POST requests.",
+      "urlHintInternal": "A URL of your application, which receives the messages as POST requests: https://, or http:// to the internal networks the operator opened.",
+      "description": "Description",
+      "descriptionHint": "Optional. To recognise this webhook, for example “Site sync”.",
+      "events": "Events sent",
+      "modeAll": "All events",
+      "modeAllHint": "Including the types added by future versions.",
+      "modeSelected": "Some events",
+      "modeSelectedHint": "Choose the types to receive.",
+      "groups": {
+        "changes": "Uploads and changes",
+        "trash": "Trash and deletion",
+        "processing": "Video processing"
+      }
+    },
+    "service": {
+      "offTitle": "Webhooks turned off",
+      "setting": "The operator turned webhooks off on this installation (NUXT_WEBHOOKS_ENABLED=off): no message is sent and nothing can be changed.",
+      "demo": "Webhooks are not available in demo mode.",
+      "keyTitle": "Encryption key missing",
+      "key": "The server encryption key (NUXT_MFA_ENCRYPTION_KEY) is not set: you cannot create a webhook or change a secret, and existing secrets cannot be read. Ask the operator to set it."
+    },
+    "detail": {
+      "metaTitle": "Webhook · {url}",
+      "secretUnreadableTitle": "Secret cannot be read",
+      "secretUnreadable": "The secret of this webhook cannot be decrypted with the current server key (for example, the database was restored with another key): no message is sent. Change the secret, then update your application.",
+      "disabledTitle": "Webhook disabled by the server",
+      "disabledNext": "Queued deliveries were cancelled. Fix the endpoint, then turn the webhook back on.",
+      "resumed": "Webhook turned back on: new events are sent to it again.",
+      "paused": "Webhook paused: new events are no longer sent to it until you turn it back on.",
+      "retriedFailed": "No failures from the last 7 days to resend. | {count} delivery queued again. | {count} deliveries queued again.",
+      "retryFailed": "Resend the failures of the last 7 days",
+      "actions": "Actions",
+      "pause": "Pause",
+      "resume": "Turn back on",
+      "rotate": "Change the secret",
+      "edit": "Edit",
+      "remove": "Delete",
+      "removed": "Webhook {url} deleted.",
+      "info": "Details"
+    },
+    "secret": {
+      "title": "Signing secret",
+      "description": "Your application uses it to check that each message really comes from this installation. Keep it in its environment variables.",
+      "label": "Secret",
+      "once": "Copy it now and keep it somewhere safe: it will not be shown again. If you lose it, change the secret.",
+      "verifyIntro": "Example in Node.js with the standardwebhooks library: pass the raw request body (text, before any JSON.parse) and its headers; verify throws if the signature is wrong or too old.",
+      "verifyLabel": "Signature verification example",
+      "copyExample": "Copy the example",
+      "testHint": "Then check that it arrives with “Send a test”."
+    },
+    "test": {
+      "send": "Send a test",
+      "resultTitle": "Test result",
+      "success": "The endpoint answered {status} in {duration} ms.",
+      "httpFailure": "The endpoint answered {status} in {duration} ms: only a 2xx response counts as a success.",
+      "failure": "Failed: {error}.",
+      "response": "Start of the response"
+    },
+    "rotate": {
+      "title": "Change the secret?",
+      "description": "A new secret is created and shown only once. For 24 hours, every message carries both signatures: update your application within that time. You may be asked for your password.",
+      "confirm": "Change the secret"
+    },
+    "remove": {
+      "title": "Delete this webhook?",
+      "description": "{url} will no longer receive any message. Its delivery history is deleted with it.",
+      "confirm": "Delete the webhook"
+    },
+    "deliveries": {
+      "title": "Deliveries",
+      "description": "Kept for 30 days by default. Select a date to see the body sent and the response.",
+      "filterLabel": "Filter deliveries",
+      "filters": {
+        "all": "All",
+        "failed": "Failures",
+        "queued": "Queued"
+      },
+      "loadError": "Could not load the deliveries.",
+      "empty": {
+        "all": "No deliveries yet.",
+        "failed": "No failed deliveries.",
+        "queued": "No queued deliveries."
+      },
+      "caption": "Webhook deliveries, newest first",
+      "columns": {
+        "date": "Date",
+        "type": "Event",
+        "media": "Media",
+        "status": "Status",
+        "attempts": "Attempts",
+        "http": "HTTP code",
+        "duration": "Duration",
+        "next": "Next attempt"
+      },
+      "ms": "{value} ms",
+      "shown": "No deliveries shown | {count} delivery shown | {count} deliveries shown",
+      "loadMore": "Show the next deliveries"
+    },
+    "delivery": {
+      "metaTitle": "Delivery · {type}",
+      "title": "Delivery: {type}",
+      "retry": "Resend",
+      "retried": "Delivery queued again: it goes out within a few seconds.",
+      "attemptsValue": "{count} of {max}",
+      "lastResult": "Last result",
+      "httpValue": "Response {status}",
+      "finishedAt": "Finished",
+      "response": "Endpoint response",
+      "noResponse": "No response recorded.",
+      "headers": "Headers sent",
+      "headersHint": "The timestamp and the signature are computed again for each attempt and are not kept.",
+      "timestampValue": "(time of each attempt, in Unix seconds)",
+      "signatureValue": "(v1,…: HMAC-SHA256 of the id, the timestamp and the body)",
+      "body": "Body sent",
+      "copyBody": "Copy the body"
+    },
     "errors": {
       "WEBHOOK_LIMIT_REACHED": "This project already has 20 webhooks. Delete one before adding another.",
       "WEBHOOK_URL_INVALID": "Enter a full URL (https://…), with no credentials or fragment, of 191 characters at most.",

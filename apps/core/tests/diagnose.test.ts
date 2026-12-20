@@ -209,6 +209,26 @@ describe('points d\'attention', () => {
     for (const messages of [fr, en] as Record<string, string>[]) expect(messages['diagnose.finding.sessionPasswordObsolete']).toContain('NUXT_APP_SECRET')
   })
 
+  it('webhooks : clé absente, destinations désactivées, file trop longue, livraison coupée ici', () => {
+    const withWebhooks = (webhooks: { endpoints: number, disabled: number, queued: number } | null) => {
+      const database = healthyDatabase()
+      return sampleReport({ database: { ok: true, data: { ...database, counts: { ...database.counts!, webhooks } } } })
+    }
+    const found = (webhooks: Parameters<typeof withWebhooks>[0], env: Record<string, string> = {}) => computeFindings(
+      withWebhooks(webhooks),
+      resolveVariables({ env: { NUXT_APP_SECRET: 'x'.repeat(40), NUXT_MEDIA_SIGNING_SECRET: 'y'.repeat(40), NUXT_MFA_ENCRYPTION_KEY: 'z'.repeat(43), NUXT_SITE_URL: 'https://media.example.com', ...env }, dotenv: {}, secretsDir: null }),
+    ).map(finding => [finding.level, finding.code, finding.params?.count])
+    // Migration non appliquée ou aucune destination : rien.
+    expect(found(null)).toEqual([])
+    expect(found({ endpoints: 0, disabled: 0, queued: 0 }, { NUXT_MFA_ENCRYPTION_KEY: '' })).toEqual([['warning', 'mfaKeyMissing', undefined]])
+    expect(found({ endpoints: 3, disabled: 1, queued: 10_001 })).toEqual([['warning', 'webhooksDisabled', 1], ['warning', 'webhooksBacklog', 10_001]])
+    expect(found({ endpoints: 3, disabled: 0, queued: 10_000 }, { NUXT_MFA_ENCRYPTION_KEY: '' })).toEqual([['error', 'webhookKeyMissing', 3], ['warning', 'mfaKeyMissing', undefined]])
+    expect(found({ endpoints: 1, disabled: 0, queued: 0 }, { NUXT_WEBHOOKS_DISPATCH: 'off' })).toEqual([['info', 'webhooksDispatchOff', undefined]])
+    for (const messages of [fr, en] as Record<string, string>[]) {
+      for (const code of ['webhookKeyMissing', 'webhooksDisabled', 'webhooksBacklog', 'webhooksDispatchOff']) expect(messages[`diagnose.finding.${code}`]).toBeTruthy()
+    }
+  })
+
   it('distingue un dossier de stockage à créer d\'un dossier impossible à créer, et liste les réglages S3 manquants', () => {
     const local = (creatable: boolean) => sampleReport({ storage: { driver: 'local', prefix: null, local: { path: '/data/media', exists: false, writable: false, creatable }, s3: null } })
     expect(computeFindings(local(true), SECRETS).map(finding => [finding.level, finding.code])).toEqual([['info', 'storageNotCreated']])
