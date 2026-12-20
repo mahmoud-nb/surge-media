@@ -1,3 +1,4 @@
+import { placeholderProp } from './image-props'
 import { ALL_MISSING, DERIVED_MISSING, NO_POSTER } from './scenarios'
 import { defineComponentDoc } from './schema'
 
@@ -38,6 +39,10 @@ export default defineComponentDoc({
       control: { kind: 'select', options: ['lazy', 'eager'] },
       description: { fr: 'Chargement différé (lazy) ou immédiat (eager).', en: 'Deferred (lazy) or immediate (eager) loading.' },
     },
+    placeholder: placeholderProp({
+      fr: 'Aperçu pendant le chargement de la vignette : color (par défaut), thumbhash ou none ; sinon le réglage global. Retiré une fois l\'image chargée.',
+      en: 'Placeholder while the thumbnail loads: color (the default), thumbhash or none; otherwise the global setting. Removed once the image has loaded.',
+    }),
   },
   events: {},
   examples: [

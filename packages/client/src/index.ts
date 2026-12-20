@@ -50,6 +50,7 @@ export type { IconName, IconNode } from './ui/icons'
 export {
   imageErrorFrameStyle,
   imageFailedEarly,
+  imagePlaceholderStyle,
   imageRequest,
   imageSource,
   imageStyle,
@@ -57,6 +58,16 @@ export {
   resolveAltText,
 } from './ui/image'
 export type { ImageFrameStyle, ImageOptions, ImageStage, ImageStyle, LoadedImage } from './ui/image'
+export {
+  DEFAULT_PLACEHOLDER,
+  PLACEHOLDER_MODES,
+  placeholderColor,
+  placeholderDataUrl,
+  placeholderOpaque,
+  placeholderStyle,
+  resolvePlaceholderMode,
+} from './ui/placeholder'
+export type { PlaceholderMode, PlaceholderStyle } from './ui/placeholder'
 export { pictureSources } from './ui/picture'
 export type { PictureArtSource, PictureOptions, PictureSources, PictureSourceTag } from './ui/picture'
 export { displaySettings, knownPresets, projectSettings } from './ui/settings'

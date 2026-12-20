@@ -412,6 +412,7 @@ export const fr = {
       secret: 'côté serveur seulement',
       videoRecipe: 'Lecture native (HLS natif, sinon fichiers progressifs). SmVideo ajoute hls.js (Firefox), le bouton pause du mode ambiance, le suivi du traitement et les nouveaux essais.',
       audioRecipe: 'Lecteur natif et pochette. SmAudio ajoute la transcription synchronisée (bindTranscript).',
+      placeholder: 'Aperçu pendant le chargement (couleur moyenne ou ThumbHash), retiré une fois l\'image affichée',
     },
   },
   inspector: {

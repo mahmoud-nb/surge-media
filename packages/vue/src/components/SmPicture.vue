@@ -7,16 +7,18 @@
  */
 import {
   imageErrorFrameStyle,
+  imagePlaceholderStyle,
   type ImageStage,
   imageStyle,
   type ImageTransform,
   type Media,
   type PictureArtSource,
+  type PlaceholderMode,
   pictureSources,
   type TransformFormat,
 } from '@surge-media/client'
 import { computed, type CSSProperties, ref } from 'vue'
-import { useAltText, useImageFallback } from '../composables/image'
+import { useAltText, useImageFallback, usePlaceholder } from '../composables/image'
 import { useDisplaySettings } from '../context'
 
 const props = withDefaults(defineProps<{
@@ -41,6 +43,8 @@ const props = withDefaults(defineProps<{
   decoding?: 'async' | 'sync' | 'auto'
   priority?: boolean
   objectFit?: 'cover' | 'contain'
+  /** Aperçu pendant le chargement : `color` (défaut), `thumbhash`, `none` ; sinon le réglage global. */
+  placeholder?: PlaceholderMode
 }>(), {
   alt: undefined,
   width: undefined,
@@ -58,6 +62,7 @@ const props = withDefaults(defineProps<{
   fetchpriority: undefined,
   decoding: 'async',
   objectFit: undefined,
+  placeholder: undefined,
 })
 
 const emit = defineEmits<{
@@ -75,6 +80,12 @@ const sourceTags = computed(() => picture.value.sources)
 const fallback = computed(() => picture.value.fallback)
 const style = computed<CSSProperties>(() => imageStyle(props.media, fallback.value, props))
 const frameStyle = computed<CSSProperties>(() => imageErrorFrameStyle(fallback.value))
+const placeholder = usePlaceholder(() => imagePlaceholderStyle(props.media, props, display.value), element, () => `${props.media.id}:${props.media.version}`)
+
+function onLoad(event: Event) {
+  placeholder.markLoaded()
+  emit('load', event)
+}
 </script>
 
 <template>
@@ -101,8 +112,8 @@ const frameStyle = computed<CSSProperties>(() => imageErrorFrameStyle(fallback.v
       :loading="props.priority ? 'eager' : props.loading"
       :fetchpriority="props.priority ? 'high' : props.fetchpriority"
       :decoding="props.decoding"
-      :style="style"
-      @load="emit('load', $event)"
+      :style="[style, placeholder.style.value]"
+      @load="onLoad"
       @error="handleError"
     >
   </picture>
@@ -115,8 +126,8 @@ const frameStyle = computed<CSSProperties>(() => imageErrorFrameStyle(fallback.v
     :alt="alt"
     :loading="props.priority ? 'eager' : props.loading"
     :decoding="props.decoding"
-    :style="style"
-    @load="emit('load', $event)"
+    :style="[style, placeholder.style.value]"
+    @load="onLoad"
     @error="handleError"
   >
   <span

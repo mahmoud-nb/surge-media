@@ -1,3 +1,4 @@
+import { placeholderProp } from './image-props'
 import { AUDIO_SCENARIOS } from './scenarios'
 import { defineComponentDoc } from './schema'
 
@@ -73,6 +74,10 @@ export default defineComponentDoc({
       control: { kind: 'text', maxLength: 120 },
       description: { fr: 'Nom accessible du lecteur (sinon le titre du média, puis sa description courte).', en: 'Accessible name of the player (otherwise the media title, then its short description).' },
     },
+    placeholder: placeholderProp({
+      fr: 'Aperçu pendant le chargement de la pochette : color (par défaut), thumbhash ou none ; sinon le réglage global. Retiré une fois la pochette chargée.',
+      en: 'Placeholder while the cover loads: color (the default), thumbhash or none; otherwise the global setting. Removed once the cover has loaded.',
+    }),
   },
   events: {
     error: {

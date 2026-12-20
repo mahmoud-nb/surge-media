@@ -8,6 +8,16 @@ export function isSizes(value: string): boolean {
 
 const FORMATS = ['avif', 'webp', 'jpeg', 'png'] as const
 
+/** Option `placeholder` (core 0.3.0) : aperçu pendant le chargement, décrit pour chaque composant. */
+export function placeholderProp(description: PropDoc['description']): PropDoc {
+  return {
+    type: '\'color\' | \'thumbhash\' | \'none\'',
+    group: 'loading',
+    control: { kind: 'select', options: ['color', 'thumbhash', 'none'] },
+    description,
+  }
+}
+
 /** Props communes aux composants d'image (SmImage, SmPicture), dans l'ordre des composants. */
 export const IMAGE_PROPS = {
   media: {
@@ -148,6 +158,10 @@ export const IMAGE_TAIL_PROPS = {
       en: 'Fills its container, cropped by the browser around the focal point.',
     },
   },
+  placeholder: placeholderProp({
+    fr: 'Aperçu pendant le chargement : color (couleur moyenne, par défaut), thumbhash (image floue, 6 Kio environ dans le HTML) ou none ; sinon le réglage global (defaults.placeholder). Retiré une fois l\'image chargée ; jamais de couleur pour une image transparente.',
+    en: 'Placeholder while loading: color (average color, the default), thumbhash (blurred image, about 6 KiB in the HTML) or none; otherwise the global setting (defaults.placeholder). Removed once the image has loaded; never a color for a transparent image.',
+  }),
 } satisfies Record<string, PropDoc>
 
 export const FORMAT_PROP = {
