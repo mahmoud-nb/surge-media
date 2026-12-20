@@ -85,6 +85,8 @@ export type DashboardAttention
     | { kind: 'expiringTokens', items: { id: string, name: string, expiresAt: Date | string }[] }
     | { kind: 'expiringKeys', items: { id: string, name: string, type: string, environment: string | null, project: { id: string, name: string }, expiresAt: Date | string }[] }
     | { kind: 'invitations', pending: number, expired: number }
+    // Webhooks désactivés automatiquement (échecs, 410, file pleine) dans les projets dont on gère les identifiants.
+    | { kind: 'disabledWebhooks', items: { id: string, url: string, reason: string, project: { id: string, name: string }, disabledAt: Date | string | null }[] }
     | { kind: 'trash', total: number, spaces: ({ type: 'library', count: number } | { type: 'project', id: string, name: string, count: number })[] }
     // Licence commerciale qui expire, en grâce, échue ou refusée ; horloge du serveur en retard sur la date de
     // référence de la licence (au-delà d'une heure). Réservés à `settings:manage`.

@@ -35,6 +35,7 @@ const sections = computed(() => {
     items.push(
       { to: `${base}/keys`, label: t('projects.nav.keys') },
       { to: `${base}/origins`, label: t('projects.nav.origins') },
+      { to: `${base}/webhooks`, label: t('projects.nav.webhooks') },
     )
   }
   return items

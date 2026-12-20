@@ -122,7 +122,7 @@ export async function dashboardData(event: H3Event, user: User) {
 
   // ─── Identifiants d'API ──────────────────────────────────────────────────
   const personal = hasPermission(user.role, 'tokens:personal')
-  const [personalCount, expiringTokens, keyCount, expiringKeys] = await Promise.all([
+  const [personalCount, expiringTokens, keyCount, expiringKeys, disabledWebhooks] = await Promise.all([
     personal ? prisma.accessToken.count({ where: { type: 'PERSONAL', userId: user.id, ...activeToken(now) } }) : null,
     personal
       ? prisma.accessToken.findMany({
@@ -138,6 +138,15 @@ export async function dashboardData(event: H3Event, user: User) {
           where: { type: 'SECRET', projectId: { in: credentialIds }, revokedAt: null, replacedById: null, expiresAt: { gt: now, lte: soon } },
           select: { id: true, name: true, type: true, environment: true, expiresAt: true, projectId: true },
           orderBy: { expiresAt: 'asc' },
+        })
+      : [],
+    // Désactivés par le serveur (une pause à la main n'a pas de raison) ; 10 au plus.
+    credentialIds.length
+      ? prisma.webhookEndpoint.findMany({
+          where: { projectId: { in: credentialIds }, enabled: false, disabledReason: { not: null } },
+          select: { id: true, url: true, disabledReason: true, disabledAt: true, projectId: true },
+          orderBy: { disabledAt: 'desc' },
+          take: 10,
         })
       : [],
   ])
@@ -171,6 +180,18 @@ export async function dashboardData(event: H3Event, user: User) {
         environment: key.environment,
         project: { id: key.projectId!, name: projectNames.get(key.projectId!) ?? '' },
         expiresAt: key.expiresAt!,
+      })),
+    })
+  }
+  if (disabledWebhooks.length) {
+    attention.push({
+      kind: 'disabledWebhooks',
+      items: disabledWebhooks.map(endpoint => ({
+        id: endpoint.id,
+        url: endpoint.url,
+        reason: endpoint.disabledReason!,
+        project: { id: endpoint.projectId, name: projectNames.get(endpoint.projectId) ?? '' },
+        disabledAt: endpoint.disabledAt,
       })),
     })
   }
