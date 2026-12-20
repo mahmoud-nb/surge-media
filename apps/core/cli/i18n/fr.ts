@@ -298,6 +298,7 @@ export const fr = {
   'diagnose.database.variants': 'Variantes',
   'diagnose.database.renditions': 'Rendus vidéo',
   'diagnose.database.audit': 'Événements d\'audit',
+  'diagnose.database.placeholders': 'Aperçus de chargement à calculer',
   'diagnose.database.migrationList': 'Migrations à regarder',
   'diagnose.database.failedMigration': 'en échec',
   'diagnose.database.unknownMigration': 'inconnue de cette version',

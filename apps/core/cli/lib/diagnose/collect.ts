@@ -269,6 +269,11 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
   const variants = await one(`SELECT COUNT(*) AS ${q('n')}, SUM(${q('size')}) AS ${q('s')} FROM ${q('MediaVariant')}`)
   const renditions = await one(`SELECT COUNT(*) AS ${q('n')}, SUM(${q('size')}) AS ${q('s')} FROM ${q('MediaRendition')}`)
   const audit = await one(`SELECT COUNT(*) AS ${q('total')} FROM ${q('AuditEvent')}`)
+  // Aperçus de chargement à reprendre (architecture-integrations.md § 9) : null sur une base dont la migration
+  // `thumbhash_placeholder` n'est pas encore appliquée (colonne absente).
+  const placeholders = await one(
+    `SELECT COUNT(*) AS ${q('n')} FROM ${q('Media')} WHERE ${q('deletedAt')} IS NULL AND (${q('kind')} = 'IMAGE' OR ${q('posterKey')} IS NOT NULL) AND (${q('placeholderVersion')} IS NULL OR ${q('placeholderVersion')} < ${q('version')})`,
+  ).catch(() => null)
   return {
     users: users.total ?? 0,
     activeUsers: users.active ?? 0,
@@ -283,6 +288,7 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
     renditions: renditions.n ?? 0,
     renditionsSize: renditions.s ?? 0,
     auditEvents: audit.total ?? 0,
+    placeholdersMissing: placeholders ? placeholders.n ?? 0 : null,
   }
 }
 

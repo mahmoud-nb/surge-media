@@ -68,6 +68,7 @@ import { type ReceivedUpload, temporaryCopy } from './upload'
 import { copyTextTracks, TEXT_TRACK_ORDER } from './tracks'
 import { adminMediaPaths, type AdminMediaPaths } from './urls'
 import type { VideoProbe } from './video/probe'
+import { mediaPlaceholder } from './placeholder'
 import { hasDerivedFiles, mediaFocalPoint, pregenerateVariants } from './variants'
 
 /**
@@ -192,6 +193,8 @@ function summaryFields(media: MediaListRecord, paths: AdminMediaPaths, viewer: T
     processingState: media.processingState,
     /** Point d'intérêt (fractions 0 à 1 de l'image orientée), null = centre. */
     focalPoint: mediaFocalPoint(media),
+    /** Aperçu de chargement (ThumbHash, couleur `rrggbb` ou null) de la version courante ; null tant qu'il n'est pas calculé. */
+    placeholder: mediaPlaceholder(media),
     /** Chemins de diffusion ; signés (droit « admin ») pour un média privé, dans la corbeille ou retenu (urls.ts). */
     url: paths.url,
     previewUrl: paths.previewUrl,
@@ -924,6 +927,12 @@ export async function deleteStoredFiles(items: Pick<Media, 'id' | 'storageKey'>[
 
 // ─── Duplication, déplacement ────────────────────────────────────────────────
 
+/** Colonnes d'aperçu de chargement d'une copie (version 1) : celui de l'original s'il est valable. */
+function copiedPlaceholder(media: Media) {
+  const placeholder = mediaPlaceholder(media)
+  return placeholder ? { placeholder: placeholder.thumbhash, placeholderColor: placeholder.color, placeholderVersion: 1 } : {}
+}
+
 /**
  * Copie indépendante d'un média dans un espace (le même ou un autre) et l'un de ses dossiers
  * (racine par défaut) : nouvel identifiant, version 1, fichier copié dans le stockage, métadonnées
@@ -958,6 +967,8 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
         altText: media.altText,
         focalX: media.focalX,
         focalY: media.focalY,
+        // Même fichier, même point d'intérêt : l'aperçu de chargement valable de l'original vaut pour la copie.
+        ...copiedPlaceholder(media),
         ...mediaSearchColumns(media),
         // Json? : null s'omet (Prisma exige sinon une valeur spéciale, importée à l'exécution).
         ...(media.metadata === null ? {} : { metadata: media.metadata as Prisma.InputJsonValue }),

@@ -455,6 +455,14 @@ model Media {
   /// d'origine ; .claude/architecture-import.md, IM6) : fixée à l'envoi par l'API v1, 191 caractères au
   /// plus, comparée à l'identique par l'application ; jamais copiée par une duplication
   sourceRef         String?
+  /// Aperçu pendant le chargement (.claude/architecture-integrations.md, IN13 et IN14), tiré du dérivé `preview`
+  /// au moment où il est rendu : ThumbHash en base64 (une trentaine de caractères), couleur moyenne `rrggbb`
+  /// (null quand l'image a de la transparence) et version du média au moment du calcul. Valable seulement si
+  /// `placeholderVersion = version` : un remplacement, une nouvelle affiche ou un nouveau point d'intérêt
+  /// l'invalident sans y toucher
+  placeholder        String?
+  placeholderColor   String?
+  placeholderVersion Int?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
   /// Suppression logique (corbeille) ; null = média actif
