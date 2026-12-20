@@ -49,6 +49,7 @@ export const fr = {
     items: {
       home: 'Accueil',
       install: 'Installation',
+      frameworks: 'Nuxt Image, Next.js, Astro',
       images: 'Images',
       videos: 'Vidéos',
       audio: 'Audio',
@@ -59,6 +60,7 @@ export const fr = {
       fallbacks: 'Replis et erreurs',
       focalPoint: 'Point d\'intérêt et recadrage',
       artDirection: 'Direction artistique',
+      placeholders: 'Aperçu pendant le chargement',
       urlBuilder: 'Générateur d\'URL',
       browse: 'Parcourir et sélectionner',
       edit: 'Édition',
@@ -187,6 +189,14 @@ export const fr = {
       title: 'Direction artistique',
       description: 'Un cadrage par taille d\'écran avec SmPicture : carré sur mobile, 4/3 sur tablette, 21/9 au-delà.',
     },
+    placeholders: {
+      title: 'Aperçu pendant le chargement',
+      description: 'La couleur moyenne ou l\'aperçu flou calculés par le serveur, affichés tant que l\'image n\'est pas arrivée.',
+    },
+    frameworks: {
+      title: 'Nuxt Image, Next.js et Astro',
+      description: 'Gardez le composant d\'image de votre framework : SurgeMedia produit chaque taille et chaque format.',
+    },
     urlBuilder: {
       title: 'Générateur d\'URL',
       description: 'Les URL de transformation, sans SDK : réglages, URL canonique en direct, aperçu, poids et code.',
@@ -246,6 +256,7 @@ export const fr = {
     next: {
       title: 'Ensuite',
       workbench: 'Essayer les composants dans l\'atelier',
+      frameworks: 'Garder le composant d\'image de Nuxt Image, Next.js ou Astro',
       nuxt: 'Nuxt et les autres frameworks (documentation)',
       sdks: 'Référence des SDK (documentation)',
     },
@@ -297,6 +308,56 @@ export const fr = {
     },
     code: 'Code',
     open: 'Ouvrir dans l\'atelier de SmPicture',
+  },
+  placeholders: {
+    points: {
+      server: 'Le serveur calcule la couleur moyenne et une ThumbHash de chaque image ; l\'API les renvoie dans le champ placeholder.',
+      default: 'Les composants affichent la couleur par défaut ; l\'aperçu flou est à une option près.',
+      removed: 'Le fond est retiré dès que l\'image est affichée, et une image transparente n\'a jamais de couleur.',
+    },
+    missing: 'Ce média n\'a pas encore d\'aperçu : le serveur le calcule en tâche de fond. Rien n\'est affiché d\'ici là.',
+    before: 'Avant l\'arrivée de l\'image',
+    beforeText: 'Ce que voit le visiteur pendant le chargement, selon la valeur de placeholder. Le damier marque l\'absence de fond.',
+    modes: {
+      color: { title: 'Couleur (par défaut)', text: 'La couleur moyenne de l\'image, en style en ligne.' },
+      thumbhash: { title: 'ThumbHash', text: 'Un aperçu flou de l\'image, décodé en petite image PNG.' },
+      none: { title: 'Aucun', text: 'Pas de fond : la place reste réservée, mais vide.' },
+    },
+    weight: 'Ajouté au HTML : {weight}',
+    noWeight: 'rien',
+    open: 'Ouvrir « {mode} » dans l\'atelier',
+    after: 'Une fois l\'image chargée',
+    afterText: 'SmImage retire le fond au chargement : il ne reste jamais derrière l\'image.',
+  },
+  frameworks: {
+    points: {
+      keep: 'Un fournisseur pour Nuxt Image, un chargeur pour Next.js, un service d\'images pour Astro : le composant du framework ne change pas.',
+      scale: 'Les largeurs demandées suivent l\'échelle des composants SurgeMedia : les mêmes URL, partagées par les caches.',
+      noPreview: 'Pas d\'aperçu exécuté ici : chaque framework demande son propre serveur. Le code utilise un média de la démo.',
+    },
+    install: {
+      title: 'Installer le client',
+      text: 'Les trois intégrations font partie de @surge-media/client ; votre framework reste celui de votre projet.',
+    },
+    setup: {
+      title: 'Configurer le framework',
+      tabs: 'Framework',
+      nuxt: 'Déclarez le fournisseur SurgeMedia dans nuxt.config.ts, puis passez le média à NuxtImg avec surgeImage().',
+      next: 'Un chargeur personnalisé traduit chaque largeur demandée par next/image en URL SurgeMedia, composants serveur compris.',
+      astro: 'Le service d\'images externe sert Image, Picture et getImage() ; un build statique ne génère aucun fichier d\'image.',
+    },
+    comments: {
+      sizes: 'Un préfixe d\'écran pour chaque taille ; aperçu flou jusqu\'au chargement',
+      scale: 'L\'échelle de largeurs du client : un dérivé SurgeMedia par largeur',
+      color: 'Couleur moyenne derrière l\'image (images opaques seulement)',
+      picture: 'AVIF et WebP, repli JPEG',
+    },
+    next: {
+      title: 'Ensuite',
+      docs: 'Largeurs, politiques et médias privés (documentation)',
+      placeholders: 'Voir les aperçus pendant le chargement',
+      urlBuilder: 'Construire des URL de transformation à la main',
+    },
   },
   urlBuilder: {
     settings: 'Réglages de l\'URL',

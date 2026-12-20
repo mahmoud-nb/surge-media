@@ -91,7 +91,7 @@ import CtaBand from '../../components/landing/CtaBand.astro';
       Dev, staging and production read the same media library. Environment-tagged API keys per project: no more re-uploading assets or syncing buckets between stages.
     </Feature>
     <Feature icon="setting" title="Processing on demand">
-      Resize, crop, focal point, AVIF and WebP: just change the URL, and Sharp does the work. Video renditions (H.264, AV1), adaptive HLS streaming, posters and subtitles with FFmpeg, off the request path.
+      Resize, crop, focal point, AVIF and WebP: just change the URL, and Sharp does the work, with a blurred placeholder shown while each image loads. Video renditions (H.264, AV1), adaptive HLS streaming, posters and subtitles with FFmpeg, off the request path.
     </Feature>
     <Feature icon="padlock" title="APIs locked down by design">
       Publishable and secret keys, scopes, expiry and rotation, CORS allow-lists, signed URLs and short-lived upload tokens. Project owners manage all of it, without filing a ticket with ops.
@@ -279,12 +279,13 @@ POSTGRES_PASSWORD='change-me' docker compose -f docker/compose.postgres.yaml up 
   id="sdks"
   eyebrow="SDKs"
   title="Works with any stack today. Native components on the way."
-  lead="The REST API speaks to any language. MIT-licensed Vue components and a JavaScript client are on their way to npm, to make responsive images, videos and uploads a one-liner."
+  lead="The REST API speaks to any language. MIT-licensed Vue components and a JavaScript client, published on npm, make responsive images, videos and uploads a one-liner."
 >
 
 <CardGrid>
   <LinkCard title="@surge-media/vue" description="Available: responsive images, videos, audio and uploads for Vue 3 and Nuxt. MIT." href="reference/sdks/" />
   <LinkCard title="@surge-media/client" description="Available: the framework-free client for browsers, Node.js and edge runtimes. MIT." href="reference/sdks/#surge-mediaclient" />
+  <LinkCard title="Nuxt Image, Next.js, Astro" description="Available: keep your framework's image component, SurgeMedia serves every size and format. MIT." href="reference/image-components/" />
   <LinkCard title="@surge-media/react" description="Planned: the same components for React and Next.js." href="reference/sdks/" />
   <LinkCard title="@surge-media/svelte" description="Planned: the same components for Svelte and SvelteKit." href="reference/sdks/" />
   <LinkCard title="REST API v1" description="Available now: OpenAPI 3.1, any language, any framework." href="guides/architecture/" />

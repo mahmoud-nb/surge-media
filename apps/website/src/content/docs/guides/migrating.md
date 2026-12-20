@@ -185,6 +185,36 @@ Then display media by ID, for example with the [JavaScript client and the Vue co
 The URLs in the table use the public address of your instance (`NUXT_MEDIA_PUBLIC_URL`, otherwise `NUXT_SITE_URL`). If neither is set, for example when you run the import on the server itself, pass `--public-url https://media.example.com`.
 :::
 
+### Switch your image components
+
+If your pages get their image sizes from a Cloudinary or imgix loader, replace the loader and keep your components:
+
+| Before | With SurgeMedia |
+| --- | --- |
+| Nuxt Image with `provider: 'cloudinary'` or `'imgix'` | The `@surge-media/client/nuxt-image` provider |
+| Next.js with `images.loader: 'cloudinary'` or `'imgix'`, or a loader file | `createSurgeLoader()` from `@surge-media/client/next` |
+| Astro with a Cloudinary or imgix image service or component | The `@surge-media/client/astro` image service |
+| Vue components of your own | `SmImage` and `SmPicture` from `@surge-media/vue` |
+
+The image source becomes the media item's `urlTemplate`, read through the API from its ID. For a public media item, the `url` column of the mapping table works too. See [Nuxt Image, Next.js and Astro](../../reference/image-components/) for the configuration.
+
+URLs built by hand translate as follows (closest equivalent):
+
+| Cloudinary | imgix | SurgeMedia |
+| --- | --- | --- |
+| `w_800`, `h_450` | `w=800`, `h=450` | `w_800`, `h_450` |
+| `c_fill` | `fit=crop` | `fit_cover` (default) |
+| `c_fit`, `c_limit` | `fit=clip`, `fit=max` | `fit_inside` |
+| `c_pad` with `b_rgb:ffffff` | `fit=fill` with `fill-color=ffffff` | `fit_contain,bg_ffffff` |
+| `c_scale` with both dimensions | `fit=scale` | `fit_fill` |
+| `g_auto` | `crop=entropy`, `crop=faces` | `g_attention` or `g_entropy`; by default, the focal point set by your editors |
+| `q_80` | `q=80` | `q_80` (without it, the server's default for each format) |
+| `dpr_2` | `dpr=2` | `dpr_2` |
+| `f_auto` | `auto=format` | No equivalent: a `<picture>` with AVIF and WebP, or WebP for a single URL |
+| A small blurred image as a placeholder | `blur=` on a small image | The `placeholder` returned by the API (average color and ThumbHash) |
+
+Overlays, text, artistic effects and generative transformations have no equivalent. The [image transformations](../../reference/image-transformations/) reference lists every parameter.
+
 ## 6. Redirect the old addresses
 
 When the old URLs are served by a domain you control, turn the mapping table into permanent (301) redirects, so that links in emails, search engines and other sites keep working:

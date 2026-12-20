@@ -1,4 +1,4 @@
-import { AudioLines, Crop, Film, Focus, House, Image, KeyRound, LayoutGrid, Layers, Link2, Lock, Package, Shapes, TriangleAlert, Upload } from '@lucide/vue'
+import { AudioLines, Blend, Blocks, Crop, Film, Focus, House, Image, KeyRound, LayoutGrid, Layers, Link2, Lock, Package, Shapes, TriangleAlert, Upload } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { MessageKey } from '../i18n'
 
@@ -23,6 +23,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'nav.items.home', icon: House, route: 'home' },
       { label: 'nav.items.install', icon: Package, route: 'install' },
+      { label: 'nav.items.frameworks', icon: Blocks, route: 'frameworks' },
     ],
   },
   {
@@ -45,6 +46,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'nav.items.fallbacks', icon: TriangleAlert, route: 'fallbacks' },
       { label: 'nav.items.focalPoint', icon: Focus, route: 'focal-point' },
       { label: 'nav.items.artDirection', icon: Layers, route: 'art-direction' },
+      { label: 'nav.items.placeholders', icon: Blend, route: 'placeholders' },
     ],
   },
   {
