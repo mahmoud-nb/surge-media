@@ -52,7 +52,9 @@ const axis = computed(() => [days.value[0]!, days.value[Math.floor(days.value.le
       <div class="mt-4" aria-hidden="true">
         <div class="flex items-end gap-2">
           <span class="w-8 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{{ max }}</span>
-          <svg :viewBox="`0 0 ${days.length * WIDTH} ${HEIGHT}`" preserveAspectRatio="none" class="h-32 w-full overflow-visible" focusable="false">
+          <!-- min-w-0 : en élément flexible, le SVG en w-full ne rétrécissait pas sous 100 % et dépassait de la largeur
+               du libellé (w-8 + gap-2), hors de la carte et décalé de l'axe des dates (pl-10). -->
+          <svg :viewBox="`0 0 ${days.length * WIDTH} ${HEIGHT}`" preserveAspectRatio="none" class="h-32 w-full min-w-0 overflow-visible" focusable="false">
             <line x1="0" :x2="days.length * WIDTH" :y1="HEIGHT" :y2="HEIGHT" class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" />
             <line x1="0" :x2="days.length * WIDTH" y1="0" y2="0" class="stroke-border" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
             <rect
