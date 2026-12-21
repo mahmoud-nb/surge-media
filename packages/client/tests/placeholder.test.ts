@@ -99,6 +99,14 @@ describe('intégrations', () => {
     expect(surgeImage({ ...videoMedia, placeholder: null }, { placeholder: 'color' }).style).toBeUndefined()
   })
 
+  it('surgeImage de `./next` : jamais de `style` texte, à étaler sur `<Image>` de React', () => {
+    const props = next.surgeImage(opaque, { width: 800 })
+    expect(props).not.toHaveProperty('style')
+    expect(props).toEqual(surgeImage(opaque, { width: 800 }))
+    // @ts-expect-error l'option `placeholder` n'existe pas avec Next.js (propriété `placeholder` de `<Image>`)
+    expect(next.surgeImage(opaque, { placeholder: 'color' })).not.toHaveProperty('style')
+  })
+
   it('aides d\'aperçu exportées par les trois sous-chemins', () => {
     for (const module of [next, nuxtImage, astro]) {
       expect(module.placeholderDataUrl).toBe(placeholderDataUrl)

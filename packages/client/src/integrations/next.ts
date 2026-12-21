@@ -1,4 +1,4 @@
-import { type SurgeIntegrationOptions, surgeIntegrationUrl, unsupportedSource } from './core'
+import { surgeImage as coreSurgeImage, type SurgeImageProps, type SurgeIntegrationOptions, surgeIntegrationUrl, unsupportedSource } from './core'
 
 /**
  * Chargeur `next/image` (`@surge-media/client/next`, architecture-integrations.md § 5) : traduit la largeur et la
@@ -46,6 +46,16 @@ export function createSurgeLoader(options: SurgeLoaderOptions = {}): (props: Sur
 const surgeLoader: (props: SurgeLoaderProps) => string = createSurgeLoader()
 export default surgeLoader
 
-export { surgeImage } from './core'
+/** Propriétés d'un `<Image>` de Next.js : sans `style` texte (React attend un objet). */
+export type SurgeNextImageProps = Omit<SurgeImageProps, 'style'>
+
+/**
+ * Source, dimensions et texte alternatif d'un média pour `<Image>` de Next.js (`width` : largeur d'affichage voulue).
+ * Jamais de `style` : le fond d'aperçu passe par la propriété `placeholder` de Next.js, avec `placeholderDataUrl(media)`.
+ */
+export function surgeImage(media: Parameters<typeof coreSurgeImage>[0], options: { width?: number } = {}): SurgeNextImageProps {
+  return coreSurgeImage(media, { width: options.width })
+}
+
 export { placeholderColor, placeholderDataUrl, placeholderStyle } from '../ui/placeholder'
 export type { SurgeImageProps, SurgeIntegrationOptions } from './core'
