@@ -75,6 +75,7 @@ describe('spécification OpenAPI générée depuis les routes', () => {
       'PUT /projects/{projectId}/media/{mediaId}/poster',
       'DELETE /projects/{projectId}/media/{mediaId}/poster',
       'POST /projects/{projectId}/media/{mediaId}/signed-url',
+      'GET /projects/{projectId}/media/{mediaId}/stats',
       'GET /projects/{projectId}/media/{mediaId}/tracks',
       'POST /projects/{projectId}/media/{mediaId}/tracks',
       'PATCH /projects/{projectId}/media/{mediaId}/tracks/{trackId}',
@@ -82,6 +83,9 @@ describe('spécification OpenAPI générée depuis les routes', () => {
       'POST /projects/{projectId}/media/tags',
       'GET /projects/{projectId}/presets',
       'POST /projects/{projectId}/signed-urls',
+      'GET /projects/{projectId}/stats',
+      'GET /projects/{projectId}/stats/breakdown/{dimension}',
+      'GET /projects/{projectId}/stats/media',
       'GET /projects/{projectId}/tags',
       'POST /projects/{projectId}/tags',
       'PATCH /projects/{projectId}/tags/{tagId}',
@@ -99,8 +103,8 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(Object.keys(upload.properties)).toEqual(['file', 'title', 'altText', 'visibility', 'folderId', 'tags', 'sourceRef'])
     expect(Object.keys(fr.components.schemas).sort()).toEqual([
       'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'HlsStream', 'Me', 'Media', 'MediaCreatedEvent', 'MediaDeletedEvent', 'MediaList', 'MediaProcessing',
-      'MediaProcessingCompletedEvent', 'MediaProcessingFailedEvent', 'MediaRestoredEvent', 'MediaSource', 'MediaStreaming', 'MediaTagsBulkResult', 'MediaTrashedEvent', 'MediaUpdatedEvent', 'Preset', 'PresetList', 'Problem',
-      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
+      'MediaProcessingCompletedEvent', 'MediaProcessingFailedEvent', 'MediaRestoredEvent', 'MediaSource', 'MediaStats', 'MediaStreaming', 'MediaTagsBulkResult', 'MediaTrashedEvent', 'MediaUpdatedEvent', 'Preset', 'PresetList', 'Problem',
+      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'Stats', 'StatsBreakdown', 'StatsMediaList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
       'WebhookActor', 'WebhookDeletedMedia', 'WebhookMedia', 'WebhookTestEvent',
     ])
   })

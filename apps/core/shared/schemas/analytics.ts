@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ANALYTICS_PERIODS, parseDayIso } from '../utils/analytics'
+import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso } from '../utils/analytics'
 
 /** PUT /api/admin/settings/analytics : réglages de l'administration (les variables l'emportent). */
 export const analyticsPreferencesSchema = z.object({
@@ -29,4 +29,10 @@ export const statsMediaQuerySchema = statsQuerySchema.extend({
 /** GET /api/admin/stats/recent?ids=a,b : 100 médias au plus. */
 export const statsRecentQuerySchema = z.object({
   ids: z.string().max(4000).transform(value => [...new Set(value.split(',').map(id => id.trim()).filter(Boolean))].slice(0, 100)),
+})
+
+/** GET /api/admin/stats/api?credential=<id>&period=24h|7d|30d|90d : utilisation de l'API par une clé ou un jeton (AN-2). */
+export const apiUsageQuerySchema = z.object({
+  credential: z.string().trim().regex(/^[a-z0-9]{8,64}$/i),
+  period: z.enum(API_USAGE_PERIODS).catch('7d').default('7d'),
 })

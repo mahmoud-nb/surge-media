@@ -48,6 +48,15 @@ import {
   delegatedTokenClaimsSchema,
 } from '#shared/schemas/api'
 import {
+  apiMediaStatsSchema,
+  apiStatsBreakdownSchema,
+  apiStatsMediaListSchema,
+  apiStatsMediaQuerySchema,
+  apiStatsQuerySchema,
+  apiStatsSchema,
+} from '#shared/schemas/api-stats'
+import { ANALYTICS_DIMENSIONS } from '#shared/utils/analytics'
+import {
   mediaCreatedEventSchema,
   mediaDeletedEventSchema,
   mediaProcessingCompletedEventSchema,
@@ -146,6 +155,7 @@ const TAGS = [
   texts({ 'name': 'folders', 'x-displayName': 'Dossiers', 'description': 'Arborescence des dossiers d\'un projet.' }, { 'x-displayName': 'Folders', 'description': 'Folder tree of a project.' }),
   texts({ 'name': 'tags', 'x-displayName': 'Étiquettes', 'description': 'Étiquettes des médias : globales (communes à l\'installation) et propres au projet ; filtre `tags` de la liste des médias.' }, { 'x-displayName': 'Tags', 'description': 'Media tags: global ones (shared by the installation) and those of the project; `tags` filter of the media list.' }),
   texts({ 'name': 'transformations', 'x-displayName': 'Transformations', 'description': 'Préréglages et politique des transformations d\'images par URL de diffusion.' }, { 'x-displayName': 'Transformations', 'description': 'Presets and policy of image transformations through delivery URLs.' }),
+  texts({ 'name': 'stats', 'x-displayName': 'Statistiques', 'description': 'Diffusion des médias d\'un projet : requêtes servies, octets, médias les plus servis, répartitions (portée `stats:read`, clés secrètes et jetons personnels).' }, { 'x-displayName': 'Statistics', 'description': 'Delivery of the media of a project: requests served, bytes, most served media, breakdowns (`stats:read` scope, secret keys and personal tokens).' }),
   texts({ 'name': 'delegated-tokens', 'x-displayName': 'Jetons délégués', 'description': 'Jetons de quelques minutes pour les composants dans le navigateur, émis par votre serveur.' }, { 'x-displayName': 'Delegated tokens', 'description': 'Short-lived tokens for in-browser components, issued by your server.' }),
   texts({ 'name': 'webhooks', 'x-displayName': 'Webhooks', 'description': 'Messages que l\'installation envoie à votre serveur quand les médias d\'un projet changent (voir « Webhooks » dans l\'introduction).' }, { 'x-displayName': 'Webhooks', 'description': 'Messages the installation sends to your server when the media of a project change (see “Webhooks” in the introduction).' }),
   texts({ 'name': 'reference', 'x-displayName': 'Référence', 'description': 'Documents publics : catalogue des erreurs et cette spécification.' }, { 'x-displayName': 'Reference', 'description': 'Public documents: error catalog and this specification.' }),
@@ -441,6 +451,8 @@ const QUERY_SCHEMAS: Record<string, z.ZodObject> = {
   ProjectListQuery: apiProjectListQuerySchema,
   FolderDeleteQuery: apiFolderDeleteQuerySchema,
   TagListQuery: apiTagListQuerySchema,
+  StatsQuery: apiStatsQuerySchema,
+  StatsMediaQuery: apiStatsMediaQuerySchema,
   OpenApiQuery: apiOpenApiQuerySchema,
 }
 
@@ -553,6 +565,10 @@ function buildComponents() {
   registry.add(apiMeSchema, { id: 'Me' })
   registry.add(apiPresetSchema, { id: 'Preset' })
   registry.add(apiPresetListSchema, { id: 'PresetList' })
+  registry.add(apiStatsSchema, { id: 'Stats' })
+  registry.add(apiStatsMediaListSchema, { id: 'StatsMediaList' })
+  registry.add(apiStatsBreakdownSchema, { id: 'StatsBreakdown' })
+  registry.add(apiMediaStatsSchema, { id: 'MediaStats' })
   registry.add(apiSignedUrlSchema, { id: 'SignedUrl' })
   registry.add(apiSignedUrlErrorSchema, { id: 'SignedUrlError' })
   registry.add(apiSignedUrlListSchema, { id: 'SignedUrlList' })
@@ -592,6 +608,7 @@ function buildComponents() {
       folderId: { name: 'folderId', in: 'path', required: true, ...t('Identifiant du dossier.', 'Folder id.'), schema: { type: 'string' } },
       trackId: { name: 'trackId', in: 'path', required: true, ...t('Identifiant de la piste de texte.', 'Text track id.'), schema: { type: 'string' } },
       tagId: { name: 'tagId', in: 'path', required: true, ...t('Identifiant de l\'étiquette.', 'Tag id.'), schema: { type: 'string' } },
+      dimension: { name: 'dimension', in: 'path', required: true, ...t('Dimension de la répartition.', 'Breakdown dimension.'), schema: { type: 'string', enum: [...ANALYTICS_DIMENSIONS] } },
       webhookId: {
         name: 'webhook-id',
         in: 'header',
@@ -655,6 +672,10 @@ function buildComponents() {
       Folder: json('Folder', t('Dossier.', 'Folder.')),
       PresetList: json('PresetList', t('Préréglages utilisables dans le projet.', 'Presets usable in the project.'), etag),
       FolderCreated: json('Folder', t('Dossier créé.', 'Folder created.')),
+      Stats: json('Stats', t('Série et totaux de la période.', 'Series and totals of the period.')),
+      StatsMediaList: json('StatsMediaList', t('Page du classement des médias.', 'Page of the media ranking.')),
+      StatsBreakdown: json('StatsBreakdown', t('Valeurs de la dimension.', 'Values of the dimension.')),
+      MediaStats: json('MediaStats', t('30 derniers jours du média.', 'Last 30 days of the media item.')),
       TagList: json('TagList', t('Étiquettes utilisables dans le projet.', 'Tags usable in the project.'), etag),
       Tag: json('Tag', t('Étiquette.', 'Tag.')),
       TagCreated: json('Tag', t('Étiquette créée.', 'Tag created.')),

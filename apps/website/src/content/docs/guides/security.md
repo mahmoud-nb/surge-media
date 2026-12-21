@@ -27,6 +27,7 @@ Tokens are always sent in the `Authorization: Bearer …` header. A token in the
 | `media:write` | Updating metadata, focal point, folders and tags; replacing files. |
 | `media:delete` | Moving media to the trash. |
 | `tags:manage` | Creating, renaming and deleting the tags of the project (optional; a secret key only gets it when the person creating it holds it). |
+| `stats:read` | Reading the delivery statistics of the project and its media (optional; never for a publishable key or a delegated token). |
 
 Credentials never get other management scopes: members, keys and settings are only managed from the admin, by people. Global tags are managed from the admin only, and **confidential tags** never appear in the API, whatever the credential: they are visible only to administrators and managers, in the admin. A delegated token never gets `tags:manage`.
 
@@ -35,6 +36,7 @@ Credentials never get other management scopes: members, keys and settings are on
 - **Expiry**: secret keys last 30, 90 or 365 days, or never expire, depending on your policy.
 - **Rotation**: a new key replaces the old one with the same name, environment and scopes; the old one can keep working during an **overlap** period while you deploy.
 - **Revocation**: immediate, and it also invalidates every delegated token issued by the key.
+- **Usage**: the admin shows how many calls each key and personal token received over the last 7 days, with the detail by route, status and duration, and warns before you revoke a credential that is still in use.
 - **Environments**: each key carries an environment label (`production`, `staging`, `development`…), shown and grouped in the admin.
 
 ## Allowed origins (CORS)

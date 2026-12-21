@@ -891,3 +891,31 @@ model UsageBreakdown {
   @@id([space, bucket, period, dimension, value])
   @@index([bucket, period])
 }
+
+/// Appels de l'API v1 (architecture-analytics § 6.4, AN-2) : heure (48 h), jour (90 j) puis mois (rétention). Pas de
+/// clé étrangère : l'historique d'un identifiant supprimé est conservé. Identifiant et route tiennent chacun dans
+/// une colonne (clé primaire sous la limite de 3 072 octets de MySQL).
+model ApiUsage {
+  /// "project:<id>" (projet atteint par la route) | "instance"
+  space      String
+  /// hour | day | month
+  bucket     String
+  period     Int
+  /// "<type>:<id>" de l'identifiant présenté (jeton délégué : "delegated:<id de l'émetteur>") ; "none" sans identifiant valable
+  credential String
+  /// Méthode et gabarit de la route ("GET /projects/{projectId}/media") ; "<méthode> *" : refusé avant la route
+  route      String
+  /// Statut HTTP exact de la réponse
+  status     Int
+  requests   BigInt @default(0)
+  /// Somme des durées (ms)
+  durationMs BigInt @default(0)
+  /// Appels terminés en 100 ms au plus, 500 ms au plus, 2 s au plus (cumulés)
+  under100   BigInt @default(0)
+  under500   BigInt @default(0)
+  under2000  BigInt @default(0)
+
+  @@id([space, bucket, period, credential, route, status])
+  @@index([bucket, period])
+  @@index([credential, bucket, period])
+}

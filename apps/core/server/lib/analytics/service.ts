@@ -5,6 +5,7 @@ import { createAnalyticsCalendar } from './calendar'
 import { createRequestClassifier, type ClientClass } from './classify'
 import { createAnalyticsCollector, mediaSpace, type AnalyticsCollector } from './collector'
 import { flushBatches, type FlushReport } from './flush'
+import { recordDeliveryBytes, recordVariantGeneration, useMetrics } from '../metrics/registry'
 import { DEFAULT_ANALYTICS_PREFERENCES, readAnalyticsPreferences, useAnalyticsSettings, type AnalyticsPreferences } from './settings'
 
 /**
@@ -85,17 +86,35 @@ function fromAdministration(referer: string | undefined, host: string): boolean 
   return referer.slice(start + 3, end < 0 ? undefined : end).toLowerCase() === host
 }
 
+/** Bande passante évitée par une réponse complète d'un dérivé ou d'un rendu. */
+function savedBytes(info: DeliveryInfo, bytes: number, complete: boolean): number {
+  return info.saving && complete ? Math.max(0, info.media.size - bytes) : 0
+}
+
+/** Octets seulement, pour `/metrics` (statistiques coupées ou réponse non comptée) ; null sans métriques. */
+function metricsOnlyTracker(info: DeliveryInfo): DeliveryTracker | null {
+  if (!useMetrics()) return null
+  return {
+    notModified() {},
+    begin() {},
+    sent(bytes, complete) {
+      recordDeliveryBytes(info.target, bytes, savedBytes(info, bytes, complete))
+    },
+  }
+}
+
 /**
- * Suivi d'une réponse de diffusion ; null = rien à compter (statistiques coupées, HEAD, aperçu de l'administration).
- * `adminPreview` : accès par lien signé « admin ».
+ * Suivi d'une réponse de diffusion ; null = rien à compter (statistiques coupées, HEAD, aperçu de l'administration,
+ * et pas de métriques Prometheus). `adminPreview` : accès par lien signé « admin ». Les métriques comptent les octets
+ * de toutes les réponses, aperçus compris (bande passante réelle).
  */
 export function trackDelivery(event: H3Event, adminPreview: boolean, info: DeliveryInfo): DeliveryTracker | null {
   const analytics = useAnalytics()
-  if (!analytics || adminPreview || event.method !== 'GET') return null
+  if (!analytics || adminPreview || event.method !== 'GET') return metricsOnlyTracker(info)
   const headers = event.node.req.headers
   const referer = headers.referer
   const host = analytics.siteHost ?? String(headers.host ?? '').toLowerCase()
-  if (host && fromAdministration(referer, host)) return null
+  if (host && fromAdministration(referer, host)) return metricsOnlyTracker(info)
 
   const { collector, classifier, preferences } = analytics
   const space = mediaSpace(info.media.projectId)
@@ -129,7 +148,9 @@ export function trackDelivery(event: H3Event, adminPreview: boolean, info: Deliv
     },
     sent(bytes, complete) {
       if (bytes <= 0) return
-      const saved = info.saving && complete && !robot ? Math.max(0, info.media.size - bytes) : 0
+      const saving = savedBytes(info, bytes, complete)
+      recordDeliveryBytes(info.target, bytes, saving)
+      const saved = robot ? 0 : saving
       collector.add(space, mediaId, { bytes, savedBytes: saved })
       if (!robot) {
         breakdown('format', info.format, 0, bytes)
@@ -166,6 +187,7 @@ export function recordDeliveryFailure(event: H3Event, media: { id: string, proje
 
 /** Un dérivé généré (à la demande ou pré-généré). */
 export function recordGeneration(projectId: string | null): void {
+  recordVariantGeneration()
   useAnalytics()?.collector.generation(mediaSpace(projectId))
 }
 

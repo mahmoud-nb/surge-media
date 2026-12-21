@@ -13,13 +13,14 @@
  *
  * Pour une action destructive, placez `autofocus` sur le bouton d'annulation.
  * `return-focus=false` (évalué à la fermeture) : l'appelant place lui-même le focus, par exemple
- * quand l'action a changé le sens du bouton d'ouverture.
+ * quand l'action a changé le sens du bouton d'ouverture. `wide` : contenu large (tableaux, graphiques).
  */
 const props = withDefaults(defineProps<{
   title: string
   description?: string
   returnFocus?: boolean
-}>(), { returnFocus: true })
+  wide?: boolean
+}>(), { returnFocus: true, wide: false })
 
 const open = defineModel<boolean>('open', { default: false })
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
@@ -52,7 +53,8 @@ function onClose() {
     ref="dialog"
     :aria-labelledby="titleId"
     :aria-describedby="props.description ? descriptionId : undefined"
-    class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-6 text-foreground shadow-xl backdrop:bg-black/50"
+    :class="props.wide ? 'max-w-3xl' : 'max-w-lg'"
+    class="m-auto w-[calc(100%-2rem)] rounded-xl border border-border bg-surface p-6 text-foreground shadow-xl backdrop:bg-black/50"
     @close="onClose"
   >
     <h2 :id="titleId" class="text-lg font-semibold">

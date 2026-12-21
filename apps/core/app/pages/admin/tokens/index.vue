@@ -11,11 +11,16 @@ interface StatusMessage {
 const { t, locale } = useI18n()
 const { $api } = useNuxtApp()
 const { credentialErrorMessage } = useCredentialLabels()
+const { number } = useStatsFormat()
 
 useSeoMeta({ title: () => t('tokens.meta.title') })
 
 const { data, error, refresh } = await useApiFetch('/api/admin/tokens')
 type Token = NonNullable<typeof data.value>['tokens'][number]
+
+// Utilisation de l'API (AN-2) : colonne masquée quand l'installation ne compte pas les statistiques.
+const countsCalls = computed(() => (data.value?.tokens ?? []).some(token => token.recentCalls !== null))
+const usageTarget = ref<{ id: string, name: string } | null>(null)
 
 // Jeton tout juste créé : valeur affichée une seule fois (message transmis par la page de création).
 const flash = useFlash().consume()
@@ -136,6 +141,9 @@ async function confirmAction() {
                 <th scope="col" class="px-4 py-3 font-medium">
                   {{ t('tokens.columns.lastUsed') }}
                 </th>
+                <th v-if="countsCalls" scope="col" class="px-4 py-3 text-right font-medium whitespace-nowrap">
+                  {{ t('apiUsage.column') }}
+                </th>
                 <th scope="col" class="px-4 py-3 font-medium">
                   {{ t('tokens.columns.actions') }}
                 </th>
@@ -175,6 +183,11 @@ async function confirmAction() {
                     <span v-if="token.lastUsedIp" class="text-xs text-muted-foreground">{{ token.lastUsedIp }}</span>
                   </template>
                   <span v-else class="text-muted-foreground">{{ t('credentials.neverUsed') }}</span>
+                </td>
+                <td v-if="countsCalls" class="px-4 py-3 text-right align-top">
+                  <button type="button" class="rounded-sm font-medium text-primary tabular-nums underline underline-offset-4 hover:no-underline" :aria-label="t('apiUsage.open', { name: token.name, count: number(token.recentCalls ?? 0) }, token.recentCalls ?? 0)" @click="usageTarget = { id: token.id, name: token.name }">
+                    {{ number(token.recentCalls ?? 0) }}
+                  </button>
                 </td>
                 <td class="px-4 py-3 align-top">
                   <UiButton variant="outline" size="sm" :aria-label="t('tokens.revoke.actionLabel', { name: token.name })" @click="ask('revoke', token)">
@@ -223,6 +236,9 @@ async function confirmAction() {
       :title="confirmTarget ? t(`tokens.${confirmTarget.kind}.title`, { name: confirmTarget.token.name }) : ''"
       :description="confirmTarget ? t(`tokens.${confirmTarget.kind}.description`) : ''"
     >
+      <UiAlert v-if="confirmTarget?.kind === 'revoke' && confirmTarget.token.recentCalls" variant="warning" :class="confirmError && 'mb-4'">
+        {{ t('apiUsage.revokeWarning.token', { count: number(confirmTarget.token.recentCalls) }, confirmTarget.token.recentCalls) }}
+      </UiAlert>
       <UiAlert v-if="confirmError" variant="error" live="assertive">
         {{ confirmError }}
       </UiAlert>
@@ -235,5 +251,7 @@ async function confirmAction() {
         </UiButton>
       </template>
     </UiDialog>
+
+    <AdminApiUsageDialog :target="usageTarget" @close="usageTarget = null" />
   </div>
 </template>

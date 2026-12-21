@@ -1613,6 +1613,13 @@
         "short": "Tags",
         "description": "Create, rename and delete project tags (not global or confidential ones)."
       }
+    },
+    "stats": {
+      "read": {
+        "label": "Read delivery statistics",
+        "short": "Statistics",
+        "description": "Read the delivery statistics of the project through the API (requests served, bytes, most served media). Never for a publishable key or a delegated token."
+      }
     }
   },
   "credentials": {
@@ -3518,6 +3525,54 @@
       "http_status": "Error response",
       "disabled": "Webhook disabled",
       "secret": "Unreadable secret"
+    }
+  },
+  "apiUsage": {
+    "column": "Calls (7 d)",
+    "open": "{name}: {count} calls in the last 7 days, see usage | {name}: {count} call in the last 7 days, see usage | {name}: {count} calls in the last 7 days, see usage",
+    "title": "API usage: {name}",
+    "description": "Calls received with this credential, delegated tokens it issued included. Up to a minute late; days of the {zone} time zone.",
+    "loading": "Loading usage…",
+    "loadError": "Could not load the API usage.",
+    "close": "Close",
+    "ms": "{value} ms",
+    "cards": {
+      "requests": "Calls",
+      "delegated": "none by delegated tokens | one by a delegated token | {count} by delegated tokens",
+      "clientErrors": "Client errors (4xx)",
+      "serverErrors": "Server errors (5xx)",
+      "latency": "Average duration",
+      "fast": "{share} in 500 ms or less"
+    },
+    "chart": {
+      "title": "Calls",
+      "summary": "No calls over the period. | One call over the period, at most {peak} {when}. | {count} calls over the period, at most {peak} {when}.",
+      "empty": "No calls over the period.",
+      "bar": "{date}: no calls | {date}: one call | {date}: {count} calls"
+    },
+    "columns": {
+      "route": "Route",
+      "errors": "Errors",
+      "average": "Average duration"
+    },
+    "routes": {
+      "title": "Most called routes",
+      "unrouted": "{method} (refused before the route: authentication, origin or rate limit)",
+      "table": "Table of the most called routes"
+    },
+    "statuses": {
+      "title": "Response statuses"
+    },
+    "latency": {
+      "title": "Response durations",
+      "under100": "100 ms or less",
+      "under500": "100 to 500 ms",
+      "under2000": "500 ms to 2 s",
+      "over2000": "Over 2 s"
+    },
+    "revokeWarning": {
+      "key": "This key was not called in the last 7 days. | This key was called once in the last 7 days: the application using it will receive a 401 error. | This key was called {count} times in the last 7 days: the applications using it will receive a 401 error.",
+      "token": "This token was not called in the last 7 days. | This token was called once in the last 7 days: the script using it will receive a 401 error. | This token was called {count} times in the last 7 days: the scripts using it will receive a 401 error."
     }
   }
 }

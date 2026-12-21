@@ -24,6 +24,10 @@ declare module 'h3' {
     requestId?: string
     /** Identité de l'appelant de l'API v1 (posée par le middleware). */
     apiPrincipal?: ApiPrincipal
+    /** Identité reconnue même si l'appel est ensuite refusé (navigateur, origine, débit) : statistiques (AN-2). */
+    apiCaller?: ApiPrincipal
+    /** Projet atteint par la route, accès vérifié (statistiques des appels, AN-2). */
+    apiProjectId?: string
   }
 }
 
@@ -67,6 +71,7 @@ export async function authenticateApiRequest(event: H3Event): Promise<ApiPrincip
   }
   const { principal } = resolution
   const { credential } = principal
+  event.context.apiCaller = principal
 
   const refused = await browserGuard(event, principal)
   if (refused === 'SECRET_IN_BROWSER') {
@@ -144,6 +149,7 @@ export async function requireApiProject(
   const project = await getProjectState(projectId)
   const scopes = project ? await principalProjectScopes(principal, project) : []
   if (!project || scopes.length === 0) throw apiProblem('PROJECT_NOT_FOUND')
+  event.context.apiProjectId = project.id
   if (project.archived) throw apiProblem('PROJECT_ARCHIVED', 'The project is archived: API credentials are refused until it is restored.')
   const wanted: readonly TokenScope[] = typeof scope === 'string' ? [scope] : scope
   if (!wanted.some(item => scopes.includes(item))) throw apiProblem('INSUFFICIENT_SCOPE', `This credential lacks the ${wanted.join(' or ')} scope in this project.`)

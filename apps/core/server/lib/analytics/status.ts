@@ -10,7 +10,7 @@ export interface AnalyticsStatus {
   /** Réglages de l'administration. */
   preferences: AnalyticsPreferences
   /** Lignes par table, plus ancien jour ou mois conservé (`AAAAMMJJ` ou `AAAAMM`). */
-  rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number }
+  rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number, apiUsage: number }
   oldestMonth: number | null
   oldestDay: number | null
   /** Ce processus : dernier vidage et dernière maintenance (ms). */
@@ -22,10 +22,11 @@ export interface AnalyticsStatus {
 export async function describeAnalytics(): Promise<AnalyticsStatus> {
   const settings = useAnalyticsSettings()
   const prisma = await usePrisma()
-  const [spaceUsage, mediaUsage, usageBreakdown, oldestMonth, oldestDay, preferences] = await Promise.all([
+  const [spaceUsage, mediaUsage, usageBreakdown, apiUsage, oldestMonth, oldestDay, preferences] = await Promise.all([
     prisma.spaceUsage.count(),
     prisma.mediaUsage.count(),
     prisma.usageBreakdown.count(),
+    prisma.apiUsage.count(),
     prisma.spaceUsage.findFirst({ where: { bucket: 'month' }, orderBy: { period: 'asc' }, select: { period: true } }),
     prisma.spaceUsage.findFirst({ where: { bucket: 'day' }, orderBy: { period: 'asc' }, select: { period: true } }),
     readAnalyticsPreferences(),
@@ -35,7 +36,7 @@ export async function describeAnalytics(): Promise<AnalyticsStatus> {
     retentionDays: settings.retentionDays,
     timeZone: settings.timeZone,
     preferences,
-    rows: { spaceUsage, mediaUsage, usageBreakdown },
+    rows: { spaceUsage, mediaUsage, usageBreakdown, apiUsage },
     oldestMonth: oldestMonth?.period ?? null,
     oldestDay: oldestDay?.period ?? null,
     lastFlushAt: analyticsFlushStatus().at,

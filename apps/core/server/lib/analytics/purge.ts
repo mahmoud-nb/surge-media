@@ -15,14 +15,15 @@ export async function purgeAnalytics(purge: AnalyticsPurge): Promise<number> {
   if (purge.all) {
     useAnalytics()?.collector.drain()
     const clear = buildClearLastServedStatement(readDatabaseEnv().provider)
-    const [space, media, breakdown] = await prisma.$transaction([
+    const [space, media, breakdown, api] = await prisma.$transaction([
       prisma.spaceUsage.deleteMany(),
       prisma.mediaUsage.deleteMany(),
       prisma.usageBreakdown.deleteMany(),
+      prisma.apiUsage.deleteMany(),
       // SQL direct : `updateMany` réécrirait `updatedAt` (et donc l'ETag) de chaque média servi.
       prisma.$executeRawUnsafe(clear.sql),
     ])
-    return space.count + media.count + breakdown.count
+    return space.count + media.count + breakdown.count + api.count
   }
   const { day, hour, month } = purgeBounds(purge.beforeDay)
   const where = {
@@ -32,10 +33,11 @@ export async function purgeAnalytics(purge: AnalyticsPurge): Promise<number> {
       { bucket: 'month', period: { lt: month } },
     ],
   }
-  const [space, media, breakdown] = await prisma.$transaction([
+  const [space, media, breakdown, api] = await prisma.$transaction([
     prisma.spaceUsage.deleteMany({ where }),
     prisma.mediaUsage.deleteMany({ where }),
     prisma.usageBreakdown.deleteMany({ where }),
+    prisma.apiUsage.deleteMany({ where }),
   ])
-  return space.count + media.count + breakdown.count
+  return space.count + media.count + breakdown.count + api.count
 }

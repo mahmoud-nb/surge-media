@@ -116,9 +116,9 @@ export async function backfillCandidates(): Promise<{ count: number, totalDurati
 }
 
 /**
- * Chemins servis par un processus de travail (NUXT_SERVER_ROLE=worker) : la sonde de santé seulement
- * (conteneurs) ; tout le reste répond 404 (server/middleware/0.server-role.ts).
+ * Chemins servis par un processus de travail (NUXT_SERVER_ROLE=worker) : la sonde de santé (conteneurs) et
+ * `/metrics` (Prometheus, 404 sans NUXT_METRICS_TOKEN) ; tout le reste répond 404 (server/middleware/0.server-role.ts).
  */
 export function servedByWorker(pathname: string): boolean {
-  return pathname === '/api/health'
+  return pathname === '/api/health' || pathname === '/metrics'
 }

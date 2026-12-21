@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isOriginAllowed } from '#shared/utils/origins'
+import { trackApiCall } from '../lib/analytics/api'
 import { authenticateApiRequest } from '../lib/api/context'
 import { sendProblem } from '../lib/api/problem'
 import { getProjectState } from '../lib/projects/state'
@@ -13,7 +14,8 @@ import { getProjectState } from '../lib/projects/state'
  *      l'authentification). Jamais `Access-Control-Allow-Credentials` ;
  *   3. preflight OPTIONS : réponse 204, sans authentification (le navigateur n'envoie pas l'en-tête
  *      Authorization) ;
- *   4. authentification Bearer + limitation de débit (sauf documents publics) ; erreurs RFC 9457.
+ *   4. authentification Bearer + limitation de débit (sauf documents publics) ; erreurs RFC 9457 ;
+ *   5. statistiques des appels (AN-2), hors preflight et documents publics.
  * Les cookies ne sont jamais lus : aucune confusion possible avec la session d'administration.
  */
 
@@ -25,6 +27,7 @@ const EXPOSE_HEADERS = 'ETag, Location, RateLimit, RateLimit-Policy, Retry-After
 export default defineEventHandler(async (event) => {
   const pathname = event.path.split('?')[0]!
   if (pathname !== '/api/v1' && !pathname.startsWith('/api/v1/')) return
+  const started = performance.now()
 
   const requestId = randomUUID()
   event.context.requestId = requestId
@@ -64,6 +67,7 @@ export default defineEventHandler(async (event) => {
   }
 
   if (isPublic) return
+  trackApiCall(event, started)
   try {
     event.context.apiPrincipal = await authenticateApiRequest(event)
   }
