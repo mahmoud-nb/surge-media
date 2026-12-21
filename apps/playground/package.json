@@ -20,7 +20,7 @@
     "og-image": "node scripts/og-image.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@lucide/vue": "^1.88.0",
     "@surge-media/client": "workspace:*",
     "@surge-media/vue": "workspace:*",
@@ -34,12 +34,12 @@
   "devDependencies": {
     "@nuxt/eslint-config": "1.17.0",
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "^24.19.4",
+    "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "6.1.1",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",
     "tailwindcss": "4.3.5",
-    "tsdown": "^0.23.9",
+    "tsdown": "^0.23.10",
     "typescript": "~6.0.3",
     "vite": "8.4.2",
     "vitest": "^5.1.2",
