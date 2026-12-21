@@ -33,7 +33,9 @@ const role = computed(() => ({ assertive: 'alert', polite: 'status', off: undefi
 <template>
   <div :role="role" :class="cn('flex gap-3 rounded-lg border p-4 text-sm text-foreground', style.box, props.class)">
     <component :is="style.icon" :class="cn('mt-0.5 size-5 shrink-0', style.accent)" aria-hidden="true" />
-    <div class="grid gap-1">
+    <!-- min-w-0 + wrap-anywhere : un mot insécable (nom de variable d'environnement, adresse) passe à la ligne au lieu de
+         faire déborder l'alerte, jusqu'à 320 px de large (WCAG 1.4.10). -->
+    <div class="grid min-w-0 gap-1 wrap-anywhere">
       <p v-if="title" :class="cn('font-semibold', style.accent)">
         {{ title }}
       </p>
