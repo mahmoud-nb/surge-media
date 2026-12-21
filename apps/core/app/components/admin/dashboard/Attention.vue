@@ -39,7 +39,9 @@ const number = (value: number) => new Intl.NumberFormat(locale.value).format(val
       >
         <TriangleAlert v-if="attentionSeverity(item) === 'warning'" class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
         <Info v-else class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-        <div class="min-w-0 grid gap-1 text-foreground">
+        <!-- wrap-anywhere : un mot insécable (« (NUXT_SMTP_HOST, », adresse e-mail) ne fixe plus la largeur minimale
+             de la grille, ce qui faisait déborder tous les points de la colonne étroite. -->
+        <div class="min-w-0 grid gap-1 text-foreground wrap-anywhere">
           <span class="sr-only">{{ attentionSeverity(item) === 'warning' ? t('admin.dashboard.attention.warning') : t('admin.dashboard.attention.info') }}</span>
 
           <template v-if="item.kind === 'database'">

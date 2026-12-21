@@ -169,7 +169,9 @@ const cards = computed<Card[]>(() => {
       </UiButton>
     </UiAlert>
 
-    <div v-else-if="data" class="grid gap-6">
+    <!-- grid-cols-1 (minmax(0, 1fr)) sur les trois grilles : une colonne implicite « auto » prenait la largeur de son
+         contenu le plus long sur une ligne (nom de projet en truncate) et élargissait la page sous lg. -->
+    <div v-else-if="data" class="grid grid-cols-1 gap-6">
       <section aria-labelledby="stats-title">
         <h2 id="stats-title" class="sr-only">
           {{ t('admin.dashboard.stats.title') }}
@@ -189,7 +191,7 @@ const cards = computed<Card[]>(() => {
 
       <AdminDashboardShortcuts />
 
-      <div class="grid gap-6 lg:grid-cols-3">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <ClientOnly v-if="data.uploads">
           <AdminDashboardUploadsChart :since="data.uploads.since" :hours="data.uploads.hours" class="lg:col-span-2" />
           <template #fallback>
@@ -206,7 +208,7 @@ const cards = computed<Card[]>(() => {
         <AdminDashboardAttention :items="data.attention" :class="data.uploads ? undefined : 'lg:col-span-3'" />
       </div>
 
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <AdminDashboardProjects :items="data.projects.items" :total="data.projects.active" />
         <AdminDashboardActivity v-if="data.activity" :items="data.activity" />
         <AdminDashboardAccount v-else />
