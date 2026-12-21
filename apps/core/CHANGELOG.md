@@ -5,6 +5,28 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.3.0](https://github.com/mahmoud-nb/surge-media/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+### Features
+
+* **client:** Add loading placeholders to components and integrations (IN-3) ([#101](https://github.com/mahmoud-nb/surge-media/issues/101)) ([7cf9af5](https://github.com/mahmoud-nb/surge-media/commit/7cf9af5fa3fb2e5db0c395d2ee3538eb8108be48)), references [#100](https://github.com/mahmoud-nb/surge-media/issues/100)
+* **client:** Add webhook verification and document webhooks (WH-3) ([#105](https://github.com/mahmoud-nb/surge-media/issues/105)) ([9ffc7fc](https://github.com/mahmoud-nb/surge-media/commit/9ffc7fc6b5df355a4f767f237e84fb26f527b216)), references [#103](https://github.com/mahmoud-nb/surge-media/issues/103) [#104](https://github.com/mahmoud-nb/surge-media/issues/104)
+* **core:** Add signed webhooks on the server (WH-1) ([#103](https://github.com/mahmoud-nb/surge-media/issues/103)) ([b25081e](https://github.com/mahmoud-nb/surge-media/commit/b25081e8238d281d08647d347631bd82776538a3))
+* **core:** Add the webhooks admin UI (WH-2) ([#104](https://github.com/mahmoud-nb/surge-media/issues/104)) ([652e20b](https://github.com/mahmoud-nb/surge-media/commit/652e20b0f7c88fadcbe2e4834b3bc7202432b772)), references [#103](https://github.com/mahmoud-nb/surge-media/issues/103)
+* **core:** Add ThumbHash and color loading placeholders (IN-2) ([#100](https://github.com/mahmoud-nb/surge-media/issues/100)) ([b3833fe](https://github.com/mahmoud-nb/surge-media/commit/b3833fe94c17987a78493d23baf989d46fddce3c))
+
+### Bug Fixes
+
+* **core:** Keep demo visitor media out of the v1 lists (DM8) ([4bcce10](https://github.com/mahmoud-nb/surge-media/commit/4bcce10862a49a66223f1cf289a8727c72d903ec))
+
+### Build and Distribution
+
+* **deps:** bump the minor-updates group across 1 directory with 8 updates ([#91](https://github.com/mahmoud-nb/surge-media/issues/91)) ([e89f2d1](https://github.com/mahmoud-nb/surge-media/commit/e89f2d1e2a99324a049e71f3f137475b590caaeb))
+* **deps:** bump the minor-updates group across 4 directories with 3 updates ([04f2b4b](https://github.com/mahmoud-nb/surge-media/commit/04f2b4bb3594b8772f2ff2f0dfc31047a7859e6c))
+* **deps:** bump the patch-updates group across 1 directory with 7 updates ([#90](https://github.com/mahmoud-nb/surge-media/issues/90)) ([91978f9](https://github.com/mahmoud-nb/surge-media/commit/91978f9555614b33390236432e770fb277bf5a10))
+* **deps:** bump the patch-updates group across 1 directory with 8 updates ([1b36862](https://github.com/mahmoud-nb/surge-media/commit/1b3686251faf8478fadd67c3438559557c18efee))
+* **deps:** bump the patch-updates group across 5 directories with 9 updates ([#107](https://github.com/mahmoud-nb/surge-media/issues/107)) ([6df2225](https://github.com/mahmoud-nb/surge-media/commit/6df2225f38e2e36b247960d954a42af2aba77c09))
+
 ## [0.2.0](https://github.com/mahmoud-nb/surge-media/compare/v0.1.0...v0.2.0) (2026-12-08)
 
 ### Features
