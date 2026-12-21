@@ -281,6 +281,8 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
   const spaceUsage = await one(`SELECT COUNT(*) AS ${q('n')}, MIN(CASE WHEN ${q('bucket')} = 'month' THEN ${q('period')} END) AS ${q('m')}, MAX(CASE WHEN ${q('bucket')} = 'hour' THEN ${q('period')} END) AS ${q('h')} FROM ${q('SpaceUsage')}`).catch(() => null)
   const mediaUsage = spaceUsage ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('MediaUsage')}`) : null
   const breakdowns = spaceUsage ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('UsageBreakdown')}`) : null
+  // Appels de l'API (AN-2) : null sans la migration `api_usage`.
+  const apiUsage = spaceUsage ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('ApiUsage')}`).catch(() => null) : null
   return {
     users: users.total ?? 0,
     activeUsers: users.active ?? 0,
@@ -298,7 +300,7 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
     placeholdersMissing: placeholders ? placeholders.n ?? 0 : null,
     webhooks: endpoints ? { endpoints: endpoints.n ?? 0, disabled: endpoints.d ?? 0, queued: queued?.n ?? 0 } : null,
     analytics: spaceUsage
-      ? { spaceRows: spaceUsage.n ?? 0, mediaRows: mediaUsage?.n ?? 0, breakdownRows: breakdowns?.n ?? 0, oldestMonth: spaceUsage.m || null, latestHour: spaceUsage.h || null }
+      ? { spaceRows: spaceUsage.n ?? 0, mediaRows: mediaUsage?.n ?? 0, breakdownRows: breakdowns?.n ?? 0, apiRows: apiUsage ? apiUsage.n ?? 0 : null, oldestMonth: spaceUsage.m || null, latestHour: spaceUsage.h || null }
       : null,
   }
 }

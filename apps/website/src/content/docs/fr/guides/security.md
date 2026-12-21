@@ -27,6 +27,7 @@ Les jetons sont toujours envoyés dans l’en-tête `Authorization: Bearer …`.
 | `media:write` | Modifier les métadonnées, le point d’intérêt, les dossiers et les étiquettes ; remplacer les fichiers. |
 | `media:delete` | Placer des médias à la corbeille. |
 | `tags:manage` | Créer, renommer et supprimer les étiquettes du projet (facultative ; une clé secrète ne la reçoit que si la personne qui la crée la détient). |
+| `stats:read` | Lire les statistiques de diffusion du projet et de ses médias (facultative ; jamais pour une clé publique ni un jeton délégué). |
 
 Les identifiants n’obtiennent jamais d’autres portées de gestion : membres, clés et réglages ne se gèrent que depuis l’administration, par des personnes. Les étiquettes globales ne se gèrent que depuis l’administration, et les **étiquettes confidentielles** n’apparaissent jamais dans l’API, quel que soit l’identifiant : seuls les administrateurs et les gestionnaires les voient, dans l’administration. Un jeton délégué n’obtient jamais `tags:manage`.
 
@@ -35,6 +36,7 @@ Les identifiants n’obtiennent jamais d’autres portées de gestion : membres
 - **Échéance** : les clés secrètes durent 30, 90 ou 365 jours, ou n’expirent jamais, selon votre politique.
 - **Rotation** : une nouvelle clé remplace l’ancienne avec le même nom, le même environnement et les mêmes portées ; l’ancienne peut continuer à fonctionner pendant une **période de chevauchement**, le temps de déployer.
 - **Révocation** : immédiate, elle invalide aussi tous les jetons délégués émis par la clé.
+- **Utilisation** : l’administration indique les appels reçus par chaque clé et chaque jeton personnel ces 7 derniers jours, avec le détail par route, statut et durée, et prévient avant de révoquer un identifiant encore utilisé.
 - **Environnements** : chaque clé porte une étiquette d’environnement (`production`, `staging`, `development`…), affichée et regroupée dans l’administration.
 
 ## Origines autorisées (CORS)

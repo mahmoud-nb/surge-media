@@ -13,6 +13,7 @@ const route = useRoute()
 const { $api } = useNuxtApp()
 const reauth = useReauth()
 const { environmentLabel, compareEnvironments, credentialErrorMessage } = useCredentialLabels()
+const { number } = useStatsFormat()
 
 const projectId = computed(() => String(route.params.id))
 const { data: projectData, error: projectError, refresh: refreshProject } = await useApiFetch(() => `/api/admin/projects/${projectId.value}`)
@@ -46,6 +47,10 @@ const groups = computed(() => {
     .sort(([a], [b]) => compareEnvironments(a, b))
     .map(([environment, keys]) => ({ environment, keys }))
 })
+
+// Utilisation de l'API (AN-2) : colonne masquée quand l'installation ne compte pas les statistiques.
+const countsCalls = computed(() => (data.value?.keys ?? []).some(key => key.recentCalls !== null))
+const usageTarget = ref<{ id: string, name: string } | null>(null)
 
 function creatorName(key: Key): string | null {
   return key.createdBy ? (key.createdBy.name || key.createdBy.email) : null
@@ -282,6 +287,9 @@ async function confirmAction() {
                     <th scope="col" class="px-4 py-3 font-medium">
                       {{ t('apiKeys.columns.lastUsed') }}
                     </th>
+                    <th v-if="countsCalls" scope="col" class="px-4 py-3 text-right font-medium whitespace-nowrap">
+                      {{ t('apiUsage.column') }}
+                    </th>
                     <th scope="col" class="px-4 py-3 font-medium">
                       {{ t('apiKeys.columns.actions') }}
                     </th>
@@ -341,6 +349,11 @@ async function confirmAction() {
                         <span v-if="key.lastUsedIp" class="text-xs text-muted-foreground">{{ key.lastUsedIp }}</span>
                       </template>
                       <span v-else class="text-muted-foreground">{{ t('credentials.neverUsed') }}</span>
+                    </td>
+                    <td v-if="countsCalls" class="px-4 py-3 text-right align-top">
+                      <button type="button" class="rounded-sm font-medium text-primary tabular-nums underline underline-offset-4 hover:no-underline" :aria-label="t('apiUsage.open', { name: key.name, count: number(key.recentCalls ?? 0) }, key.recentCalls ?? 0)" @click="usageTarget = { id: key.id, name: key.name }">
+                        {{ number(key.recentCalls ?? 0) }}
+                      </button>
                     </td>
                     <td class="px-4 py-3 align-top">
                       <div class="flex flex-wrap gap-2">
@@ -426,6 +439,9 @@ async function confirmAction() {
         :title="confirmTarget ? t(`apiKeys.${confirmTarget.kind}.title`, { name: confirmTarget.key.name }) : ''"
         :description="confirmTarget ? t(`apiKeys.${confirmTarget.kind}.description`) : ''"
       >
+        <UiAlert v-if="confirmTarget?.kind === 'revoke' && confirmTarget.key.recentCalls" variant="warning" :class="confirmError && 'mb-4'">
+          {{ t('apiUsage.revokeWarning.key', { count: number(confirmTarget.key.recentCalls) }, confirmTarget.key.recentCalls) }}
+        </UiAlert>
         <UiAlert v-if="confirmError" variant="error" live="assertive">
           {{ confirmError }}
         </UiAlert>
@@ -438,6 +454,8 @@ async function confirmAction() {
           </UiButton>
         </template>
       </UiDialog>
+
+      <AdminApiUsageDialog :target="usageTarget" @close="usageTarget = null" />
     </template>
   </div>
 </template>

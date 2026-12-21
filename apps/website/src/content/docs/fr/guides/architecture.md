@@ -48,7 +48,7 @@ Un média appartient à un seul espace : la bibliothèque ou un projet. Dans l�
 Une API REST JSON versionnée pour lister, rechercher, envoyer, modifier, ranger et signer les médias.
 
 - **Authentification** par jeton `Bearer` dans l’en-tête `Authorization`, jamais dans l’URL.
-- **Portées** par identifiant : `project:read`, `media:read`, `media:upload`, `media:write`, `media:delete`, `tags:manage`.
+- **Portées** par identifiant : `project:read`, `media:read`, `media:upload`, `media:write`, `media:delete`, `tags:manage`, `stats:read`.
 - **CORS par projet** : seules les origines que vous autorisez (`https://www.acme.fr`, `https://*.acme.fr`) peuvent appeler l’API depuis un navigateur.
 - **Prévisible** : pagination par curseur (`limit`, `cursor` → `nextCursor`), `ETag` / `304 Not Modified`, en-têtes `RateLimit`, et erreurs au format `application/problem+json` avec un `code` stable et un `X-Request-Id`.
 - **Autodescriptive** : le document OpenAPI 3.1 est servi sur `/api/v1/openapi.json` (`?lang=fr` ou `en`) et le catalogue des erreurs sur `/api/v1/errors`. L’administration propose une référence interactive préremplie avec la clé publique de votre projet.

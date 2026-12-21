@@ -308,9 +308,10 @@ describe('file des vidéos : règles pures', () => {
     expect(`${WORKER_PRESENCE_PREFIX}${long}`.length).toBeLessThanOrEqual(191)
   })
 
-  it('processus de travail : seule la sonde de santé est servie', () => {
+  it('processus de travail : seules la sonde de santé et /metrics sont servies', () => {
     expect(servedByWorker('/api/health')).toBe(true)
-    for (const path of ['/', '/admin', '/api/admin/media', '/api/v1/me', '/m/abc/v1/x.mp4', '/api/health/x', '/api/_auth/session']) {
+    expect(servedByWorker('/metrics')).toBe(true)
+    for (const path of ['/', '/admin', '/api/admin/media', '/api/v1/me', '/m/abc/v1/x.mp4', '/api/health/x', '/api/_auth/session', '/metrics/x']) {
       expect(servedByWorker(path)).toBe(false)
     }
   })

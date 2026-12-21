@@ -1,4 +1,4 @@
-import { MEDIA_COUNTERS, SPACE_COUNTERS } from '#shared/utils/analytics'
+import { API_COUNTERS, MEDIA_COUNTERS, SPACE_COUNTERS } from '#shared/utils/analytics'
 import type { DatabaseProvider } from '#shared/database'
 import type { AnalyticsBatch, AnalyticsCollector } from './collector'
 import { buildIncrementStatement, buildLastServedStatement, chunk, type IncrementTable, type SqlStatement, type SqlValue } from './sql'
@@ -13,6 +13,7 @@ import { buildIncrementStatement, buildLastServedStatement, chunk, type Incremen
 export const SPACE_USAGE: IncrementTable = { table: 'SpaceUsage', keys: ['space', 'bucket', 'period'], counters: SPACE_COUNTERS }
 export const MEDIA_USAGE: IncrementTable = { table: 'MediaUsage', keys: ['mediaId', 'space', 'bucket', 'period'], counters: MEDIA_COUNTERS }
 export const USAGE_BREAKDOWN: IncrementTable = { table: 'UsageBreakdown', keys: ['space', 'bucket', 'period', 'dimension', 'value'], counters: ['requests', 'bytes'] }
+export const API_USAGE: IncrementTable = { table: 'ApiUsage', keys: ['space', 'bucket', 'period', 'credential', 'route', 'status'], counters: API_COUNTERS }
 
 const MAX_ATTEMPTS = 3
 
@@ -65,6 +66,17 @@ export function batchSteps(batch: AnalyticsBatch): FlushStep[] {
       return [space, 'day', day, dimension, value, counters.requests, counters.bytes]
     })
     steps.push({ kind: 'rows', table: USAGE_BREAKDOWN, rows, done: () => part.forEach(([key]) => batch.breakdowns.delete(key)) })
+  }
+
+  // Appels de l'API : heure et jour, comme les espaces (deux lignes par clé).
+  for (const part of chunk([...batch.api.entries()], 250)) {
+    const rows: SqlValue[][] = []
+    for (const [key, totals] of part) {
+      const [space, credential, route, status] = key.split('\u0000') as [string, string, string, string]
+      const counters = API_COUNTERS.map(counter => totals[counter])
+      rows.push([space, 'hour', hour, credential, route, Number(status), ...counters], [space, 'day', day, credential, route, Number(status), ...counters])
+    }
+    steps.push({ kind: 'rows', table: API_USAGE, rows, done: () => part.forEach(([key]) => batch.api.delete(key)) })
   }
 
   for (const part of chunk([...batch.served])) {

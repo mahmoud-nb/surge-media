@@ -114,7 +114,7 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
         const a = c.analytics
         const latest = a.latestHour ? `${String(a.latestHour).replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1-$2-$3 $4:00')} UTC` : '—'
         const oldest = a.oldestMonth ? String(a.oldestMonth).replace(/^(\d{4})(\d{2})$/, '$1-$2') : '—'
-        rows.push([t('diagnose.database.analytics'), t('diagnose.database.analyticsValue', { spaces: number(a.spaceRows), media: number(a.mediaRows), breakdowns: number(a.breakdownRows), oldest, latest })])
+        rows.push([t('diagnose.database.analytics'), t('diagnose.database.analyticsValue', { spaces: number(a.spaceRows), media: number(a.mediaRows), breakdowns: number(a.breakdownRows), api: a.apiRows === null || a.apiRows === undefined ? '—' : number(a.apiRows), oldest, latest })])
       }
     }
     table(rows)

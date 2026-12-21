@@ -1,9 +1,14 @@
 ---
 question: "Comment superviser une instance ?"
 order: 6
-status: partial
-keywords: ["supervision","monitoring","healthcheck","sonde","métriques","prometheus","logs","alertes"]
+status: available
+keywords: ["supervision","monitoring","healthcheck","sonde","métriques","prometheus","grafana","logs","alertes"]
+related:
+  - label: "Guide d’installation, supervision (en anglais)"
+    href: "https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#14-health-checks-and-monitoring"
 ---
 La sonde `/api/health` vérifie la base, le stockage et le traitement d’images, et indique l’état de la file vidéo ; l’image Docker s’en sert comme `HEALTHCHECK`. Les journaux sortent sur la sortie standard.
 
-Le tableau de bord de l’administration signale les points d’attention : clés qui expirent, base SQLite sous pression, traitement vidéo arrêté, webhooks désactivés après des échecs répétés (leurs propriétaires reçoivent aussi un e-mail). Un export de métriques Prometheus est prévu.
+`GET /metrics` expose des métriques au format Prometheus, protégées par un jeton (`NUXT_METRICS_TOKEN`) : requêtes et durées par zone (diffusion, API, administration), volume servi, file de traitement et tâches vidéo, stockage, pression sur SQLite, délai de la boucle d’événements, mémoire et processeur. Le dépôt fournit une configuration Prometheus, des règles d’alerte et un tableau de bord Grafana d’exemple.
+
+Le tableau de bord de l’administration signale les points d’attention : clés qui expirent, base SQLite sous pression, traitement vidéo arrêté, webhooks désactivés après des échecs répétés (leurs propriétaires reçoivent aussi un e-mail). La page Statistiques montre ce que le serveur diffuse, et chaque clé d’API ou jeton personnel affiche ses appels des 7 derniers jours.

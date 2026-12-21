@@ -160,8 +160,8 @@ function detailPeriods(range: StatsRange) {
 export const TOP_MEDIA_SORTS = ['requests', 'bytes'] as const
 export type TopMediaSort = (typeof TOP_MEDIA_SORTS)[number]
 
-/** Médias les plus servis : identifiants et compteurs (50 au plus). */
-export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = 50): Promise<({ mediaId: string } & Record<MediaCounter, number>)[]> {
+/** Médias les plus servis : identifiants et compteurs (50 au plus ; `skip` : pages de l'API v1). */
+export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = 50, skip = 0): Promise<({ mediaId: string } & Record<MediaCounter, number>)[]> {
   if (scope?.length === 0) return []
   const prisma = await usePrisma()
   const rows = await prisma.mediaUsage.groupBy({
@@ -169,6 +169,7 @@ export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: T
     where: { ...spaceWhere(scope), ...detailPeriods(range) },
     _sum: sumOf(MEDIA_COUNTERS),
     orderBy: [{ _sum: { [sort]: 'desc' } }, { mediaId: 'asc' }],
+    skip,
     take: limit,
   })
   return rows

@@ -21,9 +21,9 @@ import {
  * pour chaque rôle de plateforme × rôle de membre dans un projet actif. Toute évolution des
  * règles doit passer par cette table.
  */
-const ALL_PROJECT: Scope[] = ['project:read', 'project:credentials', 'project:members', 'project:settings', ...MEDIA_SCOPES, 'tags:manage']
-const DEVELOPER_PROJECT: Scope[] = ['project:read', 'project:credentials', ...MEDIA_SCOPES]
-const EDITOR_PROJECT: Scope[] = ['project:read', ...MEDIA_SCOPES]
+const ALL_PROJECT: Scope[] = ['project:read', 'project:credentials', 'project:members', 'project:settings', ...MEDIA_SCOPES, 'tags:manage', 'stats:read']
+const DEVELOPER_PROJECT: Scope[] = ['project:read', 'project:credentials', ...MEDIA_SCOPES, 'stats:read']
+const EDITOR_PROJECT: Scope[] = ['project:read', ...MEDIA_SCOPES, 'stats:read']
 
 const EXPECTED_PROJECT_SCOPES: Record<Role, Record<ProjectRole | 'none', Scope[]>> = {
   // L'ADMIN est propriétaire de tous les projets, membre ou non.

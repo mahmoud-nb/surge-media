@@ -1,9 +1,11 @@
 import {
   ANALYTICS_MAX_VALUES,
+  API_COUNTERS,
   ANALYTICS_OTHER_VALUE,
   MEDIA_COUNTERS,
   SPACE_COUNTERS,
   type AnalyticsDimension,
+  type ApiTotals,
   type MediaCounter,
   type MediaTotals,
   type SpaceCounter,
@@ -21,6 +23,9 @@ import type { AnalyticsCalendar, AnalyticsWindow } from './calendar'
 /** Médias distincts au plus par lot ; au-delà, seuls les totaux de l'espace sont comptés. */
 export const MAX_MEDIA_PER_BATCH = 50_000
 
+/** Lignes d'appels de l'API distinctes au plus par lot (identifiant × route × statut) ; au-delà, non comptées. */
+export const MAX_API_ROWS_PER_BATCH = 20_000
+
 export interface BreakdownCounters {
   requests: number
   bytes: number
@@ -34,6 +39,8 @@ export interface AnalyticsBatch {
   media: Map<string, MediaTotals>
   /** Clé `${space}\u0000${dimension}\u0000${value}`. */
   breakdowns: Map<string, BreakdownCounters>
+  /** Appels de l'API v1, clé `${space}\u0000${credential}\u0000${route}\u0000${status}`. */
+  api: Map<string, ApiTotals>
   /** Médias servis (dernière diffusion). */
   served: Set<string>
   /** Échecs d'écriture consécutifs de ce lot. */
@@ -53,6 +60,23 @@ export function emptyMediaTotals(): MediaTotals {
   return { requests: 0, notModified: 0, bytes: 0, savedBytes: 0, streamStarts: 0, bots: 0, oldVersion: 0, trashed: 0, denied: 0 }
 }
 
+export function emptyApiTotals(): ApiTotals {
+  return { requests: 0, durationMs: 0, under100: 0, under500: 0, under2000: 0 }
+}
+
+/** Ajoute un appel de `durationMs` aux compteurs. */
+export function addApiCall(totals: ApiTotals, durationMs: number): void {
+  totals.requests++
+  totals.durationMs += Math.max(0, Math.round(durationMs))
+  if (durationMs <= 2000) {
+    totals.under2000++
+    if (durationMs <= 500) {
+      totals.under500++
+      if (durationMs <= 100) totals.under100++
+    }
+  }
+}
+
 export type CounterIncrements = Partial<Record<MediaCounter, number>>
 
 export interface AnalyticsCollector {
@@ -62,6 +86,8 @@ export interface AnalyticsCollector {
   breakdown: (space: string, dimension: AnalyticsDimension, value: string, requests: number, bytes: number) => void
   /** Un dérivé généré dans cet espace. */
   generation: (space: string) => void
+  /** Un appel de l'API v1 terminé (AN-2). */
+  apiCall: (space: string, credential: string, route: string, status: number, durationMs: number) => void
   /** Lots à écrire (fenêtres closes et fenêtre courante) ; le collecteur repart à vide. */
   drain: () => AnalyticsBatch[]
   /** Remet des lots dont l'écriture a échoué (fusionnés au vidage suivant). */
@@ -71,7 +97,12 @@ export interface AnalyticsCollector {
 }
 
 function newBatch(window: AnalyticsWindow): AnalyticsBatch {
-  return { window, spaces: new Map(), media: new Map(), breakdowns: new Map(), served: new Set(), attempts: 0 }
+  return { window, spaces: new Map(), media: new Map(), breakdowns: new Map(), api: new Map(), served: new Set(), attempts: 0 }
+}
+
+/** Lot à écrire (les médias ne vont jamais sans leur espace). */
+function hasCounters(batch: AnalyticsBatch): boolean {
+  return batch.spaces.size > 0 || batch.breakdowns.size > 0 || batch.api.size > 0
 }
 
 export function createAnalyticsCollector(calendar: AnalyticsCalendar, now: () => number = Date.now): AnalyticsCollector {
@@ -85,7 +116,7 @@ export function createAnalyticsCollector(calendar: AnalyticsCalendar, now: () =>
   function batch(): AnalyticsBatch {
     const time = now()
     if (time >= current.window.end || time < current.window.start) {
-      if (current.spaces.size > 0 || current.breakdowns.size > 0) sealed.push(current)
+      if (hasCounters(current)) sealed.push(current)
       current = newBatch(calendar.window(time))
       if (current.window.day !== seenDay) {
         seenDay = current.window.day
@@ -161,10 +192,25 @@ export function createAnalyticsCollector(calendar: AnalyticsCalendar, now: () =>
       spaceTotals(batch(), space).generations++
     },
 
+    apiCall(space, credential, route, status, durationMs) {
+      const target = batch()
+      const key = `${space}\u0000${credential}\u0000${route}\u0000${status}`
+      let totals = target.api.get(key)
+      if (!totals) {
+        if (target.api.size >= MAX_API_ROWS_PER_BATCH) {
+          overflow++
+          return
+        }
+        totals = emptyApiTotals()
+        target.api.set(key, totals)
+      }
+      addApiCall(totals, durationMs)
+    },
+
     drain() {
       batch()
       const out = sealed
-      if (current.spaces.size > 0 || current.breakdowns.size > 0) out.push(current)
+      if (hasCounters(current)) out.push(current)
       sealed = []
       current = newBatch(current.window)
       return out
@@ -208,6 +254,11 @@ export function mergeBatch(target: AnalyticsBatch, source: AnalyticsBatch): void
       existing.requests += counters.requests
       existing.bytes += counters.bytes
     }
+  }
+  for (const [key, totals] of source.api) {
+    const existing = target.api.get(key)
+    if (!existing) target.api.set(key, totals)
+    else for (const counter of API_COUNTERS) existing[counter] += totals[counter]
   }
   for (const id of source.served) target.served.add(id)
   target.attempts = Math.max(target.attempts, source.attempts)

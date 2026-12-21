@@ -315,7 +315,7 @@ export const en: Record<MessageKey, string> = {
   'diagnose.database.audit': 'Audit events',
   'diagnose.database.placeholders': 'Loading placeholders to compute',
   'diagnose.database.analytics': 'Delivery statistics',
-  'diagnose.database.analyticsValue': 'rows: spaces {spaces}, media {media}, breakdowns {breakdowns}; oldest month {oldest}; latest hour counted {latest}',
+  'diagnose.database.analyticsValue': 'rows: spaces {spaces}, media {media}, breakdowns {breakdowns}, API calls {api}; oldest month {oldest}; latest hour counted {latest}',
   'diagnose.database.webhooks': 'Webhooks',
   'diagnose.database.webhooksValue': 'endpoints {endpoints}, disabled by the server {disabled}, queued deliveries {queued}',
   'diagnose.database.migrationList': 'Migrations to look at',

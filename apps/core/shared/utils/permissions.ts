@@ -77,16 +77,24 @@ export type ProjectScope = (typeof PROJECT_SCOPES)[number]
 export const TAG_SCOPES = ['tags:manage'] as const
 export type TagScope = (typeof TAG_SCOPES)[number]
 
-export type Scope = MediaScope | ProjectScope | TagScope
+/**
+ * Lecture des statistiques de diffusion du projet par l'API v1 (architecture-analytics § 10, AN15). Facultative,
+ * jamais pour une clé publique ni un jeton délégué : le trafic d'un site serait lisible depuis son code source.
+ * L'administration ne s'en sert pas (`media:read` de l'espace suffit, AN16).
+ */
+export const STATS_SCOPES = ['stats:read'] as const
+export type StatsReadScope = (typeof STATS_SCOPES)[number]
+
+export type Scope = MediaScope | ProjectScope | TagScope | StatsReadScope
 
 /** Doit rester identique à l'enum `ProjectRole` de prisma/schema.prisma ; du plus au moins privilégié. */
 export const PROJECT_ROLES = ['OWNER', 'DEVELOPER', 'EDITOR'] as const
 export type ProjectRole = (typeof PROJECT_ROLES)[number]
 
 export const PROJECT_ROLE_SCOPES: Record<ProjectRole, readonly Scope[]> = {
-  OWNER: [...PROJECT_SCOPES, ...MEDIA_SCOPES, ...TAG_SCOPES],
-  DEVELOPER: ['project:read', 'project:credentials', ...MEDIA_SCOPES],
-  EDITOR: ['project:read', ...MEDIA_SCOPES],
+  OWNER: [...PROJECT_SCOPES, ...MEDIA_SCOPES, ...TAG_SCOPES, ...STATS_SCOPES],
+  DEVELOPER: ['project:read', 'project:credentials', ...MEDIA_SCOPES, ...STATS_SCOPES],
+  EDITOR: ['project:read', ...MEDIA_SCOPES, ...STATS_SCOPES],
 }
 
 /** Rôle de projet le plus élevé que peut exercer chaque rôle de plateforme. */
@@ -167,15 +175,16 @@ export function hasScope(scopes: readonly string[], scope: Scope): boolean {
  * Portées qu'un identifiant d'API (jeton personnel, clé) peut porter : jamais de gestion des accès
  * (membres, clés, origines, réglages). `project:read` et `media:read` sont toujours inclus.
  * `tags:manage` : liste des étiquettes du projet (jamais les étiquettes globales ni confidentielles).
+ * `stats:read` : statistiques de diffusion du projet (AN-2).
  */
-export const TOKEN_SCOPES = ['project:read', ...MEDIA_SCOPES, ...TAG_SCOPES] as const satisfies readonly Scope[]
+export const TOKEN_SCOPES = ['project:read', ...MEDIA_SCOPES, ...TAG_SCOPES, ...STATS_SCOPES] as const satisfies readonly Scope[]
 export type TokenScope = (typeof TOKEN_SCOPES)[number]
 
 /** Portées incluses d'office dans tout identifiant. */
 export const TOKEN_BASE_SCOPES = ['project:read', 'media:read'] as const satisfies readonly TokenScope[]
 
 /** Portées que l'on peut ajouter à un jeton personnel ou à une clé secrète. */
-export const TOKEN_OPTIONAL_SCOPES = ['media:upload', 'media:write', 'media:delete', 'tags:manage'] as const satisfies readonly TokenScope[]
+export const TOKEN_OPTIONAL_SCOPES = ['media:upload', 'media:write', 'media:delete', 'tags:manage', 'stats:read'] as const satisfies readonly TokenScope[]
 export type TokenOptionalScope = (typeof TOKEN_OPTIONAL_SCOPES)[number]
 
 /** Portées qu'un jeton délégué peut demander : celles des médias, jamais la gestion des étiquettes. */

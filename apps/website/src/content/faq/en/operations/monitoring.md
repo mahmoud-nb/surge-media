@@ -1,9 +1,14 @@
 ---
 question: "How do I monitor an instance?"
 order: 6
-status: partial
-keywords: ["monitoring","healthcheck","probe","metrics","prometheus","logs","alerts"]
+status: available
+keywords: ["monitoring","healthcheck","probe","metrics","prometheus","grafana","logs","alerts"]
+related:
+  - label: "Installation guide, monitoring"
+    href: "https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#14-health-checks-and-monitoring"
 ---
 The `/api/health` probe checks the database, the storage and image processing, and reports the state of the video queue; the Docker image uses it as its `HEALTHCHECK`. Logs go to standard output.
 
-The admin dashboard highlights what needs attention: expiring keys, an SQLite database under pressure, stopped video processing, webhooks disabled after repeated failures (their owners also get an e-mail). A Prometheus metrics export is planned.
+`GET /metrics` exposes Prometheus metrics, protected by a token (`NUXT_METRICS_TOKEN`): requests and durations by area (delivery, API, admin), bytes served, processing queue and video jobs, storage, SQLite pressure, event loop delay, memory and CPU. The repository ships a Prometheus configuration, alert rules and an example Grafana dashboard.
+
+The admin dashboard highlights what needs attention: expiring keys, an SQLite database under pressure, stopped video processing, webhooks disabled after repeated failures (their owners also get an e-mail). The Statistics page shows what the server delivers, and each API key or personal token shows its calls over the last 7 days.
