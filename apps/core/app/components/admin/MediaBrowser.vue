@@ -12,6 +12,8 @@
  */
 import { ChevronRight, Folder, FolderInput, ImageOff, ListChecks, Search, Tags } from '@lucide/vue'
 import type { TagOption } from '~/composables/useTagLabels'
+import { MEDIA_SERVED_FILTERS } from '#shared/schemas/media'
+import { ANALYTICS_DORMANT_DAYS } from '#shared/utils/analytics'
 
 const props = defineProps<{
   /** Projet affiché ; absent = bibliothèque de l'organisation. */
@@ -25,7 +27,7 @@ const props = defineProps<{
   rootLabel?: string
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { errorFallback } = useDemoErrors()
 const { tagErrorMessage } = useTagLabels()
 const route = useRoute()
@@ -36,7 +38,7 @@ function queryValue(value: unknown): string {
 }
 
 // Formulaire de filtres (appliqués à la soumission) ; la liste suit les paramètres d'URL.
-const filters = reactive({ q: '', kind: '', visibility: '', sort: '', status: '', recursive: false, tags: [] as string[], match: 'any' as TagMatch, untagged: false })
+const filters = reactive({ q: '', kind: '', visibility: '', sort: '', status: '', recursive: false, tags: [] as string[], match: 'any' as TagMatch, untagged: false, served: '' })
 watch(() => route.query, (query) => {
   filters.q = queryValue(query.q)
   filters.kind = queryValue(query.kind)
@@ -47,12 +49,13 @@ watch(() => route.query, (query) => {
   filters.tags = queryValue(query.tags).split(',').filter(Boolean)
   filters.match = query.match === 'all' ? 'all' : 'any'
   filters.untagged = query.untagged === '1'
+  filters.served = queryValue(query.served)
 }, { immediate: true })
 
 const inTrash = computed(() => route.query.status === 'trash')
 const folderId = computed(() => (inTrash.value ? undefined : queryValue(route.query.folder) || undefined))
 const recursive = computed(() => !inTrash.value && route.query.recursive === '1')
-const hasFilters = computed(() => Boolean(route.query.q || route.query.kind || route.query.visibility || recursive.value || route.query.tags || route.query.untagged))
+const hasFilters = computed(() => Boolean(route.query.q || route.query.kind || route.query.visibility || recursive.value || route.query.tags || route.query.untagged || route.query.served))
 
 const { data: rules } = await useApiFetch('/api/admin/config/media')
 const { data: folderData, refresh: refreshFolders } = await useApiFetch('/api/admin/folders', {
@@ -72,6 +75,7 @@ const { data, error, refresh } = await useApiFetch('/api/admin/media', {
     tags: route.query.tags,
     match: route.query.match,
     untagged: route.query.untagged,
+    served: route.query.served,
   })),
 })
 // Étiquettes utilisables dans l'espace : globales (bibliothèque), globales + projet (projet).
@@ -99,16 +103,16 @@ const uploadFields = computed(() => {
   return fields
 })
 
-/** Lien vers un dossier : tri, type, visibilité, étiquettes et récursivité conservés, recherche et page réinitialisées. */
+/** Lien vers un dossier : tri, type, visibilité, étiquettes, diffusion et récursivité conservés, recherche et page réinitialisées. */
 function folderLink(id: string | null) {
-  const { sort, kind, visibility, recursive: withSubfolders, tags, match, untagged } = route.query
-  return { query: { space: props.spaceParam, sort, kind, visibility, recursive: withSubfolders, tags, match, untagged, folder: id ?? undefined } }
+  const { sort, kind, visibility, recursive: withSubfolders, tags, match, untagged, served } = route.query
+  return { query: { space: props.spaceParam, sort, kind, visibility, recursive: withSubfolders, tags, match, untagged, served, folder: id ?? undefined } }
 }
 
 /** Page « Médias » : retour au niveau « Tous les médias », mêmes filtres (sauf dossier et récursivité). */
 const allMediaLink = computed(() => {
-  const { sort, kind, visibility, tags, match, untagged } = route.query
-  return { path: '/admin/media', query: { sort, kind, visibility, tags, match, untagged } }
+  const { sort, kind, visibility, tags, match, untagged, served } = route.query
+  return { path: '/admin/media', query: { sort, kind, visibility, tags, match, untagged, served } }
 })
 /** Lien vers la fiche : la page « Médias » y revient (MV12). */
 const cardQuery = computed(() => (props.spaceParam ? { from: 'media' } : undefined))
@@ -148,6 +152,7 @@ function applyFilters() {
     if (filters.match === 'all' && filters.tags.length > 1) query.match = 'all'
   }
   else if (filters.untagged) query.untagged = '1'
+  if (filters.served) query.served = filters.served
   if (filters.status !== 'trash') {
     if (folderId.value) query.folder = folderId.value
     if (filters.recursive) query.recursive = '1'
@@ -165,6 +170,12 @@ const resetLink = computed(() => ({ query: { space: props.spaceParam, ...(inTras
 const kindOptions = computed(() => [
   { value: '', label: t('media.filters.allKinds') },
   ...Object.keys(rules.value?.acceptedTypes ?? {}).map(kind => ({ value: kind, label: t(`media.kinds.${kind}`) })),
+])
+// Diffusion (statistiques) : seulement quand elles sont actives (NUXT_ANALYTICS_ENABLED).
+const { spaces: analytics } = useAnalyticsSpaces()
+const servedOptions = computed(() => [
+  { value: '', label: t('media.filters.servedAll') },
+  ...MEDIA_SERVED_FILTERS.map(value => ({ value, label: t(`media.filters.servedValues.${value}`, { days: ANALYTICS_DORMANT_DAYS }) })),
 ])
 const visibilityOptions = computed(() => [
   { value: '' as const, label: t('media.filters.allVisibilities') },
@@ -410,7 +421,7 @@ async function fileSelected() {
       <UiFormField v-slot="field" :label="t('media.filters.show')">
         <UiSelect v-bind="field" v-model="filters.status" :options="statusOptions" name="status" />
       </UiFormField>
-      <div :class="cn('grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
+      <div :class="cn('grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start lg:grid-cols-[minmax(0,1fr)_12rem_12rem]', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
         <div class="grid gap-1">
           <AdminTagInput v-model="filters.tags" :options="tagOptions" by="slug" :label="t('media.filters.tags')" :hint="t('media.filters.tagsHint')" />
           <NuxtLink :to="projectId ? `/admin/projects/${projectId}/tags` : '/admin/tags'" class="justify-self-start text-sm text-primary underline-offset-4 hover:underline">
@@ -419,6 +430,9 @@ async function fileSelected() {
         </div>
         <UiFormField v-if="filters.tags.length > 1" v-slot="field" :label="t('media.filters.tagMatch')" class="sm:pt-[1.625rem]">
           <UiSelect v-bind="field" v-model="filters.match" :options="matchOptions" name="match" />
+        </UiFormField>
+        <UiFormField v-if="analytics?.enabled" v-slot="field" :label="t('media.filters.served')" class="sm:pt-[1.625rem]">
+          <UiSelect v-bind="field" v-model="filters.served" :options="servedOptions" name="served" />
         </UiFormField>
       </div>
       <div :class="cn('flex flex-wrap items-center gap-x-6 gap-y-3 sm:col-span-2', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
@@ -455,7 +469,9 @@ async function fileSelected() {
       </h2>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-muted-foreground" role="status">
-          {{ t('media.list.count', { count: data.total }, data.total) }}
+          {{ t('media.list.count', { count: data.total }, data.total) }}<template v-if="'totalSize' in data && data.totalSize !== null">
+            · {{ t('media.list.servedSize', { size: formatBytes(data.totalSize, locale) }) }}
+          </template>
         </p>
         <UiButton v-if="canSelect || selecting" variant="outline" size="sm" @click="toggleSelecting">
           <ListChecks aria-hidden="true" />

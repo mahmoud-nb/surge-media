@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { DASHBOARD_ACTIVITY, DASHBOARD_PROJECTS, EXPIRING_SOON_DAYS, hourlyCounts, startOfUtcHour, UPLOAD_WINDOW_HOURS, type DashboardAttention } from '#shared/utils/dashboard'
 import { LICENSE_CLOCK_WARNING_MS, licenseUsageReminder, type LicenseUsageReminder } from '#shared/utils/license'
 import type { MediaKind, Prisma, User } from '../../generated/prisma/client'
+import { readDashboardDelivery } from '../analytics/read'
 import { listAuditEvents } from '../audit/service'
 import { readDatabasePressure } from '../database/pressure'
 import { mailEnabled } from '../mail/transport'
@@ -62,6 +63,17 @@ export async function dashboardData(event: H3Event, user: User) {
   // Projets archivés compris : leurs médias comptent tant qu'ils existent (règle partagée, media/spaces.ts).
   const spaces = mediaSpacesWhere(libraryReadable, seesAll ? { all: true, excludedIds: [] } : { member: user.id, includeArchived: true, ids: readableIds })
   const credentialIds = projects.filter(project => hasScope(project.scopes, 'project:credentials')).map(project => project.id)
+  // Statistiques de diffusion (architecture-analytics § 9.1) : espaces lus, supprimables, identifiants gérés.
+  const statsSpace = (id: string) => `project:${id}`
+  const statsLibrary = libraryReadable ? ['library'] : []
+  const analytics = await readDashboardDelivery({
+    read: seesAll && libraryReadable ? null : [...statsLibrary, ...readableIds.map(statsSpace)],
+    delete: [
+      ...(hasScope(spaceScopes(user.role, { type: 'library' }), 'media:delete') ? ['library'] : []),
+      ...projects.filter(project => hasScope(project.scopes, 'media:delete')).map(project => statsSpace(project.id)),
+    ],
+    credentials: credentialIds.map(statsSpace),
+  }, now.getTime())
 
   // ─── Médias, dérivés, envois récents, corbeille ──────────────────────────
   const since = new Date(startOfUtcHour(now).getTime() - (UPLOAD_WINDOW_HOURS - 1) * HOUR_MS)
@@ -196,6 +208,16 @@ export async function dashboardData(event: H3Event, user: User) {
     })
   }
   if (invited.length) attention.push({ kind: 'invitations', pending: invited.length, expired: expiredInvitations })
+  // Statistiques : liens signés expirés encore demandés (sites clients à corriger), médias de la corbeille demandés.
+  const statsSpaceRef = (space: string) => space === 'library'
+    ? { type: 'library' as const }
+    : { type: 'project' as const, id: space.slice('project:'.length), name: projectNames.get(space.slice('project:'.length)) ?? '' }
+  if (analytics?.expiredLinks.length) {
+    attention.push({ kind: 'expiredLinks', spaces: analytics.expiredLinks.map(item => ({ ...statsSpaceRef(item.space), count: item.count })).sort((a, b) => b.count - a.count) })
+  }
+  if (analytics?.trashRequested.length) {
+    attention.push({ kind: 'trashRequested', spaces: analytics.trashRequested.map(item => ({ ...statsSpaceRef(item.space), count: item.count })).sort((a, b) => b.count - a.count) })
+  }
   if (media?.trash) {
     attention.push({
       kind: 'trash',
@@ -229,6 +251,8 @@ export async function dashboardData(event: H3Event, user: User) {
         }
       : null,
     uploads: spaces ? { since, hours: hourlyCounts(recent.map(item => item.createdAt), since) } : null,
+    /** Diffusion des 30 derniers jours (statistiques actives et au moins un espace lisible), sinon null. */
+    delivery: analytics?.delivery ?? null,
     projects: {
       active: activeProjects.length,
       archived: projects.length - activeProjects.length,

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
-import type { MediaListQuery, MediaMetadataInput } from '#shared/schemas/media'
+import type { MediaListQuery, MediaMetadataInput, MediaServedFilter } from '#shared/schemas/media'
+import { ANALYTICS_DORMANT_DAYS, hourKey } from '#shared/utils/analytics'
 import { MEDIA_PAGE_SIZE } from '#shared/schemas/media'
 import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes, POSTER_KINDS } from '#shared/utils/media'
 import { AUDIO_PREPARATIONS } from '#shared/utils/audio'
@@ -194,6 +195,14 @@ function provenanceData(provenance: MediaProvenance) {
  */
 export function toMediaSummary(media: MediaListRecord, viewer: TagViewer) {
   return summaryFields(media, adminMediaPaths(media, hasDerivedFiles(media)), viewer)
+}
+
+/** Résumés de médias désignés par leur identifiant (statistiques : médias les plus servis) ; absents ignorés. */
+export async function mediaSummariesByIds(ids: readonly string[], viewer: TagViewer) {
+  if (ids.length === 0) return []
+  const prisma = await usePrisma()
+  const rows = await prisma.media.findMany({ where: { id: { in: [...ids] } }, include: MEDIA_LIST_INCLUDE })
+  return rows.map(row => toMediaSummary(row, viewer))
 }
 
 /** Champs de la représentation résumée, chemins déjà calculés (une seule signature par réponse). */
@@ -408,6 +417,7 @@ async function listFilters(query: MediaListQuery, viewer: TagViewer, tagScope: P
   }
   if (query.kind) filters.push({ kind: query.kind as MediaKind })
   if (query.visibility) filters.push({ visibility: query.visibility })
+  if (query.served) filters.push(servedFilter(query.served))
   if (query.tags?.length || query.untagged) {
     const groups = await resolveTagSlugGroups(tagScope, query.tags ?? [], viewer)
     const tagWhere = await tagGroupsFilterWhere(groups, { slugs: query.tags, match: query.match, untagged: query.untagged }, viewer)
@@ -416,10 +426,23 @@ async function listFilters(query: MediaListQuery, viewer: TagViewer, tagScope: P
   return filters
 }
 
-/** Page de médias (24) selon le tri demandé, avec le total (compté, sauf s'il est déjà connu). */
+/**
+ * Filtre de diffusion (heure UTC de la dernière diffusion, `lastServedHour`) : jamais servi, ou dormant (ni servi ni
+ * envoyé depuis ANALYTICS_DORMANT_DAYS jours ; un média récent n'est pas encore dormant).
+ */
+function servedFilter(filter: MediaServedFilter, now = Date.now()): Prisma.MediaWhereInput {
+  if (filter === 'never') return { lastServedHour: null }
+  const since = now - ANALYTICS_DORMANT_DAYS * 86_400_000
+  return { createdAt: { lt: new Date(since) }, OR: [{ lastServedHour: null }, { lastServedHour: { lt: hourKey(since) } }] }
+}
+
+/**
+ * Page de médias (24) selon le tri demandé, avec le total (compté, sauf s'il est déjà connu). Filtre de diffusion :
+ * taille totale des originaux en plus (stockage récupérable, architecture-analytics § 9.1).
+ */
 async function pageOfMedia(where: Prisma.MediaWhereInput, query: MediaListQuery, viewer: TagViewer, knownTotal?: number) {
   const prisma = await usePrisma()
-  const [total, items] = await Promise.all([
+  const [total, items, sizes] = await Promise.all([
     knownTotal ?? prisma.media.count({ where }),
     prisma.media.findMany({
       where,
@@ -428,8 +451,16 @@ async function pageOfMedia(where: Prisma.MediaWhereInput, query: MediaListQuery,
       skip: (query.page - 1) * MEDIA_PAGE_SIZE,
       take: MEDIA_PAGE_SIZE,
     }),
+    query.served ? prisma.media.aggregate({ where, _sum: { size: true } }) : null,
   ])
-  return { items: items.map(item => toMediaSummary(item, viewer)), total, page: query.page, pageSize: MEDIA_PAGE_SIZE }
+  return {
+    items: items.map(item => toMediaSummary(item, viewer)),
+    total,
+    /** Taille totale des originaux listés (filtre de diffusion seulement), sinon null. */
+    totalSize: sizes ? sizes._sum.size ?? 0 : null,
+    page: query.page,
+    pageSize: MEDIA_PAGE_SIZE,
+  }
 }
 
 // ─── Écriture ────────────────────────────────────────────────────────────────

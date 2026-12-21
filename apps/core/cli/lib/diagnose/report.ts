@@ -87,6 +87,11 @@ export interface DatabaseInfo {
     placeholdersMissing: number | null
     /** Webhooks (.claude/architecture-webhooks.md § 13) : null tant que la migration `webhooks` n'est pas appliquée. */
     webhooks?: { endpoints: number, disabled: number, queued: number } | null
+    /**
+     * Statistiques de diffusion (.claude/architecture-analytics.md § 9.3) : lignes par table, plus ancien mois et plus
+     * récente heure comptée (UTC, `AAAAMMJJHH`) ; null tant que la migration `analytics` n'est pas appliquée.
+     */
+    analytics?: { spaceRows: number, mediaRows: number, breakdownRows: number, oldestMonth: number | null, latestHour: number | null } | null
   } | null
   sqlite: { size: number | null, journalMode: string | null } | null
 }

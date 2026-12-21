@@ -78,6 +78,9 @@ export function dailyUploads(
 }
 
 /** Points d'attention du tableau de bord (assemblés par le serveur, selon les droits). */
+/** Nombre rattaché à un espace (bibliothèque ou projet) d'un point d'attention. */
+export type DashboardSpaceCount = { type: 'library', count: number } | { type: 'project', id: string, name: string, count: number }
+
 export type DashboardAttention
   = | { kind: 'siteUrl' }
     | ({ kind: 'database' } & DatabasePressureReport)
@@ -87,7 +90,11 @@ export type DashboardAttention
     | { kind: 'invitations', pending: number, expired: number }
     // Webhooks désactivés automatiquement (échecs, 410, file pleine) dans les projets dont on gère les identifiants.
     | { kind: 'disabledWebhooks', items: { id: string, url: string, reason: string, project: { id: string, name: string }, disabledAt: Date | string | null }[] }
-    | { kind: 'trash', total: number, spaces: ({ type: 'library', count: number } | { type: 'project', id: string, name: string, count: number })[] }
+    | { kind: 'trash', total: number, spaces: DashboardSpaceCount[] }
+    // Statistiques de diffusion (architecture-analytics § 9.1) : médias de la corbeille encore demandés ces 7 derniers
+    // jours (`media:delete`), liens signés expirés demandés plus de 100 fois hier et aujourd'hui (`project:credentials`).
+    | { kind: 'trashRequested', spaces: DashboardSpaceCount[] }
+    | { kind: 'expiredLinks', spaces: DashboardSpaceCount[] }
     // Licence commerciale qui expire, en grâce, échue ou refusée ; horloge du serveur en retard sur la date de
     // référence de la licence (au-delà d'une heure). Réservés à `settings:manage`.
     | { kind: 'license', state: 'expiring' | 'grace' | 'expired' | 'invalid', expiresAt: string | null, graceEndsAt: string | null }
@@ -100,5 +107,5 @@ export type DashboardAttention
 export function attentionSeverity(item: DashboardAttention): 'warning' | 'info' {
   if (item.kind === 'database') return item.level
   if (item.kind === 'invitations') return item.expired > 0 ? 'warning' : 'info'
-  return item.kind === 'trash' || item.kind === 'mail' || item.kind === 'licenseUsage' ? 'info' : 'warning'
+  return item.kind === 'trash' || item.kind === 'mail' || item.kind === 'licenseUsage' || item.kind === 'trashRequested' || item.kind === 'expiredLinks' ? 'info' : 'warning'
 }

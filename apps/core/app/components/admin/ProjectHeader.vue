@@ -21,6 +21,7 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const route = useRoute()
+const { spaces: analytics } = useAnalyticsSpaces()
 
 const sections = computed(() => {
   const base = `/admin/projects/${props.project.id}`
@@ -31,6 +32,8 @@ const sections = computed(() => {
     { to: `${base}/members`, label: t('projects.nav.members') },
     { to: `${base}/transforms`, label: t('projects.nav.transforms') },
   ]
+  // Statistiques de diffusion : qui lit les médias du projet lit leurs statistiques.
+  if (analytics.value?.enabled && props.scopes.includes('media:read')) items.splice(2, 0, { to: `${base}/stats`, label: t('projects.nav.stats') })
   if (props.scopes.includes('project:credentials')) {
     items.push(
       { to: `${base}/keys`, label: t('projects.nav.keys') },
