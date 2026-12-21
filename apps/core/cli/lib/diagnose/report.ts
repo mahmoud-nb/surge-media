@@ -91,7 +91,7 @@ export interface DatabaseInfo {
      * Statistiques de diffusion (.claude/architecture-analytics.md § 9.3) : lignes par table, plus ancien mois et plus
      * récente heure comptée (UTC, `AAAAMMJJHH`) ; null tant que la migration `analytics` n'est pas appliquée.
      */
-    analytics?: { spaceRows: number, mediaRows: number, breakdownRows: number, oldestMonth: number | null, latestHour: number | null } | null
+    analytics?: { spaceRows: number, mediaRows: number, breakdownRows: number, apiRows?: number | null, oldestMonth: number | null, latestHour: number | null } | null
   } | null
   sqlite: { size: number | null, journalMode: string | null } | null
 }

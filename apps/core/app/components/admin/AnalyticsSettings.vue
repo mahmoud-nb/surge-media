@@ -17,7 +17,7 @@ interface AnalyticsStatusView {
   retentionDays: number
   timeZone: string
   preferences: { referrers: boolean }
-  rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number }
+  rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number, apiUsage: number }
   oldestMonth: number | null
   oldestDay: number | null
   lastFlushAt: number | null
@@ -34,7 +34,7 @@ const saving = ref(false)
 const changed = computed(() => Boolean(data.value) && referrers.value !== data.value!.preferences.referrers)
 
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
-const rows = computed(() => data.value ? data.value.rows.spaceUsage + data.value.rows.mediaUsage + data.value.rows.usageBreakdown : 0)
+const rows = computed(() => data.value ? data.value.rows.spaceUsage + data.value.rows.mediaUsage + data.value.rows.usageBreakdown + data.value.rows.apiUsage : 0)
 const oldest = computed(() => {
   const value = data.value
   if (!value) return null

@@ -23,7 +23,7 @@ An installation has up to four parts:
 
 | Part | Role | Required |
 | --- | --- | --- |
-| Web server | Administration interface (`/admin`), REST API (`/api/v1`), media delivery (`/m/…`), health probe (`/api/health`) | Yes |
+| Web server | Administration interface (`/admin`), REST API (`/api/v1`), media delivery (`/m/…`), health probe (`/api/health`), Prometheus metrics (`/metrics`, optional) | Yes |
 | Database | Users, projects, media metadata, settings, audit log, video job queue | Yes: SQLite (built in), PostgreSQL, or MySQL/MariaDB |
 | Media storage | Original files and generated derivatives | Yes: local disk or any S3-compatible bucket |
 | Video worker | Runs ffmpeg jobs outside the web server | Optional (`external` video processing mode) |
@@ -146,7 +146,7 @@ The last argument of `docker run`, or `command:` in Compose, selects what the co
 | Command | Effect |
 | --- | --- |
 | `server` (default) | Applies pending migrations, then starts the web server on port 3000. In demo mode, first restores the demo snapshot (§ 7.11) |
-| `worker` | Video processing worker (`NUXT_VIDEO_PROCESSING=external`): serves `/api/health` only, never migrates |
+| `worker` | Video processing worker (`NUXT_VIDEO_PROCESSING=external`): serves `/api/health` and `/metrics` only, never migrates |
 | `migrate` | Applies pending migrations, then exits |
 | anything else | Executed as is (`sh`, `node -v`…) |
 
@@ -166,7 +166,7 @@ When the database is not reachable yet (database container still starting), migr
 - Sensitive variables can be read from files (Docker or Kubernetes secrets) with the `_FILE` suffix:
   `DATABASE_URL`, `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET`, `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET`,
   `NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID`, `NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY`, `NUXT_SMTP_PASSWORD`,
-  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`. Example:
+  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`. Example:
   `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
 - Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running video job is
   handed back to the queue cleanly.
@@ -307,7 +307,7 @@ over `.env`.
 | Variable | Default | Role |
 | --- | --- | --- |
 | `PORT` | `3000` | Web server port (npm package; the container always uses 3000) |
-| `WORKER_PORT` | `3001` | Port of a worker started with `surge-media worker` (health probe only) |
+| `WORKER_PORT` | `3001` | Port of a worker started with `surge-media worker` (health probe and metrics only) |
 | `NUXT_SITE_URL` | — | **Public URL of the installation** (`https://media.example.com`). Required in production: absolute links, API and OpenAPI URLs are built from it. Without a reverse proxy, include the port |
 | `NUXT_MEDIA_PUBLIC_URL` | `NUXT_SITE_URL` | Base URL of delivered media (`/m/…`) when it differs: CDN or dedicated media domain (§ 11.3) |
 | `NUXT_TRUST_PROXY` | `true` | Trusted reverse proxies for `X-Forwarded-For`: `true` = loopback and private networks (including Docker networks), `false` = header ignored, or a list of addresses and CIDR ranges with `loopback` and `private` (`"private,203.0.113.10"`) |
@@ -541,12 +541,13 @@ Projects can register up to 20 HTTPS endpoints that receive signed messages when
   owners and the creator of the endpoint receive an e-mail when SMTP is set up (§ 7.8), the dashboard shows it, and
   the audit log records it.
 
-### 7.13 Delivery statistics
+### 7.13 Delivery and API statistics
 
 SurgeMedia counts what it serves on `/m/` and shows it in the administration: the **Statistics** page (every space
 you can read), the **Statistics** tab of each project, a **Delivery** block on each media page (30 days, last served
 to the hour), a **Delivery (30 d)** card on the dashboard, the **Never served** and **Not served for 90 days** filters
-of the media lists, and a notice before a recently served media goes to the trash or is deleted.
+of the media lists, and a notice before a recently served media goes to the trash or is deleted. It also counts the
+calls to its API, by credential (see **API calls** below).
 
 | Variable | Default | Role |
 | --- | --- | --- |
@@ -562,6 +563,21 @@ of the media lists, and a notice before a recently served media goes to the tras
   robots (search engines, social network previews, SEO tools) are counted apart.
 - **Not counted**: `HEAD` requests, previews and pages of the administration (`NUXT_SITE_URL`), and everything a CDN
   or cache in front of SurgeMedia answers without passing it on.
+- **API calls**: every request to `/api/v1` is counted by credential (calls of delegated tokens are added to the key
+  or token that issued them), route (`GET /projects/{projectId}/media`, never the identifiers themselves), method,
+  exact status and duration (100 ms or less, 500 ms or less, 2 s or less, longer). Calls refused before their route
+  is known (missing or invalid credential, rate limit, unknown path) are grouped under `*`. `OPTIONS` preflights and
+  the public documents (`/api/v1/openapi.json`, `/api/v1/errors`) are not counted. The **API keys** tab of each
+  project and the **Personal tokens** page show the calls of the last 7 days; a click opens the usage of the credential
+  (24 hours to 90 days: series, routes, statuses, durations), and revoking a credential still in use shows a warning.
+  Project owners and developers see the keys of their projects; each user sees their own personal tokens.
+- **From the API**: a secret key or a personal token with the `stats:read` scope reads the statistics of its project:
+  `GET /api/v1/projects/{projectId}/stats` (totals and series, `period` = `24h`, `7d`, `30d`, `90d` or `12m`),
+  `…/stats/media` (most served media, paginated), `…/stats/breakdown/{dimension}` (formats, targets, presets,
+  displaying sites, refusals, robots, clients) and `GET /api/v1/projects/{projectId}/media/{mediaId}/stats` (30 days and
+  last hour served). The scope is optional: a secret key only gets it when the person creating it holds it, a personal token
+  only on the projects where its owner can read statistics, and publishable keys and delegated tokens never get it. The OpenAPI document
+  (`/api/v1/openapi.json`) describes every field. When `NUXT_ANALYTICS_ENABLED=off`, these routes answer `404`.
 - **Precision**: each process adds its counters in memory and writes them every minute in a few grouped statements,
   and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. Several
   processes or servers add up their own counters. The web server rolls up and purges old rows every hour.
@@ -595,6 +611,14 @@ Paragraph you can adapt for the privacy policy of the sites that display your me
 > envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. Elle ne dépose
 > aucun cookie, n'enregistre ni votre adresse IP ni les caractéristiques de votre navigateur, et ne garde aucune
 > donnée permettant de vous identifier. Les totaux mensuels sont conservés [13 mois].
+
+### 7.14 Metrics (Prometheus)
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_METRICS_TOKEN` | empty | Token that `GET /metrics` requires (`Authorization: Bearer …`). Empty: the route does not exist (`404`). Use at least 32 random characters, for example `openssl rand -hex 32` |
+
+Every process (web server, video workers) serves its own metrics with the same token: see § 14.1.
 
 ## 8. Database
 
@@ -900,7 +924,7 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Upload size and timeouts aligned between SurgeMedia and the proxy (§ 11.1); enough space in `TMPDIR`.
 - [ ] Database: PostgreSQL or MySQL if more than one process or sustained traffic (§ 13).
 - [ ] Backups of the database, the media storage and the secrets, with a restore test (§ 15).
-- [ ] `/api/health` monitored; logs collected (§ 14).
+- [ ] `/api/health` monitored; logs collected; `/metrics` scraped with alerts, or an equivalent supervision (§ 14.1).
 - [ ] Video processing: ffmpeg up to date, workers supervised and hardened (§ 10).
 - [ ] Webhooks: outgoing HTTPS allowed towards your applications; `NUXT_WEBHOOKS_ALLOWED_NETWORKS` limited to the
       internal networks that really receive webhooks, or empty (§ 7.12).
@@ -975,13 +999,52 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server,
   trashed media still requested and, past 100 refusals over yesterday and today, expired signed links still requested.
 - The **Statistics** page shows what the server delivers: requests, `304` responses, bytes sent, bandwidth saved,
-  streaming plays, refusals by code, robots (§ 7.13).
+  streaming plays, refusals by code, robots (§ 7.13). The **API keys** tab of each project and the **Personal tokens**
+  page show the API calls of each credential, by route, status and duration (§ 7.13).
 - Each webhook keeps its delivery history (30 days by default): status, attempts, HTTP code, duration, start of the
   response, body sent; failures can be sent again from there. `surge-media diagnose` counts endpoints, disabled
   endpoints and queued deliveries (§ 17.1).
 - The audit log (`/admin/audit`) records changes to users, projects and members, API keys, tokens and origins,
   presets and settings, and sensitive media actions (visibility, move, deletion), with the real client address
   when `NUXT_TRUST_PROXY` is right. Sign-ins are not recorded there yet.
+
+### 14.1 Prometheus metrics
+
+With `NUXT_METRICS_TOKEN` set (§ 7.14), `GET /metrics` answers in the Prometheus text format, without any extra
+dependency. A missing or wrong token gets `401`; the route is never cached and never counted in the statistics.
+Prometheus adds the `instance` label: scrape **each process** (web servers and video workers, `WORKER_PORT`) as its own
+target, since every process counts its own requests.
+
+| Metric | Type | Content |
+| --- | --- | --- |
+| `surgemedia_build_info{version}` | gauge | Always 1, with the running version |
+| `surgemedia_http_requests_total{area,status}` | counter | Requests by area (`delivery` for `/m/`, `api` for `/api/v1`, `admin` for the administration and its API, `other`) and status |
+| `surgemedia_http_request_duration_seconds{area}` | histogram | Response time, except delivery (large files would only measure the network) |
+| `surgemedia_delivery_bytes_total{target}` | counter | Bytes sent on `/m/` by target (`original`, `preset`, `transform`, `rendition`, `poster`, `track`, `stream`), administration previews included |
+| `surgemedia_delivery_saved_bytes_total` | counter | Bandwidth saved by derived files compared with the original |
+| `surgemedia_variant_generations_total` | counter | Derived files generated |
+| `surgemedia_processing_queue{state}` | gauge | Image processing queue of the process (`active`, `pending`) |
+| `surgemedia_video_jobs{state}` | gauge | Video jobs in the database by state (read every 15 s) |
+| `surgemedia_media_stored_bytes` | gauge | Bytes stored: originals, derived files and renditions (read every 5 min) |
+| `surgemedia_database_pressure_level` | gauge | SQLite pressure: 0 none, 1 information, 2 warning |
+| `surgemedia_license_days_remaining` | gauge | Days before the commercial license expires, when one is installed |
+| `surgemedia_analytics_flush_seconds` | gauge | Duration of the last statistics write of the process |
+| `nodejs_eventloop_delay_seconds{quantile}` | summary | Event loop delay since the previous scrape (0.5, 0.99, max): a blocked process, often a busy SQLite database, shows here first |
+| `process_*`, `nodejs_heap_*` | gauge, counter | Memory, CPU time, open files, start time |
+
+The repository provides examples in [`docker/monitoring/`](docker/monitoring/):
+
+- `prometheus.yml`: a scrape job that reads the token from a file (`credentials_file`), never from the configuration
+  itself. Put the token in that file with mode `0600`, readable by Prometheus only.
+- `alerts.yml`: suggested rules: instance down for 5 minutes, more than 2 % of `5xx` responses, video queue stuck
+  for 30 minutes, event loop delay above 200 ms, SQLite under pressure, commercial license expiring within 30 days.
+  Adjust the thresholds to your traffic.
+- `grafana-dashboard.json`: a dashboard to import in Grafana (**Dashboards › New › Import**), with an `instance`
+  variable: requests and errors by area, response time, bandwidth sent and saved, queues, event loop, memory, storage,
+  SQLite pressure, license.
+
+Keep `/metrics` off the public Internet when you can (internal network, or a proxy rule that only lets your Prometheus
+server through): the token protects it, but the route has no rate limit of its own.
 
 ## 15. Backup and restore
 

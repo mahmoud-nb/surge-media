@@ -122,6 +122,11 @@ export default defineNuxtConfig({
       retentionDays: 395, // conservation des mois (30 à 1100) — NUXT_ANALYTICS_RETENTION_DAYS
       timezone: 'UTC', // fuseau IANA des jours et des mois (heures en UTC) — NUXT_ANALYTICS_TIMEZONE
     },
+    // Supervision (.claude/architecture-analytics.md § 8) : GET /metrics au format Prometheus, protégé par ce jeton
+    // (Authorization: Bearer) ; vide = route absente (404) — NUXT_METRICS_TOKEN
+    metrics: {
+      token: '',
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',

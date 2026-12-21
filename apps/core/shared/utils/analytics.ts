@@ -55,6 +55,41 @@ export type MediaCounter = (typeof MEDIA_COUNTERS)[number]
 export type SpaceTotals = Record<SpaceCounter, number>
 export type MediaTotals = Record<MediaCounter, number>
 
+// ─── Appels de l'API v1 (AN-2) ─────────────────────────────────────────────────
+
+/** Compteurs d'un appel de l'API v1 (ApiUsage) ; les `under*` sont cumulés (100 ms ⊂ 500 ms ⊂ 2 s). */
+export const API_COUNTERS = ['requests', 'durationMs', 'under100', 'under500', 'under2000'] as const
+export type ApiCounter = (typeof API_COUNTERS)[number]
+export type ApiTotals = Record<ApiCounter, number>
+
+/** Espace d'un appel qui n'atteint aucun projet (`/me`, liste des projets, refus). */
+export const API_INSTANCE_SPACE = 'instance'
+
+/** Identifiant absent ou refusé. */
+export const API_NO_CREDENTIAL = 'none'
+
+/** Gabarit d'un appel refusé avant de trouver sa route (authentification, débit) : « GET * ». */
+export const API_UNROUTED = '*'
+
+/** Méthodes comptées telles quelles ; les autres deviennent « OTHER ». */
+export const API_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
+
+/** Jours de l'indication « Appels (7 j) » des clés et des jetons, et de l'avertissement avant une révocation. */
+export const API_RECENT_DAYS = 7
+
+export const API_USAGE_PERIODS = ['24h', '7d', '30d', '90d'] as const
+export type ApiUsagePeriod = (typeof API_USAGE_PERIODS)[number]
+
+/** Clé d'identifiant de ApiUsage : `<type>:<id>` (jeton délégué : id de son émetteur). */
+export function apiCredentialKey(type: string, id: string): string {
+  return `${type}:${id}`
+}
+
+/** Clés possibles d'un identifiant opaque : présenté lui-même, ou émetteur de jetons délégués. */
+export function apiCredentialKeys(type: string, id: string): string[] {
+  return type === 'publishable' ? [apiCredentialKey(type, id)] : [apiCredentialKey(type, id), apiCredentialKey('delegated', id)]
+}
+
 // ─── Tranches (entiers AAAAMMJJHH, AAAAMMJJ, AAAAMM) ──────────────────────────
 
 /** Heure UTC d'un instant : `AAAAMMJJHH`. */
@@ -116,4 +151,4 @@ export function purgeBounds(beforeDay: number): { day: number, hour: number, mon
 }
 
 /** Tables des statistiques (effacement, diagnostic). */
-export const ANALYTICS_TABLES = ['SpaceUsage', 'MediaUsage', 'UsageBreakdown'] as const
+export const ANALYTICS_TABLES = ['SpaceUsage', 'MediaUsage', 'UsageBreakdown', 'ApiUsage'] as const

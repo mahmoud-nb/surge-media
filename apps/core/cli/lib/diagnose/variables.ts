@@ -46,6 +46,8 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
   ...spec('api', 'host', ['NUXT_WEBHOOKS_ALLOWED_NETWORKS']),
   // Statistiques de diffusion (.claude/architecture-analytics.md § 6.6).
   ...spec('media', 'shown', ['NUXT_ANALYTICS_ENABLED', 'NUXT_ANALYTICS_RETENTION_DAYS', 'NUXT_ANALYTICS_TIMEZONE']),
+  // Supervision (§ 8) : jeton de GET /metrics.
+  ...spec('install', 'secret', ['NUXT_METRICS_TOKEN']),
   ...spec('mail', 'host', ['NUXT_SMTP_HOST']),
   ...spec('mail', 'shown', ['NUXT_SMTP_PORT', 'NUXT_SMTP_SECURE']),
   ...spec('mail', 'personal', ['NUXT_SMTP_USER', 'NUXT_SMTP_FROM']),
@@ -63,7 +65,7 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
 const BY_NAME = new Map(DIAGNOSE_VARIABLES.map(item => [item.name, item]))
 
 /** Variables lisibles dans un fichier (secrets Docker, `NOM_FILE=/run/secrets/…`), comme docker/entrypoint.sh. */
-export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY'] as const
+export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY', 'NUXT_METRICS_TOKEN'] as const
 /** Secrets que l'image génère et garde dans son volume quand ils manquent (docker/entrypoint.sh, `ensure_secret`). */
 export const GENERATED_SECRETS = ['NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MFA_ENCRYPTION_KEY'] as const
 

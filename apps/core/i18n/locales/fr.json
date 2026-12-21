@@ -1613,6 +1613,13 @@
         "short": "Étiquettes",
         "description": "Créer, renommer et supprimer les étiquettes du projet (ni les globales, ni les confidentielles)."
       }
+    },
+    "stats": {
+      "read": {
+        "label": "Lire les statistiques de diffusion",
+        "short": "Statistiques",
+        "description": "Lire par l'API les statistiques de diffusion du projet (requêtes servies, octets, médias les plus servis). Jamais pour une clé publique ni un jeton délégué."
+      }
     }
   },
   "credentials": {
@@ -3518,6 +3525,54 @@
       "http_status": "Réponse en erreur",
       "disabled": "Webhook désactivé",
       "secret": "Secret illisible"
+    }
+  },
+  "apiUsage": {
+    "column": "Appels (7 j)",
+    "open": "{name} : {count} appel ces 7 derniers jours, voir l'utilisation | {name} : {count} appel ces 7 derniers jours, voir l'utilisation | {name} : {count} appels ces 7 derniers jours, voir l'utilisation",
+    "title": "Utilisation de l'API : {name}",
+    "description": "Appels reçus avec cet identifiant, jetons délégués émis compris. À une minute près ; jours du fuseau {zone}.",
+    "loading": "Chargement de l'utilisation…",
+    "loadError": "Impossible de charger l'utilisation de l'API.",
+    "close": "Fermer",
+    "ms": "{value} ms",
+    "cards": {
+      "requests": "Appels",
+      "delegated": "dont aucun par des jetons délégués | dont un par un jeton délégué | dont {count} par des jetons délégués",
+      "clientErrors": "Erreurs du client (4xx)",
+      "serverErrors": "Erreurs du serveur (5xx)",
+      "latency": "Durée moyenne",
+      "fast": "{share} en 500 ms ou moins"
+    },
+    "chart": {
+      "title": "Appels",
+      "summary": "Aucun appel sur la période. | Un appel sur la période, au plus {peak} {when}. | {count} appels sur la période, au plus {peak} {when}.",
+      "empty": "Aucun appel sur la période.",
+      "bar": "{date} : aucun appel | {date} : un appel | {date} : {count} appels"
+    },
+    "columns": {
+      "route": "Route",
+      "errors": "Erreurs",
+      "average": "Durée moyenne"
+    },
+    "routes": {
+      "title": "Routes les plus appelées",
+      "unrouted": "{method} (refusé avant la route : authentification, origine ou débit)",
+      "table": "Tableau des routes les plus appelées"
+    },
+    "statuses": {
+      "title": "Statuts des réponses"
+    },
+    "latency": {
+      "title": "Durée des réponses",
+      "under100": "100 ms ou moins",
+      "under500": "De 100 à 500 ms",
+      "under2000": "De 500 ms à 2 s",
+      "over2000": "Plus de 2 s"
+    },
+    "revokeWarning": {
+      "key": "Cette clé n'a pas été appelée ces 7 derniers jours. | Cette clé a été appelée une fois ces 7 derniers jours : l'application qui l'utilise recevra une erreur 401. | Cette clé a été appelée {count} fois ces 7 derniers jours : les applications qui l'utilisent recevront une erreur 401.",
+      "token": "Ce jeton n'a pas été appelé ces 7 derniers jours. | Ce jeton a été appelé une fois ces 7 derniers jours : le script qui l'utilise recevra une erreur 401. | Ce jeton a été appelé {count} fois ces 7 derniers jours : les scripts qui l'utilisent recevront une erreur 401."
     }
   }
 }

@@ -316,7 +316,7 @@ export const fr = {
   'diagnose.database.audit': 'Événements d\'audit',
   'diagnose.database.placeholders': 'Aperçus de chargement à calculer',
   'diagnose.database.analytics': 'Statistiques de diffusion',
-  'diagnose.database.analyticsValue': 'lignes : espaces {spaces}, médias {media}, répartitions {breakdowns} ; plus ancien mois {oldest} ; dernière heure comptée {latest}',
+  'diagnose.database.analyticsValue': 'lignes : espaces {spaces}, médias {media}, répartitions {breakdowns}, appels d\'API {api} ; plus ancien mois {oldest} ; dernière heure comptée {latest}',
   'diagnose.database.webhooks': 'Webhooks',
   'diagnose.database.webhooksValue': 'destinations {endpoints}, désactivées par le serveur {disabled}, livraisons en attente {queued}',
   'diagnose.database.migrationList': 'Migrations à regarder',
