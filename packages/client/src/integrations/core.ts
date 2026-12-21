@@ -205,8 +205,8 @@ export interface SurgeImageProps {
   alt: string
   /**
    * Fond d'aperçu en texte CSS (`background-color: #845731`), seulement avec l'option `placeholder` et pour une
-   * image opaque : attribut `style` d'un `<Image>` d'Astro ou d'une page HTML. Pas pour React (objet attendu) :
-   * avec Next.js, passer `placeholderDataUrl(media)` à la propriété `placeholder`.
+   * image opaque : attribut `style` d'un `<Image>` d'Astro ou d'une page HTML. Pas pour React (objet attendu) : le
+   * `surgeImage` de `./next` ne le pose jamais ; passer `placeholderDataUrl(media)` à la propriété `placeholder`.
    */
   style?: string
 }
