@@ -1,6 +1,7 @@
 # Intégration continue : à chaque push sur main et sur chaque pull request.
 #   - vérifications : messages de commit (pull request), lint, typecheck, tests, traductions, contrastes,
 #     migrations, build des bibliothèques (packages/*) ;
+#   - exemples : build de production des exemples d'intégration (apps/examples), sans core ;
 #   - sécurité : audit des dépendances npm (security/audit.mjs), secrets dans les nouveaux commits (gitleaks),
 #     analyse des workflows (zizmor) ;
 #   - paquet npm : build, archive, essai d'installation (init, start, /api/health) ;
@@ -63,6 +64,28 @@ jobs:
 
       - name: Migrations à jour avec le schéma
         run: pnpm --filter @surge-media/core db:migration --check
+
+  # Exemples d'intégration (apps/examples) : build de production de chacun contre les bibliothèques construites, sans
+  # core (aucun projet configuré). Le build de Next.js vérifie aussi les types des pages (props de `<Image>`).
+  examples:
+    name: Exemples (build)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: $/.github/actions/setup
+
+      - name: Build des bibliothèques (client, vue)
+        run: pnpm packages:build
+
+      - name: Build des exemples (Nuxt Image, Next.js, Astro)
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          NUXT_TELEMETRY_DISABLED: '1'
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: pnpm --filter "./apps/examples/*" build
 
   security:
     name: Sécurité

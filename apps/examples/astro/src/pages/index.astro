@@ -2,9 +2,9 @@
 import { surgeImage } from '@surge-media/client/astro'
 import { Image, Picture } from 'astro:assets'
 import Layout from '../components/Layout.astro'
-import { surge } from '../lib/surge'
+import { listImages } from '../lib/surge'
 
-const { items } = await surge.media.list({ kind: 'image', limit: 6 })
+const items = await listImages()
 const first = items[0]
 ---
 <Layout title="SurgeMedia × Astro">

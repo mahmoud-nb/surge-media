@@ -21,5 +21,9 @@ server rendering, hydration and the generated URLs against a local SurgeMedia co
 Each app shows the same cases: a responsive image (`sizes`), a fixed size with densities, a crop on the focal point,
 a multi-format `<picture>` where the framework has one, and a detail page reached by client-side navigation.
 
+CI builds all three apps against the built libraries without a core (job "Exemples (build)"): with no
+`SURGE_PROJECT_ID` they render no media, so the build only checks that the pages compile (and, for Next.js, that
+they type-check). Run `pnpm build` at the repository root before a libraries release to check the same locally.
+
 Requested widths are rounded up to the client ladder (320 to 2560 px), so every framework requests the same
 derivatives as `SmImage`.

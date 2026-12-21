@@ -8,7 +8,7 @@ import { surge } from '../lib/surge'
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
-  const { items } = await surge.media.list({ kind: 'image', limit: 6 })
+  const { items } = await surge().media.list({ kind: 'image', limit: 6 })
   const first = items[0]
   return (
     <main>

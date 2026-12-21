@@ -6,7 +6,7 @@ import { surge } from '../../../lib/surge'
 export const dynamic = 'force-dynamic'
 
 export default async function MediaPage({ params }: { params: Promise<{ id: string }> }) {
-  const media = await surge.media.get((await params).id)
+  const media = await surge().media.get((await params).id)
   return (
     <main>
       <Link href="/">Back</Link>

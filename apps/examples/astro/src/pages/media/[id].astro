@@ -3,11 +3,10 @@ import type { Media } from '@surge-media/client'
 import { surgeImage } from '@surge-media/client/astro'
 import { Picture } from 'astro:assets'
 import Layout from '../../components/Layout.astro'
-import { surge } from '../../lib/surge'
+import { listImages } from '../../lib/surge'
 
 export async function getStaticPaths() {
-  const { items } = await surge.media.list({ kind: 'image', limit: 6 })
-  return items.map(media => ({ params: { id: media.id }, props: { media } }))
+  return (await listImages()).map(media => ({ params: { id: media.id }, props: { media } }))
 }
 
 const { media } = Astro.props as { media: Media }
