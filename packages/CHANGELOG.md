@@ -5,6 +5,16 @@ released together with the same version — are documented in this file. Version
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
 
+## [0.3.1](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.3.0...libs-v0.3.1) (2026-12-21)
+
+### Bug Fixes
+
+* **client:** Drop the string style from surgeImage for Next.js ([#111](https://github.com/mahmoud-nb/surge-media/issues/111)) ([5a01318](https://github.com/mahmoud-nb/surge-media/commit/5a013189d8f217778fd4dd75c2530533457135f0)), references [#101](https://github.com/mahmoud-nb/surge-media/issues/101)
+
+### Build and Distribution
+
+* **deps:** bump the minor-updates group across 1 directory with 7 updates ([#110](https://github.com/mahmoud-nb/surge-media/issues/110)) ([a280e68](https://github.com/mahmoud-nb/surge-media/commit/a280e6848d0d75107310b31e5207514f8941a796))
+
 ## [0.3.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.2.0...libs-v0.3.0) (2026-12-21)
 
 ### Features
