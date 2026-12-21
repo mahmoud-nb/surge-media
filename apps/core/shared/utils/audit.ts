@@ -65,6 +65,10 @@ export const AUDIT_ACTIONS = [
   'settings.license_removed',
   'settings.license_clock_reset',
   'settings.license_usage_declared',
+  // Statistiques de diffusion (.claude/architecture-analytics.md) : data.changes (referrers) ; effacement :
+  // data.all ou data.before (AAAA-MM-JJ), data.deleted = lignes supprimées, data.by = cli depuis la CLI.
+  'settings.analytics_updated',
+  'settings.analytics_purged',
 ] as const
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]
 

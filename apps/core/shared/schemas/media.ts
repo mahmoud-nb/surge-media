@@ -52,6 +52,10 @@ const projectParamSchema = z.string().trim().min(1).max(64).optional().catch(und
 export const spaceQuerySchema = z.object({ project: projectParamSchema })
 
 /** Filtres de la médiathèque (paramètres d'URL) ; les valeurs invalides sont ignorées. */
+/** Filtres de diffusion de la liste des médias (statistiques). */
+export const MEDIA_SERVED_FILTERS = ['never', 'dormant'] as const
+export type MediaServedFilter = (typeof MEDIA_SERVED_FILTERS)[number]
+
 export const mediaListQuerySchema = z.object({
   project: projectParamSchema,
   /**
@@ -80,6 +84,11 @@ export const mediaListQuerySchema = z.object({
   match: z.enum(TAG_MATCHES).catch(TAG_DEFAULT_MATCH),
   /** Médias sans étiquette (`untagged=1`) ; ignoré si des étiquettes sont demandées. */
   untagged: z.enum(['1', 'true']).transform(() => true).optional().catch(undefined),
+  /**
+   * Diffusion (statistiques, architecture-analytics § 9.1) : `never` = jamais servi depuis la mise en route des
+   * statistiques ; `dormant` = ni servi depuis ANALYTICS_DORMANT_DAYS jours, ni envoyé depuis aussi longtemps.
+   */
+  served: z.enum(MEDIA_SERVED_FILTERS).optional().catch(undefined),
 })
 export type MediaListQuery = z.infer<typeof mediaListQuerySchema>
 

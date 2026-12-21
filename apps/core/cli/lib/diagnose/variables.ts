@@ -44,6 +44,8 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
   // Webhooks (.claude/architecture-webhooks.md) : réseaux internes permis = adresses de l'installation.
   ...spec('api', 'shown', ['NUXT_WEBHOOKS_ENABLED', 'NUXT_WEBHOOKS_DISPATCH', 'NUXT_WEBHOOKS_RETENTION_DAYS']),
   ...spec('api', 'host', ['NUXT_WEBHOOKS_ALLOWED_NETWORKS']),
+  // Statistiques de diffusion (.claude/architecture-analytics.md § 6.6).
+  ...spec('media', 'shown', ['NUXT_ANALYTICS_ENABLED', 'NUXT_ANALYTICS_RETENTION_DAYS', 'NUXT_ANALYTICS_TIMEZONE']),
   ...spec('mail', 'host', ['NUXT_SMTP_HOST']),
   ...spec('mail', 'shown', ['NUXT_SMTP_PORT', 'NUXT_SMTP_SECURE']),
   ...spec('mail', 'personal', ['NUXT_SMTP_USER', 'NUXT_SMTP_FROM']),

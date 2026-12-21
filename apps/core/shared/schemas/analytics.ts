@@ -1,0 +1,32 @@
+import { z } from 'zod'
+import { ANALYTICS_PERIODS, parseDayIso } from '../utils/analytics'
+
+/** PUT /api/admin/settings/analytics : réglages de l'administration (les variables l'emportent). */
+export const analyticsPreferencesSchema = z.object({
+  referrers: z.boolean('validation.required'),
+})
+
+/** DELETE /api/admin/stats?before=AAAA-MM-JJ | ?all=true : effacement des statistiques (mode sudo). */
+export const analyticsPurgeQuerySchema = z
+  .object({
+    before: z.string().optional().refine(value => value === undefined || parseDayIso(value) !== null, 'validation.date'),
+    all: z.enum(['true', 'false']).optional(),
+  })
+  .refine(value => (value.all === 'true') !== (value.before !== undefined), 'validation.required')
+
+const statsSpaceSchema = z.string().trim().min(1).max(64).regex(/^[\w-]+$/).catch('all')
+
+/** GET /api/admin/stats, /stats/media, /stats/breakdown/:dimension : espace (`all`, `library` ou projet) et période. */
+export const statsQuerySchema = z.object({
+  space: statsSpaceSchema.default('all'),
+  period: z.enum(ANALYTICS_PERIODS).catch('30d').default('30d'),
+})
+
+export const statsMediaQuerySchema = statsQuerySchema.extend({
+  sort: z.enum(['requests', 'bytes']).catch('requests').default('requests'),
+})
+
+/** GET /api/admin/stats/recent?ids=a,b : 100 médias au plus. */
+export const statsRecentQuerySchema = z.object({
+  ids: z.string().max(4000).transform(value => [...new Set(value.split(',').map(id => id.trim()).filter(Boolean))].slice(0, 100)),
+})

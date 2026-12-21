@@ -86,6 +86,8 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'DELETE', path: '/api/admin/license', target: SETTING },
   { method: 'PUT', path: '/api/admin/license/usage', target: SETTING },
   { method: 'POST', path: '/api/admin/video-processing/backfill', target: SETTING },
+  { method: 'PUT', path: '/api/admin/settings/analytics', target: SETTING },
+  { method: 'DELETE', path: '/api/admin/stats', target: SETTING },
   // Webhooks : coupés en démo (appels sortants), toutes leurs écritures refusées.
   { method: 'POST', path: '/api/admin/projects/:id/webhooks', target: SETTING },
   { method: 'PATCH', path: '/api/admin/projects/:id/webhooks/:webhookId', target: SETTING },

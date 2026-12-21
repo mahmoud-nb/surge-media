@@ -2,8 +2,10 @@ import type { H3Event } from 'h3'
 import { freeTransformAllowed } from '#shared/utils/transforms'
 import { PROCESSING_RETRY_AFTER } from '#shared/utils/video-processing'
 import type { Media } from '../../generated/prisma/client'
+import { formatOfMime } from '../../lib/analytics/classify'
+import { recordDeliveryFailure, recordOldVersion, trackDelivery, type DeliveryInfo, type DeliveryTracker } from '../../lib/analytics/service'
 import { createTokenBucketLimiter } from '../../lib/api/rate-limit'
-import { closeWithResponse, responseReady } from '../../lib/http/stream'
+import { closeWithResponse, countSentBytes, responseReady } from '../../lib/http/stream'
 import { findDeliveryMedia, reloadDeliveryMedia, type DeliveryMedia } from '../../lib/media/cache'
 import {
   authorizeDelivery,
@@ -120,6 +122,18 @@ export default defineEventHandler(async (event) => {
   if (media && deliveryReloadNeeded(target, media)) media = await reloadDeliveryMedia(target.id)
   if (!media) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
 
+  try {
+    return await deliverMedia(event, media, target, settings)
+  }
+  catch (error) {
+    // Statistiques : média de la corbeille demandé, refus d'un média connu (architecture-analytics § 6.2).
+    recordDeliveryFailure(event, media, error)
+    throw error
+  }
+})
+
+/** Diffusion d'un média connu : version, accès, retenue, puis la liste principale HLS ou le fichier. */
+async function deliverMedia(event: H3Event, media: DeliveryMedia, target: DeliveryTarget, settings: ReturnType<typeof useTransformSettings>) {
   const visitorContent = await demoVisitorGuard(event, media)
 
   // Ancienne version (fichier remplacé, réécrit par le traitement, affiche changée) : redirection vers
@@ -129,6 +143,7 @@ export default defineEventHandler(async (event) => {
   if (target.version !== media.version) {
     if (media.deletedAt) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
     setResponseHeaders(event, { 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' })
+    if (event.method === 'GET') recordOldVersion(media)
     return sendRedirect(event, currentTargetPath(media, target), 302)
   }
 
@@ -166,8 +181,30 @@ export default defineEventHandler(async (event) => {
     access,
     visitorContent,
   })
-  return sendStorageObject(event, object.key, object.size, etag)
-})
+  const tracker = trackDelivery(event, isAdminPreview(access), deliveryInfo(media, target, object.mimeType))
+  return sendStorageObject(event, object.key, object.size, etag, tracker)
+}
+
+/** Lien signé « admin » : aperçu de l'administration, jamais compté dans les statistiques. */
+function isAdminPreview(access: DeliveryAccess): boolean {
+  return access.mode === 'signed' && access.scope === 'admin'
+}
+
+/**
+ * Statistiques (architecture-analytics § 4.1) : fichier servi pour les répartitions ; pistes de texte en octets
+ * seulement ; bande passante évitée pour les dérivés d'une image et les rendus vidéo (pas ceux d'une affiche).
+ */
+function deliveryInfo(media: DeliveryMedia, target: Exclude<DeliveryTarget, { kind: 'stream-master' }>, mimeType: string): DeliveryInfo {
+  const base = { media, format: formatOfMime(mimeType) }
+  const image = media.kind === 'IMAGE'
+  switch (target.kind) {
+    case 'original': return { ...base, target: 'original', counted: true, saving: false }
+    case 'track': return { ...base, target: 'track', counted: false, saving: false }
+    case 'rendition': return { ...base, target: 'rendition', counted: true, saving: true }
+    case 'preset': return { ...base, target: image ? 'preset' : 'poster', preset: target.preset, counted: true, saving: image }
+    case 'transform': return { ...base, target: image ? 'transform' : 'poster', counted: true, saving: image }
+  }
+}
 
 /**
  * Mode démo : un média envoyé par un visiteur n'est servi qu'à une session de la démo, jamais à un lien partagé
@@ -231,9 +268,10 @@ function setDeliveryHeaders(event: H3Event, headers: DeliveryHeaders): void {
 }
 
 /** Fichier du stockage après les en-têtes : 304 (ETag), plage (206 / 416, ignorée si If-Range désigne un autre fichier), HEAD, corps. */
-async function sendStorageObject(event: H3Event, key: string, size: number, etag: string) {
+async function sendStorageObject(event: H3Event, key: string, size: number, etag: string, tracker: DeliveryTracker | null) {
   if (getRequestHeader(event, 'if-none-match') === etag) {
     setResponseStatus(event, 304)
+    tracker?.notModified()
     return null
   }
 
@@ -255,7 +293,8 @@ async function sendStorageObject(event: H3Event, key: string, size: number, etag
       'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
       'Content-Length': range.end - range.start + 1,
     })
-    return sendStoredFile(event, key, { start: range.start, end: range.end })
+    tracker?.begin(range.start)
+    return sendStoredFile(event, key, { start: range.start, end: range.end }, tracker, range.end - range.start + 1)
   }
 
   setResponseHeader(event, 'Content-Length', size)
@@ -264,20 +303,24 @@ async function sendStorageObject(event: H3Event, key: string, size: number, etag
     event.node.res.end()
     return
   }
-  return sendStoredFile(event, key)
+  tracker?.begin(0)
+  return sendStoredFile(event, key, undefined, tracker, size)
 }
 
 /**
  * Envoie un fichier du stockage (ou une plage) : connexion de la réponse attendue d'abord (`responseReady` :
  * sans elle, `sendStream` n'enverrait rien sur une connexion persistante encore occupée), fichier ouvert
  * ensuite, puis fermé si le client interrompt la réponse (`closeWithResponse`). Client parti pendant
- * l'attente : rien n'est ouvert.
+ * l'attente : rien n'est ouvert. Statistiques : octets réellement transmis comptés sur le flux (une plage ouverte
+ * d'une vidéo est souvent interrompue par le navigateur : le `Content-Length` annoncé gonflerait le total).
  */
-async function sendStoredFile(event: H3Event, key: string, range?: ByteRange) {
+async function sendStoredFile(event: H3Event, key: string, range: ByteRange | undefined, tracker: DeliveryTracker | null, length: number) {
   const { req, res } = event.node
   if (!await responseReady(req, res)) return
   const storage = await useMediaStorage()
-  return sendStream(event, closeWithResponse(res, await storage.getStream(key, range)))
+  const stream = closeWithResponse(res, await storage.getStream(key, range))
+  if (tracker) countSentBytes(res, stream, length, tracker.sent)
+  return sendStream(event, stream)
 }
 
 // ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────
@@ -302,26 +345,31 @@ function sendMasterPlaylist(event: H3Event, media: DeliveryMedia, access: Delive
         streamTokenExpiry(now, stream.duration, access.mode === 'signed' ? access.expires : null),
       )
   const body = hlsMasterPlaylist(stream, streamBase(stream.id, token), subtitles)
+  const tracker = trackDelivery(event, isAdminPreview(access), { media, target: 'stream', format: 'm3u8', counted: true, streamStart: true, saving: false })
   return sendGeneratedPlaylist(event, body, `"${masterEtag(body)}"`, {
     cacheControl: streamCacheControl('master', access, now),
     disposition: contentDisposition(MASTER_PLAYLIST),
     access,
     visitorContent,
-  })
+  }, tracker)
 }
 
 /** Liste générée (liste principale, sous-titres) : en-têtes communs, 304, HEAD, corps toujours entier (200 répond aussi à une plage). */
-function sendGeneratedPlaylist(event: H3Event, body: string, etag: string, headers: Omit<DeliveryHeaders, 'mimeType' | 'etag'>) {
+function sendGeneratedPlaylist(event: H3Event, body: string, etag: string, headers: Omit<DeliveryHeaders, 'mimeType' | 'etag'>, tracker: DeliveryTracker | null) {
   setDeliveryHeaders(event, { ...headers, mimeType: HLS_PLAYLIST_TYPE, etag })
   if (getRequestHeader(event, 'if-none-match') === etag) {
     setResponseStatus(event, 304)
+    tracker?.notModified()
     return null
   }
-  setResponseHeader(event, 'Content-Length', Buffer.byteLength(body))
+  const length = Buffer.byteLength(body)
+  setResponseHeader(event, 'Content-Length', length)
   if (event.method === 'HEAD') {
     event.node.res.end()
     return
   }
+  tracker?.begin(0)
+  tracker?.sent(length, true)
   return body
 }
 
@@ -356,7 +404,8 @@ async function serveStreamFile(event: H3Event, target: StreamFileTarget) {
     access,
     visitorContent,
   })
-  return sendStorageObject(event, file.key, size, etag)
+  const tracker = trackDelivery(event, isAdminPreview(access), { media, target: 'stream', format: formatOfMime(file.mimeType), counted: false, saving: false })
+  return sendStorageObject(event, file.key, size, etag, tracker)
 }
 
 /**
@@ -382,12 +431,13 @@ async function serveSubtitles(
       disposition: contentDisposition(`${target.name}.m3u8`),
       access,
       visitorContent,
-    })
+    }, null)
   }
   const file = await resolveTrackDeliverable(media, track.id)
   const etag = `"${file.etag}"`
   setDeliveryHeaders(event, { mimeType: file.mimeType, etag, cacheControl: cache, disposition: contentDisposition(`${target.name}.vtt`), access, visitorContent })
-  return sendStorageObject(event, file.key, file.size, etag)
+  const tracker = trackDelivery(event, isAdminPreview(access), { media, target: 'track', format: 'vtt', counted: false, saving: false })
+  return sendStorageObject(event, file.key, file.size, etag, tracker)
 }
 
 // ─── Fichiers des médias ─────────────────────────────────────────────────────

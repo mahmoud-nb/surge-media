@@ -55,7 +55,8 @@
     "tagSlugRequired": "Enter an identifier: it cannot be derived from this name.",
     "tooManyTags": "A media item can have at most {max} tags.",
     "tagChangesRequired": "Choose at least one tag to add or remove.",
-    "tagAddRemoveOverlap": "The same tag cannot be both added and removed."
+    "tagAddRemoveOverlap": "The same tag cannot be both added and removed.",
+    "date": "Enter a valid date."
   },
   "auth": {
     "logout": "Sign out"
@@ -158,6 +159,7 @@
       "settings": "Settings",
       "invitations": "My invitations",
       "account": "My account",
+      "stats": "Statistics",
       "tags": "Tags"
     },
     "dashboard": {
@@ -213,6 +215,9 @@
         "invited": "no pending invitation | {count} pending invitation | {count} pending invitations",
         "inactive": "none deactivated | {count} deactivated | {count} deactivated",
         "credentials": "Active API credentials",
+        "delivery": "Delivery (30 d)",
+        "deliveryBytes": "{size} sent",
+        "deliverySaved": "{size} saved",
         "personalTokens": "no personal token | {count} personal token | {count} personal tokens",
         "projectKeys": "no project key | {count} project key | {count} project keys"
       },
@@ -267,6 +272,16 @@
         "manageInvitations": "See pending invitations",
         "trash": "{count} media item in the trash | {count} media items in the trash",
         "trashSpace": "{space} ({count})",
+        "trashRequested": {
+          "title": "Trashed media still requested",
+          "text": "In the last 7 days, pages requested media that are in the trash. Restore them or fix those pages before emptying the trash.",
+          "space": "{space}: no requests | {space}: one request | {space}: {count} requests"
+        },
+        "expiredLinks": {
+          "title": "Expired signed links still requested",
+          "text": "Yesterday and today, sites presented many expired signed links: make them last longer or generate them when the page is displayed.",
+          "space": "{space}: no refusals | {space}: one refusal | {space}: {count} refusals"
+        },
         "siteUrl": "The public address of the installation (NUXT_SITE_URL) is not set: absolute addresses depend on each request.",
         "mail": "Email sending is not configured (NUXT_SMTP_HOST, NUXT_SMTP_FROM): invitation links have to be sent by hand.",
         "license": {
@@ -618,6 +633,7 @@
       "trashTitle": "Trash",
       "trashDescription": "Media removed from delivery. Restore them or delete them permanently.",
       "count": "No media | {count} media item | {count} media items",
+      "servedSize": "{size} of original files",
       "gridLabel": "Media",
       "empty": "No media yet: upload your first images or videos above.",
       "emptyReadOnly": "No media yet.",
@@ -689,7 +705,13 @@
         "any": "At least one",
         "all": "All of them"
       },
-      "untagged": "Only media without tags"
+      "untagged": "Only media without tags",
+      "served": "Delivery",
+      "servedAll": "Any delivery",
+      "servedValues": {
+        "never": "Never served",
+        "dormant": "Not served for {days} days"
+      }
     },
     "upload": {
       "title": "Upload media",
@@ -972,6 +994,7 @@
     "trash": {
       "title": "Move to trash",
       "description": "The media item will no longer be delivered, but can be restored from the trash.",
+      "recentlyServed": "This media was not served in the last 30 days. | This media was served once in the last 30 days: a page may still display it. | This media was served {count} times in the last 30 days: pages may still display it.",
       "move": "Move to trash",
       "moved": "\"{name}\" has been moved to the trash.",
       "bannerTitle": "This media item is in the trash",
@@ -1422,7 +1445,8 @@
       "origins": "Allowed origins",
       "webhooks": "Webhooks",
       "transforms": "Transformations",
-      "tags": "Tags"
+      "tags": "Tags",
+      "stats": "Statistics"
     },
     "header": {
       "yourRole": "Your role: {role}"
@@ -1994,7 +2018,9 @@
         "license_installed": "License installed",
         "license_removed": "License removed",
         "license_clock_reset": "License date marker reset",
-        "license_usage_declared": "Instance use declared"
+        "license_usage_declared": "Instance use declared",
+        "analytics_updated": "Statistics settings changed",
+        "analytics_purged": "Statistics erased"
       },
       "tag": {
         "created": "Tag created",
@@ -2035,7 +2061,13 @@
         "project": "Project tag"
       },
       "tagConfidential": "Confidential",
-      "tagMedia": "No media affected | Removed from one media item | Removed from {count} media items"
+      "tagMedia": "No media affected | Removed from one media item | Removed from {count} media items",
+      "analyticsReferrers": "Displaying sites: {from} → {to}",
+      "analyticsPurgedAll": "Everything · {rows}",
+      "analyticsPurgedBefore": "Before {date} · {rows}",
+      "analyticsRows": "no rows | {count} row | {count} rows",
+      "analyticsOn": "on",
+      "analyticsOff": "off"
     },
     "fields": {
       "name": "name",
@@ -2164,6 +2196,182 @@
       "server": "This installation",
       "publicServer": "Public address (NUXT_SITE_URL)",
       "codeSample": "Code sample"
+    }
+  },
+  "stats": {
+    "meta": {
+      "title": "Statistics",
+      "project": "Statistics · {name}"
+    },
+    "title": "Statistics",
+    "description": "Media delivery by this server: requests, bytes sent, bandwidth saved by derived files, streaming plays, refusals.",
+    "disabledTitle": "Statistics turned off",
+    "disabledText": "Delivery statistics are turned off on this installation (NUXT_ANALYTICS_ENABLED=off).",
+    "noSpace": "You cannot read the media of any space: no statistics to show.",
+    "loadError": "Could not load the statistics.",
+    "freshness": "Up to one minute behind · days and months in the {zone} time zone",
+    "dayDetail": "Over 24 hours, media and breakdowns cover yesterday and today: the hour-by-hour detail is kept for totals only.",
+    "spaces": {
+      "label": "Space",
+      "all": "All spaces",
+      "archived": "{name} (archived)"
+    },
+    "periods": {
+      "label": "Period",
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "12m": "Last 12 months"
+    },
+    "cards": {
+      "requests": "Requests served",
+      "notModified": "No 304 responses on top | And one 304 response (already cached) | And {count} 304 responses (already cached)",
+      "bytes": "Bytes sent",
+      "bytesDetail": "Actually transferred, ranges included",
+      "saved": "Bandwidth saved",
+      "savedDetail": "Derived files lighter than the original",
+      "streams": "Streaming plays",
+      "streamsDetail": "HLS master playlists served"
+    },
+    "secondary": {
+      "bots": "Robots",
+      "denied": "Refusals",
+      "trashed": "Trashed media requested",
+      "oldVersion": "Old versions redirected",
+      "generations": "Derived files generated"
+    },
+    "chart": {
+      "title": "Requests served",
+      "summary": "No requests in this period. | One request in this period, at most {peak} {when}. | {count} requests in this period, at most {peak} {when}.",
+      "when": {
+        "hour": "on {date}",
+        "day": "on {date}",
+        "month": "in {date}"
+      },
+      "empty": "No requests in this period.",
+      "table": "Show the values",
+      "notModified": "304 responses",
+      "bar": "{date}: no requests | {date}: one request | {date}: {count} requests",
+      "period": {
+        "hour": "Hour",
+        "day": "Day",
+        "month": "Month"
+      }
+    },
+    "media": {
+      "title": "Most served media",
+      "table": "Table of the most served media",
+      "sort": {
+        "label": "Sort by",
+        "requests": "Requests",
+        "bytes": "Bytes sent"
+      },
+      "empty": "No media served in this period.",
+      "columns": {
+        "media": "Media"
+      },
+      "inTrash": "In the trash",
+      "unavailable": "Media deleted or moved out of your spaces"
+    },
+    "breakdowns": {
+      "title": "Breakdowns",
+      "empty": "Nothing in this period.",
+      "value": "Value",
+      "requests": "Requests",
+      "bytes": "Bytes",
+      "format": {
+        "title": "Formats served",
+        "description": "Format of the file sent (converted derived files included)."
+      },
+      "target": {
+        "title": "Files served",
+        "description": "Original, preset, free transformation, video rendition, poster, track or streaming."
+      },
+      "preset": {
+        "title": "Presets",
+        "description": "Presets requested (image derived files and posters)."
+      },
+      "referrer": {
+        "title": "Displaying sites",
+        "description": "Domain of the page that displays the media (Referer header), never the full address."
+      },
+      "error": {
+        "title": "Refusals",
+        "description": "Refused requests for existing media, by reason."
+      },
+      "robot": {
+        "title": "Robots",
+        "description": "Search engines, social network previews, SEO tools and other declared robots."
+      },
+      "client": {
+        "title": "Clients",
+        "description": "Browsers, tools (curl, scripts) and applications presenting an API credential."
+      }
+    },
+    "values": {
+      "other": "Others",
+      "referrer": {
+        "ip": "IP address",
+        "admin": "Administration",
+        "app": "App",
+        "direct": "Direct or hidden",
+        "unknown": "Unknown"
+      },
+      "target": {
+        "original": "Original",
+        "preset": "Preset",
+        "transform": "Free transformation",
+        "rendition": "Video rendition",
+        "poster": "Poster",
+        "track": "Text track",
+        "stream": "HLS streaming"
+      },
+      "client": {
+        "browser": "Browsers",
+        "robot": "Robots",
+        "tool": "Tools and scripts",
+        "credential": "Apps (API credential)"
+      },
+      "robot": {
+        "google": "Google",
+        "bing": "Bing",
+        "social": "Social networks and messaging",
+        "seo": "SEO tools",
+        "other": "Other robots"
+      },
+      "error": {
+        "MEDIA_FORBIDDEN": "Private media without access",
+        "SIGNATURE_EXPIRED": "Expired signed link",
+        "SIGNATURE_INVALID": "Invalid signed link",
+        "TOKEN_INVALID": "Invalid API credential",
+        "ORIGIN_NOT_ALLOWED": "Origin not allowed",
+        "TRANSFORM_NOT_ALLOWED": "Free transformation refused",
+        "TRANSFORM_QUOTA": "Derived file quota reached",
+        "RATE_LIMITED": "Rate limited",
+        "PROCESSING_PENDING": "File still processing",
+        "SERVER_BUSY": "Server busy",
+        "DEMO_READ_ONLY": "Demo: access refused"
+      }
+    },
+    "explain": {
+      "title": "What these figures measure",
+      "items": {
+        "1": "Requests received by this server on /m/ addresses. A CDN or cache in front answers some of them without passing them on: those do not show here.",
+        "2": "A 304 (“not modified”) response means the file was already in the browser cache: counted separately, with no bytes sent.",
+        "3": "Bytes are those actually transferred; a video played in several ranges counts as one request.",
+        "4": "Bandwidth saved compares each image derived file and video rendition sent in full with the size of the original.",
+        "5": "Declared robots are counted separately; administration previews are never counted.",
+        "6": "No cookies, no IP address or User-Agent kept: only totals by hour, by day, then by month."
+      }
+    },
+    "mediaBlock": {
+      "title": "Delivery (30 days)",
+      "summary": "No requests in the last 30 days. | One request in the last 30 days, at most {peak} on {date}. | {count} requests in the last 30 days, at most {peak} on {date}.",
+      "empty": "No requests in the last 30 days.",
+      "lastServed": "Last served (to the hour)",
+      "never": "Never served since statistics were turned on",
+      "spaceLink": "Space statistics"
     }
   },
   "settings": {
@@ -2360,6 +2568,46 @@
       "pending": "{count} account will set it up at its next sign-in. | {count} accounts will set it up at their next sign-in.",
       "unavailable": "The NUXT_MFA_ENCRYPTION_KEY encryption key is not set: only the “Optional” policy is possible.",
       "saved": "Two-factor authentication policy saved. It applies at each account's next sign-in."
+    },
+    "analyticsSection": {
+      "title": "Statistics",
+      "description": "Media delivery counters: requests, bytes sent, bandwidth saved, plays, refusals. No cookies, no IP address or User-Agent kept; totals by hour, by day, then by month."
+    },
+    "analytics": {
+      "loadError": "Could not load the statistics settings.",
+      "disabledTitle": "Statistics turned off",
+      "disabledText": "NUXT_ANALYTICS_ENABLED is off: nothing is counted and the statistics pages are hidden. Data already collected stays until it is erased.",
+      "retention": "Months kept for",
+      "retentionValue": "{days} day | {days} day | {days} days",
+      "timeZone": "Time zone of days and months",
+      "stored": "Stored",
+      "storedValue": "No rows | {count} row | {count} rows",
+      "oldest": "Oldest period",
+      "none": "None",
+      "variablesHint": "Retention and time zone are set by the NUXT_ANALYTICS_RETENTION_DAYS and NUXT_ANALYTICS_TIMEZONE variables. Hours are kept for 48 hours, days for 90 days, then rolled up by month.",
+      "referrers": {
+        "label": "Displaying sites",
+        "description": "Counts the domain of the page that displays the media (Referer header), never the full address. Off: no record of the sites."
+      },
+      "saved": "Statistics settings saved.",
+      "purge": {
+        "open": "Erase statistics…",
+        "title": "Erase statistics",
+        "description": "Erasing cannot be undone and is recorded in the audit log. You may be asked for your password.",
+        "legend": "What should be erased?",
+        "before": {
+          "label": "Before a date",
+          "description": "Hours, days and months entirely before this day. A month that started before the date is kept."
+        },
+        "all": {
+          "label": "Everything",
+          "description": "All statistics, and the date each media was last served."
+        },
+        "dateLabel": "Erase everything before",
+        "dateHint": "Day in the statistics time zone.",
+        "confirm": "Erase",
+        "done": "No rows erased. | {count} row erased. | {count} rows erased."
+      }
     },
     "license": {
       "title": "License",

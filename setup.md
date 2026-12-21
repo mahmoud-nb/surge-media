@@ -541,6 +541,61 @@ Projects can register up to 20 HTTPS endpoints that receive signed messages when
   owners and the creator of the endpoint receive an e-mail when SMTP is set up (§ 7.8), the dashboard shows it, and
   the audit log records it.
 
+### 7.13 Delivery statistics
+
+SurgeMedia counts what it serves on `/m/` and shows it in the administration: the **Statistics** page (every space
+you can read), the **Statistics** tab of each project, a **Delivery** block on each media page (30 days, last served
+to the hour), a **Delivery (30 d)** card on the dashboard, the **Never served** and **Not served for 90 days** filters
+of the media lists, and a notice before a recently served media goes to the trash or is deleted.
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_ANALYTICS_ENABLED` | `on` | `off`: nothing is counted and the pages are hidden. Data already recorded stays until it is erased |
+| `NUXT_ANALYTICS_RETENTION_DAYS` | `395` | Days of monthly totals kept, from 30 to 1100. Hourly totals are kept 48 hours and daily totals 90 days, then added to their month |
+| `NUXT_ANALYTICS_TIMEZONE` | `UTC` | IANA time zone of days and months (`Europe/Paris`…). Hours are always UTC and shown in this zone |
+
+- **Counted**: `GET` requests for originals, presets, free transformations, video renditions, posters and text tracks;
+  one **streaming play** per HLS master playlist; `304` responses apart (already in the browser cache); bytes actually
+  sent (a video read in several ranges counts as one request); **bandwidth saved** when an image derived file or a
+  video rendition is sent in full, compared with the size of the original; refusals of existing media (`401`, `403`,
+  `429`, `503`) by code; trashed media still requested; old versions redirected; derived files generated. Declared
+  robots (search engines, social network previews, SEO tools) are counted apart.
+- **Not counted**: `HEAD` requests, previews and pages of the administration (`NUXT_SITE_URL`), and everything a CDN
+  or cache in front of SurgeMedia answers without passing it on.
+- **Precision**: each process adds its counters in memory and writes them every minute in a few grouped statements,
+  and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. Several
+  processes or servers add up their own counters. The web server rolls up and purges old rows every hour.
+- **Privacy**: SurgeMedia never stores an IP address, a cookie, a visitor or device identifier, a User-Agent or the
+  address of the page that displays a media. It stores totals by space, media, hour, day and month; the **domain** of
+  the displaying site (from the `Referer` header, which browsers already reduce to the origin), a family of client
+  (browser, robot, tool, application with an API credential), the format, preset and refusal code. The domain of the
+  displaying sites can be turned off in **Settings › Statistics**. Have your counsel confirm it, but these counters
+  read and write nothing on the visitor's device and keep no personal data.
+- **Erasing**: **Settings › Statistics** erases everything, or everything before a date (your password is asked
+  again). From the command line, on the server:
+
+  ```bash
+  npx surge-media stats purge --before 2026-01-01   # days, hours and months before that day
+  npx surge-media stats purge --all                 # everything, including when each media was last served
+  ```
+
+  Both ask for confirmation (`--yes` for scripts) and are recorded in the audit log. A running server writes back
+  at most one minute of counters. `surge-media diagnose` shows how many statistics rows are stored (§ 17.1).
+
+Paragraph you can adapt for the privacy policy of the sites that display your media:
+
+> **English** — Media on this site are served by SurgeMedia, a self-hosted media platform operated by
+> [organization]. To measure how they are delivered, it keeps aggregated totals (number of requests, data sent, type
+> of file, domain of the page that displays a media) by hour, day and month. It sets no cookie, does not record your
+> IP address or browser details, and keeps no data that could identify you. Monthly totals are kept for
+> [13 months].
+>
+> **Français** — Les médias de ce site sont servis par SurgeMedia, une plateforme de médias auto-hébergée exploitée
+> par [organisation]. Pour mesurer leur diffusion, elle conserve des totaux agrégés (nombre de requêtes, volume
+> envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. Elle ne dépose
+> aucun cookie, n'enregistre ni votre adresse IP ni les caractéristiques de votre navigateur, et ne garde aucune
+> donnée permettant de vous identifier. Les totaux mensuels sont conservés [13 mois].
+
 ## 8. Database
 
 | Provider | `DATABASE_URL` example | Use it for |
@@ -850,6 +905,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Webhooks: outgoing HTTPS allowed towards your applications; `NUXT_WEBHOOKS_ALLOWED_NETWORKS` limited to the
       internal networks that really receive webhooks, or empty (§ 7.12).
 - [ ] Adaptive streaming: CPU and storage planned, or `NUXT_VIDEO_HLS` tuned; CDN able to cache large files (§ 10.1, § 11.3).
+- [ ] Delivery statistics: `NUXT_ANALYTICS_TIMEZONE` set to your time zone, retention chosen, and the privacy
+      policy of the sites that display your media updated (§ 7.13).
 - [ ] A retention policy for the audit log: there is no automatic purge yet.
 - [ ] Users invited with the minimum role they need; API secret keys only on your servers.
 - [ ] System clock synchronized (NTP): two-factor codes, signed links and the commercial license depend on it.
@@ -915,7 +972,10 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   in French only.
 - The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
   pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
-  problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server.
+  problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server,
+  trashed media still requested and, past 100 refusals over yesterday and today, expired signed links still requested.
+- The **Statistics** page shows what the server delivers: requests, `304` responses, bytes sent, bandwidth saved,
+  streaming plays, refusals by code, robots (§ 7.13).
 - Each webhook keeps its delivery history (30 days by default): status, attempts, HTTP code, duration, start of the
   response, body sent; failures can be sent again from there. `surge-media diagnose` counts endpoints, disabled
   endpoints and queued deliveries (§ 17.1).

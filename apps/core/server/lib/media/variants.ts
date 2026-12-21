@@ -10,6 +10,7 @@ import {
 } from '#shared/utils/transforms'
 import { hasPosterImage } from '#shared/utils/media'
 import type { Media } from '../../generated/prisma/client'
+import { recordGeneration } from '../analytics/service'
 import { useMediaStorage } from '../storage'
 import { variantCache } from './cache'
 import { mediaError } from './errors'
@@ -202,6 +203,7 @@ async function renderVariant(
   const rendered = await runProcessing(async () => derived.transform(await storage.getStream(derived.key), plan))
   const key = variantKey(media.id, media.version, transformation, rendered.extension)
   await storage.put(key, Readable.from(rendered.data), { contentType: rendered.mimeType, size: rendered.data.length })
+  recordGeneration(media.projectId)
 
   const prisma = await usePrisma()
   try {

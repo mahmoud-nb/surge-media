@@ -138,6 +138,40 @@ const number = (value: number) => new Intl.NumberFormat(locale.value).format(val
             </ul>
           </template>
 
+          <template v-else-if="item.kind === 'trashRequested'">
+            <p class="font-medium">
+              {{ t('admin.dashboard.attention.trashRequested.title') }}
+            </p>
+            <p>{{ t('admin.dashboard.attention.trashRequested.text') }}</p>
+            <ul class="grid gap-0.5">
+              <li v-for="space in item.spaces" :key="space.type === 'library' ? 'library' : space.id">
+                <NuxtLink
+                  :to="space.type === 'library' ? '/admin/media?space=library&status=trash' : `/admin/projects/${space.id}/media?status=trash`"
+                  class="text-primary underline-offset-4 hover:underline"
+                >
+                  {{ t('admin.dashboard.attention.trashRequested.space', { space: space.type === 'library' ? t('space.library') : space.name, count: space.count }, space.count) }}
+                </NuxtLink>
+              </li>
+            </ul>
+          </template>
+
+          <template v-else-if="item.kind === 'expiredLinks'">
+            <p class="font-medium">
+              {{ t('admin.dashboard.attention.expiredLinks.title') }}
+            </p>
+            <p>{{ t('admin.dashboard.attention.expiredLinks.text') }}</p>
+            <ul class="grid gap-0.5">
+              <li v-for="space in item.spaces" :key="space.type === 'library' ? 'library' : space.id">
+                <NuxtLink
+                  :to="space.type === 'library' ? '/admin/stats?space=library&period=7d' : `/admin/projects/${space.id}/stats?period=7d`"
+                  class="text-primary underline-offset-4 hover:underline"
+                >
+                  {{ t('admin.dashboard.attention.expiredLinks.space', { space: space.type === 'library' ? t('space.library') : space.name, count: space.count }, space.count) }}
+                </NuxtLink>
+              </li>
+            </ul>
+          </template>
+
           <template v-else-if="item.kind === 'license'">
             <i18n-t :keypath="`admin.dashboard.attention.license.${item.state}`" scope="global" tag="p" class="font-medium">
               <template #date>

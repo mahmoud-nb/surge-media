@@ -9,11 +9,13 @@
  */
 import { ChevronDown, FolderKanban, ImageOff, Library, Search } from '@lucide/vue'
 import type { TagOption } from '~/composables/useTagLabels'
+import { MEDIA_SERVED_FILTERS } from '#shared/schemas/media'
+import { ANALYTICS_DORMANT_DAYS } from '#shared/utils/analytics'
 
 /** Tuiles d'espaces affichées avant « Afficher les autres ». */
 const SPACE_TILES = 8
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 
 useSeoMeta({ title: () => t('media.overview.meta.title') })
@@ -23,7 +25,7 @@ function queryValue(value: unknown): string {
 }
 
 // Formulaire de filtres (appliqués à la soumission) ; la liste suit les paramètres d'URL.
-const filters = reactive({ q: '', kind: '', visibility: '', sort: '', space: '', tags: [] as string[], match: 'any' as TagMatch, untagged: false })
+const filters = reactive({ q: '', kind: '', visibility: '', sort: '', space: '', tags: [] as string[], match: 'any' as TagMatch, untagged: false, served: '' })
 watch(() => route.query, (query) => {
   filters.q = queryValue(query.q)
   filters.kind = queryValue(query.kind)
@@ -33,8 +35,9 @@ watch(() => route.query, (query) => {
   filters.tags = queryValue(query.tags).split(',').filter(Boolean)
   filters.match = query.match === 'all' ? 'all' : 'any'
   filters.untagged = query.untagged === '1'
+  filters.served = queryValue(query.served)
 }, { immediate: true })
-const hasFilters = computed(() => Boolean(route.query.q || route.query.kind || route.query.visibility || route.query.tags || route.query.untagged))
+const hasFilters = computed(() => Boolean(route.query.q || route.query.kind || route.query.visibility || route.query.tags || route.query.untagged || route.query.served))
 
 const { data: rules } = await useApiFetch('/api/admin/config/media')
 const { data, error, refresh } = await useApiFetch('/api/admin/media', {
@@ -48,6 +51,7 @@ const { data, error, refresh } = await useApiFetch('/api/admin/media', {
     tags: route.query.tags,
     match: route.query.match,
     untagged: route.query.untagged,
+    served: route.query.served,
   })),
 })
 const { data: tagData } = await useApiFetch('/api/admin/tags', { query: { scope: 'all' } })
@@ -84,10 +88,10 @@ const shownSpaces = computed(() => (showAllSpaces.value ? spaces.value : spaces.
 const hiddenSpaceCount = computed(() => Math.max(0, spaces.value.length - SPACE_TILES))
 const spacesListId = useId()
 
-/** Lien vers un espace : tri, type, visibilité et étiquettes conservés ; recherche et page réinitialisées. */
+/** Lien vers un espace : tri, type, visibilité, étiquettes et diffusion conservés ; recherche et page réinitialisées. */
 function spaceLink(value: string) {
-  const { sort, kind, visibility, tags, match, untagged } = route.query
-  return { query: { space: value, sort, kind, visibility, tags, match, untagged } }
+  const { sort, kind, visibility, tags, match, untagged, served } = route.query
+  return { query: { space: value, sort, kind, visibility, tags, match, untagged, served } }
 }
 
 // ─── Envoi (MV4) ─────────────────────────────────────────────────────────────
@@ -131,6 +135,7 @@ function applyFilters() {
     if (filters.match === 'all' && filters.tags.length > 1) query.match = 'all'
   }
   else if (filters.untagged) query.untagged = '1'
+  if (filters.served) query.served = filters.served
   return navigateTo({ query })
 }
 
@@ -145,6 +150,12 @@ const spaceOptions = computed(() => [
 const kindOptions = computed(() => [
   { value: '', label: t('media.filters.allKinds') },
   ...Object.keys(rules.value?.acceptedTypes ?? {}).map(kind => ({ value: kind, label: t(`media.kinds.${kind}`) })),
+])
+// Diffusion (statistiques) : seulement quand elles sont actives (NUXT_ANALYTICS_ENABLED).
+const { spaces: analytics } = useAnalyticsSpaces()
+const servedOptions = computed(() => [
+  { value: '', label: t('media.filters.servedAll') },
+  ...MEDIA_SERVED_FILTERS.map(value => ({ value, label: t(`media.filters.servedValues.${value}`, { days: ANALYTICS_DORMANT_DAYS }) })),
 ])
 const visibilityOptions = computed(() => [
   { value: '' as const, label: t('media.filters.allVisibilities') },
@@ -222,7 +233,7 @@ const matchOptions = computed(() => TAG_MATCHES.map(value => ({ value, label: t(
       <UiFormField v-slot="field" :label="t('media.overview.filters.space')">
         <UiSelect v-bind="field" v-model="filters.space" :options="spaceOptions" name="space" />
       </UiFormField>
-      <div :class="cn('grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
+      <div :class="cn('grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start lg:grid-cols-[minmax(0,1fr)_12rem_12rem]', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
         <div class="grid gap-1">
           <AdminTagInput
             v-model="filters.tags"
@@ -237,6 +248,9 @@ const matchOptions = computed(() => TAG_MATCHES.map(value => ({ value, label: t(
         </div>
         <UiFormField v-if="filters.tags.length > 1" v-slot="field" :label="t('media.filters.tagMatch')" class="sm:pt-[1.625rem]">
           <UiSelect v-bind="field" v-model="filters.match" :options="matchOptions" name="match" />
+        </UiFormField>
+        <UiFormField v-if="analytics?.enabled" v-slot="field" :label="t('media.filters.served')" class="sm:pt-[1.625rem]">
+          <UiSelect v-bind="field" v-model="filters.served" :options="servedOptions" name="served" />
         </UiFormField>
       </div>
       <div :class="cn('flex flex-wrap items-center gap-x-6 gap-y-3 sm:col-span-2', kindOptions.length > 2 ? 'xl:col-span-5' : 'xl:col-span-4')">
@@ -268,7 +282,9 @@ const matchOptions = computed(() => TAG_MATCHES.map(value => ({ value, label: t(
       </h2>
       <div class="mb-3 grid gap-1">
         <p class="text-sm text-muted-foreground" role="status">
-          {{ t('media.list.count', { count: data.total }, data.total) }}
+          {{ t('media.list.count', { count: data.total }, data.total) }}<template v-if="'totalSize' in data && data.totalSize !== null">
+            · {{ t('media.list.servedSize', { size: formatBytes(data.totalSize, locale) }) }}
+          </template>
         </p>
         <p class="text-sm text-muted-foreground">
           {{ t('media.overview.spaceActions') }}

@@ -4,7 +4,7 @@
  * activité récente (audit:read) et compte. Disposition fixe ; chaque widget n'apparaît que si le
  * compte a les droits correspondants (données de GET /api/admin/dashboard, limitées à ses espaces).
  */
-import { Film, FolderKanban, Images, KeyRound, Layers, UserPlus, Users } from '@lucide/vue'
+import { ChartColumn, Film, FolderKanban, Images, KeyRound, Layers, UserPlus, Users } from '@lucide/vue'
 import type { Component } from 'vue'
 
 definePageMeta({ layout: 'admin' })
@@ -86,6 +86,20 @@ const cards = computed<Card[]>(() => {
         plural('admin.dashboard.stats.renditions', d.videoFiles.renditions.count),
         plural('admin.dashboard.stats.streams', d.videoFiles.streams.count),
       ].join(' · '),
+    })
+  }
+  // Statistiques de diffusion (architecture-analytics § 9.1) : 30 derniers jours des espaces lisibles.
+  if (d.delivery) {
+    list.push({
+      key: 'delivery',
+      icon: ChartColumn,
+      label: t('admin.dashboard.stats.delivery'),
+      value: n(d.delivery.requests),
+      detail: [
+        t('admin.dashboard.stats.deliveryBytes', { size: formatBytes(d.delivery.bytes, locale.value) }),
+        ...(d.delivery.savedBytes > 0 ? [t('admin.dashboard.stats.deliverySaved', { size: formatBytes(d.delivery.savedBytes, locale.value) })] : []),
+      ].join(' · '),
+      to: '/admin/stats',
     })
   }
   if (d.users) {

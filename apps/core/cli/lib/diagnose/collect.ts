@@ -277,6 +277,10 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
   // Webhooks : destinations, désactivées par le serveur, livraisons en attente ; null sans la migration `webhooks`.
   const endpoints = await one(`SELECT COUNT(*) AS ${q('n')}, SUM(CASE WHEN ${q('enabled')} = FALSE AND ${q('disabledReason')} IS NOT NULL THEN 1 ELSE 0 END) AS ${q('d')} FROM ${q('WebhookEndpoint')}`).catch(() => null)
   const queued = endpoints ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('WebhookDelivery')} WHERE ${q('status')} = 'QUEUED'`).catch(() => null) : null
+  // Statistiques de diffusion : null sans la migration `analytics`.
+  const spaceUsage = await one(`SELECT COUNT(*) AS ${q('n')}, MIN(CASE WHEN ${q('bucket')} = 'month' THEN ${q('period')} END) AS ${q('m')}, MAX(CASE WHEN ${q('bucket')} = 'hour' THEN ${q('period')} END) AS ${q('h')} FROM ${q('SpaceUsage')}`).catch(() => null)
+  const mediaUsage = spaceUsage ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('MediaUsage')}`) : null
+  const breakdowns = spaceUsage ? await one(`SELECT COUNT(*) AS ${q('n')} FROM ${q('UsageBreakdown')}`) : null
   return {
     users: users.total ?? 0,
     activeUsers: users.active ?? 0,
@@ -293,6 +297,9 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
     auditEvents: audit.total ?? 0,
     placeholdersMissing: placeholders ? placeholders.n ?? 0 : null,
     webhooks: endpoints ? { endpoints: endpoints.n ?? 0, disabled: endpoints.d ?? 0, queued: queued?.n ?? 0 } : null,
+    analytics: spaceUsage
+      ? { spaceRows: spaceUsage.n ?? 0, mediaRows: mediaUsage?.n ?? 0, breakdownRows: breakdowns?.n ?? 0, oldestMonth: spaceUsage.m || null, latestHour: spaceUsage.h || null }
+      : null,
   }
 }
 

@@ -49,3 +49,16 @@ export function closeWithResponse<T extends Readable>(response: ServerResponse, 
   else response.once('close', () => stream.destroy())
   return stream
 }
+
+/**
+ * Octets d'un flux transmis à la réponse (statistiques de diffusion) : comptés morceau par morceau, rapportés à la
+ * fermeture de la réponse, qu'elle soit allée au bout ou non (`complete` : au moins `expected` octets). Un écouteur
+ * par morceau de 64 Kio : négligeable. À appeler avant `sendStream`, dans le même tour de boucle.
+ */
+export function countSentBytes(response: ServerResponse, stream: Readable, expected: number, done: (bytes: number, complete: boolean) => void): void {
+  let sent = 0
+  stream.on('data', (chunk: { length: number }) => {
+    sent += chunk.length
+  })
+  response.once('close', () => done(sent, sent >= expected && response.writableFinished))
+}
