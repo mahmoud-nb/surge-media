@@ -1,0 +1,119 @@
+/**
+ * Statistiques de diffusion (.claude/architecture-analytics.md) : constantes partagées par le serveur et
+ * l'administration.
+ */
+
+/** Rétention des mois (jours) : défaut ≈ 13 mois, bornes de NUXT_ANALYTICS_RETENTION_DAYS (AN6). */
+export const ANALYTICS_DEFAULT_RETENTION_DAYS = 395
+export const ANALYTICS_MIN_RETENTION_DAYS = 30
+export const ANALYTICS_MAX_RETENTION_DAYS = 1100
+
+/** Heures gardées (espaces) et jours gardés avant le cumul en mois. */
+export const ANALYTICS_HOURS_KEPT = 48
+export const ANALYTICS_DAYS_KEPT = 90
+
+/** Média « dormant » : pas servi depuis ce nombre de jours (filtre du navigateur de médias, AN13). */
+export const ANALYTICS_DORMANT_DAYS = 90
+
+/** Valeurs distinctes au plus par dimension, espace et jour ; au-delà « (autres) ». */
+export const ANALYTICS_MAX_VALUES = 200
+export const ANALYTICS_OTHER_VALUE = '(autres)'
+
+/** Périodes de la page Statistiques ; 24 h = espaces seulement (tranches d'une heure). */
+export const ANALYTICS_PERIODS = ['24h', '7d', '30d', '90d', '12m'] as const
+export type AnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number]
+
+export function isAnalyticsPeriod(value: unknown): value is AnalyticsPeriod {
+  return typeof value === 'string' && (ANALYTICS_PERIODS as readonly string[]).includes(value)
+}
+
+/** Répartitions d'un espace (UsageBreakdown.dimension) ; `country` arrive avec AN-4. */
+export const ANALYTICS_DIMENSIONS = ['format', 'target', 'preset', 'referrer', 'error', 'robot', 'client'] as const
+export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number]
+
+export function isAnalyticsDimension(value: unknown): value is AnalyticsDimension {
+  return typeof value === 'string' && (ANALYTICS_DIMENSIONS as readonly string[]).includes(value)
+}
+
+/** Valeurs spéciales de la dimension `referrer` (§ 5.2), traduites par l'interface. */
+export const REFERRER_SPECIAL = {
+  ip: '(adresse IP)',
+  admin: '(administration)',
+  app: '(application)',
+  direct: '(direct ou masqué)',
+  unknown: '(inconnu)',
+} as const
+
+/** Compteurs d'un espace écrits par la partie AN-1 (SpaceUsage). */
+export const SPACE_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied', 'generations'] as const
+export type SpaceCounter = (typeof SPACE_COUNTERS)[number]
+
+/** Compteurs d'un média écrits par la partie AN-1 (MediaUsage). */
+export const MEDIA_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied'] as const
+export type MediaCounter = (typeof MEDIA_COUNTERS)[number]
+
+export type SpaceTotals = Record<SpaceCounter, number>
+export type MediaTotals = Record<MediaCounter, number>
+
+// ─── Tranches (entiers AAAAMMJJHH, AAAAMMJJ, AAAAMM) ──────────────────────────
+
+/** Heure UTC d'un instant : `AAAAMMJJHH`. */
+export function hourKey(ms: number): number {
+  const date = new Date(ms)
+  return ((date.getUTCFullYear() * 100 + date.getUTCMonth() + 1) * 100 + date.getUTCDate()) * 100 + date.getUTCHours()
+}
+
+/** Début (ms UTC) d'une heure `AAAAMMJJHH`. */
+export function hourStart(key: number): number {
+  const hour = key % 100
+  const day = Math.floor(key / 100)
+  return Date.UTC(Math.floor(day / 10_000), Math.floor(day / 100) % 100 - 1, day % 100, hour)
+}
+
+/** Mois d'un jour `AAAAMMJJ` : `AAAAMM`. */
+export function monthOfDay(day: number): number {
+  return Math.floor(day / 100)
+}
+
+/** Jour `AAAAMMJJ` décalé de `days` jours (calendrier, sans fuseau). */
+export function addDays(day: number, days: number): number {
+  const date = new Date(Date.UTC(Math.floor(day / 10_000), Math.floor(day / 100) % 100 - 1, day % 100 + days))
+  return (date.getUTCFullYear() * 100 + date.getUTCMonth() + 1) * 100 + date.getUTCDate()
+}
+
+/** Mois `AAAAMM` décalé de `months` mois. */
+export function addMonths(month: number, months: number): number {
+  const index = Math.floor(month / 100) * 12 + (month % 100 - 1) + months
+  return Math.floor(index / 12) * 100 + (index % 12) + 1
+}
+
+/** Jour `AAAAMMJJ` → date ISO `AAAA-MM-JJ` (étiquettes, CSV). */
+export function dayIso(day: number): string {
+  return `${Math.floor(day / 10_000)}-${String(Math.floor(day / 100) % 100).padStart(2, '0')}-${String(day % 100).padStart(2, '0')}`
+}
+
+/** Mois `AAAAMM` → `AAAA-MM`. */
+export function monthIso(month: number): string {
+  return `${Math.floor(month / 100)}-${String(month % 100).padStart(2, '0')}`
+}
+
+/** Jour `AAAA-MM-JJ` → clé `AAAAMMJJ` ; null si la date n'existe pas. */
+export function parseDayIso(value: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return null
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  return year * 10_000 + month * 100 + day
+}
+
+/**
+ * Bornes d'un effacement « avant le jour J » : jours < J, heures avant J à 0 h UTC, mois entièrement antérieurs au
+ * mois de J (un mois commencé avant J et déjà cumulé est gardé).
+ */
+export function purgeBounds(beforeDay: number): { day: number, hour: number, month: number } {
+  return { day: beforeDay, hour: beforeDay * 100, month: monthOfDay(beforeDay) }
+}
+
+/** Tables des statistiques (effacement, diagnostic). */
+export const ANALYTICS_TABLES = ['SpaceUsage', 'MediaUsage', 'UsageBreakdown'] as const

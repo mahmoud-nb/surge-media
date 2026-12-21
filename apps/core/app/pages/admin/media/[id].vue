@@ -779,6 +779,23 @@ async function restore() {
 const purgeOpen = ref(false)
 const purgeError = ref<string>()
 
+// Avertissement avant la corbeille et la purge (architecture-analytics § 9.1) : servi N fois ces 30 derniers jours.
+const { spaces: analytics } = useAnalyticsSpaces()
+const { data: recent, execute: loadRecent } = useApiFetch('/api/admin/stats/recent', {
+  query: computed(() => ({ ids: mediaId.value })),
+  lazy: true,
+  server: false,
+  immediate: false,
+})
+const recentRequests = computed(() => (analytics.value?.enabled ? recent.value?.total ?? 0 : 0))
+const recentNotice = computed(() => (recentRequests.value > 0 ? t('media.trash.recentlyServed', { count: new Intl.NumberFormat(locale.value).format(recentRequests.value) }, recentRequests.value) : ''))
+// Côté navigateur seulement, pour qui peut mettre le média à la corbeille.
+if (import.meta.client) {
+  watch([canDelete, () => analytics.value?.enabled], ([deletable, enabled]) => {
+    if (deletable && enabled) void loadRecent()
+  }, { immediate: true })
+}
+
 async function purge() {
   purgeError.value = undefined
   busy.value = true
@@ -1362,6 +1379,9 @@ const pageFlash = flash.consume()
               </div>
             </dl>
           </section>
+
+          <!-- Diffusion (statistiques, architecture-analytics § 9.1) -->
+          <AdminStatsMediaDelivery :media-id="media.id" :kind="media.kind" :project-id="media.projectId" />
         </div>
 
         <div class="grid content-start gap-6">
@@ -1624,6 +1644,9 @@ const pageFlash = flash.consume()
             <p class="mt-2 text-sm text-muted-foreground">
               {{ t('media.trash.description') }}
             </p>
+            <UiAlert v-if="recentNotice" variant="warning" class="mt-3">
+              {{ recentNotice }}
+            </UiAlert>
             <UiButton variant="outline" class="mt-4" :loading="busy" @click="moveToTrash">
               <Trash2 aria-hidden="true" />
               {{ t('media.trash.move') }}
@@ -1652,6 +1675,9 @@ const pageFlash = flash.consume()
         :title="t('media.trash.confirmTitle')"
         :description="t('media.trash.confirmDescription', { name: displayName })"
       >
+        <UiAlert v-if="recentNotice" variant="warning">
+          {{ recentNotice }}
+        </UiAlert>
         <UiAlert v-if="purgeError" variant="error" live="assertive">
           {{ purgeError }}
         </UiAlert>

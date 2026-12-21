@@ -55,7 +55,8 @@
     "tagSlugRequired": "Saisissez un identifiant : il ne peut pas être déduit de ce nom.",
     "tooManyTags": "Un média porte au plus {max} étiquettes.",
     "tagChangesRequired": "Choisissez au moins une étiquette à ajouter ou à retirer.",
-    "tagAddRemoveOverlap": "Une même étiquette ne peut pas être ajoutée et retirée à la fois."
+    "tagAddRemoveOverlap": "Une même étiquette ne peut pas être ajoutée et retirée à la fois.",
+    "date": "Saisissez une date valide."
   },
   "auth": {
     "logout": "Se déconnecter"
@@ -158,6 +159,7 @@
       "settings": "Réglages",
       "invitations": "Mes invitations",
       "account": "Mon compte",
+      "stats": "Statistiques",
       "tags": "Étiquettes"
     },
     "dashboard": {
@@ -213,6 +215,9 @@
         "invited": "aucune invitation en attente | {count} invitation en attente | {count} invitations en attente",
         "inactive": "aucun désactivé | {count} désactivé | {count} désactivés",
         "credentials": "Identifiants d'API actifs",
+        "delivery": "Diffusion (30 j)",
+        "deliveryBytes": "{size} envoyés",
+        "deliverySaved": "{size} évités",
         "personalTokens": "aucun jeton personnel | {count} jeton personnel | {count} jetons personnels",
         "projectKeys": "aucune clé de projet | {count} clé de projet | {count} clés de projet"
       },
@@ -267,6 +272,16 @@
         "manageInvitations": "Voir les invitations en attente",
         "trash": "{count} média en corbeille | {count} médias en corbeille",
         "trashSpace": "{space} ({count})",
+        "trashRequested": {
+          "title": "Médias de la corbeille encore demandés",
+          "text": "Ces 7 derniers jours, des pages ont demandé des médias mis à la corbeille. Restaurez-les ou corrigez ces pages avant de vider la corbeille.",
+          "space": "{space} : aucune requête | {space} : une requête | {space} : {count} requêtes"
+        },
+        "expiredLinks": {
+          "title": "Liens signés expirés encore demandés",
+          "text": "Hier et aujourd'hui, des sites ont présenté de nombreux liens signés expirés : allongez leur durée ou générez-les au moment d'afficher la page.",
+          "space": "{space} : aucun refus | {space} : un refus | {space} : {count} refus"
+        },
         "siteUrl": "L'adresse publique de l'installation (NUXT_SITE_URL) n'est pas définie : les adresses absolues dépendent de chaque requête.",
         "mail": "L'envoi d'e-mails n'est pas configuré (NUXT_SMTP_HOST, NUXT_SMTP_FROM) : les liens d'invitation se transmettent à la main.",
         "license": {
@@ -618,6 +633,7 @@
       "trashTitle": "Corbeille",
       "trashDescription": "Médias retirés de la diffusion. Restaurez-les ou supprimez-les définitivement.",
       "count": "Aucun média | {count} média | {count} médias",
+      "servedSize": "{size} de fichiers d'origine",
       "gridLabel": "Médias",
       "empty": "Aucun média pour le moment : téléversez vos premières images ou vidéos ci-dessus.",
       "emptyReadOnly": "Aucun média pour le moment.",
@@ -689,7 +705,13 @@
         "any": "Au moins une",
         "all": "Toutes"
       },
-      "untagged": "Seulement les médias sans étiquette"
+      "untagged": "Seulement les médias sans étiquette",
+      "served": "Diffusion",
+      "servedAll": "Toute diffusion",
+      "servedValues": {
+        "never": "Jamais servis",
+        "dormant": "Non servis depuis {days} jours"
+      }
     },
     "upload": {
       "title": "Téléverser des médias",
@@ -972,6 +994,7 @@
     "trash": {
       "title": "Mettre à la corbeille",
       "description": "Le média ne sera plus diffusé, mais restera restaurable depuis la corbeille.",
+      "recentlyServed": "Ce média n'a pas été servi ces 30 derniers jours. | Ce média a été servi une fois ces 30 derniers jours : une page l'affiche peut-être encore. | Ce média a été servi {count} fois ces 30 derniers jours : des pages l'affichent peut-être encore.",
       "move": "Mettre à la corbeille",
       "moved": "« {name} » a été mis à la corbeille.",
       "bannerTitle": "Ce média est dans la corbeille",
@@ -1422,7 +1445,8 @@
       "origins": "Origines autorisées",
       "webhooks": "Webhooks",
       "transforms": "Transformations",
-      "tags": "Étiquettes"
+      "tags": "Étiquettes",
+      "stats": "Statistiques"
     },
     "header": {
       "yourRole": "Votre rôle : {role}"
@@ -1994,7 +2018,9 @@
         "license_installed": "Licence installée",
         "license_removed": "Licence retirée",
         "license_clock_reset": "Repère de date de la licence ramené",
-        "license_usage_declared": "Usage de l'instance déclaré"
+        "license_usage_declared": "Usage de l'instance déclaré",
+        "analytics_updated": "Réglages des statistiques modifiés",
+        "analytics_purged": "Statistiques effacées"
       },
       "tag": {
         "created": "Étiquette créée",
@@ -2035,7 +2061,13 @@
         "project": "Étiquette du projet"
       },
       "tagConfidential": "Confidentielle",
-      "tagMedia": "Aucun média concerné | Retirée d'un média | Retirée de {count} médias"
+      "tagMedia": "Aucun média concerné | Retirée d'un média | Retirée de {count} médias",
+      "analyticsReferrers": "Sites d'affichage : {from} → {to}",
+      "analyticsPurgedAll": "Tout · {rows}",
+      "analyticsPurgedBefore": "Avant le {date} · {rows}",
+      "analyticsRows": "aucune ligne | {count} ligne | {count} lignes",
+      "analyticsOn": "activés",
+      "analyticsOff": "désactivés"
     },
     "fields": {
       "name": "nom",
@@ -2164,6 +2196,182 @@
       "server": "Cette installation",
       "publicServer": "Adresse publique (NUXT_SITE_URL)",
       "codeSample": "Exemple de code"
+    }
+  },
+  "stats": {
+    "meta": {
+      "title": "Statistiques",
+      "project": "Statistiques · {name}"
+    },
+    "title": "Statistiques",
+    "description": "Diffusion des médias par ce serveur : requêtes, octets envoyés, bande passante évitée par les dérivés, lectures en streaming, refus.",
+    "disabledTitle": "Statistiques coupées",
+    "disabledText": "Les statistiques de diffusion sont désactivées sur cette installation (NUXT_ANALYTICS_ENABLED=off).",
+    "noSpace": "Aucun espace dont vous lisez les médias : pas de statistiques à afficher.",
+    "loadError": "Impossible de charger les statistiques.",
+    "freshness": "À une minute près · jours et mois du fuseau {zone}",
+    "dayDetail": "Sur 24 heures, les médias et les répartitions portent sur hier et aujourd'hui : le détail heure par heure n'est gardé que pour les totaux.",
+    "spaces": {
+      "label": "Espace",
+      "all": "Tous les espaces",
+      "archived": "{name} (archivé)"
+    },
+    "periods": {
+      "label": "Période",
+      "24h": "24 dernières heures",
+      "7d": "7 derniers jours",
+      "30d": "30 derniers jours",
+      "90d": "90 derniers jours",
+      "12m": "12 derniers mois"
+    },
+    "cards": {
+      "requests": "Requêtes servies",
+      "notModified": "Aucune réponse 304 en plus | Et une réponse 304 (déjà en cache) | Et {count} réponses 304 (déjà en cache)",
+      "bytes": "Octets envoyés",
+      "bytesDetail": "Réellement transmis, plages comprises",
+      "saved": "Bande passante évitée",
+      "savedDetail": "Dérivés plus légers que l'original",
+      "streams": "Lectures en streaming",
+      "streamsDetail": "Listes principales HLS servies"
+    },
+    "secondary": {
+      "bots": "Robots",
+      "denied": "Refus",
+      "trashed": "Médias de la corbeille demandés",
+      "oldVersion": "Anciennes versions redirigées",
+      "generations": "Dérivés générés"
+    },
+    "chart": {
+      "title": "Requêtes servies",
+      "summary": "Aucune requête sur la période. | Une requête sur la période, au plus {peak} {when}. | {count} requêtes sur la période, au plus {peak} {when}.",
+      "when": {
+        "hour": "le {date}",
+        "day": "le {date}",
+        "month": "en {date}"
+      },
+      "empty": "Aucune requête sur la période.",
+      "table": "Voir les valeurs",
+      "notModified": "Réponses 304",
+      "bar": "{date} : aucune requête | {date} : une requête | {date} : {count} requêtes",
+      "period": {
+        "hour": "Heure",
+        "day": "Jour",
+        "month": "Mois"
+      }
+    },
+    "media": {
+      "title": "Médias les plus servis",
+      "table": "Tableau des médias les plus servis",
+      "sort": {
+        "label": "Classer par",
+        "requests": "Requêtes",
+        "bytes": "Octets envoyés"
+      },
+      "empty": "Aucun média servi sur la période.",
+      "columns": {
+        "media": "Média"
+      },
+      "inTrash": "Dans la corbeille",
+      "unavailable": "Média supprimé ou déplacé hors de vos espaces"
+    },
+    "breakdowns": {
+      "title": "Répartitions",
+      "empty": "Rien sur la période.",
+      "value": "Valeur",
+      "requests": "Requêtes",
+      "bytes": "Octets",
+      "format": {
+        "title": "Formats servis",
+        "description": "Format du fichier envoyé (dérivés convertis compris)."
+      },
+      "target": {
+        "title": "Fichiers servis",
+        "description": "Original, préréglage, transformation libre, rendu vidéo, affiche, piste ou streaming."
+      },
+      "preset": {
+        "title": "Préréglages",
+        "description": "Préréglages demandés (dérivés d'images et affiches)."
+      },
+      "referrer": {
+        "title": "Sites d'affichage",
+        "description": "Domaine de la page qui affiche le média (en-tête Referer), jamais l'adresse complète."
+      },
+      "error": {
+        "title": "Refus",
+        "description": "Requêtes refusées sur des médias existants, par motif."
+      },
+      "robot": {
+        "title": "Robots",
+        "description": "Moteurs de recherche, aperçus des réseaux sociaux, outils SEO et autres robots déclarés."
+      },
+      "client": {
+        "title": "Clients",
+        "description": "Navigateurs, outils (curl, scripts) et applications qui présentent un identifiant d'API."
+      }
+    },
+    "values": {
+      "other": "Autres",
+      "referrer": {
+        "ip": "Adresse IP",
+        "admin": "Administration",
+        "app": "Application",
+        "direct": "Direct ou masqué",
+        "unknown": "Inconnu"
+      },
+      "target": {
+        "original": "Original",
+        "preset": "Préréglage",
+        "transform": "Transformation libre",
+        "rendition": "Rendu vidéo",
+        "poster": "Affiche",
+        "track": "Piste de texte",
+        "stream": "Streaming HLS"
+      },
+      "client": {
+        "browser": "Navigateurs",
+        "robot": "Robots",
+        "tool": "Outils et scripts",
+        "credential": "Applications (identifiant d'API)"
+      },
+      "robot": {
+        "google": "Google",
+        "bing": "Bing",
+        "social": "Réseaux sociaux et messageries",
+        "seo": "Outils SEO",
+        "other": "Autres robots"
+      },
+      "error": {
+        "MEDIA_FORBIDDEN": "Média privé sans droit d'accès",
+        "SIGNATURE_EXPIRED": "Lien signé expiré",
+        "SIGNATURE_INVALID": "Lien signé invalide",
+        "TOKEN_INVALID": "Identifiant d'API invalide",
+        "ORIGIN_NOT_ALLOWED": "Origine non autorisée",
+        "TRANSFORM_NOT_ALLOWED": "Transformation libre refusée",
+        "TRANSFORM_QUOTA": "Quota de dérivés atteint",
+        "RATE_LIMITED": "Débit limité",
+        "PROCESSING_PENDING": "Fichier en cours de traitement",
+        "SERVER_BUSY": "Serveur occupé",
+        "DEMO_READ_ONLY": "Démo : accès refusé"
+      }
+    },
+    "explain": {
+      "title": "Ce que mesurent ces chiffres",
+      "items": {
+        "1": "Les requêtes reçues par ce serveur sur les adresses /m/. Un CDN ou un cache placé devant en répond une partie sans les transmettre : elles n'apparaissent pas ici.",
+        "2": "Une réponse 304 (« non modifié ») signale un fichier déjà dans le cache du navigateur : comptée à part, sans octet envoyé.",
+        "3": "Les octets sont ceux réellement transmis ; une vidéo lue en plusieurs plages compte une seule requête.",
+        "4": "La bande passante évitée compare chaque dérivé d'image et rendu vidéo envoyé en entier à la taille de l'original.",
+        "5": "Les robots déclarés sont comptés à part ; les aperçus de l'administration ne sont jamais comptés.",
+        "6": "Aucun cookie, aucune adresse IP ni User-Agent conservés : seulement des totaux par heure, par jour puis par mois."
+      }
+    },
+    "mediaBlock": {
+      "title": "Diffusion (30 jours)",
+      "summary": "Aucune requête ces 30 derniers jours. | Une requête ces 30 derniers jours, au plus {peak} le {date}. | {count} requêtes ces 30 derniers jours, au plus {peak} le {date}.",
+      "empty": "Aucune requête ces 30 derniers jours.",
+      "lastServed": "Dernière diffusion (à l'heure près)",
+      "never": "Jamais servi depuis la mise en route des statistiques",
+      "spaceLink": "Statistiques de l'espace"
     }
   },
   "settings": {
@@ -2360,6 +2568,46 @@
       "pending": "{count} compte la configurera à sa prochaine connexion. | {count} comptes la configureront à leur prochaine connexion.",
       "unavailable": "La clé de chiffrement NUXT_MFA_ENCRYPTION_KEY n'est pas configurée : seule la politique « Facultative » est possible.",
       "saved": "Politique de double authentification enregistrée. Elle s'applique à la prochaine connexion de chaque compte."
+    },
+    "analyticsSection": {
+      "title": "Statistiques",
+      "description": "Compteurs de la diffusion des médias : requêtes, octets envoyés, bande passante évitée, lectures, refus. Aucun cookie, aucune adresse IP ni User-Agent conservés ; totaux par heure, par jour puis par mois."
+    },
+    "analytics": {
+      "loadError": "Impossible de charger les réglages des statistiques.",
+      "disabledTitle": "Statistiques coupées",
+      "disabledText": "NUXT_ANALYTICS_ENABLED vaut off : rien n'est compté et les pages des statistiques sont masquées. Les données déjà recueillies restent jusqu'à leur effacement.",
+      "retention": "Conservation des mois",
+      "retentionValue": "{days} jour | {days} jour | {days} jours",
+      "timeZone": "Fuseau des jours et des mois",
+      "stored": "Volume conservé",
+      "storedValue": "Aucune ligne | {count} ligne | {count} lignes",
+      "oldest": "Plus ancienne période",
+      "none": "Aucune",
+      "variablesHint": "Conservation et fuseau se règlent par les variables NUXT_ANALYTICS_RETENTION_DAYS et NUXT_ANALYTICS_TIMEZONE. Les heures sont gardées 48 h, les jours 90 jours, puis cumulés par mois.",
+      "referrers": {
+        "label": "Sites d'affichage",
+        "description": "Compte le domaine de la page qui affiche le média (en-tête Referer), jamais l'adresse complète. Désactivé : aucune trace des sites."
+      },
+      "saved": "Réglages des statistiques enregistrés.",
+      "purge": {
+        "open": "Effacer les statistiques…",
+        "title": "Effacer les statistiques",
+        "description": "L'effacement est définitif et inscrit au journal d'audit. Votre mot de passe peut vous être redemandé.",
+        "legend": "Que faut-il effacer ?",
+        "before": {
+          "label": "Avant une date",
+          "description": "Heures, jours et mois entièrement antérieurs à ce jour. Un mois commencé avant la date est gardé."
+        },
+        "all": {
+          "label": "Tout",
+          "description": "Toutes les statistiques, et la date de dernière diffusion de chaque média."
+        },
+        "dateLabel": "Effacer ce qui précède le",
+        "dateHint": "Jour dans le fuseau des statistiques.",
+        "confirm": "Effacer",
+        "done": "Aucune ligne effacée. | {count} ligne effacée. | {count} lignes effacées."
+      }
     },
     "license": {
       "title": "Licence",

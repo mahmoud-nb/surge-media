@@ -11,6 +11,7 @@
  *   surge-media license clock-reset               ramener le repère de la date de référence des licences à l'horloge
  *   surge-media license usage [usage]             afficher ou déclarer l'usage de l'instance (evaluation, community, commercial)
  *   surge-media diagnose [--out <fichier>]        rapport sans secret pour le support (Markdown, ou JSON avec --json)
+ *   surge-media stats purge --all | --before <date>  effacer les statistiques de diffusion (toutes, ou avant ce jour)
  *   surge-media demo snapshot --out <archive>     capturer le contenu de référence de la démo (SQLite, stockage local)
  *   surge-media demo restore --from <archive>     remettre la démo à zéro depuis l'archive (serveur arrêté)
  *   surge-media import plan --from <dossier>      préparer le manifeste CSV d'un import de médias existants
@@ -30,6 +31,7 @@ import { DEFAULT_CONCURRENCY, runImportPlan, runImportRedirects, runImportRun } 
 import { isInsideNodeModules, packageVersion, resolveLocation } from './lib/project'
 import { runLicenseClockReset } from './license'
 import { DEFAULT_WEB_PORT, DEFAULT_WORKER_PORT, runServer } from './server'
+import { runStatsPurge } from './stats'
 import { runLicenseUsage } from './usage'
 import { runMfaReset } from './user'
 
@@ -125,6 +127,17 @@ const licenseUsage = defineCommand({
     usage: { type: 'positional', required: false, description: t('args.usageValue'), valueHint: 'evaluation|community|commercial' },
   },
   run: ({ args }) => runLicenseUsage(context(args.cwd), args),
+})
+
+const statsPurge = defineCommand({
+  meta: { name: 'purge', description: t('command.stats.purge') },
+  args: {
+    ...commonArgs,
+    before: { type: 'string', description: t('args.statsBefore'), valueHint: 'YYYY-MM-DD' },
+    all: { type: 'boolean', description: t('args.statsAll') },
+    yes: { type: 'boolean', alias: 'y', description: t('args.yes') },
+  },
+  run: ({ args }) => runStatsPurge(context(args.cwd), args),
 })
 
 const diagnose = defineCommand({
@@ -237,6 +250,10 @@ const main = defineCommand({
     license: defineCommand({
       meta: { name: 'license', description: t('command.license') },
       subCommands: { 'clock-reset': licenseClockReset, 'usage': licenseUsage },
+    }),
+    stats: defineCommand({
+      meta: { name: 'stats', description: t('command.stats') },
+      subCommands: { purge: statsPurge },
     }),
     demo: defineCommand({
       meta: { name: 'demo', description: t('command.demo') },

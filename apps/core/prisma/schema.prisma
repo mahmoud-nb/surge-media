@@ -560,6 +560,9 @@ model Media {
   placeholder        String?
   placeholderColor   String?
   placeholderVersion Int?
+  /// Dernière diffusion (statistiques, .claude/architecture-analytics.md, AN13) : heure UTC `AAAAMMJJHH`, mise à
+  /// jour au vidage des compteurs en SQL brut (ni `updatedAt` ni révision de cache) ; null = jamais servi
+  lastServedHour    Int?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
   /// Suppression logique (corbeille) ; null = média actif
@@ -590,6 +593,8 @@ model Media {
   /// Reprise d'un import : un envoi dont la référence existe déjà dans le projet est refusé (non unique
   /// en base : un média restauré de la corbeille peut partager la référence d'un nouvel envoi)
   @@index([projectId, sourceRef])
+  /// Filtres « Non servis depuis 90 jours » et « Jamais servis » du navigateur de médias
+  @@index([projectId, lastServedHour])
 }
 
 /// Étiquette des médias (architecture-tags.md) : globale (projectId null : bibliothèque et tous les
@@ -794,4 +799,95 @@ model MediaStream {
   media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@unique([mediaId, protocol])
+}
+
+// ─── Statistiques de diffusion (.claude/architecture-analytics.md) ──────────
+//
+// Totaux agrégés seulement, jamais d'événement ni de donnée personnelle (AN2, AN5). Écrits par le collecteur en
+// instructions groupées additives (server/lib/analytics/flush.ts), sans clé étrangère : un vidage n'échoue jamais
+// sur un média purgé entre-temps. Tranches en entiers (`period`) : heure UTC `AAAAMMJJHH`, jour `AAAAMMJJ` et mois
+// `AAAAMM` dans le fuseau des statistiques (NUXT_ANALYTICS_TIMEZONE) — portables en SQL brut sur les trois bases.
+// Compteurs en BigInt : un mois d'un espace très sollicité dépasse 2^31.
+
+/// Totaux d'un espace (« library », « project:<id> ») par heure (48 h), jour (90 j) et mois (rétention)
+model SpaceUsage {
+  space        String
+  /// hour | day | month
+  bucket       String
+  period       Int
+  /// Requêtes servies : 200, et 206 commençant à l'octet 0 (hors segments HLS, pistes, HEAD, robots, aperçus admin)
+  requests     BigInt @default(0)
+  /// Revalidations (304)
+  notModified  BigInt @default(0)
+  /// Octets réellement envoyés (compteur sur le flux)
+  bytes        BigInt @default(0)
+  /// Bande passante évitée par les dérivés d'images et les rendus vidéo, par rapport à l'original
+  savedBytes   BigInt @default(0)
+  /// Lectures HLS (200 et 304 de la liste principale)
+  streamStarts BigInt @default(0)
+  /// Requêtes de robots connus (hors requêtes servies)
+  bots         BigInt @default(0)
+  /// Ancienne version demandée (302 vers la version courante)
+  oldVersion   BigInt @default(0)
+  /// Média de la corbeille demandé (404)
+  trashed      BigInt @default(0)
+  /// Refus d'un média connu (403, 429, 503)
+  denied       BigInt @default(0)
+  /// Dérivés générés
+  generations  BigInt @default(0)
+  /// Signal des composants (AN-3)
+  views        BigInt @default(0)
+  plays        BigInt @default(0)
+  completions  BigInt @default(0)
+  watchSeconds BigInt @default(0)
+
+  @@id([space, bucket, period])
+  @@index([bucket, period])
+}
+
+/// Totaux d'un média par jour (90 j) puis par mois ; l'espace est celui du moment de la diffusion
+model MediaUsage {
+  mediaId        String
+  space          String
+  /// day | month
+  bucket         String
+  period         Int
+  requests       BigInt @default(0)
+  notModified    BigInt @default(0)
+  bytes          BigInt @default(0)
+  savedBytes     BigInt @default(0)
+  streamStarts   BigInt @default(0)
+  bots           BigInt @default(0)
+  oldVersion     BigInt @default(0)
+  trashed        BigInt @default(0)
+  denied         BigInt @default(0)
+  /// Signal des composants (AN-3)
+  views          BigInt @default(0)
+  plays          BigInt @default(0)
+  q25            BigInt @default(0)
+  q50            BigInt @default(0)
+  q75            BigInt @default(0)
+  completions    BigInt @default(0)
+  watchSeconds   BigInt @default(0)
+  playbackErrors BigInt @default(0)
+
+  @@id([mediaId, space, bucket, period])
+  @@index([space, bucket, period])
+  @@index([bucket, period])
+}
+
+/// Répartitions d'un espace par jour puis par mois : format, target, preset, referrer, error, robot, client
+model UsageBreakdown {
+  space     String
+  /// day | month
+  bucket    String
+  period    Int
+  dimension String
+  /// Valeur (au plus 200 par dimension, espace et jour ; au-delà « (autres) »)
+  value     String
+  requests  BigInt @default(0)
+  bytes     BigInt @default(0)
+
+  @@id([space, bucket, period, dimension, value])
+  @@index([bucket, period])
 }

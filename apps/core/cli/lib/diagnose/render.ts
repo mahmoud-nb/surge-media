@@ -110,6 +110,12 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
       )
       if (c.placeholdersMissing !== null) rows.push([t('diagnose.database.placeholders'), number(c.placeholdersMissing)])
       if (c.webhooks) rows.push([t('diagnose.database.webhooks'), t('diagnose.database.webhooksValue', { endpoints: number(c.webhooks.endpoints), disabled: number(c.webhooks.disabled), queued: number(c.webhooks.queued) })])
+      if (c.analytics) {
+        const a = c.analytics
+        const latest = a.latestHour ? `${String(a.latestHour).replace(/^(\d{4})(\d{2})(\d{2})(\d{2})$/, '$1-$2-$3 $4:00')} UTC` : '—'
+        const oldest = a.oldestMonth ? String(a.oldestMonth).replace(/^(\d{4})(\d{2})$/, '$1-$2') : '—'
+        rows.push([t('diagnose.database.analytics'), t('diagnose.database.analyticsValue', { spaces: number(a.spaceRows), media: number(a.mediaRows), breakdowns: number(a.breakdownRows), oldest, latest })])
+      }
     }
     table(rows)
     const pending = db.migrations ? [...db.migrations.failed.map(name => `${name} (${t('diagnose.database.failedMigration')})`), ...db.migrations.pending, ...db.migrations.unknown.map(name => `${name} (${t('diagnose.database.unknownMigration')})`)] : []

@@ -115,6 +115,13 @@ export default defineNuxtConfig({
       allowedNetworks: '', // réseaux internes permis comme destinations (loopback, private, adresses, CIDR ; vide = aucun) — NUXT_WEBHOOKS_ALLOWED_NETWORKS
       retentionDays: 30, // conservation des événements et livraisons — NUXT_WEBHOOKS_RETENTION_DAYS
     },
+    // Statistiques de diffusion (.claude/architecture-analytics.md) : totaux agrégés, aucune donnée personnelle
+    // (server/lib/analytics/settings.ts) — NUXT_ANALYTICS_*
+    analytics: {
+      enabled: 'on', // on | off : off = rien n'est compté, pages masquées, données gardées — NUXT_ANALYTICS_ENABLED
+      retentionDays: 395, // conservation des mois (30 à 1100) — NUXT_ANALYTICS_RETENTION_DAYS
+      timezone: 'UTC', // fuseau IANA des jours et des mois (heures en UTC) — NUXT_ANALYTICS_TIMEZONE
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',

@@ -1,0 +1,286 @@
+import {
+  addDays,
+  addMonths,
+  ANALYTICS_OTHER_VALUE,
+  hourKey,
+  hourStart,
+  MEDIA_COUNTERS,
+  monthOfDay,
+  SPACE_COUNTERS,
+  type AnalyticsDimension,
+  type AnalyticsPeriod,
+  type MediaCounter,
+  type SpaceCounter,
+} from '#shared/utils/analytics'
+import { hasPermission, hasScope, spaceScopes } from '#shared/utils/permissions'
+import type { User } from '../../generated/prisma/client'
+import { createAnalyticsCalendar } from './calendar'
+import { mediaSpace } from './collector'
+import { useAnalyticsSettings } from './settings'
+
+/**
+ * Lecture des statistiques pour l'administration (architecture-analytics § 9) : séries et totaux d'un espace (ou de
+ * tous les espaces lisibles), médias les plus servis, répartitions, bloc « Diffusion » d'un média. Requêtes groupées
+ * sur les index `(space, bucket, period)` ; à une minute près (dernier vidage de chaque processus).
+ */
+
+/** Espaces dont on lit les statistiques ; null = tous (permission `projects:all` et bibliothèque lisible). */
+export type StatsScope = string[] | null
+
+export interface StatsSpaces {
+  /** Vue « Tous » : au moins deux espaces lisibles. */
+  all: boolean
+  library: boolean
+  projects: { id: string, name: string, archived: boolean }[]
+}
+
+/** Espaces lisibles (`media:read`), projets archivés compris : leurs médias ont pu être servis. */
+export async function listStatsSpaces(user: Pick<User, 'id' | 'role'>): Promise<StatsSpaces> {
+  const prisma = await usePrisma()
+  const seesAll = hasPermission(user.role, 'projects:all')
+  const rows = await prisma.project.findMany({
+    where: seesAll ? {} : { members: { some: { userId: user.id } } },
+    select: { id: true, name: true, archivedAt: true, members: { where: { userId: user.id }, select: { role: true } } },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  })
+  const projects = rows
+    .filter(row => hasScope(spaceScopes(user.role, { type: 'project', memberRole: row.members[0]?.role, archived: row.archivedAt !== null }), 'media:read'))
+    .map(row => ({ id: row.id, name: row.name, archived: row.archivedAt !== null }))
+  const library = hasScope(spaceScopes(user.role, { type: 'library' }), 'media:read')
+  return { all: (library ? 1 : 0) + projects.length > 1, library, projects }
+}
+
+/**
+ * Espaces d'une demande : `all`, `library` ou un identifiant de projet. 404 si l'espace est invisible (comme les
+ * autres routes de l'administration). `all` d'un compte `projects:all` qui lit la bibliothèque : aucun filtre.
+ */
+export async function resolveStatsScope(user: Pick<User, 'id' | 'role'>, space: string): Promise<StatsScope> {
+  const spaces = await listStatsSpaces(user)
+  if (space === 'all') {
+    if (spaces.library && hasPermission(user.role, 'projects:all')) return null
+    return [...(spaces.library ? ['library'] : []), ...spaces.projects.map(project => mediaSpace(project.id))]
+  }
+  if (space === 'library') {
+    if (!spaces.library) throw createError({ statusCode: 404, statusMessage: 'Not Found' })
+    return ['library']
+  }
+  if (!spaces.projects.some(project => project.id === space)) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
+  return [mediaSpace(space)]
+}
+
+export type StatsInterval = 'hour' | 'day' | 'month'
+
+export interface StatsRange {
+  interval: StatsInterval
+  /** Clés des points de la série, dans l'ordre (`AAAAMMJJHH` UTC, `AAAAMMJJ` ou `AAAAMM` dans le fuseau). */
+  keys: number[]
+  /** Jours lus pour les médias et les répartitions (24 h : hier et aujourd'hui). */
+  days: { from: number, to: number }
+  /** Mois cumulés lus en plus des jours (12 mois). */
+  months: { from: number, to: number } | null
+}
+
+const PERIOD_DAYS: Record<'7d' | '30d' | '90d', number> = { '7d': 7, '30d': 30, '90d': 90 }
+
+export function statsRange(period: AnalyticsPeriod, now: number, dayKey: (ms: number) => number): StatsRange {
+  const today = dayKey(now)
+  if (period === '24h') {
+    const keys = Array.from({ length: 24 }, (_, index) => hourKey(now - (23 - index) * 3_600_000))
+    return { interval: 'hour', keys, days: { from: addDays(today, -1), to: today }, months: null }
+  }
+  if (period === '12m') {
+    const last = monthOfDay(today)
+    const keys = Array.from({ length: 12 }, (_, index) => addMonths(last, index - 11))
+    return { interval: 'month', keys, days: { from: keys[0]! * 100 + 1, to: today }, months: { from: keys[0]!, to: last } }
+  }
+  const count = PERIOD_DAYS[period]
+  const keys = Array.from({ length: count }, (_, index) => addDays(today, index - (count - 1)))
+  return { interval: 'day', keys, days: { from: keys[0]!, to: today }, months: null }
+}
+
+export function useStatsRange(period: AnalyticsPeriod, now = Date.now()): StatsRange & { timeZone: string } {
+  const { timeZone } = useAnalyticsSettings()
+  return { ...statsRange(period, now, createAnalyticsCalendar(timeZone).dayKey), timeZone }
+}
+
+type Totals = Record<SpaceCounter, number>
+export type StatsPoint = Totals & { key: number, start: number | null }
+
+function emptyTotals(): Totals {
+  return Object.fromEntries(SPACE_COUNTERS.map(counter => [counter, 0])) as Totals
+}
+
+function sumOf<C extends string>(counters: readonly C[]) {
+  return Object.fromEntries(counters.map(counter => [counter, true])) as Record<C, true>
+}
+
+function readSums<C extends string>(counters: readonly C[], sums: Partial<Record<string, bigint | number | null>>): Record<C, number> {
+  return Object.fromEntries(counters.map(counter => [counter, Number(sums[counter] ?? 0)])) as Record<C, number>
+}
+
+const spaceWhere = (scope: StatsScope) => scope === null ? {} : { space: { in: scope } }
+
+/** Série et totaux d'une période. */
+export async function readStatsSeries(scope: StatsScope, range: StatsRange) {
+  const points = new Map<number, Totals>(range.keys.map(key => [key, emptyTotals()]))
+  if (scope?.length !== 0) {
+    const prisma = await usePrisma()
+    const space = spaceWhere(scope)
+    const add = (key: number, sums: Partial<Record<string, bigint | number | null>>) => {
+      const point = points.get(key)
+      if (!point) return
+      const values = readSums(SPACE_COUNTERS, sums)
+      for (const counter of SPACE_COUNTERS) point[counter] += values[counter]
+    }
+    if (range.interval === 'hour') {
+      const rows = await prisma.spaceUsage.groupBy({ by: ['period'], where: { ...space, bucket: 'hour', period: { gte: range.keys[0]!, lte: range.keys.at(-1)! } }, _sum: sumOf(SPACE_COUNTERS) })
+      for (const row of rows) add(row.period, row._sum)
+    }
+    else {
+      const rows = await prisma.spaceUsage.groupBy({ by: ['period'], where: { ...space, bucket: 'day', period: { gte: range.days.from, lte: range.days.to } }, _sum: sumOf(SPACE_COUNTERS) })
+      for (const row of rows) add(range.interval === 'month' ? monthOfDay(row.period) : row.period, row._sum)
+      if (range.months) {
+        const months = await prisma.spaceUsage.groupBy({ by: ['period'], where: { ...space, bucket: 'month', period: { gte: range.months.from, lte: range.months.to } }, _sum: sumOf(SPACE_COUNTERS) })
+        for (const row of months) add(row.period, row._sum)
+      }
+    }
+  }
+  const series: StatsPoint[] = range.keys.map(key => ({ key, start: range.interval === 'hour' ? hourStart(key) : null, ...points.get(key)! }))
+  const totals = emptyTotals()
+  for (const point of series) for (const counter of SPACE_COUNTERS) totals[counter] += point[counter]
+  return { series, totals }
+}
+
+/** Conditions de période des lignes des médias et des répartitions (jours, plus les mois cumulés sur 12 mois). */
+function detailPeriods(range: StatsRange) {
+  const days = { bucket: 'day', period: { gte: range.days.from, lte: range.days.to } }
+  return range.months ? { OR: [days, { bucket: 'month', period: { gte: range.months.from, lte: range.months.to } }] } : days
+}
+
+export const TOP_MEDIA_SORTS = ['requests', 'bytes'] as const
+export type TopMediaSort = (typeof TOP_MEDIA_SORTS)[number]
+
+/** Médias les plus servis : identifiants et compteurs (50 au plus). */
+export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = 50): Promise<({ mediaId: string } & Record<MediaCounter, number>)[]> {
+  if (scope?.length === 0) return []
+  const prisma = await usePrisma()
+  const rows = await prisma.mediaUsage.groupBy({
+    by: ['mediaId'],
+    where: { ...spaceWhere(scope), ...detailPeriods(range) },
+    _sum: sumOf(MEDIA_COUNTERS),
+    orderBy: [{ _sum: { [sort]: 'desc' } }, { mediaId: 'asc' }],
+    take: limit,
+  })
+  return rows
+    .map(row => ({ mediaId: row.mediaId, ...readSums(MEDIA_COUNTERS, row._sum) }))
+    .filter(row => row.requests > 0 || row.bytes > 0 || row.notModified > 0)
+}
+
+export const BREAKDOWN_LIMIT = 20
+
+/** Répartition d'une dimension : 20 premières valeurs, le reste dans « (autres) ». */
+export async function readBreakdown(scope: StatsScope, range: StatsRange, dimension: AnalyticsDimension) {
+  if (scope?.length === 0) return { values: [], total: { requests: 0, bytes: 0 } }
+  const prisma = await usePrisma()
+  const rows = await prisma.usageBreakdown.groupBy({
+    by: ['value'],
+    where: { ...spaceWhere(scope), dimension, ...detailPeriods(range) },
+    _sum: { requests: true, bytes: true },
+  })
+  const values = rows
+    .map(row => ({ value: row.value, requests: Number(row._sum.requests ?? 0), bytes: Number(row._sum.bytes ?? 0) }))
+    .sort((a, b) => b.requests - a.requests || b.bytes - a.bytes || a.value.localeCompare(b.value))
+  const total = values.reduce((sum, row) => ({ requests: sum.requests + row.requests, bytes: sum.bytes + row.bytes }), { requests: 0, bytes: 0 })
+  const head = values.filter(row => row.value !== ANALYTICS_OTHER_VALUE).slice(0, BREAKDOWN_LIMIT)
+  const kept = new Set(head.map(row => row.value))
+  const rest = values.filter(row => !kept.has(row.value)).reduce((sum, row) => ({ requests: sum.requests + row.requests, bytes: sum.bytes + row.bytes }), { requests: 0, bytes: 0 })
+  return { values: rest.requests || rest.bytes ? [...head, { value: ANALYTICS_OTHER_VALUE, ...rest }] : head, total }
+}
+
+export const MEDIA_STATS_DAYS = 30
+
+/** Bloc « Diffusion » d'un média : 30 derniers jours, tous espaces confondus (un média déplacé garde son historique). */
+export async function readMediaStats(mediaId: string, now = Date.now()) {
+  const { timeZone } = useAnalyticsSettings()
+  const today = createAnalyticsCalendar(timeZone).dayKey(now)
+  const keys = Array.from({ length: MEDIA_STATS_DAYS }, (_, index) => addDays(today, index - (MEDIA_STATS_DAYS - 1)))
+  const prisma = await usePrisma()
+  const rows = await prisma.mediaUsage.groupBy({
+    by: ['period'],
+    where: { mediaId, bucket: 'day', period: { gte: keys[0]!, lte: today } },
+    _sum: sumOf(MEDIA_COUNTERS),
+  })
+  const byDay = new Map(rows.map(row => [row.period, readSums(MEDIA_COUNTERS, row._sum)]))
+  const empty = () => Object.fromEntries(MEDIA_COUNTERS.map(counter => [counter, 0])) as Record<MediaCounter, number>
+  const series = keys.map(key => ({ key, ...(byDay.get(key) ?? empty()) }))
+  const totals = empty()
+  for (const point of series) for (const counter of MEDIA_COUNTERS) totals[counter] += point[counter]
+  return { timeZone, series, totals }
+}
+
+/** Requêtes servies de chaque média ces 30 derniers jours (avertissement avant la corbeille ou la purge). */
+export async function readRecentRequests(mediaIds: readonly string[], now = Date.now()): Promise<Map<string, number>> {
+  if (mediaIds.length === 0) return new Map()
+  const { timeZone } = useAnalyticsSettings()
+  const today = createAnalyticsCalendar(timeZone).dayKey(now)
+  const prisma = await usePrisma()
+  const rows = await prisma.mediaUsage.groupBy({
+    by: ['mediaId'],
+    where: { mediaId: { in: [...mediaIds] }, bucket: 'day', period: { gte: addDays(today, -(MEDIA_STATS_DAYS - 1)), lte: today } },
+    _sum: { requests: true, notModified: true },
+  })
+  return new Map(rows.map(row => [row.mediaId, Number(row._sum.requests ?? 0) + Number(row._sum.notModified ?? 0)]))
+}
+
+/** Seuil du point d'attention « liens signés expirés demandés » (hier et aujourd'hui). */
+export const EXPIRED_LINKS_THRESHOLD = 100
+/** Fenêtre du point d'attention « médias de la corbeille encore demandés » (jours). */
+export const TRASH_REQUESTED_DAYS = 7
+
+/**
+ * Tableau de bord (architecture-analytics § 9.1) : carte « Diffusion (30 j) » sur les espaces lisibles, médias de la
+ * corbeille encore demandés ces 7 derniers jours (espaces où l'on peut supprimer) et liens signés expirés demandés
+ * hier et aujourd'hui, au-delà du seuil (projets dont on gère les identifiants). Les répartitions n'existent qu'à la
+ * journée : « sur 24 h » devient « hier et aujourd'hui ». Null quand les statistiques sont coupées.
+ */
+export async function readDashboardDelivery(spaces: { read: StatsScope, delete: string[], credentials: string[] }, now = Date.now()) {
+  if (!useAnalyticsSettings().enabled) return null
+  const { timeZone } = useAnalyticsSettings()
+  const today = createAnalyticsCalendar(timeZone).dayKey(now)
+  const prisma = await usePrisma()
+  const readable = spaces.read === null || spaces.read.length > 0
+  const [delivery, trashed, expired] = await Promise.all([
+    readable
+      ? prisma.spaceUsage.aggregate({
+          where: { ...spaceWhere(spaces.read), bucket: 'day', period: { gte: addDays(today, -(MEDIA_STATS_DAYS - 1)), lte: today } },
+          _sum: { requests: true, bytes: true, savedBytes: true, streamStarts: true },
+        })
+      : null,
+    spaces.delete.length
+      ? prisma.spaceUsage.groupBy({
+          by: ['space'],
+          where: { space: { in: spaces.delete }, bucket: 'day', period: { gte: addDays(today, -(TRASH_REQUESTED_DAYS - 1)), lte: today }, trashed: { gt: 0 } },
+          _sum: { trashed: true },
+        })
+      : [],
+    spaces.credentials.length
+      ? prisma.usageBreakdown.groupBy({
+          by: ['space'],
+          where: { space: { in: spaces.credentials }, bucket: 'day', period: { gte: addDays(today, -1), lte: today }, dimension: 'error', value: 'SIGNATURE_EXPIRED' },
+          _sum: { requests: true },
+        })
+      : [],
+  ])
+  return {
+    delivery: delivery
+      ? {
+          requests: Number(delivery._sum.requests ?? 0),
+          bytes: Number(delivery._sum.bytes ?? 0),
+          savedBytes: Number(delivery._sum.savedBytes ?? 0),
+          streamStarts: Number(delivery._sum.streamStarts ?? 0),
+        }
+      : null,
+    trashRequested: trashed.map(row => ({ space: row.space, count: Number(row._sum.trashed ?? 0) })).filter(row => row.count > 0),
+    expiredLinks: expired.map(row => ({ space: row.space, count: Number(row._sum.requests ?? 0) })).filter(row => row.count > EXPIRED_LINKS_THRESHOLD),
+  }
+}

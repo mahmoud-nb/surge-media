@@ -148,6 +148,20 @@ export function useAuditFormat() {
               to: t(`transforms.policy.options.${text(change.libraryPolicy.to)}.label`),
             })
           : null
+      case 'settings.analytics_updated':
+        return change.referrers
+          ? t('audit.details.analyticsReferrers', {
+              from: t(change.referrers.from ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
+              to: t(change.referrers.to ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
+            })
+          : null
+      case 'settings.analytics_purged': {
+        const deleted = Number(data.deleted ?? 0)
+        const rows = t('audit.details.analyticsRows', { count: deleted }, deleted)
+        return data.all === true
+          ? t('audit.details.analyticsPurgedAll', { rows })
+          : t('audit.details.analyticsPurgedBefore', { date: text(data.before), rows })
+      }
       case 'settings.license_installed':
       case 'settings.license_removed':
         return data.id
