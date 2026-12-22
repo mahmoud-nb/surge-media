@@ -5,6 +5,13 @@ released together with the same version — are documented in this file. Version
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
 
+## [0.4.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.3.1...libs-v0.4.0) (2026-12-22)
+
+### Features
+
+* Add component signal for views and playbacks (AN-3) ([#116](https://github.com/mahmoud-nb/surge-media/issues/116)) ([5dd6581](https://github.com/mahmoud-nb/surge-media/commit/5dd65817dfc847fef86d5391fcb006fed54b36d4)), references [#113](https://github.com/mahmoud-nb/surge-media/issues/113) [#115](https://github.com/mahmoud-nb/surge-media/issues/115) [#114](https://github.com/mahmoud-nb/surge-media/issues/114)
+* **core:** Add API usage statistics and Prometheus metrics (AN-2) ([#115](https://github.com/mahmoud-nb/surge-media/issues/115)) ([0093abd](https://github.com/mahmoud-nb/surge-media/commit/0093abdfb2805bf0a76814773cd6a71a54d8202f)), references [#113](https://github.com/mahmoud-nb/surge-media/issues/113)
+
 ## [0.3.1](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.3.0...libs-v0.3.1) (2026-12-21)
 
 ### Bug Fixes
