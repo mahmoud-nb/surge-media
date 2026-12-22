@@ -2239,7 +2239,7 @@
     },
     "cards": {
       "requests": "Requests served",
-      "notModified": "No 304 responses on top | And one 304 response (already cached) | And {count} 304 responses (already cached)",
+      "notModified": "No 304 responses on top | Plus one response with status 304 (already cached) | Plus {count} responses with status 304 (already cached)",
       "bytes": "Bytes sent",
       "bytesDetail": "Actually transferred, ranges included",
       "saved": "Bandwidth saved",
@@ -2326,6 +2326,10 @@
       "client": {
         "title": "Clients",
         "description": "Browsers, tools (curl, scripts) and applications presenting an API credential."
+      },
+      "country": {
+        "title": "Countries",
+        "description": "Country of the visitors, from the GeoIP database installed on this server: the IP address is neither kept nor sent anywhere."
       }
     },
     "values": {
@@ -2403,6 +2407,27 @@
         "complete": "To the end",
         "value": "No playback | One playback ({share}) | {count} playbacks ({share})"
       }
+    },
+    "simulated": "Simulated figures for the demo until {date}; later ones come from real use of this demo.",
+    "export": {
+      "open": "Export as CSV",
+      "title": "Export statistics",
+      "description": "{space}, {period}.",
+      "legend": "File content",
+      "series": {
+        "label": "Over time",
+        "description": "One row per hour, day or month, with every counter."
+      },
+      "media": {
+        "label": "Media",
+        "description": "One row per media item served, up to {max}, in the chosen order."
+      },
+      "breakdowns": {
+        "label": "Breakdowns",
+        "description": "One row per value: formats, presets, sites, refusals…"
+      },
+      "hint": "Spreadsheet file (UTF-8, comma separated). Columns have the same names as in the API.",
+      "download": "Download"
     }
   },
   "settings": {
@@ -2642,6 +2667,13 @@
       "componentSignal": {
         "label": "Component signal",
         "description": "Accepts views and playbacks measured in the browser by the {'@'}surge-media/* components (analytics option of the application), with no cookie and no IP address kept. Each project can also refuse it. Off: what they send is ignored."
+      },
+      "geoip": {
+        "label": "Visitor countries",
+        "off": "Not counted: no GeoIP database (NUXT_ANALYTICS_GEOIP_DB)",
+        "ready": "Counted: {type} database of {date}",
+        "missing": "Not counted: the NUXT_ANALYTICS_GEOIP_DB file cannot be found",
+        "invalid": "Not counted: the NUXT_ANALYTICS_GEOIP_DB file is not a readable MMDB database"
       }
     },
     "license": {
@@ -3023,6 +3055,37 @@
       "next": "Queued deliveries were cancelled. Once the endpoint is fixed, turn the webhook back on: you can then resend the failures of the last 7 days.",
       "action": "Open the webhook",
       "textAction": "To open the webhook in the admin, use this link:"
+    },
+    "statsReport": {
+      "subject": "{app}: statistics for {month}",
+      "heading": "Statistics for {month}",
+      "intro": "Here is what was delivered in {month} for the spaces you can read, compared with the month before.",
+      "totals": "Totals for the month",
+      "spaces": "Most served spaces",
+      "media": "Most served media",
+      "library": "Organization library",
+      "rows": {
+        "requests": "Requests served",
+        "bytes": "Bytes sent",
+        "savedBytes": "Bandwidth saved",
+        "streamStarts": "Streaming playbacks",
+        "views": "Views",
+        "plays": "Playbacks"
+      },
+      "columns": {
+        "figure": "Figure",
+        "value": "Value",
+        "change": "Change",
+        "space": "Space",
+        "media": "Media"
+      },
+      "noChange": "—",
+      "textLine": "- {label}: {value} ({detail})",
+      "textMedia": "- {label}: {value}",
+      "action": "Open statistics",
+      "textAction": "Details are on the Statistics page:",
+      "unsubscribe": "You receive this message because your account is subscribed to the monthly report. To unsubscribe, open “My account”.",
+      "accountLink": "Open “My account”"
     }
   },
   "mfa": {
@@ -3093,6 +3156,24 @@
       "regeneratedDone": "New recovery codes generated: the old ones no longer work.",
       "devices": "Trusted devices are managed from the dashboard.",
       "devicesLink": "Open the dashboard"
+    },
+    "report": {
+      "title": "Monthly statistics report",
+      "statusOn": "Subscribed",
+      "statusOff": "Not subscribed",
+      "description": "An email at the start of each month, to {email}: requests and bytes of the past month, how they changed, and the most served media of the spaces you can read.",
+      "first": "The first report will cover the current month, once it is over.",
+      "language": {
+        "fr": "Report sent in French.",
+        "en": "Report sent in English."
+      },
+      "useLanguage": "Get it in English",
+      "subscribe": "Subscribe",
+      "unsubscribe": "Unsubscribe",
+      "subscribedDone": "You are subscribed to the monthly report.",
+      "unsubscribedDone": "You will no longer receive the monthly report.",
+      "languageDone": "Report language saved.",
+      "unavailable": "Not available: sending email is not configured on this installation, or its statistics are turned off."
     }
   },
   "demo": {

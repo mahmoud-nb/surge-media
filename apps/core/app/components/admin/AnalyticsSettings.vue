@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Réglages › Statistiques (.claude/architecture-analytics.md § 6.6) : variables en lecture seule (activation,
- * rétention, fuseau), sites d'affichage et signal des composants (réglages de l'administration), volume conservé et effacement des
+ * rétention, fuseau, base GeoIP), sites d'affichage et signal des composants (réglages de l'administration), volume conservé et effacement des
  * statistiques en mode sudo (toutes, ou avant un jour). En mode démo : lecture seule.
  */
 import { dayIso, monthIso } from '#shared/utils/analytics'
@@ -16,6 +16,7 @@ interface AnalyticsStatusView {
   enabled: boolean
   retentionDays: number
   timeZone: string
+  geoip: { state: 'off' | 'ready' | 'missing' | 'invalid', type: string | null, builtAt: number | null }
   preferences: { referrers: boolean, componentSignal: boolean }
   rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number, apiUsage: number }
   oldestMonth: number | null
@@ -44,6 +45,14 @@ const oldest = computed(() => {
   if (!value) return null
   if (value.oldestMonth) return formatMonth(value.oldestMonth)
   return value.oldestDay ? formatDay(value.oldestDay) : null
+})
+
+const geoip = computed(() => {
+  const value = data.value?.geoip
+  if (!value) return ''
+  if (value.state !== 'ready') return t(`settings.analytics.geoip.${value.state}`)
+  const date = value.builtAt ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(value.builtAt)) : '—'
+  return t('settings.analytics.geoip.ready', { type: value.type ?? '—', date })
 })
 
 function formatDay(day: number): string {
@@ -156,6 +165,14 @@ async function purge() {
         </dt>
         <dd class="font-medium text-foreground">
           {{ oldest ?? t('settings.analytics.none') }}
+        </dd>
+      </div>
+      <div v-if="data.enabled" class="grid gap-0.5 sm:col-span-2">
+        <dt class="text-muted-foreground">
+          {{ t('settings.analytics.geoip.label') }}
+        </dt>
+        <dd class="font-medium text-foreground">
+          {{ geoip }}
         </dd>
       </div>
     </dl>

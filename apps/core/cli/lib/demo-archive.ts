@@ -20,6 +20,8 @@ export interface DemoManifest {
   coreVersion: string
   /** Nom du dossier des médias dans l'archive. */
   media: string
+  /** Statistiques simulées à chaque restauration (`demo snapshot --with-stats`) ; absent : non. */
+  stats?: boolean
 }
 
 /** Nom de dossier admis dans l'archive : un seul segment, sans chemin ni nom réservé. */
@@ -41,6 +43,7 @@ export function parseDemoManifest(text: string): DemoManifest | null {
   if (typeof manifest.referenceAt !== 'number' || !Number.isFinite(manifest.referenceAt) || manifest.referenceAt <= 0) return null
   if (typeof manifest.createdAt !== 'string' || typeof manifest.coreVersion !== 'string') return null
   if (typeof manifest.media !== 'string' || !safeArchiveName(manifest.media)) return null
+  if (manifest.stats !== undefined && typeof manifest.stats !== 'boolean') return null
   return manifest as DemoManifest
 }
 

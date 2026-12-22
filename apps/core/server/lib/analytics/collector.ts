@@ -173,7 +173,8 @@ export function createAnalyticsCollector(calendar: AnalyticsCalendar, now: () =>
       }
       let kept = value
       if (!values.has(value)) {
-        if (values.size >= ANALYTICS_MAX_VALUES) kept = ANALYTICS_OTHER_VALUE
+        // Pays : liste ISO fermée (environ 250 codes), jamais de débordement.
+        if (values.size >= ANALYTICS_MAX_VALUES && dimension !== 'country') kept = ANALYTICS_OTHER_VALUE
         else values.add(value)
       }
       const key = `${scope}\u0000${kept}`

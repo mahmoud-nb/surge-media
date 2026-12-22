@@ -17,6 +17,9 @@ export type DemoResource = (typeof DEMO_RESOURCES)[number]
 /** Réglage (`Setting`) qui date le contenu de référence : millisecondes Unix, écrit par `surge-media demo snapshot`. */
 export const DEMO_REFERENCE_SETTING_KEY = 'demoReferenceAt'
 
+/** Réglage : instant (ms Unix) jusqu'où les statistiques sont simulées, écrit par `demo restore` (`--with-stats`). */
+export const DEMO_STATS_SETTING_KEY = 'demoStatsUntil'
+
 /** Archive d'un instantané : fichier descriptif, base et dossier des médias (`surge-media demo snapshot`). */
 export const DEMO_SNAPSHOT_MANIFEST = 'surge-media-demo.json'
 export const DEMO_SNAPSHOT_DATABASE = 'database.sqlite'
@@ -225,6 +228,8 @@ export type DemoInfo
       /** Informations légales (pages `/legal`, `/privacy`, `/terms`), ou null si l'éditeur n'est pas renseigné. */
       legal: DemoLegal | null
       accounts: Array<DemoAccount & { role: string | null }>
+      /** Statistiques simulées avant cette date (ISO 8601) ; null si l'historique n'est pas simulé. */
+      statsUntil: string | null
       /** La session courante est-elle celle d'un compte de référence (non modifiable) ? */
       protectedAccount: boolean
     }

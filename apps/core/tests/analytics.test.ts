@@ -158,6 +158,12 @@ describe('collecteur', () => {
     expect(batch!.breakdowns.get('library\u0000referrer\u0000site0.example')).toEqual({ requests: 2, bytes: 0 })
   })
 
+  it('pays : liste fermée, jamais regroupés', () => {
+    const collector = createAnalyticsCollector(calendar, () => start)
+    for (let index = 0; index < ANALYTICS_MAX_VALUES + 5; index++) collector.breakdown('library', 'country', `C${index}`, 1, 0)
+    expect(collector.drain()[0]!.breakdowns.size).toBe(ANALYTICS_MAX_VALUES + 5)
+  })
+
   it('au-delà de 50 000 médias, les totaux de l\'espace seulement', () => {
     const collector = createAnalyticsCollector(calendar, () => start)
     for (let index = 0; index < MAX_MEDIA_PER_BATCH + 3; index++) collector.add('library', `m${index}`, { requests: 1 }, true)
@@ -287,10 +293,10 @@ describe('maintenance et réglages', () => {
 
   it('variables', () => {
     const warnings: string[] = []
-    expect(resolveAnalyticsSettings(undefined)).toEqual({ enabled: true, retentionDays: 395, timeZone: 'UTC' })
-    expect(resolveAnalyticsSettings({ enabled: 'off', retentionDays: '60', timezone: 'Europe/Paris' })).toEqual({ enabled: false, retentionDays: 60, timeZone: 'Europe/Paris' })
+    expect(resolveAnalyticsSettings(undefined)).toEqual({ enabled: true, retentionDays: 395, timeZone: 'UTC', geoipDb: '' })
+    expect(resolveAnalyticsSettings({ enabled: 'off', retentionDays: '60', timezone: 'Europe/Paris', geoipDb: ' ./data/geo.mmdb ' })).toEqual({ enabled: false, retentionDays: 60, timeZone: 'Europe/Paris', geoipDb: './data/geo.mmdb' })
     expect(resolveAnalyticsSettings({ enabled: false, retentionDays: 5000, timezone: 'Nowhere/City' }, message => warnings.push(message)))
-      .toEqual({ enabled: false, retentionDays: 395, timeZone: 'UTC' })
+      .toEqual({ enabled: false, retentionDays: 395, timeZone: 'UTC', geoipDb: '' })
     expect(warnings).toHaveLength(2)
   })
 })

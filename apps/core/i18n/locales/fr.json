@@ -2326,6 +2326,10 @@
       "client": {
         "title": "Clients",
         "description": "Navigateurs, outils (curl, scripts) et applications qui présentent un identifiant d'API."
+      },
+      "country": {
+        "title": "Pays",
+        "description": "Pays des visiteurs, d'après la base GeoIP installée sur ce serveur : l'adresse IP n'est ni conservée, ni envoyée ailleurs."
       }
     },
     "values": {
@@ -2403,6 +2407,27 @@
         "complete": "Jusqu'à la fin",
         "value": "Aucune lecture | Une lecture ({share}) | {count} lectures ({share})"
       }
+    },
+    "simulated": "Chiffres simulés pour la démo jusqu'au {date} ; les suivants sont ceux de l'usage réel de cette démo.",
+    "export": {
+      "open": "Exporter en CSV",
+      "title": "Exporter les statistiques",
+      "description": "{space}, {period}.",
+      "legend": "Contenu du fichier",
+      "series": {
+        "label": "Évolution",
+        "description": "Une ligne par heure, par jour ou par mois, avec tous les compteurs."
+      },
+      "media": {
+        "label": "Médias",
+        "description": "Une ligne par média servi, {max} au plus, dans le classement choisi."
+      },
+      "breakdowns": {
+        "label": "Répartitions",
+        "description": "Une ligne par valeur : formats, préréglages, sites, refus…"
+      },
+      "hint": "Fichier pour tableur (UTF-8, séparateur « ; »). Les colonnes portent les mêmes noms que dans l'API.",
+      "download": "Télécharger"
     }
   },
   "settings": {
@@ -2642,6 +2667,13 @@
       "componentSignal": {
         "label": "Signal des composants",
         "description": "Accepte les vues et lectures mesurées dans le navigateur par les composants {'@'}surge-media/* (option analytics de l'application), sans cookie ni adresse IP conservée. Chaque projet peut aussi le refuser. Désactivé : leurs envois sont ignorés."
+      },
+      "geoip": {
+        "label": "Pays des visiteurs",
+        "off": "Non comptés : aucune base GeoIP (NUXT_ANALYTICS_GEOIP_DB)",
+        "ready": "Comptés : base {type} du {date}",
+        "missing": "Non comptés : le fichier de NUXT_ANALYTICS_GEOIP_DB est introuvable",
+        "invalid": "Non comptés : le fichier de NUXT_ANALYTICS_GEOIP_DB n'est pas une base MMDB lisible"
       }
     },
     "license": {
@@ -3023,6 +3055,37 @@
       "next": "Les livraisons en attente ont été annulées. Une fois la destination réparée, réactivez le webhook : vous pourrez alors renvoyer les échecs des 7 derniers jours.",
       "action": "Ouvrir le webhook",
       "textAction": "Pour ouvrir le webhook dans l'administration, utilisez ce lien :"
+    },
+    "statsReport": {
+      "subject": "{app} : statistiques de {month}",
+      "heading": "Statistiques de {month}",
+      "intro": "Voici la diffusion de {month} pour les espaces que vous lisez, comparée à celle du mois précédent.",
+      "totals": "Totaux du mois",
+      "spaces": "Espaces les plus servis",
+      "media": "Médias les plus servis",
+      "library": "Bibliothèque de l'organisation",
+      "rows": {
+        "requests": "Requêtes servies",
+        "bytes": "Octets envoyés",
+        "savedBytes": "Bande passante évitée",
+        "streamStarts": "Lectures en streaming",
+        "views": "Vues",
+        "plays": "Lectures"
+      },
+      "columns": {
+        "figure": "Chiffre",
+        "value": "Valeur",
+        "change": "Évolution",
+        "space": "Espace",
+        "media": "Média"
+      },
+      "noChange": "—",
+      "textLine": "- {label} : {value} ({detail})",
+      "textMedia": "- {label} : {value}",
+      "action": "Ouvrir les statistiques",
+      "textAction": "Le détail est dans la page Statistiques :",
+      "unsubscribe": "Vous recevez ce message car votre compte est abonné au rapport mensuel. Pour vous désabonner, ouvrez « Mon compte ».",
+      "accountLink": "Ouvrir « Mon compte »"
     }
   },
   "mfa": {
@@ -3093,6 +3156,24 @@
       "regeneratedDone": "Nouveaux codes de secours générés : les anciens ne servent plus.",
       "devices": "Les appareils de confiance se gèrent depuis le tableau de bord.",
       "devicesLink": "Ouvrir le tableau de bord"
+    },
+    "report": {
+      "title": "Rapport mensuel des statistiques",
+      "statusOn": "Activé",
+      "statusOff": "Désactivé",
+      "description": "Un e-mail au début de chaque mois, à {email} : requêtes et octets du mois écoulé, évolution, médias les plus servis des espaces que vous lisez.",
+      "first": "Le premier rapport portera sur le mois en cours, une fois celui-ci terminé.",
+      "language": {
+        "fr": "Rapport envoyé en français.",
+        "en": "Rapport envoyé en anglais."
+      },
+      "useLanguage": "Le recevoir en français",
+      "subscribe": "S'abonner",
+      "unsubscribe": "Se désabonner",
+      "subscribedDone": "Abonnement au rapport mensuel enregistré.",
+      "unsubscribedDone": "Vous ne recevrez plus le rapport mensuel.",
+      "languageDone": "Langue du rapport enregistrée.",
+      "unavailable": "Indisponible : l'envoi d'e-mails n'est pas configuré sur cette installation, ou ses statistiques sont coupées."
     }
   },
   "demo": {

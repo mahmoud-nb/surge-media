@@ -1,4 +1,4 @@
-import { ANALYTICS_OTHER_VALUE, dayIso, monthIso, REFERRER_SPECIAL, type AnalyticsDimension } from '#shared/utils/analytics'
+import { ANALYTICS_OTHER_VALUE, COUNTRY_UNKNOWN, dayIso, monthIso, REFERRER_SPECIAL, type AnalyticsDimension } from '#shared/utils/analytics'
 
 const REFERRER_KEYS = Object.fromEntries(Object.entries(REFERRER_SPECIAL).map(([key, value]) => [value, key])) as Record<string, string>
 const TRANSLATED_DIMENSIONS: readonly AnalyticsDimension[] = ['target', 'client', 'robot', 'error']
@@ -6,7 +6,7 @@ const TRANSLATED_DIMENSIONS: readonly AnalyticsDimension[] = ['target', 'client'
 /**
  * Mise en forme des statistiques : nombres, tailles, libellés des périodes (heures UTC affichées dans le fuseau des
  * statistiques ; jours et mois, dates calendaires, sans conversion) et valeurs des répartitions (cibles, familles de
- * clients, robots et codes de refus traduits ; valeurs spéciales des sites d'affichage, enregistrées en français).
+ * clients, robots et codes de refus traduits ; nom des pays ; valeurs spéciales des sites d'affichage, enregistrées en français).
  */
 export function useStatsFormat() {
   const { t, te, locale } = useI18n()
@@ -36,10 +36,21 @@ export function useStatsFormat() {
     }
   }
 
+  /** Nom d'un pays dans la langue active ; le code, s'il est inconnu du navigateur. */
+  function countryName(code: string): string {
+    try {
+      return new Intl.DisplayNames(locale.value, { type: 'region' }).of(code) ?? code
+    }
+    catch {
+      return code
+    }
+  }
+
   function dimensionValue(dimension: AnalyticsDimension, value: string): string {
     if (value === ANALYTICS_OTHER_VALUE) return t('stats.values.other')
     if (dimension === 'referrer' && REFERRER_KEYS[value]) return t(`stats.values.referrer.${REFERRER_KEYS[value]}`)
     if (TRANSLATED_DIMENSIONS.includes(dimension) && te(`stats.values.${dimension}.${value}`)) return t(`stats.values.${dimension}.${value}`)
+    if (dimension === 'country') return value === COUNTRY_UNKNOWN ? t('stats.values.referrer.unknown') : countryName(value)
     if (dimension === 'format') return value.toUpperCase()
     return value
   }

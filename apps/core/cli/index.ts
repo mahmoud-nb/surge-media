@@ -160,6 +160,7 @@ const demoSnapshot = defineCommand({
   args: {
     ...commonArgs,
     out: { type: 'string', description: t('args.out'), valueHint: 'path' },
+    withStats: { type: 'boolean', description: t('args.withStats') },
     yes: { type: 'boolean', alias: 'y', description: t('args.yes') },
   },
   run: ({ args }) => runDemoSnapshot(context(args.cwd), args),

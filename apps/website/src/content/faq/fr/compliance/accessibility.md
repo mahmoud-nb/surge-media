@@ -1,6 +1,6 @@
 ---
 question: "L’interface est-elle accessible ?"
-order: 4
+order: 5
 status: available
 keywords: ["accessibilité","wcag","rgaa","a11y","lecteur d’écran","clavier","contraste","sous-titres","transcription"]
 ---

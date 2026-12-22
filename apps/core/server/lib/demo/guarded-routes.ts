@@ -79,6 +79,7 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'POST', path: '/api/auth/mfa/enable', target: { kind: 'session' } },
   { method: 'POST', path: '/api/auth/mfa/recovery-codes', target: { kind: 'session' } },
   { method: 'POST', path: '/api/auth/mfa/setup', target: { kind: 'session' } },
+  { method: 'PUT', path: '/api/admin/account/stats-report', target: { kind: 'session' } },
   // Réglages globaux.
   { method: 'PUT', path: '/api/admin/security', target: SETTING },
   { method: 'PATCH', path: '/api/admin/transforms', target: { kind: 'project-query' } },
