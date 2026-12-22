@@ -5,6 +5,25 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.4.0](https://github.com/mahmoud-nb/surge-media/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+### Features
+
+* Add component signal for views and playbacks (AN-3) ([#116](https://github.com/mahmoud-nb/surge-media/issues/116)) ([5dd6581](https://github.com/mahmoud-nb/surge-media/commit/5dd65817dfc847fef86d5391fcb006fed54b36d4)), references [#113](https://github.com/mahmoud-nb/surge-media/issues/113) [#115](https://github.com/mahmoud-nb/surge-media/issues/115) [#114](https://github.com/mahmoud-nb/surge-media/issues/114)
+* Add statistics export, countries, monthly report and demo history (AN-4) ([#117](https://github.com/mahmoud-nb/surge-media/issues/117)) ([f1e6c95](https://github.com/mahmoud-nb/surge-media/commit/f1e6c95a49a83e27b16aecb0e4c92366117c5dec)), references [#113](https://github.com/mahmoud-nb/surge-media/issues/113) [#115](https://github.com/mahmoud-nb/surge-media/issues/115) [#116](https://github.com/mahmoud-nb/surge-media/issues/116)
+* **core:** Add API usage statistics and Prometheus metrics (AN-2) ([#115](https://github.com/mahmoud-nb/surge-media/issues/115)) ([0093abd](https://github.com/mahmoud-nb/surge-media/commit/0093abdfb2805bf0a76814773cd6a71a54d8202f)), references [#113](https://github.com/mahmoud-nb/surge-media/issues/113)
+* **core:** Add delivery statistics (AN-1) ([#113](https://github.com/mahmoud-nb/surge-media/issues/113)) ([ead30da](https://github.com/mahmoud-nb/surge-media/commit/ead30dafe8312fb41b419fff6376cbec9d39d912))
+
+### Bug Fixes
+
+* **core:** Answer 404 instead of hanging when a stored file is missing ([#118](https://github.com/mahmoud-nb/surge-media/issues/118)) ([995dde4](https://github.com/mahmoud-nb/surge-media/commit/995dde4d764576331493adc19c5bec8753d0fd4c))
+* **core:** Harden limits and sensitive actions, speed up media ranking ([#119](https://github.com/mahmoud-nb/surge-media/issues/119)) ([6ceba2b](https://github.com/mahmoud-nb/surge-media/commit/6ceba2b72c96e9dfd9df58c967ab5d488e65ca5d))
+* **core:** Keep the admin dashboard within narrow screens ([#114](https://github.com/mahmoud-nb/surge-media/issues/114)) ([51aeca4](https://github.com/mahmoud-nb/surge-media/commit/51aeca4a47765e4ab07a6c0c6ba36ced8dcf4f3c))
+
+### Build and Distribution
+
+* **deps:** bump the minor-updates group across 1 directory with 7 updates ([#110](https://github.com/mahmoud-nb/surge-media/issues/110)) ([a280e68](https://github.com/mahmoud-nb/surge-media/commit/a280e6848d0d75107310b31e5207514f8941a796))
+
 ## [0.3.0](https://github.com/mahmoud-nb/surge-media/compare/v0.2.0...v0.3.0) (2026-12-21)
 
 ### Features
