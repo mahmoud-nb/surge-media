@@ -1,37 +1,67 @@
 <script setup lang="ts">
 /**
  * Inspecteur (PG16) : HTML rendu par le composant, fichiers réellement chargés (format, largeur, poids comparé à
- * l'original : l'argument du produit, sur des données réelles) et journal des événements.
+ * l'original : l'argument du produit, sur des données réelles), journal des événements et lots du signal des
+ * composants (option `analytics`, AN-3 : ce que les composants envoient, sans l'identifiant).
  */
 import type { Media } from '@surge-media/client'
 import { formatBytes } from '@surge-media/client'
 import { computed, ref, toRef, useId } from 'vue'
 import { useI18n } from '../i18n'
+import UiAlert from '../ui/UiAlert.vue'
 import UiCodeBlock from '../ui/UiCodeBlock.vue'
 import UiTabs, { type TabItem } from '../ui/UiTabs.vue'
 import { formatLabel, type ResourceDetails, useResourceDetails } from './resources'
-import type { LoggedEvent } from './state'
-import type { PreviewResource } from '../preview/bridge'
+import type { LoggedEvent, LoggedSignal } from './state'
+import type { PreviewResource, SignalStatus } from '../preview/bridge'
 
 const props = defineProps<{
   html: string
   resources: PreviewResource[]
   events: LoggedEvent[]
   media: Media | null
+  /** Le composant mesure des vues ou des lectures : onglet « Signal ». */
+  measures?: boolean
+  /** Statistiques allumées dans l'aperçu. */
+  analytics?: boolean
+  signals?: LoggedSignal[]
+  signalStatus?: SignalStatus | null
 }>()
-const emit = defineEmits<{ clear: [] }>()
+const emit = defineEmits<{ clear: [], clearSignals: [], flush: [] }>()
 
-type Tab = 'html' | 'requests' | 'events'
+type Tab = 'html' | 'requests' | 'events' | 'signal'
 const { t, locale } = useI18n()
 const titleId = useId()
 const active = ref<Tab>('html')
 const details = useResourceDetails(toRef(props, 'resources'))
+const signals = computed(() => props.signals ?? [])
 
 const items = computed<TabItem<Tab>[]>(() => [
   { value: 'html', label: t('inspector.html') },
   { value: 'requests', label: t('inspector.requests'), badge: details.value.length > 0 ? String(details.value.length) : undefined },
   { value: 'events', label: t('inspector.events'), badge: props.events.length > 0 ? String(props.events.length) : undefined },
+  ...(props.measures
+    ? [{ value: 'signal' as const, label: t('inspector.signal'), badge: signals.value.length > 0 ? String(signals.value.length) : undefined }]
+    : []),
 ])
+
+/** Message d'état : statistiques coupées, projet en cours de lecture, signal accepté, refusé ou coupé par GPC. */
+const signalMessage = computed(() => {
+  if (!props.analytics) return t('inspector.signalOff')
+  switch (props.signalStatus) {
+    case 'accepted': return t('inspector.signalAccepted')
+    case 'refused': return t('inspector.signalRefused')
+    case 'gpc': return t('inspector.signalGpc')
+    default: return t('inspector.signalWaiting')
+  }
+})
+
+/** « view × 2 · play × 1 » : types du lot, dans l'ordre d'arrivée. */
+function batchSummary(signal: LoggedSignal): string {
+  const counts = new Map<string, number>()
+  for (const event of signal.batch.events) counts.set(event.type, (counts.get(event.type) ?? 0) + 1)
+  return [...counts].map(([type, count]) => `${type} × ${count}`).join(' · ')
+}
 
 // Déjà indenté par l'iframe (formatNodes) : rien n'est relu ici.
 const pretty = computed(() => props.html)
@@ -171,6 +201,54 @@ function fileName(url: string): string {
         <p v-else class="text-sm text-muted-foreground">
           {{ t('inspector.noEvents') }}
         </p>
+      </template>
+
+      <template #signal>
+        <div class="space-y-3">
+          <UiAlert :variant="props.analytics && props.signalStatus === 'refused' ? 'warning' : 'info'" live>
+            {{ signalMessage }}
+          </UiAlert>
+          <div v-if="(props.analytics && props.signalStatus === 'accepted') || signals.length > 0" class="flex flex-wrap gap-2">
+            <button
+              v-if="props.analytics && props.signalStatus === 'accepted'"
+              type="button"
+              class="inline-flex h-8 items-center rounded-lg border border-input bg-surface px-2.5 text-xs font-medium transition-colors hover:bg-muted"
+              @click="emit('flush')"
+            >
+              {{ t('inspector.sendNow') }}
+            </button>
+            <button
+              v-if="signals.length > 0"
+              type="button"
+              class="inline-flex h-8 items-center rounded-lg border border-input bg-surface px-2.5 text-xs font-medium transition-colors hover:bg-muted"
+              @click="emit('clearSignals')"
+            >
+              {{ t('inspector.clearBatches') }}
+            </button>
+          </div>
+          <ol v-if="signals.length > 0" class="divide-y divide-border rounded-xl border border-border">
+            <li v-for="signal in signals" :key="signal.id" class="px-3 py-2">
+              <details class="group">
+                <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 text-sm [&::-webkit-details-marker]:hidden">
+                  <time :datetime="new Date(signal.at).toISOString()" class="font-mono text-xs text-muted-foreground">{{ time.format(signal.at) }}</time>
+                  <span class="text-xs text-muted-foreground">{{ t('inspector.batchEvents', { count: signal.batch.events.length }) }}</span>
+                  <span class="font-mono text-xs">{{ batchSummary(signal) }}</span>
+                  <span class="sr-only">{{ t('inspector.batchDetail', { time: time.format(signal.at) }) }}</span>
+                </summary>
+                <UiCodeBlock
+                  class="mt-2"
+                  :code="JSON.stringify(signal.batch, null, 2)"
+                  language="json"
+                  :label="t('inspector.batchDetail', { time: time.format(signal.at) })"
+                  :copyable="false"
+                />
+              </details>
+            </li>
+          </ol>
+          <p v-else-if="props.analytics && props.signalStatus === 'accepted'" class="text-sm text-muted-foreground">
+            {{ t('inspector.noBatches') }}
+          </p>
+        </div>
       </template>
     </UiTabs>
   </section>

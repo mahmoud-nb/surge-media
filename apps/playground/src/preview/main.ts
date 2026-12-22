@@ -2,7 +2,7 @@ import '@surge-media/vue/style.css'
 import './preview.css'
 import { type AdapterHooks, mount, type MountedPreview } from './adapters/vue'
 import { formatNodes } from '../workbench/format-html'
-import { accept, type ParentMessage, type PreviewResource, type RenderRequest, send, summarizePayload } from './bridge'
+import { accept, type ParentMessage, type PreviewResource, type RenderRequest, send, type SignalBatch, summarizePayload } from './bridge'
 
 /**
  * Iframe de l'aperçu (PG7) : reçoit `render` du playground, monte le composant avec l'adaptateur du framework, et
@@ -12,12 +12,31 @@ const root = document.getElementById('preview')!
 const parentWindow = window.parent
 let mounted: MountedPreview | null = null
 let credential: RenderRequest['credential'] | null = null
+let analytics = false
 let frame = 0
 
 const hooks: AdapterHooks = {
   onEvent(name, payload) {
     send(parentWindow, { type: 'event', name, payload: summarizePayload(payload), at: Date.now() })
   },
+  onSignalStatus(status) {
+    send(parentWindow, { type: 'signal-status', status })
+  },
+}
+
+// Signal des composants : chaque lot part par `sendBeacon` ; une copie, sans l'identifiant, va à l'inspecteur.
+const beacon = typeof navigator.sendBeacon === 'function' ? navigator.sendBeacon.bind(navigator) : null
+if (beacon) {
+  navigator.sendBeacon = (url, data) => {
+    if (typeof data === 'string' && String(url).endsWith('/events')) {
+      try {
+        const { events, sampleRate } = JSON.parse(data) as SignalBatch
+        send(parentWindow, { type: 'signal', batch: { events, sampleRate }, at: Date.now() })
+      }
+      catch {}
+    }
+    return beacon(url, data)
+  }
 }
 
 const fileWidths = new Map<string, Promise<number>>()
@@ -73,7 +92,7 @@ function apply(request: RenderRequest) {
   html.dataset.background = request.background
   html.lang = request.locale
   document.title = request.component
-  if (mounted && credential !== request.credential) {
+  if (mounted && (credential !== request.credential || analytics !== request.analytics)) {
     mounted.unmount()
     mounted = null
   }
@@ -83,6 +102,7 @@ function apply(request: RenderRequest) {
   else {
     mounted = mount(root, request, hooks)
     credential = request.credential
+    analytics = request.analytics
   }
   scheduleReport()
 }
@@ -90,6 +110,7 @@ function apply(request: RenderRequest) {
 window.addEventListener('message', (event) => {
   const message = accept<ParentMessage>(event, parentWindow)
   if (message?.type === 'render') apply(message.request)
+  else if (message?.type === 'flush') mounted?.flush()
 })
 
 // Fichiers chargés (srcset choisi par le navigateur), repli après une erreur, changements du rendu.

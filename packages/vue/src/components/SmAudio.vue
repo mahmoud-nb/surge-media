@@ -41,6 +41,7 @@ import {
 } from '@surge-media/client'
 import { computed, type CSSProperties, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
 import { usePlaceholder } from '../composables/image'
+import { usePlaybackSignal, useViewSignal } from '../composables/analytics'
 import { useDisplaySettings, useSurgeMedia } from '../context'
 
 const props = withDefaults(defineProps<{
@@ -83,6 +84,9 @@ const emit = defineEmits<{
 const { locale, t } = useSurgeMedia()
 const display = useDisplaySettings()
 const audio = ref<HTMLAudioElement | null>(null)
+// Signal des composants : vue et lectures du lecteur.
+useViewSignal(() => props.media.id, audio)
+usePlaybackSignal(() => props.media.id, audio)
 const listEl = ref<HTMLOListElement | null>(null)
 const selectId = useId()
 

@@ -3,7 +3,7 @@ import { readTopMedia, resolveStatsScope, useStatsRange } from '../../../lib/ana
 import { mediaSummariesByIds } from '../../../lib/media/service'
 
 /**
- * GET /api/admin/stats/media?space=&period=&sort=requests|bytes — médias les plus servis (50 au plus). Un média
+ * GET /api/admin/stats/media?space=&period=&sort=requests|bytes|views|plays — médias les plus servis (50 au plus). Un média
  * supprimé depuis, ou déplacé vers un espace que le compte ne lit pas, apparaît sans ses détails (`media: null`).
  */
 export default defineEventHandler(async (event) => {

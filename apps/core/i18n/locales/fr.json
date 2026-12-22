@@ -1425,7 +1425,9 @@
       "description": "Description",
       "descriptionHint": "Facultative. Par exemple l'application et les environnements concernés.",
       "publicListing": "Liste publique",
-      "publicListingHint": "Autorise la clé publique à lister et chercher les médias publics du projet (galerie sur un site). Si la liste est désactivée, la clé ne lit un média que par son identifiant."
+      "publicListingHint": "Autorise la clé publique à lister et chercher les médias publics du projet (galerie sur un site). Si la liste est désactivée, la clé ne lit un média que par son identifiant.",
+      "componentSignal": "Signal des composants",
+      "componentSignalHint": "Accepte les vues et lectures envoyées par les composants {'@'}surge-media/* de vos sites (option analytics). Désactivé : leurs envois sont ignorés pour ce projet."
     },
     "create": {
       "meta": {
@@ -2074,7 +2076,10 @@
       "analyticsPurgedBefore": "Avant le {date} · {rows}",
       "analyticsRows": "aucune ligne | {count} ligne | {count} lignes",
       "analyticsOn": "activés",
-      "analyticsOff": "désactivés"
+      "analyticsOff": "désactivés",
+      "analyticsComponentSignal": "Signal des composants : {from} → {to}",
+      "signalAccepted": "accepté",
+      "signalRefused": "refusé"
     },
     "fields": {
       "name": "nom",
@@ -2084,7 +2089,8 @@
       "transformPolicy": "politique des transformations",
       "transformation": "paramètres",
       "color": "couleur",
-      "confidential": "confidentialité"
+      "confidential": "confidentialité",
+      "componentSignal": "signal des composants"
     },
     "via": "Par l'API — {credential}",
     "deletedCredential": "Identifiant d'API supprimé",
@@ -2239,7 +2245,11 @@
       "saved": "Bande passante évitée",
       "savedDetail": "Dérivés plus légers que l'original",
       "streams": "Lectures en streaming",
-      "streamsDetail": "Listes principales HLS servies"
+      "streamsDetail": "Listes principales HLS servies",
+      "views": "Vues",
+      "viewsDetail": "Visibles à l'écran 1 s (signal des composants)",
+      "plays": "Lectures",
+      "playsDetail": "Aucune terminée, {time} au total | Une terminée, {time} au total | {completions} terminées, {time} au total"
     },
     "secondary": {
       "bots": "Robots",
@@ -2272,7 +2282,9 @@
       "sort": {
         "label": "Classer par",
         "requests": "Requêtes",
-        "bytes": "Octets envoyés"
+        "bytes": "Octets envoyés",
+        "views": "Vues",
+        "plays": "Lectures"
       },
       "empty": "Aucun média servi sur la période.",
       "columns": {
@@ -2369,7 +2381,8 @@
         "3": "Les octets sont ceux réellement transmis ; une vidéo lue en plusieurs plages compte une seule requête.",
         "4": "La bande passante évitée compare chaque dérivé d'image et rendu vidéo envoyé en entier à la taille de l'original.",
         "5": "Les robots déclarés sont comptés à part ; les aperçus de l'administration ne sont jamais comptés.",
-        "6": "Aucun cookie, aucune adresse IP ni User-Agent conservés : seulement des totaux par heure, par jour puis par mois."
+        "6": "Aucun cookie, aucune adresse IP ni User-Agent conservés : seulement des totaux par heure, par jour puis par mois.",
+        "7": "Les vues et lectures viennent des composants {'@'}surge-media/* quand l'application active leur option analytics : une vue est un média visible à moitié au moins pendant 1 s, une fois par adresse et par demi-heure. Elles restent justes derrière un CDN, à la différence des requêtes."
       }
     },
     "mediaBlock": {
@@ -2378,7 +2391,18 @@
       "empty": "Aucune requête ces 30 derniers jours.",
       "lastServed": "Dernière diffusion (à l'heure près)",
       "never": "Jamais servi depuis la mise en route des statistiques",
-      "spaceLink": "Statistiques de l'espace"
+      "spaceLink": "Statistiques de l'espace",
+      "watched": "Temps regardé",
+      "listened": "Temps écouté",
+      "playbackErrors": "Erreurs de lecture",
+      "progress": {
+        "title": "Progression des lectures",
+        "q25": "25 % de la durée",
+        "q50": "La moitié",
+        "q75": "75 % de la durée",
+        "complete": "Jusqu'à la fin",
+        "value": "Aucune lecture | Une lecture ({share}) | {count} lectures ({share})"
+      }
     }
   },
   "settings": {
@@ -2614,6 +2638,10 @@
         "dateHint": "Jour dans le fuseau des statistiques.",
         "confirm": "Effacer",
         "done": "Aucune ligne effacée. | {count} ligne effacée. | {count} lignes effacées."
+      },
+      "componentSignal": {
+        "label": "Signal des composants",
+        "description": "Accepte les vues et lectures mesurées dans le navigateur par les composants {'@'}surge-media/* (option analytics de l'application), sans cookie ni adresse IP conservée. Chaque projet peut aussi le refuser. Désactivé : leurs envois sont ignorés."
       }
     },
     "license": {

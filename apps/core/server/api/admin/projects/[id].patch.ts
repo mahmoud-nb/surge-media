@@ -1,10 +1,10 @@
 import { updateProjectSchema } from '#shared/schemas/projects'
 import { getProjectSummary, updateProject } from '../../../lib/projects/service'
 
-const AUDITED_FIELDS = ['name', 'slug', 'description', 'publicListing'] as const
+const AUDITED_FIELDS = ['name', 'slug', 'description', 'publicListing', 'componentSignal'] as const
 
 /**
- * PATCH /api/admin/projects/:id — { name?, slug?, description?, archived? } (portée
+ * PATCH /api/admin/projects/:id — { name?, slug?, description?, archived?, publicListing?, componentSignal? } (portée
  * project:settings, propriétaires). `archived: true` passe le projet en lecture seule (clés
  * d'API refusées) ; `false` le réactive. 409 SLUG_TAKEN.
  */

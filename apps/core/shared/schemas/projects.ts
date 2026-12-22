@@ -50,6 +50,8 @@ export const updateProjectSchema = z.object({
   archived: z.boolean(),
   /** La clé publique peut lister et chercher les médias publics (API v1). */
   publicListing: z.boolean(),
+  /** Signal des composants accepté (vues, lectures ; AN-3). */
+  componentSignal: z.boolean(),
 }).partial()
 export type UpdateProjectInput = z.input<typeof updateProjectSchema>
 

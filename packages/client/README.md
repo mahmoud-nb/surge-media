@@ -31,6 +31,11 @@ and upload files.
   video poster and retry after a `503`, audio sources, cover and synchronized transcript (`bindTranscript()`),
   processing status, upload help and actions. Inline styles are camelCase
   objects (Vue and React) or text with `cssText()`.
+- **Views and playbacks** (SurgeMedia 0.4.0 or later, off by default): with `analytics: true`, `client.analytics`
+  measures when an element is seen (`observeView()`, half visible for 1 s) and how a video or a sound is played
+  (`trackPlayback()`: first playback, 25%, 50% and 75% marks, end, time played, errors), then sends batches to the
+  server with `sendBeacon`. Nothing leaves until the project accepts the signal; no cookie, no browser storage, and
+  nothing measured when the browser sends Global Privacy Control.
 - **Optional theme** `@surge-media/client/style.css`: `--sm-*` tokens (light and dark, WCAG 2.2 AA contrast) and the
   styles of the stable `sm-*` classes, in a CSS layer your own styles always override.
 - No runtime dependency, ESM only, tree-shakable.

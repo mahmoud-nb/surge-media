@@ -44,6 +44,16 @@ for (const [key, value] of reference) {
   if (!value.trim()) problems.push(`${REFERENCE} : valeur vide pour « ${key} »`)
 }
 
+/**
+ * `@` seul ouvre un message lié pour vue-i18n (`@:clé`) : « @surge-media/vue » ne se compile pas et la page tombe
+ * en erreur 500. À écrire `{'@'}` (aucun message lié dans l'interface).
+ */
+for (const code of locales) {
+  for (const [key, value] of load(code)) {
+    if (value.replaceAll('{\'@\'}', '').includes('@')) problems.push(`${code} : « @ » à écrire {'@'} dans « ${key} »`)
+  }
+}
+
 for (const code of locales.filter(code => code !== REFERENCE)) {
   const messages = load(code)
   for (const [key, value] of reference) {

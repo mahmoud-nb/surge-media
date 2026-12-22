@@ -361,3 +361,68 @@ describe('SmVideo : streaming adaptatif', () => {
     expect(none.findAll('source')[0]!.attributes('type')).toBe('application/vnd.apple.mpegurl')
   })
 })
+
+// ─── Signal des composants (core 0.4.0) ──────────────────────────────────────
+
+describe('signal des composants', () => {
+  function signalClient() {
+    const stops = { view: vi.fn(), playback: vi.fn() }
+    const analytics = {
+      enabled: true,
+      views: true,
+      playback: true,
+      observeView: vi.fn(() => stops.view),
+      trackPlayback: vi.fn(() => stops.playback),
+    }
+    const client = { analytics, media: { get: vi.fn() }, project: vi.fn(), presets: vi.fn() } as unknown as SurgeClient
+    return { client, analytics, stops, plugins: [createSurgeMedia({ client, loadProject: false })] }
+  }
+
+  beforeEach(() => {
+    vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
+  })
+
+  it('image : vue de l\'élément affiché (dérivé puis original), arrêtée au démontage', async () => {
+    const { analytics, stops, plugins } = signalClient()
+    const wrapper = mount(SmImage, { props: { media: imageMedia }, global: { plugins } })
+    await nextTick()
+    expect(analytics.observeView).toHaveBeenCalledWith(wrapper.find('img').element, imageMedia.id)
+    await wrapper.find('img').trigger('error')
+    await nextTick()
+    expect(stops.view).toHaveBeenCalledTimes(1)
+    expect(analytics.observeView).toHaveBeenLastCalledWith(wrapper.find('img.sm-image--original').element, imageMedia.id)
+    wrapper.unmount()
+    expect(stops.view).toHaveBeenCalledTimes(2)
+  })
+
+  it('vidéo : vue et lecture du lecteur ; mode ambiance : vue seulement', async () => {
+    const { analytics, stops, plugins } = signalClient()
+    const wrapper = mount(SmVideo, { props: { media: progressiveVideo }, global: { plugins } })
+    await nextTick()
+    const element = wrapper.find('video').element
+    expect(analytics.observeView).toHaveBeenCalledWith(element, videoMedia.id)
+    expect(analytics.trackPlayback).toHaveBeenCalledWith(element, videoMedia.id)
+    wrapper.unmount()
+    expect(stops.playback).toHaveBeenCalledTimes(1)
+
+    const ambient = signalClient()
+    mount(SmVideo, { props: { media: progressiveVideo, ambient: true }, global: { plugins: ambient.plugins } })
+    await nextTick()
+    expect(ambient.analytics.observeView).toHaveBeenCalledTimes(1)
+    expect(ambient.analytics.trackPlayback).not.toHaveBeenCalled()
+  })
+
+  it('son : vue et lecture du lecteur ; sans l\'option : rien', async () => {
+    const { analytics, plugins } = signalClient()
+    const wrapper = mount(SmAudio, { props: { media: audioMedia }, global: { plugins } })
+    await nextTick()
+    expect(analytics.trackPlayback).toHaveBeenCalledWith(wrapper.find('audio').element, audioMedia.id)
+
+    const disabled = signalClient()
+    disabled.analytics.enabled = false
+    mount(SmAudio, { props: { media: audioMedia }, global: { plugins: disabled.plugins } })
+    await nextTick()
+    expect(disabled.analytics.observeView).not.toHaveBeenCalled()
+    expect(disabled.analytics.trackPlayback).not.toHaveBeenCalled()
+  })
+})

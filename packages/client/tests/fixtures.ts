@@ -126,6 +126,7 @@ export const project: Project = {
   slug: 'site-vitrine',
   description: null,
   publicListing: true,
+  componentSignal: true,
   transformPolicy: 'open',
   transformFormats: ['jpg', 'png', 'webp', 'avif'],
   transformMaxDimension: 4096,

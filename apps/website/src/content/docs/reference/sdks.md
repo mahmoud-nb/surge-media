@@ -121,6 +121,25 @@ Since SurgeMedia 0.3.0, each image comes with a placeholder computed by the serv
 - The background is set during server rendering, so it is there from the first paint, and removed once the image has loaded, including an image loaded before hydration.
 - Media uploaded before 0.3.0 get their placeholder in the background after the update; until then, the API returns `placeholder: null` and nothing is shown.
 
+### Views and playbacks
+
+Since SurgeMedia 0.4.0, the components can tell the server which media were actually seen, which requests alone cannot do (a CDN answers most of them). The option is off by default:
+
+```ts
+app.use(createSurgeMedia({
+  baseUrl: 'https://media.example.com',
+  projectId: 'cm…',
+  publishableKey: 'sm_pk_…',
+  analytics: true, // or { sampleRate: 0.25, views: true, playback: true, respectPrivacySignals: true }
+}))
+```
+
+- A **view** is counted when `SmImage`, `SmPicture`, `SmThumbnail`, `SmVideo` or `SmAudio` stays at least half visible for 1 second, once per element and page. For videos and sounds, the components also send the first **playback**, the 25%, 50% and 75% marks, the end, the **time played** and playback errors (an `ambient` video sends views only).
+- Events leave in batches every 10 seconds, when the page goes to the background and when it closes (`sendBeacon`), to `POST /api/v1/projects/{projectId}/events`, with the plugin's publishable key or delegated token. Your site's origin must be allowed in the project.
+- Nothing is sent until the project confirms it accepts the signal (`componentSignal`): the administrator can refuse it for the installation or for each project. Nothing is measured when the browser sends Global Privacy Control (`respectPrivacySignals: false` to ignore it).
+- No cookie and no browser storage: the queue lives in memory. `sampleRate` (0.01 to 1) measures only part of the pages; the server scales the counters up.
+- Views and playbacks appear in the project statistics of the administration and in the API (`…/stats`, `sort=views` or `plays`).
+
 `useMedia(id)` loads a media item in the browser, refreshes the signed URLs of a private one before they expire, and follows the processing of a video until it is ready.
 
 ### Upload files
@@ -226,6 +245,8 @@ const srcset = srcsetAttribute(widthCandidates(items[0], {
 ```
 
 It handles ETag revalidation, delegated token renewal and translated errors (`SurgeApiError`), and builds canonical transformation URLs in the exact form the server expects, which avoids a redirect. `imageSourceSet()` computes all the attributes of an image (`src`, `srcset`, `sizes`, `width`, `height`) from the project's policy, and `imageSource()` derives them from a component's props and the project settings: it is the heart of every image component.
+
+With `createSurgeClient({ …, analytics: true })`, `client.analytics` measures [views and playbacks](#views-and-playbacks) for your own elements: `observeView(element, mediaId)`, `trackPlayback(videoOrAudio, mediaId)` and `record(event)` each return a function that stops the measure, and `flush()` sends the queue at once.
 
 For uploads, `client.media.upload()` sends a file (with progress in browsers), `client.uploadRules()` reads the rules of the token, `checkFile()` and `acceptAttribute()` apply them, and `createUploadQueue()` is the framework-free queue behind `SmUploader`. On your server, `@surge-media/client/server` issues delegated tokens and verifies [webhooks](../../guides/webhooks/) (`verifyWebhook()`).
 

@@ -25,6 +25,8 @@ export interface CodeContext {
   /** Props modifiées seulement, validées, dans l'ordre de la fiche (`changedProps`). */
   props: PropValues
   mediaId: string | null
+  /** Statistiques allumées dans l'aperçu : option `analytics` (signal des composants, core 0.4.0). */
+  analytics?: boolean
   connection: {
     baseUrl: string
     projectId: string

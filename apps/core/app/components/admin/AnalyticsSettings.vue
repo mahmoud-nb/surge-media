@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Réglages › Statistiques (.claude/architecture-analytics.md § 6.6) : variables en lecture seule (activation,
- * rétention, fuseau), sites d'affichage (réglage de l'administration), volume conservé et effacement des
+ * rétention, fuseau), sites d'affichage et signal des composants (réglages de l'administration), volume conservé et effacement des
  * statistiques en mode sudo (toutes, ou avant un jour). En mode démo : lecture seule.
  */
 import { dayIso, monthIso } from '#shared/utils/analytics'
@@ -16,7 +16,7 @@ interface AnalyticsStatusView {
   enabled: boolean
   retentionDays: number
   timeZone: string
-  preferences: { referrers: boolean }
+  preferences: { referrers: boolean, componentSignal: boolean }
   rows: { spaceUsage: number, mediaUsage: number, usageBreakdown: number, apiUsage: number }
   oldestMonth: number | null
   oldestDay: number | null
@@ -25,13 +25,17 @@ interface AnalyticsStatusView {
 
 const { data, refresh, error } = await useApiFetch<AnalyticsStatusView>('/api/admin/settings/analytics')
 const referrers = ref(data.value?.preferences.referrers ?? true)
-watch(() => data.value?.preferences.referrers, (value) => {
-  if (value !== undefined) referrers.value = value
+const componentSignal = ref(data.value?.preferences.componentSignal ?? true)
+watch(() => data.value?.preferences, (value) => {
+  if (!value) return
+  referrers.value = value.referrers
+  componentSignal.value = value.componentSignal
 })
 
 const status = ref<{ variant: 'success' | 'error', message: string } | null>(null)
 const saving = ref(false)
-const changed = computed(() => Boolean(data.value) && referrers.value !== data.value!.preferences.referrers)
+const changed = computed(() => Boolean(data.value)
+  && (referrers.value !== data.value!.preferences.referrers || componentSignal.value !== data.value!.preferences.componentSignal))
 
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const rows = computed(() => data.value ? data.value.rows.spaceUsage + data.value.rows.mediaUsage + data.value.rows.usageBreakdown + data.value.rows.apiUsage : 0)
@@ -53,7 +57,7 @@ async function save() {
   status.value = null
   saving.value = true
   try {
-    await $api('/api/admin/settings/analytics', { method: 'PUT', body: { referrers: referrers.value } })
+    await $api('/api/admin/settings/analytics', { method: 'PUT', body: { referrers: referrers.value, componentSignal: componentSignal.value } })
     status.value = { variant: 'success', message: t('settings.analytics.saved') }
     await refresh()
   }
@@ -164,6 +168,12 @@ async function purge() {
         v-model="referrers"
         :label="t('settings.analytics.referrers.label')"
         :description="t('settings.analytics.referrers.description')"
+        :disabled="Boolean(demo) || !data.enabled"
+      />
+      <UiSwitch
+        v-model="componentSignal"
+        :label="t('settings.analytics.componentSignal.label')"
+        :description="t('settings.analytics.componentSignal.description')"
         :disabled="Boolean(demo) || !data.enabled"
       />
       <UiAlert v-if="status" :variant="status.variant" :live="status.variant === 'error' ? 'assertive' : 'polite'">

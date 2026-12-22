@@ -1425,7 +1425,9 @@
       "description": "Description",
       "descriptionHint": "Optional. For example the application and environments involved.",
       "publicListing": "Public listing",
-      "publicListingHint": "Lets the publishable key list and search the project's public media (a gallery on a website). When off, it can only read a media item by its identifier."
+      "publicListingHint": "Lets the publishable key list and search the project's public media (a gallery on a website). When off, it can only read a media item by its identifier.",
+      "componentSignal": "Component signal",
+      "componentSignalHint": "Accepts views and playbacks sent by the {'@'}surge-media/* components of your sites (analytics option). Off: what they send is ignored for this project."
     },
     "create": {
       "meta": {
@@ -2074,7 +2076,10 @@
       "analyticsPurgedBefore": "Before {date} · {rows}",
       "analyticsRows": "no rows | {count} row | {count} rows",
       "analyticsOn": "on",
-      "analyticsOff": "off"
+      "analyticsOff": "off",
+      "analyticsComponentSignal": "Component signal: {from} → {to}",
+      "signalAccepted": "accepted",
+      "signalRefused": "refused"
     },
     "fields": {
       "name": "name",
@@ -2084,7 +2089,8 @@
       "transformPolicy": "transformation policy",
       "transformation": "parameters",
       "color": "color",
-      "confidential": "confidentiality"
+      "confidential": "confidentiality",
+      "componentSignal": "component signal"
     },
     "via": "Through the API — {credential}",
     "deletedCredential": "Deleted API credential",
@@ -2239,7 +2245,11 @@
       "saved": "Bandwidth saved",
       "savedDetail": "Derived files lighter than the original",
       "streams": "Streaming plays",
-      "streamsDetail": "HLS master playlists served"
+      "streamsDetail": "HLS master playlists served",
+      "views": "Views",
+      "viewsDetail": "On screen for 1 s (component signal)",
+      "plays": "Playbacks",
+      "playsDetail": "None completed, {time} in total | One completed, {time} in total | {completions} completed, {time} in total"
     },
     "secondary": {
       "bots": "Robots",
@@ -2272,7 +2282,9 @@
       "sort": {
         "label": "Sort by",
         "requests": "Requests",
-        "bytes": "Bytes sent"
+        "bytes": "Bytes sent",
+        "views": "Views",
+        "plays": "Playbacks"
       },
       "empty": "No media served in this period.",
       "columns": {
@@ -2369,7 +2381,8 @@
         "3": "Bytes are those actually transferred; a video played in several ranges counts as one request.",
         "4": "Bandwidth saved compares each image derived file and video rendition sent in full with the size of the original.",
         "5": "Declared robots are counted separately; administration previews are never counted.",
-        "6": "No cookies, no IP address or User-Agent kept: only totals by hour, by day, then by month."
+        "6": "No cookies, no IP address or User-Agent kept: only totals by hour, by day, then by month.",
+        "7": "Views and playbacks come from the {'@'}surge-media/* components when the application turns on their analytics option: a view is a media item at least half visible for 1 s, once per address and half hour. They stay accurate behind a CDN, unlike requests."
       }
     },
     "mediaBlock": {
@@ -2378,7 +2391,18 @@
       "empty": "No requests in the last 30 days.",
       "lastServed": "Last served (to the hour)",
       "never": "Never served since statistics were turned on",
-      "spaceLink": "Space statistics"
+      "spaceLink": "Space statistics",
+      "watched": "Time watched",
+      "listened": "Time listened",
+      "playbackErrors": "Playback errors",
+      "progress": {
+        "title": "Playback progress",
+        "q25": "25% of the duration",
+        "q50": "Halfway",
+        "q75": "75% of the duration",
+        "complete": "To the end",
+        "value": "No playback | One playback ({share}) | {count} playbacks ({share})"
+      }
     }
   },
   "settings": {
@@ -2614,6 +2638,10 @@
         "dateHint": "Day in the statistics time zone.",
         "confirm": "Erase",
         "done": "No rows erased. | {count} row erased. | {count} rows erased."
+      },
+      "componentSignal": {
+        "label": "Component signal",
+        "description": "Accepts views and playbacks measured in the browser by the {'@'}surge-media/* components (analytics option of the application), with no cookie and no IP address kept. Each project can also refuse it. Off: what they send is ignored."
       }
     },
     "license": {

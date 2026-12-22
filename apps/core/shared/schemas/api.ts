@@ -630,6 +630,10 @@ export const apiProjectSchema = z.object({
   slug: z.string(),
   description: z.string().nullable(),
   publicListing: z.boolean().meta(doc('La clé publique peut lister et chercher les médias publics.', 'The publishable key can list and search public media.')),
+  componentSignal: z.boolean().meta(doc(
+    'Les composants peuvent envoyer leur signal (vues, lectures) à `POST …/events` : l\'installation compte les statistiques et accepte le signal, le projet aussi. Faux : les lots sont ignorés, inutile de les envoyer.',
+    'Components may send their signal (views, playbacks) to `POST …/events`: the installation counts statistics and accepts the signal, and so does the project. False: batches are ignored, there is no point in sending them.',
+  )),
   transformPolicy: z.enum(['open', 'signed', 'presets']).meta(doc(
     'Transformations libres par URL (`/m/<id>/v<n>/w_800,h_450/<nom>.webp`) : `open` acceptées dans les bornes du serveur, `signed` seulement signées, `presets` interdites (préréglages seulement). Les préréglages sont toujours servis.',
     'Free transformations by URL (`/m/<id>/v<n>/w_800,h_450/<name>.webp`): `open` accepted within the server bounds, `signed` signed only, `presets` refused (presets only). Presets are always served.',

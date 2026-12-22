@@ -49,6 +49,7 @@ import {
 } from '#shared/schemas/api'
 import {
   apiMediaStatsSchema,
+  apiSignalBodySchema,
   apiStatsBreakdownSchema,
   apiStatsMediaListSchema,
   apiStatsMediaQuerySchema,
@@ -479,6 +480,16 @@ function jsonBody(schema: z.ZodType, required: boolean, description: Json): Json
   return { required, ...description, content: jsonContent(inputSchema(schema)) }
 }
 
+/** Lot du signal des composants : JSON envoyé en `text/plain` par `sendBeacon` (requête simple, sans preflight). */
+function signalBody(): Json {
+  const schema = inputSchema(apiSignalBodySchema)
+  return {
+    required: true,
+    ...t('Identifiant et événements du lot.', 'Credential and events of the batch.'),
+    content: { 'text/plain': { schema }, 'application/json': { schema } },
+  }
+}
+
 /** Corps multipart d'un envoi : le fichier et, pour un nouveau média, ses champs texte. */
 function multipartBody(withFields: boolean, description: Json): Json {
   const fields = withFields ? (inputSchema(apiMediaUploadFieldsSchema).properties as Json | undefined) ?? {} : {}
@@ -656,6 +667,7 @@ function buildComponents() {
       TagCreate: jsonBody(apiTagCreateSchema, true, t('Nom, slug et couleur de l\'étiquette.', 'Name, slug and color of the tag.')),
       TagUpdate: jsonBody(apiTagUpdateSchema, true, t('Champs de l\'étiquette à modifier.', 'Tag fields to update.')),
       MediaTagsBulk: jsonBody(apiMediaTagsBulkSchema, true, t('Médias et étiquettes à ajouter ou retirer.', 'Media items and tags to add or remove.')),
+      SignalBatch: signalBody(),
     },
     responses: {
       Me: json('Me', t('Identifiant utilisé.', 'Credential in use.')),

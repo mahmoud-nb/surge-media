@@ -134,6 +134,7 @@ export const DEMO_ALLOWED_WRITES: readonly string[] = [
   'POST /api/auth/password/:token',
   'DELETE /api/auth/trusted-devices',
   'POST /api/v1/projects/:projectId/delegated-tokens',
+  'POST /api/v1/projects/:projectId/events',
   'POST /api/v1/projects/:projectId/folders',
   'POST /api/v1/projects/:projectId/media',
   'POST /api/v1/projects/:projectId/media/:mediaId/duplicate',

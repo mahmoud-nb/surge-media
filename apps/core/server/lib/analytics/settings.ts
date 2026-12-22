@@ -49,13 +49,18 @@ export const ANALYTICS_SETTING_KEY = 'analytics'
 export interface AnalyticsPreferences {
   /** Sites d'affichage (domaine de l'en-tête Referer, § 5.2). */
   referrers: boolean
+  /** Signal des composants accepté (§ 7, AN-3) ; chaque projet peut aussi le refuser (`Project.componentSignal`). */
+  componentSignal: boolean
 }
 
-export const DEFAULT_ANALYTICS_PREFERENCES: AnalyticsPreferences = { referrers: true }
+export const DEFAULT_ANALYTICS_PREFERENCES: AnalyticsPreferences = { referrers: true, componentSignal: true }
+
+export const ANALYTICS_PREFERENCE_KEYS = ['referrers', 'componentSignal'] as const satisfies readonly (keyof AnalyticsPreferences)[]
 
 export function parseAnalyticsPreferences(value: unknown): AnalyticsPreferences {
   const record = value && typeof value === 'object' ? value as Record<string, unknown> : {}
-  return { referrers: typeof record.referrers === 'boolean' ? record.referrers : DEFAULT_ANALYTICS_PREFERENCES.referrers }
+  const read = (key: keyof AnalyticsPreferences) => typeof record[key] === 'boolean' ? record[key] : DEFAULT_ANALYTICS_PREFERENCES[key]
+  return { referrers: read('referrers'), componentSignal: read('componentSignal') }
 }
 
 export async function readAnalyticsPreferences(): Promise<AnalyticsPreferences> {

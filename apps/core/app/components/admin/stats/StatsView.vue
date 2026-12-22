@@ -3,10 +3,11 @@
  * Statistiques de diffusion d'un espace (architecture-analytics § 9.1) : page « Statistiques » (sélecteur d'espace)
  * et onglet du projet (`project-id` imposé). Période (24 h à 12 mois), cartes, histogramme des requêtes, médias les
  * plus servis, répartitions (formats, fichiers servis, préréglages, sites d'affichage, refus, robots, clients) et
- * encart « Ce que mesurent ces chiffres ». Données à une minute près, jours et mois dans le fuseau des statistiques.
+ * encart « Ce que mesurent ces chiffres ». Vues et lectures (signal des composants, AN-3) dès qu'il en est reçu sur la
+ * période. Données à une minute près, jours et mois dans le fuseau des statistiques.
  */
-import { ArrowDownToLine, FileAudio, FileQuestion, FileText, Film, Gauge, Image as ImageIcon, PlayCircle } from '@lucide/vue'
-import { ANALYTICS_PERIODS, type AnalyticsDimension, type AnalyticsPeriod } from '#shared/utils/analytics'
+import { ArrowDownToLine, Eye, FileAudio, FileQuestion, FileText, Film, Gauge, Image as ImageIcon, MonitorPlay, PlayCircle } from '@lucide/vue'
+import { ANALYTICS_PERIODS, type AnalyticsDimension, type AnalyticsPeriod, type TopMediaSort } from '#shared/utils/analytics'
 
 const props = defineProps<{
   /** Projet imposé (onglet du projet) ; sinon sélecteur d'espace. */
@@ -18,7 +19,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { spaces } = useAnalyticsSpaces()
-const { number, bytes, periodLabels, dimensionValue } = useStatsFormat()
+const { number, bytes, periodLabels, dimensionValue, watchTime } = useStatsFormat()
 
 const ids = { controls: useId(), media: useId(), breakdowns: useId(), explain: useId() }
 const heading = computed(() => (props.headingLevel === 3 ? 'h3' : 'h2'))
@@ -51,10 +52,13 @@ const period = computed<AnalyticsPeriod>({
   set: value => void router.replace({ query: { ...route.query, period: value } }),
 })
 const periodOptions = computed(() => ANALYTICS_PERIODS.map(value => ({ value, label: t(`stats.periods.${value}`) })))
-const mediaSort = ref<'requests' | 'bytes'>('requests')
+const mediaSort = ref<TopMediaSort>('requests')
 const sortOptions = computed(() => [
   { value: 'requests' as const, label: t('stats.media.sort.requests') },
   { value: 'bytes' as const, label: t('stats.media.sort.bytes') },
+  ...(signal.value
+    ? [{ value: 'views' as const, label: t('stats.media.sort.views') }, { value: 'plays' as const, label: t('stats.media.sort.plays') }]
+    : []),
 ])
 
 const query = computed(() => ({ space: space.value, period: period.value }))
@@ -69,6 +73,11 @@ const breakdowns = BREAKDOWNS.map(dimension => ({
 
 // ─── Cartes et histogramme ───────────────────────────────────────────────────
 const totals = computed(() => data.value?.totals)
+/** Signal des composants reçu sur la période : cartes, tri et colonnes des vues et lectures. */
+const signal = computed(() => Boolean(totals.value && (totals.value.views || totals.value.plays)))
+watch(signal, (value) => {
+  if (!value && (mediaSort.value === 'views' || mediaSort.value === 'plays')) mediaSort.value = 'requests'
+})
 const cards = computed(() => {
   const value = totals.value
   if (!value) return []
@@ -77,6 +86,18 @@ const cards = computed(() => {
     { key: 'bytes', icon: ArrowDownToLine, label: t('stats.cards.bytes'), value: bytes(value.bytes), detail: t('stats.cards.bytesDetail') },
     { key: 'saved', icon: ImageIcon, label: t('stats.cards.saved'), value: bytes(value.savedBytes), detail: t('stats.cards.savedDetail') },
     { key: 'streams', icon: PlayCircle, label: t('stats.cards.streams'), value: number(value.streamStarts), detail: t('stats.cards.streamsDetail') },
+    ...(signal.value
+      ? [
+          { key: 'views', icon: Eye, label: t('stats.cards.views'), value: number(value.views), detail: t('stats.cards.viewsDetail') },
+          {
+            key: 'plays',
+            icon: MonitorPlay,
+            label: t('stats.cards.plays'),
+            value: number(value.plays),
+            detail: t('stats.cards.playsDetail', { completions: number(value.completions), time: watchTime(value.watchSeconds) }, value.completions),
+          },
+        ]
+      : []),
   ]
 })
 const secondary = computed(() => {
@@ -207,6 +228,14 @@ function share(value: number, total: number): string {
                 <th scope="col" class="px-3 py-2 text-right font-medium">
                   {{ t('stats.cards.bytes') }}
                 </th>
+                <template v-if="signal">
+                  <th scope="col" class="px-3 py-2 text-right font-medium">
+                    {{ t('stats.cards.views') }}
+                  </th>
+                  <th scope="col" class="px-3 py-2 text-right font-medium">
+                    {{ t('stats.cards.plays') }}
+                  </th>
+                </template>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -235,6 +264,14 @@ function share(value: number, total: number): string {
                 <td class="px-3 py-2 text-right text-foreground tabular-nums">
                   {{ bytes(item.counters.bytes) }}
                 </td>
+                <template v-if="signal">
+                  <td class="px-3 py-2 text-right text-foreground tabular-nums">
+                    {{ number(item.counters.views) }}
+                  </td>
+                  <td class="px-3 py-2 text-right text-foreground tabular-nums">
+                    {{ number(item.counters.plays) }}
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
@@ -301,7 +338,7 @@ function share(value: number, total: number): string {
           {{ t('stats.explain.title') }}
         </summary>
         <ul class="mt-3 grid list-disc gap-2 pl-5 text-muted-foreground">
-          <li v-for="index in 6" :key="index">
+          <li v-for="index in 7" :key="index">
             {{ t(`stats.explain.items.${index}`) }}
           </li>
         </ul>

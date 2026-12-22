@@ -23,6 +23,7 @@ export { default as SmProcessingStatus } from './components/SmProcessingStatus.v
 export { default as SmThumbnail } from './components/SmThumbnail.vue'
 export { default as SmUploader } from './components/SmUploader.vue'
 export { default as SmVideo } from './components/SmVideo.vue'
+export { usePlaybackSignal, useViewSignal } from './composables/analytics'
 export { useAltText, useTransformMode } from './composables/image'
 export { useLiveMedia, useMedia } from './composables/media'
 export type { UseMediaOptions, UseMediaResult } from './composables/media'

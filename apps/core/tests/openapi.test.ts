@@ -61,6 +61,7 @@ describe('spécification OpenAPI générée depuis les routes', () => {
       'GET /projects',
       'GET /projects/{projectId}',
       'POST /projects/{projectId}/delegated-tokens',
+      'POST /projects/{projectId}/events',
       'GET /projects/{projectId}/folders',
       'POST /projects/{projectId}/folders',
       'PATCH /projects/{projectId}/folders/{folderId}',
@@ -150,6 +151,16 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(errors.security).toEqual([])
     expect(errors.responses[401]).toBeUndefined()
     expect(fr.paths['/openapi.json'].get.parameters.map((parameter: Doc) => parameter.name)).toEqual(['lang'])
+  })
+
+  it('signal des composants (AN-3) : identifiant dans le corps, JSON en text/plain, 204 ou corps refusé', () => {
+    const events = fr.paths['/projects/{projectId}/events'].post
+    expect(events.security).toEqual([])
+    expect(Object.keys(events.responses).sort()).toEqual(['204', '400', '408', '413'])
+    const body = fr.components.requestBodies.SignalBatch
+    expect(Object.keys(body.content)).toEqual(['text/plain', 'application/json'])
+    expect(Object.keys(body.content['text/plain'].schema.properties)).toEqual(['key', 'token', 'sampleRate', 'events'])
+    expect(fr.components.schemas.Project.properties.componentSignal.type).toBe('boolean')
   })
 
   it('traduit tout le document et retire les extensions internes', () => {

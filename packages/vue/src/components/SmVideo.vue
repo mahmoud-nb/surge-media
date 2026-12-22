@@ -44,6 +44,7 @@ import {
 } from '@surge-media/client'
 import { computed, type CSSProperties, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch as watchSource } from 'vue'
 import { useLiveMedia } from '../composables/media'
+import { usePlaybackSignal, useViewSignal } from '../composables/analytics'
 import { useDisplaySettings, useSurgeMedia } from '../context'
 import { IconPause, IconPlay } from '../icons'
 import SmProcessingStatus from './SmProcessingStatus.vue'
@@ -100,6 +101,9 @@ const { t } = useSurgeMedia()
 const display = useDisplaySettings()
 const live = useLiveMedia(() => props.media, () => props.watch, media => emit('update', media))
 const video = ref<HTMLVideoElement | null>(null)
+// Signal des composants : vue du lecteur ; lectures, sauf en mode ambiance (fond décoratif lu en boucle).
+useViewSignal(() => props.media.id, video)
+usePlaybackSignal(() => props.media.id, video, () => !props.ambient)
 
 // ─── Sources (renouvelées seulement si leurs URL changent, jamais en pleine lecture) ───
 const sourcesKey = computed(() => live.value.sources.map(source => source.url).join('|'))
