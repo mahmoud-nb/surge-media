@@ -1,11 +1,18 @@
 import type { H3Event } from 'h3'
 import { loginSchema } from '#shared/schemas/auth'
 import type { User } from '../../generated/prisma/client'
+import { clientRateKey } from '../../lib/http/client-ip'
 
-// Échecs comptés par adresse e-mail (anti force brute ciblée) et par IP (anti balayage).
+// Échecs comptés par adresse e-mail (anti force brute ciblée) et par IP (anti balayage ; IPv6 : par réseau /64).
+// Essai réservé avant la vérification du mot de passe : une rafale d'essais simultanés ne dépasse pas la limite.
 const WINDOW_MS = 15 * 60_000
 const failuresByEmail = createRateLimiter({ max: 5, windowMs: WINDOW_MS })
 const failuresByIp = createRateLimiter({ max: 50, windowMs: WINDOW_MS })
+
+function tooManyAttempts(event: H3Event, retryAfter: number) {
+  setResponseHeader(event, 'Retry-After', retryAfter)
+  return createError({ statusCode: 429, statusMessage: 'Too Many Requests' })
+}
 
 async function authenticate(event: H3Event, email: string, password: string): Promise<User | null> {
   const prisma = await usePrisma()
@@ -31,20 +38,28 @@ async function authenticate(event: H3Event, email: string, password: string): Pr
  */
 export default defineEventHandler(async (event) => {
   const { email, password } = await readValidatedBody(event, body => loginSchema.parse(body))
-  const ip = getRequestIP(event) ?? 'unknown'
+  const ip = clientRateKey(event)
 
-  const retryAfter = Math.max(failuresByEmail.retryAfter(email), failuresByIp.retryAfter(ip))
-  if (retryAfter > 0) {
-    setResponseHeader(event, 'Retry-After', retryAfter)
-    throw createError({ statusCode: 429, statusMessage: 'Too Many Requests' })
+  const emailWait = await failuresByEmail.begin(email)
+  if (emailWait > 0) throw tooManyAttempts(event, emailWait)
+  const ipWait = await failuresByIp.begin(ip)
+  if (ipWait > 0) {
+    failuresByEmail.end(email, false)
+    throw tooManyAttempts(event, ipWait)
   }
 
-  const user = await authenticate(event, email, password)
-  if (!user) {
-    failuresByEmail.hit(email)
-    failuresByIp.hit(ip)
-    throw createError({ statusCode: 401, statusMessage: 'Invalid credentials' })
+  let user: User | null
+  let failed = false
+  try {
+    user = await authenticate(event, email, password)
+    failed = !user
   }
+  finally {
+    // Erreur du serveur pendant la vérification : essai rendu, pas compté.
+    failuresByEmail.end(email, failed)
+    failuresByIp.end(ip, failed)
+  }
+  if (!user) throw createError({ statusCode: 401, statusMessage: 'Invalid credentials' })
 
   failuresByEmail.reset(email)
   // Démo : visites comptées dans le journal du serveur, sans traceur (rôle seulement, ni adresse ni IP).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_FORWARDED_HOPS, normalizeIp, resolveClientIp, trustedProxies, type TrustedProxies } from '../server/lib/http/client-ip'
+import { MAX_FORWARDED_HOPS, normalizeIp, rateLimitAddress, resolveClientIp, trustedProxies, type TrustedProxies } from '../server/lib/http/client-ip'
 
 const docker = trustedProxies(true) as TrustedProxies
 
@@ -98,5 +98,34 @@ describe('resolveClientIp', () => {
     const only = trustedProxies('203.0.113.10')!
     expect(resolveClientIp('172.18.0.2', '198.51.100.9', only)).toBe('172.18.0.2')
     expect(resolveClientIp('203.0.113.10', '198.51.100.9', only)).toBe('198.51.100.9')
+  })
+})
+
+describe('adresse d\'une limite de débit', () => {
+  it('IPv4 telle quelle, y compris sous sa forme IPv6', () => {
+    expect(rateLimitAddress('203.0.113.7')).toBe('203.0.113.7')
+    expect(rateLimitAddress('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(rateLimitAddress('::ffff:cb00:7107')).toBe('::ffff:cb00:7107')
+  })
+
+  it('IPv6 : le réseau /64, quelle que soit l\'écriture', () => {
+    expect(rateLimitAddress('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64')
+    expect(rateLimitAddress('2001:0DB8:0001:0002:ffff:ffff:ffff:fffe')).toBe('2001:db8:1:2::/64')
+    expect(rateLimitAddress('2001:db8:1:2:a::')).toBe('2001:db8:1:2::/64')
+    expect(rateLimitAddress('2001:db8:1:3::1')).toBe('2001:db8:1:3::/64')
+    expect(rateLimitAddress('2001:db8::1')).toBe('2001:db8:0:0::/64')
+    expect(rateLimitAddress('fe80::1%eth0')).toBe('fe80:0:0:0::/64')
+    expect(rateLimitAddress('::1')).toBe('0:0:0:0::/64')
+  })
+
+  it('IPv4 traduite par un NAT64 : un client par adresse', () => {
+    expect(rateLimitAddress('64:ff9b::203.0.113.7')).toBe('64:ff9b::203.0.113.7')
+    expect(rateLimitAddress('64:ff9b::cb00:7108')).toBe('64:ff9b::cb00:7108')
+    expect(rateLimitAddress('64:ff9b:1::1')).toBe('64:ff9b:1:0::/64')
+  })
+
+  it('pas une adresse : null', () => {
+    expect(rateLimitAddress('unknown')).toBeNull()
+    expect(rateLimitAddress(undefined)).toBeNull()
   })
 })

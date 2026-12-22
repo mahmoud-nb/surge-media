@@ -1,4 +1,5 @@
 import { BlockList, isIP } from 'node:net'
+import type { H3Event } from 'h3'
 
 /**
  * Adresse IP réelle du client derrière un ou plusieurs mandataires inverses (Docker, nginx, Traefik, CDN), à partir
@@ -50,6 +51,35 @@ export function normalizeIp(value: string | undefined | null): string | null {
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address)
   if (mapped) address = mapped[1]!
   return isIP(address) ? address.toLowerCase() : null
+}
+
+/** Les huit groupes d'une adresse IPv6 valide, en nombres (`2001:db8::1` → [0x2001, 0xdb8, 0, 0, 0, 0, 0, 1]). */
+function ipv6Groups(address: string): number[] {
+  const text = address.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, a, b, c, d) => `${(Number(a) * 256 + Number(b)).toString(16)}:${(Number(c) * 256 + Number(d)).toString(16)}`)
+  const [head = '', tail] = text.split('::')
+  const read = (part: string) => part ? part.split(':').map(group => Number.parseInt(group, 16)) : []
+  const [left, right] = [read(head), read(tail ?? '')]
+  return tail === undefined ? left : [...left, ...Array.from({ length: 8 - left.length - right.length }, () => 0), ...right]
+}
+
+/**
+ * Adresse à compter pour une limite de débit : l'adresse IPv4 telle quelle ; pour une IPv6, son réseau /64
+ * (`2001:db8:1:2::/64`). Un abonné reçoit au moins un /64 entier : compter par adresse lui donnerait 2^64 compteurs.
+ * Exception : les adresses qui portent une IPv4 (`::ffff:0:0/96`, et `64:ff9b::/96` d'un traducteur NAT64) désignent
+ * chacune un client différent et restent entières. Null si ce n'est pas une adresse IP.
+ */
+export function rateLimitAddress(value: string | undefined | null): string | null {
+  const address = normalizeIp(value)
+  if (!address || isIP(address) !== 6) return address
+  const groups = ipv6Groups(address)
+  const prefix = groups.slice(0, 6).map(group => group.toString(16)).join(':')
+  if (prefix === '0:0:0:0:0:ffff' || prefix === '64:ff9b:0:0:0:0') return address
+  return `${groups.slice(0, 4).map(group => group.toString(16)).join(':')}::/64`
+}
+
+/** Clé d'une limite de débit par adresse, pour le client de cette requête (seule fonction de ce module à lire l'événement). */
+export function clientRateKey(event: H3Event): string {
+  return rateLimitAddress(getRequestIP(event)) ?? 'unknown'
 }
 
 /**

@@ -95,6 +95,7 @@ const canKeepMedia = computed(() => can('library:manage'))
 const deleteMedia = ref<ProjectMediaOnDelete | ''>('library')
 const deleteConfirmation = ref('')
 const deleteError = ref<string>()
+const reauth = useReauth()
 const confirmationError = ref<string>()
 const deleting = ref(false)
 const confirmationId = useId()
@@ -124,13 +125,15 @@ async function remove() {
   }
   deleting.value = true
   try {
-    await $api(`/api/admin/projects/${projectId.value}`, { method: 'DELETE', body: { media: deleteMedia.value } })
+    await reauth.run(async () => {
+      await $api(`/api/admin/projects/${projectId.value}`, { method: 'DELETE', body: { media: deleteMedia.value } })
+    })
     flash.set({ variant: 'success', message: t('projects.delete.success', { name: current.name }) })
     deleteOpen.value = false
     await navigateTo('/admin/projects')
   }
   catch (error) {
-    deleteError.value = errorMessage(error)
+    if (!isReauthCancelled(error)) deleteError.value = errorMessage(error)
   }
   finally {
     deleting.value = false

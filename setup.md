@@ -401,6 +401,9 @@ Requests per minute on `/api/v1`, counted in each process's memory:
 | `NUXT_API_RATE_LIMIT_UPLOADS` | `60` | Uploaded files per credential (on top of the limits above) |
 | `NUXT_API_RATE_LIMIT_AUTH_FAILURES` | `30` | Refused credentials per client IP |
 
+In every limit counted per client IP (API, sign-in, transformations), an IPv6 address counts for its whole
+/64 network.
+
 ### 7.8 Email (SMTP)
 
 Optional. With a host and a sender, invitation and password reset links can be emailed from the administration
@@ -614,8 +617,9 @@ calls to its API, by credential (see **API calls** below).
   subscription. The web server sends it during its hourly maintenance; if sending fails, it tries again every hour, 5
   attempts in all. `NUXT_SITE_URL` is needed for the links in the message.
 - **Precision**: each process adds its counters in memory and writes them every minute in a few grouped statements,
-  and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. Several
-  processes or servers add up their own counters. The web server rolls up and purges old rows every hour.
+  and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. The ranking of
+  the most served media is kept in memory in proportion to the time it takes, 5 minutes at most. Several processes or
+  servers add up their own counters. The web server rolls up and purges old rows every hour.
 - **Privacy**: these statistics never contain an IP address, a cookie, a visitor or device identifier, a User-Agent
   or the address of the page that displays the media. They are totals by space (hour, day, month) and by media (day,
   month), with the **domain** of the displaying site (from the `Referer` header, which browsers already reduce to the

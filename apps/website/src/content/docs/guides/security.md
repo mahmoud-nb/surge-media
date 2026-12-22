@@ -78,8 +78,8 @@ In every case, outputs are capped (4,096 px by default), images are never upscal
 
 - Passwords hashed with **argon2id**; sessions stored server-side and revocable by an administrator.
 - **Two-factor authentication (TOTP)**: each account turns it on from **My account** with any authenticator app and receives ten single-use recovery codes. Administrators can require it for administrators or for everyone (**Settings › Security**). Secrets are encrypted in the database; every change is recorded in the audit log and reported to the account holder by email. The server operator can reset it from the command line (`surge-media user mfa-reset`).
-- **Sudo mode**: creating a secret key or a personal token, or changing project members, asks for the password again (valid for 10 minutes). Users can mark a device as trusted.
-- Login and password confirmation are rate-limited; repeated failures lock further attempts temporarily.
+- **Sudo mode**: sensitive actions ask for the password again (valid for 10 minutes), such as creating a secret key or a personal token, changing project members, changing a user's role or status, issuing a password link, or deleting an account or a project. Users can mark a device as trusted.
+- Login and password confirmation are rate-limited, even when many attempts arrive at once; repeated failures lock further attempts temporarily.
 - Invitations and password resets use single-use, expiring links.
 
 ## Audit log
@@ -89,7 +89,7 @@ Administrators get a searchable **audit log** of sensitive actions (project and 
 ## Rate limiting and resilience
 
 - Per-credential request limits with standard `RateLimit` headers, and a dedicated limit for uploads.
-- Failed authentications are counted per IP; beyond the threshold, the IP is temporarily blocked from the API.
+- Failed authentications are counted per IP; beyond the threshold, the IP is temporarily blocked from the API. An IPv6 address counts for its whole /64 network.
 - Request bodies are size- and time-limited; uploads that stall without sending data are cut off.
 - Behind a reverse proxy, `NUXT_TRUST_PROXY` makes limits and logs use the real client IP.
 

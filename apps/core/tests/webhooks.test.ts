@@ -330,6 +330,7 @@ function matches(row: Row, where: Row | undefined): boolean {
     return Object.entries(ops).every(([op, operand]) => {
       switch (op) {
         case 'in': return (operand as unknown[]).includes(value)
+        case 'notIn': return !(operand as unknown[]).includes(value)
         case 'lte': return value !== null && (value as Date) <= (operand as Date)
         case 'lt': return value !== null && (value as Date) < (operand as Date)
         case 'gte': return value !== null && (value as Date) >= (operand as Date)
@@ -414,6 +415,20 @@ describe('file des livraisons', () => {
     deliveries.push(deliveryRow('c'), deliveryRow('c'))
     expect(await claimDeliveries(store, 'w1', T0, 16, 4, new Map([['c', 3]]))).toHaveLength(1)
     expect(await claimDeliveries(store, 'w1', T0, 0, 4)).toEqual([])
+  })
+
+  it('une destination lente, la plus ancienne et la plus fournie, ne retient pas les autres', async () => {
+    const { store, deliveries } = memoryStore()
+    for (let i = 0; i < 200; i++) deliveries.push(deliveryRow('lente'))
+    for (let i = 0; i < 5; i++) deliveries.push(deliveryRow('b'))
+    deliveries.push(deliveryRow('c'))
+    const count = (leases: DeliveryLease[], id: string) => leases.filter(lease => lease.endpointId === id).length
+    const first = await claimDeliveries(store, 'w1', T0, 16, 4)
+    expect([count(first, 'lente'), count(first, 'b'), count(first, 'c')]).toEqual([4, 4, 1])
+    // Ses 4 envois durent encore : les places libres vont aux autres.
+    const second = await claimDeliveries(store, 'w1', T0, 12, 4, new Map([['lente', 4]]))
+    expect(second.map(lease => lease.endpointId)).toEqual(['b'])
+    expect(await claimDeliveries(store, 'w1', T0, 12, 4, new Map([['lente', 4]]))).toEqual([])
   })
 
   async function claimOne(store: WebhookStore): Promise<DeliveryLease> {

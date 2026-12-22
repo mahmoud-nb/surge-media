@@ -71,3 +71,5 @@ Chaque projet choisit ce que les paramètres libres peuvent faire : `OPEN` (par
 | `404` | `PRESET_NOT_FOUND` | Préréglage inconnu. |
 | `429` | `TRANSFORM_QUOTA` | Trop de variantes pour ce média, ou trop de générations depuis cette adresse IP (`Retry-After`). |
 | `503` | `SERVER_BUSY` | File de traitement pleine : réessayez après `Retry-After` secondes. |
+
+Le corps de la réponse est en JSON, avec le code dans `data.code`. Seul un visiteur qui ouvre l’adresse dans un onglet du navigateur reçoit une page d’erreur.

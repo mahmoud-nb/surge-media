@@ -26,7 +26,7 @@ Everyone sees only the projects whose media they can read. The API keys of a pro
 - **304 responses**, refusals (expired link, private media…) and declared robots, each counted separately.
 - **Breakdowns**: formats, files served, presets, displaying sites (domain only), countries, refusals, robots, clients.
 
-Administration previews are never counted. Figures are at most one minute behind.
+Administration previews are never counted. Figures are at most one minute behind; on a very large installation, the ranking of the most served media can be up to 5 minutes behind.
 
 :::caution[Behind a CDN]
 A CDN answers most requests itself: SurgeMedia only counts those that reach it. To know what visitors actually see, turn on views and playbacks.

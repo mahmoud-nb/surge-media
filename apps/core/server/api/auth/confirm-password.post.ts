@@ -1,6 +1,7 @@
 import { confirmPasswordSchema } from '#shared/schemas/credentials'
 
-// Échecs comptés par compte : la session est déjà ouverte, on borne les essais sur son mot de passe.
+// Échecs comptés par compte : la session est déjà ouverte, on borne les essais sur son mot de passe (essai réservé
+// avant la vérification : une rafale d'essais simultanés ne dépasse pas la limite).
 const failures = createRateLimiter({ max: 5, windowMs: 15 * 60_000 })
 
 /**
@@ -15,16 +16,22 @@ export default defineEventHandler(async (event) => {
   const user = await requireAuth(event)
   const { password, trustDevice: trust } = await readValidatedBody(event, body => confirmPasswordSchema.parse(body))
 
-  const retryAfter = failures.retryAfter(user.id)
+  const retryAfter = await failures.begin(user.id)
   if (retryAfter > 0) {
     setResponseHeader(event, 'Retry-After', retryAfter)
     throw createError({ statusCode: 429, statusMessage: 'Too Many Requests' })
   }
 
-  if (!user.passwordHash || !(await verifyUserPassword(user.passwordHash, password))) {
-    failures.hit(user.id)
-    throw authError(422, 'PASSWORD_INCORRECT')
+  let correct: boolean
+  let failed = false
+  try {
+    correct = user.passwordHash !== null && await verifyUserPassword(user.passwordHash, password)
+    failed = !correct
   }
+  finally {
+    failures.end(user.id, failed)
+  }
+  if (!correct) throw authError(422, 'PASSWORD_INCORRECT')
 
   failures.reset(user.id)
   const verifiedAt = await markPasswordVerified(event)
