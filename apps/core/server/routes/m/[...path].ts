@@ -5,7 +5,7 @@ import type { Media } from '../../generated/prisma/client'
 import { formatOfMime } from '../../lib/analytics/classify'
 import { recordDeliveryFailure, recordOldVersion, trackDelivery, type DeliveryInfo, type DeliveryTracker } from '../../lib/analytics/service'
 import { createTokenBucketLimiter } from '../../lib/api/rate-limit'
-import { closeWithResponse, countSentBytes, responseReady } from '../../lib/http/stream'
+import { closeWhenShort, closeWithResponse, countSentBytes, responseReady } from '../../lib/http/stream'
 import { findDeliveryMedia, reloadDeliveryMedia, type DeliveryMedia } from '../../lib/media/cache'
 import {
   authorizeDelivery,
@@ -46,7 +46,8 @@ import {
 import { useTransformSettings } from '../../lib/media/transform-settings'
 import { listTextTracks, resolveTrackDeliverable } from '../../lib/media/tracks'
 import { resolveDeliverable, type DeliverableObject, type DerivedRequest } from '../../lib/media/variants'
-import { useMediaStorage } from '../../lib/storage'
+import { reportStorageProblem } from '../../lib/media/storage-problems'
+import { StorageFileMissing, useMediaStorage } from '../../lib/storage'
 import type { ByteRange } from '../../lib/storage/types'
 import { resolvePreset, spaceTransformPolicy } from '../../lib/transforms/service'
 import { HLS_PLAYLIST_TYPE } from '../../lib/video-processing/hls'
@@ -78,7 +79,8 @@ const generations = createTokenBucketLimiter()
  * (`Range`, une plage) : 206 / 416. Métadonnées lues via le cache de diffusion (60 s), relues pour une
  * version plus récente, un rendu, un paquet de streaming ou une affiche de vidéo inconnus du cache. Fichier
  * ouvert seulement une fois la connexion de la réponse attribuée (connexions persistantes, `responseReady`),
- * fermé si le client interrompt la réponse (`closeWithResponse`).
+ * fermé si le client interrompt la réponse (`closeWithResponse`). Fichier absent du stockage : 404 jamais mis en
+ * cache, journalisé (`unreadable`) ; fichier tronqué ou lecture interrompue : connexion coupée.
  *
  * Ancienne version : 302 vers l'URL courante (un rendu : vers le rendu de la version courante s'il
  * existe, sinon vers l'original). Rendu ou paquet absent : 404. Original, rendus et streaming d'une vidéo dont
@@ -166,6 +168,8 @@ async function deliverMedia(event: H3Event, media: DeliveryMedia, target: Delive
       })
     }
   }).catch((error: unknown) => {
+    // Original (ou affiche) d'un nouveau dérivé absent du stockage.
+    if (error instanceof StorageFileMissing) throw unreadable(event, error)
     // File des traitements pleine, ou débit atteint : réessayer plus tard.
     const data = (error as { data?: { code?: string, retryAfter?: number } } | null)?.data
     if (data?.code === 'SERVER_BUSY') setResponseHeader(event, 'Retry-After', BUSY_RETRY_AFTER)
@@ -293,17 +297,17 @@ async function sendStorageObject(event: H3Event, key: string, size: number, etag
       'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
       'Content-Length': range.end - range.start + 1,
     })
-    tracker?.begin(range.start)
     return sendStoredFile(event, key, { start: range.start, end: range.end }, tracker, range.end - range.start + 1)
   }
 
   setResponseHeader(event, 'Content-Length', size)
   if (event.method === 'HEAD') {
+    // Même réponse qu'un GET : 404 si le fichier manque.
+    if (!await (await useMediaStorage()).stat(key)) throw unreadable(event, new StorageFileMissing(key))
     // En-têtes seuls, statut 200 (renvoyer null produirait un 204).
     event.node.res.end()
     return
   }
-  tracker?.begin(0)
   return sendStoredFile(event, key, undefined, tracker, size)
 }
 
@@ -313,14 +317,42 @@ async function sendStorageObject(event: H3Event, key: string, size: number, etag
  * ensuite, puis fermé si le client interrompt la réponse (`closeWithResponse`). Client parti pendant
  * l'attente : rien n'est ouvert. Statistiques : octets réellement transmis comptés sur le flux (une plage ouverte
  * d'une vidéo est souvent interrompue par le navigateur : le `Content-Length` annoncé gonflerait le total).
+ * Lecture interrompue après le début de l'envoi : connexion coupée, h3 laisserait sinon la réponse en suspens.
  */
 async function sendStoredFile(event: H3Event, key: string, range: ByteRange | undefined, tracker: DeliveryTracker | null, length: number) {
   const { req, res } = event.node
   if (!await responseReady(req, res)) return
-  const storage = await useMediaStorage()
-  const stream = closeWithResponse(res, await storage.getStream(key, range))
-  if (tracker) countSentBytes(res, stream, length, tracker.sent)
-  return sendStream(event, stream)
+  try {
+    const storage = await useMediaStorage()
+    const stream = closeWithResponse(res, await storage.getStream(key, range))
+    // Demande comptée une fois le fichier ouvert : un fichier absent n'est pas une diffusion.
+    tracker?.begin(range?.start ?? 0)
+    if (tracker) countSentBytes(res, stream, length, tracker.sent)
+    closeWhenShort(res, stream, length, received => reportStorageProblem(key, `fichier tronqué (${received} octets lus sur ${length})`))
+    return await sendStream(event, stream)
+  }
+  catch (error) {
+    // Client parti : la lecture interrompue est la conséquence de `closeWithResponse`, pas une panne du stockage.
+    if (res.destroyed) return
+    if (!res.headersSent) throw unreadable(event, error)
+    res.destroy()
+    reportStorageProblem(key, `lecture interrompue (${error instanceof Error ? error.message : error})`)
+  }
+}
+
+/** En-têtes qui décrivent le fichier : retirés d'une réponse d'erreur (sinon taille fausse, erreur en cache un an). */
+const FILE_HEADERS = ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Content-Disposition', 'Content-Security-Policy']
+
+/**
+ * Fichier que le stockage ne donne pas : en-têtes du fichier retirés, jamais mis en cache. Absent : 404, journalisé
+ * pour l'exploitant (la base le connaît) ; toute autre erreur (stockage injoignable, droits) est rendue telle quelle.
+ */
+function unreadable(event: H3Event, error: unknown): unknown {
+  for (const name of FILE_HEADERS) removeResponseHeader(event, name)
+  setResponseHeaders(event, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' })
+  if (!(error instanceof StorageFileMissing)) return error
+  reportStorageProblem(error.key, 'fichier absent du stockage')
+  return createError({ statusCode: 404, statusMessage: 'Not Found' })
 }
 
 // ─── Streaming adaptatif (phase D4) ──────────────────────────────────────────

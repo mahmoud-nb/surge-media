@@ -1,15 +1,29 @@
+import { once } from 'node:events'
+import { ReadStream } from 'node:fs'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import type { Disk } from 'flydrive'
-import type { ByteRange, MediaStorage } from './types'
+import { StorageFileMissing, type ByteRange, type MediaStorage } from './types'
 
 /** Lecture d'une plage d'octets, propre au pilote (Flydrive ne la propose pas). */
 export type RangeReader = (key: string, range: ByteRange) => Promise<Readable>
 
-/** Erreur « fichier introuvable » des pilotes Flydrive (fs : ENOENT, S3 : NoSuchKey). */
+const NOT_FOUND = new Set(['ENOENT', 'NoSuchKey', 'NotFound'])
+
+/** Erreur « fichier introuvable » (fs : ENOENT, S3 : NoSuchKey), directe ou enveloppée par Flydrive (`cause`). */
 function isNotFound(error: unknown): boolean {
-  const { code, cause } = (error ?? {}) as { code?: string, cause?: { code?: string, name?: string } }
-  return code === 'ENOENT' || cause?.code === 'ENOENT' || cause?.name === 'NoSuchKey' || cause?.name === 'NotFound'
+  const { code, name, cause } = (error ?? {}) as { code?: string, name?: string, cause?: { code?: string, name?: string } }
+  return [code, name, cause?.code, cause?.name].some(value => value !== undefined && NOT_FOUND.has(value))
+}
+
+/**
+ * Attend l'ouverture d'un fichier local : `createReadStream` rend la main avant, et signale un fichier absent par
+ * un événement `error` ultérieur. Sans écouteur à ce moment-là, c'est une exception non interceptée ; avec un
+ * simple `pipe`, la destination attend sans fin (constaté le 2026-12-22 : sharp, donc la file des traitements).
+ */
+async function opened(stream: Readable): Promise<Readable> {
+  if (stream instanceof ReadStream && stream.pending) await once(stream, 'open')
+  return stream
 }
 
 /**
@@ -37,13 +51,15 @@ export function createFlydriveStorage(driver: string, disk: Disk, prefix = '', r
       await disk.putStream(full(key), body, { contentType: info.contentType, contentLength: info.size })
     },
 
-    getStream(key, range) {
-      if (range && readRange) {
-        // Clés générées par le serveur ; refus de toute remontée de dossier par sécurité.
-        if (full(key).split('/').includes('..')) throw new Error('Invalid storage key')
-        return readRange(full(key), range)
+    async getStream(key, range) {
+      // Clés générées par le serveur ; refus de toute remontée de dossier par sécurité.
+      if (range && readRange && full(key).split('/').includes('..')) throw new Error('Invalid storage key')
+      try {
+        return await opened(await (range && readRange ? readRange(full(key), range) : disk.getStream(full(key))))
       }
-      return disk.getStream(full(key))
+      catch (error) {
+        throw isNotFound(error) ? new StorageFileMissing(key, { cause: error }) : error
+      }
     },
 
     async copy(fromKey, toKey) {

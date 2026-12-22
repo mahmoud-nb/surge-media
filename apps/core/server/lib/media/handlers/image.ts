@@ -130,8 +130,11 @@ export const imageHandler: MediaTypeHandler = {
         break
     }
 
+    // `pipe` ne transmet pas une erreur de lecture (S3 coupé, disque) : sharp attendrait la suite sans fin et la
+    // place dans la file des traitements ne serait jamais rendue.
+    const readFailure = new Promise<never>((_, reject) => source.once('error', reject))
     source.pipe(pipeline)
-    const { data, info } = await pipeline.toBuffer({ resolveWithObject: true })
+    const { data, info } = await Promise.race([pipeline.toBuffer({ resolveWithObject: true }), readFailure])
     return { data, mimeType: TRANSFORM_MIME_TYPES[plan.format], extension: plan.format, width: info.width, height: info.height }
   },
 }
