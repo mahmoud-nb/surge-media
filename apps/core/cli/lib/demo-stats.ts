@@ -35,6 +35,8 @@ export interface DemoMedia {
   size: number
   duration: number | null
   private: boolean
+  /** Vidéo préparée pour le streaming adaptatif : sans cela, aucune lecture en streaming n'est simulée. */
+  streaming: boolean
 }
 
 export interface DemoStatsInput {
@@ -76,16 +78,25 @@ const HOURS_TOTAL = HOURS.reduce((sum, value) => sum + value, 0)
 type Weights = readonly (readonly [string, number])[]
 const FORMATS: Record<DemoMedia['kind'], Weights> = {
   IMAGE: [['avif', 0.58], ['webp', 0.27], ['jpg', 0.12], ['png', 0.03]],
-  VIDEO: [['m3u8', 0.45], ['mp4', 0.4], ['avif', 0.1], ['jpg', 0.05]],
+  VIDEO: [['mp4', 0.4], ['m3u8', 0.45], ['avif', 0.1], ['jpg', 0.05]],
   AUDIO: [['m4a', 0.8], ['mp3', 0.2]],
   DOCUMENT: [['pdf', 1]],
 }
+const FORMATS_WITHOUT_STREAMING: Weights = [['mp4', 0.85], ['avif', 0.1], ['jpg', 0.05]]
 const TARGETS: Record<DemoMedia['kind'], Weights> = {
   IMAGE: [['transform', 0.62], ['preset', 0.28], ['original', 0.1]],
   VIDEO: [['stream', 0.45], ['rendition', 0.4], ['poster', 0.15]],
   AUDIO: [['original', 0.7], ['rendition', 0.3]],
   DOCUMENT: [['original', 1]],
 }
+const TARGETS_WITHOUT_STREAMING: Weights = [['rendition', 0.85], ['poster', 0.15]]
+
+/**
+ * Octets par requête des réponses légères d'une vidéo : affiche (cible, ou ses formats d'image) et liste HLS. Le reste
+ * des octets revient aux fichiers vidéo ; les segments d'un streaming sont comptés en mp4, comme à la diffusion.
+ */
+const POSTER_BYTES = 60_000
+const VIDEO_LIGHT_BYTES: Readonly<Record<string, number>> = { poster: POSTER_BYTES, avif: POSTER_BYTES, jpg: POSTER_BYTES, m3u8: 2_000 }
 const REFERRERS: Weights = [['www.example.com', 0.46], ['blog.example.com', 0.17], ['shop.example.org', 0.14], ['docs.example.net', 0.08], [REFERRER_SPECIAL.direct, 0.12], [REFERRER_SPECIAL.app, 0.03]]
 const COUNTRIES: Weights = [['FR', 0.41], ['BE', 0.09], ['CA', 0.08], ['CH', 0.07], ['US', 0.12], ['DE', 0.08], ['GB', 0.06], ['ES', 0.04], ['MA', 0.03], [REFERRER_SPECIAL.unknown, 0.02]]
 const CLIENTS: Weights = [['browser', 0.93], ['credential', 0.05], ['tool', 0.02]]
@@ -126,17 +137,28 @@ export function buildDemoStats(input: DemoStatsInput): DemoStats {
     return value
   }
 
-  /** Une part des requêtes de chaque valeur, arrondie ; le reste va à la première. */
-  function split(space: string, bucket: string, period: number, dimension: AnalyticsDimension, weights: Weights, requests: number, bytes = 0) {
+  /**
+   * Une part des requêtes de chaque valeur, arrondie ; le reste va à la première. Octets au prorata des requêtes, sauf
+   * pour les valeurs de `light` (octets par requête), servies d'abord.
+   */
+  function split(space: string, bucket: string, period: number, dimension: AnalyticsDimension, weights: Weights, requests: number, bytes = 0, light: Readonly<Record<string, number>> = {}) {
     const total = weights.reduce((sum, [, weight]) => sum + weight, 0)
+    const shares: [value: string, share: number][] = []
     let left = requests
     for (const [value, weight] of [...weights].reverse()) {
       const share = value === weights[0]![0] ? left : Math.min(left, Math.round(requests * weight / total))
       left -= share
-      if (share <= 0) continue
+      if (share > 0) shares.push([value, share])
+    }
+    const average = requests > 0 ? bytes / requests : 0
+    const lightBytes = (value: string) => Math.min(light[value] ?? 0, average)
+    const heavyRequests = shares.reduce((sum, [value, share]) => value in light ? sum : sum + share, 0)
+    const heavyBytes = bytes - shares.reduce((sum, [value, share]) => sum + share * lightBytes(value), 0)
+    for (const [value, share] of shares) {
       const row = entry(breakdowns, key(space, bucket, period, dimension, value), () => ({ requests: 0, bytes: 0 }))
       row.requests += share
-      row.bytes += requests > 0 ? Math.round(bytes * share / requests) : 0
+      // Que des réponses légères : elles portent tous les octets.
+      row.bytes += Math.round(share * (heavyRequests === 0 ? average : value in light ? lightBytes(value) : heavyBytes / heavyRequests))
     }
   }
 
@@ -158,7 +180,7 @@ export function buildDemoStats(input: DemoStatsInput): DemoStats {
     }
     else {
       totals.bytes = near(requests * media.size * 0.35)
-      totals.streamStarts = media.kind === 'VIDEO' ? near(requests * 0.45) : 0
+      totals.streamStarts = media.kind === 'VIDEO' && media.streaming ? near(requests * 0.45) : 0
       totals.savedBytes = media.kind === 'VIDEO' ? near(requests * media.size * 0.12) : 0
       totals.views = near(requests * 0.85)
       totals.plays = Math.min(totals.views, near(requests * 0.6))
@@ -180,8 +202,10 @@ export function buildDemoStats(input: DemoStatsInput): DemoStats {
     for (const counter of MEDIA_COUNTERS) if (counter in spaceTotals) spaceTotals[counter as keyof SpaceTotals] += totals[counter]
     spaceTotals.generations += Math.floor(totals.requests * 0.01)
     mediaRows.set(key(media.id, space, bucket, period), totals)
-    split(space, bucket, period, 'format', FORMATS[media.kind], totals.requests, totals.bytes)
-    split(space, bucket, period, 'target', media.kind === 'IMAGE' && input.presets.length === 0 ? [['transform', 0.85], ['original', 0.15]] : TARGETS[media.kind], totals.requests, totals.bytes)
+    const direct = media.kind === 'VIDEO' && !media.streaming
+    const light = media.kind === 'VIDEO' ? VIDEO_LIGHT_BYTES : {}
+    split(space, bucket, period, 'format', direct ? FORMATS_WITHOUT_STREAMING : FORMATS[media.kind], totals.requests, totals.bytes, light)
+    split(space, bucket, period, 'target', media.kind === 'IMAGE' && input.presets.length === 0 ? [['transform', 0.85], ['original', 0.15]] : direct ? TARGETS_WITHOUT_STREAMING : TARGETS[media.kind], totals.requests, totals.bytes, light)
     if (media.kind === 'IMAGE' && input.presets.length > 0) {
       split(space, bucket, period, 'preset', input.presets.slice(0, 6).map((name, index) => [name, 1 / (index + 1)] as const), Math.round(totals.requests * 0.28))
     }
