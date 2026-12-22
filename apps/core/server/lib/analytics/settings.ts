@@ -16,9 +16,11 @@ export interface AnalyticsSettings {
   enabled: boolean
   retentionDays: number
   timeZone: string
+  /** Base GeoIP locale (MMDB) ; vide = pays non comptés (AN21). */
+  geoipDb: string
 }
 
-export function resolveAnalyticsSettings(config: { enabled?: unknown, retentionDays?: unknown, timezone?: unknown } | undefined, warn: (message: string) => void = () => {}): AnalyticsSettings {
+export function resolveAnalyticsSettings(config: { enabled?: unknown, retentionDays?: unknown, timezone?: unknown, geoipDb?: unknown } | undefined, warn: (message: string) => void = () => {}): AnalyticsSettings {
   const retention = Number(config?.retentionDays)
   const retentionDays = Number.isInteger(retention) && retention >= ANALYTICS_MIN_RETENTION_DAYS && retention <= ANALYTICS_MAX_RETENTION_DAYS
     ? retention
@@ -29,7 +31,7 @@ export function resolveAnalyticsSettings(config: { enabled?: unknown, retentionD
   const zone = String(config?.timezone ?? '').trim() || 'UTC'
   const timeZone = isValidTimeZone(zone) ? zone : 'UTC'
   if (timeZone !== zone) warn(`NUXT_ANALYTICS_TIMEZONE : fuseau « ${zone} » inconnu, UTC retenu.`)
-  return { enabled: switchValue(config?.enabled, true), retentionDays, timeZone }
+  return { enabled: switchValue(config?.enabled, true), retentionDays, timeZone, geoipDb: String(config?.geoipDb ?? '').trim() }
 }
 
 let cached: AnalyticsSettings | undefined

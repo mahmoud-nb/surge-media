@@ -2,8 +2,8 @@
 /**
  * Statistiques de diffusion d'un espace (architecture-analytics § 9.1) : page « Statistiques » (sélecteur d'espace)
  * et onglet du projet (`project-id` imposé). Période (24 h à 12 mois), cartes, histogramme des requêtes, médias les
- * plus servis, répartitions (formats, fichiers servis, préréglages, sites d'affichage, refus, robots, clients) et
- * encart « Ce que mesurent ces chiffres ». Vues et lectures (signal des composants, AN-3) dès qu'il en est reçu sur la
+ * plus servis, répartitions (formats, fichiers servis, préréglages, sites d'affichage, pays, refus, robots, clients),
+ * encart « Ce que mesurent ces chiffres » et export CSV. Vues et lectures (signal des composants, AN-3) dès qu'il en est reçu sur la
  * période. Données à une minute près, jours et mois dans le fuseau des statistiques.
  */
 import { ArrowDownToLine, Eye, FileAudio, FileQuestion, FileText, Film, Gauge, Image as ImageIcon, MonitorPlay, PlayCircle } from '@lucide/vue'
@@ -15,11 +15,12 @@ const props = defineProps<{
   headingLevel?: 2 | 3
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { spaces } = useAnalyticsSpaces()
 const { number, bytes, periodLabels, dimensionValue, watchTime } = useStatsFormat()
+const demo = useDemoInfo()
 
 const ids = { controls: useId(), media: useId(), breakdowns: useId(), explain: useId() }
 const heading = computed(() => (props.headingLevel === 3 ? 'h3' : 'h2'))
@@ -44,6 +45,7 @@ const space = computed<string>({
   },
   set: value => void router.replace({ query: { ...route.query, space: value } }),
 })
+const spaceLabel = computed(() => spaceOptions.value.find(option => option.value === space.value)?.label ?? '')
 const period = computed<AnalyticsPeriod>({
   get: () => {
     const requested = route.query.period
@@ -65,11 +67,13 @@ const query = computed(() => ({ space: space.value, period: period.value }))
 const { data, error, refresh, status } = useApiFetch('/api/admin/stats', { query })
 const { data: top } = useApiFetch('/api/admin/stats/media', { query: computed(() => ({ ...query.value, sort: mediaSort.value })) })
 
-const BREAKDOWNS: readonly AnalyticsDimension[] = ['format', 'target', 'preset', 'referrer', 'error', 'robot', 'client']
+const BREAKDOWNS: readonly AnalyticsDimension[] = ['format', 'target', 'preset', 'referrer', 'country', 'error', 'robot', 'client']
 const breakdowns = BREAKDOWNS.map(dimension => ({
   dimension,
   fetch: useApiFetch(`/api/admin/stats/breakdown/${dimension}`, { query, key: computed(() => `stats-breakdown:${dimension}:${query.value.space}:${query.value.period}`) }),
 }))
+/** Pays : seulement si l'installation en compte (base GeoIP locale). */
+const shownBreakdowns = computed(() => breakdowns.filter(item => item.dimension !== 'country' || Boolean(item.fetch.data.value?.values.length)))
 
 // ─── Cartes et histogramme ───────────────────────────────────────────────────
 const totals = computed(() => data.value?.totals)
@@ -135,6 +139,12 @@ const chartColumns = computed(() => [
 const periodLabel = computed(() => t(`stats.chart.period.${data.value?.interval ?? 'day'}`))
 const barTitle = (point: { long: string, value: number }) => t('stats.chart.bar', { date: point.long, count: number(point.value) }, point.value)
 
+/** Démo : historique simulé à chaque remise à zéro (surge-media demo snapshot --with-stats). */
+const simulatedUntil = computed(() => {
+  const until = demo.value?.statsUntil
+  return until ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'long', timeStyle: 'short', timeZone: data.value?.timeZone ?? 'UTC' }).format(new Date(until)) : null
+})
+
 const freshness = computed(() => t('stats.freshness', { zone: data.value?.timeZone ?? spaces.value?.timeZone ?? 'UTC' }))
 
 function kindIcon(kind: string) {
@@ -162,7 +172,12 @@ function share(value: number, total: number): string {
       <p class="pb-2 text-sm text-muted-foreground">
         {{ freshness }}
       </p>
+      <AdminStatsExport v-if="data" class="sm:ml-auto" :space="space" :space-label="spaceLabel" :period="period" :sort="mediaSort" />
     </div>
+
+    <UiAlert v-if="simulatedUntil" variant="info">
+      {{ t('stats.simulated', { date: simulatedUntil }) }}
+    </UiAlert>
 
     <UiAlert v-if="error" variant="error" live="assertive" :title="t('stats.loadError')">
       <UiButton variant="outline" size="sm" class="mt-2" @click="refresh()">
@@ -284,7 +299,7 @@ function share(value: number, total: number): string {
           {{ t('stats.breakdowns.title') }}
         </component>
         <div class="grid gap-4 lg:grid-cols-2">
-          <section v-for="item in breakdowns" :key="item.dimension" class="grid content-start gap-3 rounded-xl border border-border bg-surface p-5 shadow-xs" :aria-label="t(`stats.breakdowns.${item.dimension}.title`)">
+          <section v-for="item in shownBreakdowns" :key="item.dimension" class="grid content-start gap-3 rounded-xl border border-border bg-surface p-5 shadow-xs" :aria-label="t(`stats.breakdowns.${item.dimension}.title`)">
             <component :is="subheading" class="font-semibold text-foreground">
               {{ t(`stats.breakdowns.${item.dimension}.title`) }}
             </component>

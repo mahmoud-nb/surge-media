@@ -5,6 +5,7 @@ import { createAnalyticsCalendar } from './calendar'
 import { createRequestClassifier, type ClientClass } from './classify'
 import { createAnalyticsCollector, mediaSpace, type AnalyticsCollector } from './collector'
 import { flushBatches, type FlushReport } from './flush'
+import { createGeoipReader, type GeoipReader } from './geoip'
 import { recordDeliveryBytes, recordVariantGeneration, useMetrics } from '../metrics/registry'
 import { DEFAULT_ANALYTICS_PREFERENCES, readAnalyticsPreferences, useAnalyticsSettings, type AnalyticsPreferences } from './settings'
 
@@ -18,6 +19,7 @@ interface AnalyticsState {
   collector: AnalyticsCollector
   classifier: ReturnType<typeof createRequestClassifier>
   siteHost: string | null
+  geoip: GeoipReader
   preferences: AnalyticsPreferences
 }
 
@@ -45,6 +47,7 @@ export function useAnalytics(): AnalyticsState | null {
     collector: createAnalyticsCollector(createAnalyticsCalendar(settings.timeZone)),
     classifier: createRequestClassifier(siteHost ? siteHost.replace(/:\d+$/, '') : null),
     siteHost,
+    geoip: createGeoipReader(settings.geoipDb, message => console.warn(`[surge-media] ${message}`)),
     preferences: DEFAULT_ANALYTICS_PREFERENCES,
   }
   return state
@@ -116,7 +119,7 @@ export function trackDelivery(event: H3Event, adminPreview: boolean, info: Deliv
   const host = analytics.siteHost ?? String(headers.host ?? '').toLowerCase()
   if (host && fromAdministration(referer, host)) return metricsOnlyTracker(info)
 
-  const { collector, classifier, preferences } = analytics
+  const { collector, classifier, geoip, preferences } = analytics
   const space = mediaSpace(info.media.projectId)
   const mediaId = info.media.id
   const client: ClientClass = classifier.client(headers['user-agent'], Boolean(headers.authorization))
@@ -136,6 +139,8 @@ export function trackDelivery(event: H3Event, adminPreview: boolean, info: Deliv
     breakdown('target', info.target, 1, 0)
     if (info.preset) breakdown('preset', info.preset, 1, 0)
     if (preferences.referrers) breakdown('referrer', classifier.referrer(referer), 1, 0)
+    const country = geoip.country(getRequestIP(event))
+    if (country) breakdown('country', country, 1, 0)
   }
 
   return {
@@ -223,6 +228,7 @@ export function flushAnalytics(): Promise<FlushReport | null> {
       const batches = analytics.collector.drain()
       const prisma = await usePrisma()
       analytics.preferences = await readAnalyticsPreferences().catch(() => analytics.preferences)
+      await analytics.geoip.refresh()
       if (batches.length === 0) return null
       const report = await flushBatches(analytics.collector, batches, readDatabaseEnv().provider, {
         execute: statement => prisma.$executeRawUnsafe(statement.sql, ...statement.params),

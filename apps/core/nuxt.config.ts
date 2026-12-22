@@ -121,6 +121,7 @@ export default defineNuxtConfig({
       enabled: 'on', // on | off : off = rien n'est compté, pages masquées, données gardées — NUXT_ANALYTICS_ENABLED
       retentionDays: 395, // conservation des mois (30 à 1100) — NUXT_ANALYTICS_RETENTION_DAYS
       timezone: 'UTC', // fuseau IANA des jours et des mois (heures en UTC) — NUXT_ANALYTICS_TIMEZONE
+      geoipDb: '', // base GeoIP locale (.mmdb) : pays des requêtes ; vide = pays non comptés — NUXT_ANALYTICS_GEOIP_DB
     },
     // Supervision (.claude/architecture-analytics.md § 8) : GET /metrics au format Prometheus, protégé par ce jeton
     // (Authorization: Bearer) ; vide = route absente (404) — NUXT_METRICS_TOKEN

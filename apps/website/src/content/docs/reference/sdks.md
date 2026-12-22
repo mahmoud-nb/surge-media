@@ -138,7 +138,7 @@ app.use(createSurgeMedia({
 - Events leave in batches every 10 seconds, when the page goes to the background and when it closes (`sendBeacon`), to `POST /api/v1/projects/{projectId}/events`, with the plugin's publishable key or delegated token. Your site's origin must be allowed in the project.
 - Nothing is sent until the project confirms it accepts the signal (`componentSignal`): the administrator can refuse it for the installation or for each project. Nothing is measured when the browser sends Global Privacy Control (`respectPrivacySignals: false` to ignore it).
 - No cookie and no browser storage: the queue lives in memory. `sampleRate` (0.01 to 1) measures only part of the pages; the server scales the counters up.
-- Views and playbacks appear in the project statistics of the administration and in the API (`…/stats`, `sort=views` or `plays`).
+- Views and playbacks appear in the project [statistics](../../guides/statistics/) of the administration and in the API (`…/stats`, `sort=views` or `plays`).
 
 `useMedia(id)` loads a media item in the browser, refreshes the signed URLs of a private one before they expire, and follows the processing of a video until it is ready.
 

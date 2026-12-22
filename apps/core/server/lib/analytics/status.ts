@@ -1,5 +1,6 @@
 import { lastAnalyticsMaintenance, type MaintenanceReport } from './maintenance'
-import { analyticsFlushStatus } from './service'
+import type { GeoipStatus } from './geoip'
+import { analyticsFlushStatus, useAnalytics } from './service'
 import { readAnalyticsPreferences, useAnalyticsSettings, type AnalyticsPreferences } from './settings'
 
 export interface AnalyticsStatus {
@@ -7,6 +8,8 @@ export interface AnalyticsStatus {
   enabled: boolean
   retentionDays: number
   timeZone: string
+  /** Base GeoIP de ce processus (pays). */
+  geoip: GeoipStatus
   /** Réglages de l'administration. */
   preferences: AnalyticsPreferences
   /** Lignes par table, plus ancien jour ou mois conservé (`AAAAMMJJ` ou `AAAAMM`). */
@@ -35,6 +38,7 @@ export async function describeAnalytics(): Promise<AnalyticsStatus> {
     enabled: settings.enabled,
     retentionDays: settings.retentionDays,
     timeZone: settings.timeZone,
+    geoip: useAnalytics()?.geoip.status() ?? { state: 'off', type: null, builtAt: null },
     preferences,
     rows: { spaceUsage, mediaUsage, usageBreakdown, apiUsage },
     oldestMonth: oldestMonth?.period ?? null,

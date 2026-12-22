@@ -132,11 +132,12 @@ describe('archive d\'un instantané de démo', () => {
 
   it('descriptif valable', () => {
     expect(parseDemoManifest(JSON.stringify(manifest))).toEqual(manifest)
+    expect(parseDemoManifest(JSON.stringify({ ...manifest, stats: true }))?.stats).toBe(true)
   })
 
   it('descriptif refusé : JSON illisible, autre format, date absente, dossier des médias hors de l\'archive', () => {
     for (const text of ['', '{', 'null', '[]']) expect(parseDemoManifest(text)).toBeNull()
-    for (const patch of [{ format: 2 }, { referenceAt: 0 }, { referenceAt: '1793361600000' }, { createdAt: 5 }, { coreVersion: null }, { media: '../etc' }, { media: 'a/b' }, { media: '..' }, { media: 'database.sqlite' }, { media: 'surge-media-demo.json' }, { media: '' }]) {
+    for (const patch of [{ format: 2 }, { referenceAt: 0 }, { referenceAt: '1793361600000' }, { createdAt: 5 }, { coreVersion: null }, { media: '../etc' }, { media: 'a/b' }, { media: '..' }, { media: 'database.sqlite' }, { media: 'surge-media-demo.json' }, { media: '' }, { stats: 'yes' }]) {
       expect(parseDemoManifest(JSON.stringify({ ...manifest, ...patch }))).toBeNull()
     }
   })

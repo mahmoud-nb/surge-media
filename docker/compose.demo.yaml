@@ -7,7 +7,7 @@
 #      docker compose -f docker/compose.demo.yaml --profile prepare up -d prepare
 #    comptes de démonstration, projets, médias libres de droits, vidéos traitées… puis capturer :
 #      docker compose -f docker/compose.demo.yaml exec prepare \
-#        node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --yes
+#        node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --with-stats --yes
 # 2. Lancer la démo :
 #      docker compose -f docker/compose.demo.yaml up -d demo
 # Remise à zéro immédiate (contenu signalé) : docker compose -f docker/compose.demo.yaml restart demo

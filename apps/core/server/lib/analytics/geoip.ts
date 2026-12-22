@@ -1,0 +1,84 @@
+import { readFile, stat } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { COUNTRY_UNKNOWN } from '#shared/utils/analytics'
+import { type CountryDatabase, openCountryDatabase } from './mmdb'
+
+/**
+ * Pays des requêtes (architecture-analytics § 4.1 et AN21) : base MMDB **locale** fournie par l'exploitant
+ * (NUXT_ANALYTICS_GEOIP_DB), jamais de service distant. L'adresse est lue en mémoire le temps de la recherche ; seul le
+ * code du pays est compté. Le fichier est relu quand sa date ou sa taille change (mise à jour hebdomadaire ou mensuelle
+ * par `geoipupdate`), sans redémarrage ; une nouvelle version illisible laisse la précédente en service.
+ */
+
+/** Une base de villes complète fait environ 130 Mo ; au-delà de 512 Mo, le chemin désigne autre chose. */
+const MAX_BYTES = 512 * 1024 * 1024
+
+export type GeoipState = 'off' | 'ready' | 'missing' | 'invalid'
+
+export interface GeoipStatus {
+  state: GeoipState
+  /** Type déclaré et date de construction de la base en service (ms) ; null sans base. */
+  type: string | null
+  builtAt: number | null
+}
+
+export interface GeoipReader {
+  /** Code ISO du pays, `(inconnu)` pour une adresse absente de la base ; null sans base chargée. */
+  country: (address: string | undefined) => string | null
+  /** Charge la base, ou la recharge si le fichier a changé. Ne lève jamais. */
+  refresh: () => Promise<void>
+  status: () => GeoipStatus
+}
+
+export function createGeoipReader(path: string, warn: (message: string) => void = () => {}): GeoipReader {
+  const file = path.trim() ? resolve(path.trim()) : null
+  let database: CountryDatabase | null = null
+  let state: GeoipState = file ? 'missing' : 'off'
+  /** Date et taille du dernier fichier examiné, bon ou mauvais. */
+  let seen = ''
+  let problem = ''
+
+  /** Une seule alerte par problème : la vérification revient chaque minute. */
+  function report(message: string) {
+    if (message !== problem) warn(message)
+    problem = message
+  }
+
+  return {
+    country(address) {
+      if (!database) return null
+      return (address ? database.country(address) : null) ?? COUNTRY_UNKNOWN
+    },
+
+    async refresh() {
+      if (!file) return
+      let info: Awaited<ReturnType<typeof stat>>
+      try {
+        info = await stat(file)
+        if (!info.isFile()) throw new Error('not a file')
+      }
+      catch {
+        // Fichier en cours de remplacement ou retiré : la base déjà chargée reste en service.
+        if (!database) state = 'missing'
+        seen = ''
+        report(`NUXT_ANALYTICS_GEOIP_DB : fichier introuvable (${file})${database ? ', la base déjà chargée reste utilisée' : ', pays non comptés'}.`)
+        return
+      }
+      const signature = `${info.mtimeMs}:${info.size}`
+      if (signature === seen) return
+      seen = signature
+      try {
+        if (info.size > MAX_BYTES) throw new Error(`${info.size} bytes`)
+        database = openCountryDatabase(await readFile(file))
+        state = 'ready'
+        problem = ''
+      }
+      catch (error) {
+        if (!database) state = 'invalid'
+        report(`NUXT_ANALYTICS_GEOIP_DB : base illisible (${(error as Error).message})${database ? ', la précédente reste utilisée' : ', pays non comptés'}.`)
+      }
+    },
+
+    status: () => ({ state, type: database?.type ?? null, builtAt: database?.builtAt || null }),
+  }
+}
