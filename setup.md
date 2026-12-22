@@ -578,6 +578,23 @@ calls to its API, by credential (see **API calls** below).
   last hour served). The scope is optional: a secret key only gets it when the person creating it holds it, a personal token
   only on the projects where its owner can read statistics, and publishable keys and delegated tokens never get it. The OpenAPI document
   (`/api/v1/openapi.json`) describes every field. When `NUXT_ANALYTICS_ENABLED=off`, these routes answer `404`.
+- **Component signal (views and playbacks)**: requests do not tell whether a media item was seen, and a CDN hides
+  most of them. When an application turns on the `analytics` option of `@surge-media/client` or `@surge-media/vue`
+  (0.4.0 or later, off by default), the components measure in the browser a **view** (image, thumbnail or player at
+  least half visible for 1 second, once per element and page) and, for videos and sounds, the first **playback**, the
+  25%, 50% and 75% marks, the end, the **time played** and playback errors. They send them in batches every 10
+  seconds, when the page goes to the background and when it closes (`sendBeacon`), to
+  `POST /api/v1/projects/{projectId}/events`. The server only accepts a batch sent from an allowed origin of the
+  project with its publishable key or a delegated token, 16 KiB and 100 events at most, 60 batches per minute per
+  credential and address; it counts one view, playback or mark per address, media item and half hour, caps the time
+  played by the duration of the media, and answers `204` even when it ignores part of the batch (`400` for an
+  unreadable body, `413` above 16 KiB). An application that measures only part of its pages sends `sampleRate`
+  (0.01 to 1): the server multiplies the counters accordingly. Views and playbacks then appear on the **Statistics**
+  pages (cards, ranking of the most viewed or played media), on the **Delivery** block of each media page (progress of
+  playbacks, time watched or listened, errors) and in the API (`sort=views` or `plays`). **Settings › Statistics ›
+  Component signal** turns them off for the whole installation, and the **Component signal** switch of each project
+  for that project: batches are then ignored, and the components see it in the project (`componentSignal: false`)
+  and send nothing.
 - **Precision**: each process adds its counters in memory and writes them every minute in a few grouped statements,
   and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. Several
   processes or servers add up their own counters. The web server rolls up and purges old rows every hour.
@@ -586,7 +603,11 @@ calls to its API, by credential (see **API calls** below).
   the displaying site (from the `Referer` header, which browsers already reduce to the origin), a family of client
   (browser, robot, tool, application with an API credential), the format, preset and refusal code. The domain of the
   displaying sites can be turned off in **Settings › Statistics**. Have your counsel confirm it, but these counters
-  read and write nothing on the visitor's device and keep no personal data.
+  read and write nothing on the visitor's device and keep no personal data. The component signal sets no cookie and
+  writes nothing in the browser storage either; to discard duplicates, the server keeps in memory only a salted hash
+  of the address, the media item and the event for 30 minutes, with a salt renewed every 24 hours, and never writes
+  it. The components measure nothing when the browser sends Global Privacy Control (`respectPrivacySignals`, on by
+  default).
 - **Erasing**: **Settings › Statistics** erases everything, or everything before a date (your password is asked
   again). From the command line, on the server:
 
@@ -602,15 +623,18 @@ Paragraph you can adapt for the privacy policy of the sites that display your me
 
 > **English** — Media on this site are served by SurgeMedia, a self-hosted media platform operated by
 > [organization]. To measure how they are delivered, it keeps aggregated totals (number of requests, data sent, type
-> of file, domain of the page that displays a media) by hour, day and month. It sets no cookie, does not record your
-> IP address or browser details, and keeps no data that could identify you. Monthly totals are kept for
-> [13 months].
+> of file, domain of the page that displays a media) by hour, day and month. [If the site measures views: The page
+> also reports when a media is displayed or played (views, playbacks, time played), to add them to these totals.] It
+> sets no cookie, does not record your IP address or browser details, and keeps no data that could identify you.
+> Monthly totals are kept for [13 months].
 >
 > **Français** — Les médias de ce site sont servis par SurgeMedia, une plateforme de médias auto-hébergée exploitée
 > par [organisation]. Pour mesurer leur diffusion, elle conserve des totaux agrégés (nombre de requêtes, volume
-> envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. Elle ne dépose
-> aucun cookie, n'enregistre ni votre adresse IP ni les caractéristiques de votre navigateur, et ne garde aucune
-> donnée permettant de vous identifier. Les totaux mensuels sont conservés [13 mois].
+> envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. [Si le site
+> mesure les vues : La page signale aussi quand un média est affiché ou lu (vues, lectures, temps de lecture), pour
+> l'ajouter à ces totaux.] Elle ne dépose aucun cookie, n'enregistre ni votre adresse IP ni les caractéristiques de
+> votre navigateur, et ne garde aucune donnée permettant de vous identifier. Les totaux mensuels sont conservés
+> [13 mois].
 
 ### 7.14 Metrics (Prometheus)
 

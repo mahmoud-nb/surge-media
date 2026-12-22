@@ -265,12 +265,12 @@ describe('contrat Media v1', () => {
 
 describe('contrat Project v1', () => {
   const project = {
-    id: 'cmproject01', name: 'Site vitrine', slug: 'site-vitrine', description: null, publicListing: true, transformPolicy: 'PRESETS',
+    id: 'cmproject01', name: 'Site vitrine', slug: 'site-vitrine', description: null, publicListing: true, componentSignal: true, transformPolicy: 'PRESETS',
     createdAt: new Date('2026-09-29T10:00:00Z'), updatedAt: new Date('2026-10-15T08:00:00Z'),
   } as const
 
   it('politique en minuscules, formats activés et dimension maximale de l\'installation (phase E1)', () => {
-    const result = toApiProject(project, ['project:read', 'media:read'], { formats: ['webp', 'jpg'], maxDimension: 2048 })
+    const result = toApiProject(project, ['project:read', 'media:read'], { formats: ['webp', 'jpg'], maxDimension: 2048 }, true)
     expect(apiProjectSchema.parse(result)).toBeTruthy()
     expect(result).toMatchObject({
       transformPolicy: 'presets',
@@ -278,7 +278,14 @@ describe('contrat Project v1', () => {
       transformMaxDimension: 2048,
       scopes: ['project:read', 'media:read'],
       createdAt: '2026-09-29T10:00:00.000Z',
+      componentSignal: true,
     })
+  })
+
+  it('signal des composants : accepté par l\'installation et par le projet (AN-3)', () => {
+    const limits = { formats: ['webp'] as const, maxDimension: 2048 }
+    expect(toApiProject(project, [], limits, false).componentSignal).toBe(false)
+    expect(toApiProject({ ...project, componentSignal: false }, [], limits, true).componentSignal).toBe(false)
   })
 })
 

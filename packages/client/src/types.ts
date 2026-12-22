@@ -219,6 +219,8 @@ export interface Project {
   slug: string
   description: string | null
   publicListing: boolean
+  /** Le serveur accepte le signal des composants (option `analytics`) ; absent avant core 0.4.0 (traité comme faux). */
+  componentSignal: boolean
   transformPolicy: TransformPolicy
   /** Formats de sortie des dérivés activés sur le serveur. */
   transformFormats: TransformFormat[]

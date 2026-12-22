@@ -201,6 +201,32 @@ describe('recettes vidéo et audio (Client JavaScript)', () => {
   })
 })
 
+describe('statistiques allumées (option analytics, AN-3)', () => {
+  const generate = (slug: string, props: PropValues, analytics: boolean) => {
+    const target = (id: string) => CODE_TARGETS.find(item => item.id === id)!.generate!({ ...context(DOCS[slug]!, props), analytics })!
+    return { vue: target('vue').setup.map(block => block.code).join('\n'), client: target('client').main.code }
+  }
+
+  it('ajoute analytics au plugin et au client, et les appels du signal au code sans framework', () => {
+    const image = generate('sm-image', {}, true)
+    expect(image.vue).toContain('  analytics: true, // en:code.comments.analytics')
+    expect(image.client).toContain('  analytics: true, // en:code.comments.analytics')
+    expect(image.client).toContain('client.analytics.observeView(img, media.id)')
+    const video = generate('sm-video', {}, true).client
+    expect(video).toContain('client.analytics.observeView(video, media.id)')
+    expect(video).toContain('client.analytics.trackPlayback(video, media.id)')
+    // Mode ambiance : vues seulement, comme SmVideo.
+    expect(generate('sm-video', { ambient: true }, true).client).not.toContain('trackPlayback')
+    expect(generate('sm-audio', {}, true).client).toContain('client.analytics.trackPlayback(audio, media.id)')
+  })
+
+  it('ne change rien statistiques coupées', () => {
+    const image = generate('sm-image', {}, false)
+    expect(image.vue).not.toContain('analytics')
+    expect(image.client).not.toContain('analytics')
+  })
+})
+
 describe('mise en forme', () => {
   it('écrit des littéraux JavaScript sûrs', () => {
     expect(jsLiteral('l\'image\\')).toBe('\'l\\\'image\\\\\'')

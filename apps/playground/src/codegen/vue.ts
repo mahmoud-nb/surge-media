@@ -1,4 +1,4 @@
-import { connectionLines, tokenServerBlock } from './connection'
+import { analyticsLines, connectionLines, tokenServerBlock } from './connection'
 import { jsString, vueAttribute, vueTag } from './format'
 import { type CodeBlock, type CodeContext, type CodeTarget, type GeneratedCode, MEDIA_PLACEHOLDER } from './types'
 
@@ -33,6 +33,7 @@ function generate(context: CodeContext): GeneratedCode {
     '',
     'app.use(createSurgeMedia({',
     ...connectionLines(context),
+    ...analyticsLines(context),
     '}))',
   ].join('\n')
   const setup: CodeBlock[] = [

@@ -30,6 +30,7 @@ export function toProjectSummary(project: ProjectWithCounts, user: User) {
     description: project.description,
     archivedAt: project.archivedAt,
     publicListing: project.publicListing,
+    componentSignal: project.componentSignal,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
     /** Rôle exercé (plafonné ; OWNER pour un ADMIN) et rôle de membre enregistré. */

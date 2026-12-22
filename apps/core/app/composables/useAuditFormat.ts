@@ -149,12 +149,20 @@ export function useAuditFormat() {
             })
           : null
       case 'settings.analytics_updated':
-        return change.referrers
-          ? t('audit.details.analyticsReferrers', {
-              from: t(change.referrers.from ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
-              to: t(change.referrers.to ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
-            })
-          : null
+        return [
+          change.referrers
+            ? t('audit.details.analyticsReferrers', {
+                from: t(change.referrers.from ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
+                to: t(change.referrers.to ? 'audit.details.analyticsOn' : 'audit.details.analyticsOff'),
+              })
+            : null,
+          change.componentSignal
+            ? t('audit.details.analyticsComponentSignal', {
+                from: t(change.componentSignal.from ? 'audit.details.signalAccepted' : 'audit.details.signalRefused'),
+                to: t(change.componentSignal.to ? 'audit.details.signalAccepted' : 'audit.details.signalRefused'),
+              })
+            : null,
+        ].filter(Boolean).join(' · ') || null
       case 'settings.analytics_purged': {
         const deleted = Number(data.deleted ?? 0)
         const rows = t('audit.details.analyticsRows', { count: deleted }, deleted)

@@ -11,6 +11,7 @@ import {
   parseDayIso,
   purgeBounds,
   REFERRER_SPECIAL,
+  SPACE_COUNTERS,
 } from '#shared/utils/analytics'
 import { analyticsPurgeQuerySchema, statsMediaQuerySchema, statsQuerySchema, statsRecentQuerySchema } from '#shared/schemas/analytics'
 import { mediaListQuerySchema } from '#shared/schemas/media'
@@ -237,7 +238,7 @@ describe('vidage', () => {
     expect(report.error).toBeNull()
     expect(statements.map(statement => statement.sql.match(/^(?:INSERT INTO|UPDATE) ("\w+")/)![1])).toEqual(['"SpaceUsage"', '"MediaUsage"', '"UsageBreakdown"', '"Media"'])
     expect(statements[0]!.params.slice(0, 4)).toEqual(['project:p1', 'hour', 2026122110, 2])
-    expect(statements[0]!.params.slice(13, 17)).toEqual(['project:p1', 'day', 20261221, 2])
+    expect(statements[0]!.params.slice(3 + SPACE_COUNTERS.length, 7 + SPACE_COUNTERS.length)).toEqual(['project:p1', 'day', 20261221, 2])
     expect(statements[1]!.params.slice(0, 5)).toEqual(['m1', 'project:p1', 'day', 20261221, 2])
     expect(statements[2]!.params).toEqual(['project:p1', 'day', 20261221, 'format', 'avif', 2, 100])
     expect(report.rows).toBe(4)

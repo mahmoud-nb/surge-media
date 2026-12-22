@@ -1,9 +1,11 @@
 import { z } from 'zod'
-import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso } from '../utils/analytics'
+import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso, TOP_MEDIA_SORTS } from '../utils/analytics'
 
 /** PUT /api/admin/settings/analytics : réglages de l'administration (les variables l'emportent). */
 export const analyticsPreferencesSchema = z.object({
   referrers: z.boolean('validation.required'),
+  /** Signal des composants (vues, lectures) accepté ; absent : inchangé. */
+  componentSignal: z.boolean('validation.required').optional(),
 })
 
 /** DELETE /api/admin/stats?before=AAAA-MM-JJ | ?all=true : effacement des statistiques (mode sudo). */
@@ -23,7 +25,7 @@ export const statsQuerySchema = z.object({
 })
 
 export const statsMediaQuerySchema = statsQuerySchema.extend({
-  sort: z.enum(['requests', 'bytes']).catch('requests').default('requests'),
+  sort: z.enum(TOP_MEDIA_SORTS).catch('requests').default('requests'),
 })
 
 /** GET /api/admin/stats/recent?ids=a,b : 100 médias au plus. */

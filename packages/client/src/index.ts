@@ -7,6 +7,8 @@
  * facultatif : `@surge-media/client/style.css`. Côté serveur : `@surge-media/client/server` (jetons délégués, vérification des
  * webhooks).
  */
+export { ANALYTICS_BATCH_SIZE, ANALYTICS_FLUSH_MS, createSurgeAnalytics, DISABLED_ANALYTICS, playedSeconds, resolveAnalyticsOptions } from './analytics'
+export type { AnalyticsEnvironment, AnalyticsOptions, SignalEvent, SignalEventType, SurgeAnalytics } from './analytics'
 export { createSurgeClient, normalizeBaseUrl } from './client'
 export type { PosterOptions, SurgeClient, SurgeClientOptions, UploadOptions } from './client'
 export { decodeDelegatedToken } from './credentials'

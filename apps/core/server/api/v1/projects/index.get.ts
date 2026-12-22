@@ -1,6 +1,7 @@
 import { apiProjectListQuerySchema } from '#shared/schemas/api'
 import { defineApiHandler, parseApiQuery } from '../../../lib/api/context'
 import { listApiProjects } from '../../../lib/api/queries'
+import { signalAccepted } from '../../../lib/analytics/signal'
 import { toApiProject } from '../../../lib/api/serializers'
 import { useTransformSettings } from '../../../lib/media/transform-settings'
 
@@ -33,5 +34,6 @@ export default defineApiHandler(async (event, principal) => {
   const query = parseApiQuery(event, apiProjectListQuerySchema)
   const page = await listApiProjects(principal, query)
   const transforms = useTransformSettings()
-  return { items: page.items.map(({ project, scopes }) => toApiProject(project, scopes, transforms)), nextCursor: page.nextCursor }
+  const signal = signalAccepted()
+  return { items: page.items.map(({ project, scopes }) => toApiProject(project, scopes, transforms, signal)), nextCursor: page.nextCursor }
 })

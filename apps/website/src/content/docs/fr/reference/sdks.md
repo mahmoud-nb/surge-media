@@ -122,6 +122,25 @@ Depuis SurgeMedia 0.3.0, chaque image est accompagnée d’un aperçu calculé p
 - Le fond est posé dès le rendu serveur, donc présent au premier affichage, et retiré une fois l’image chargée, y compris quand elle l’a été avant l’hydratation.
 - Les médias envoyés avant la 0.3.0 reçoivent leur aperçu en tâche de fond après la mise à jour ; d’ici là, l’API renvoie `placeholder: null` et rien n’est affiché.
 
+### Vues et lectures
+
+Depuis SurgeMedia 0.4.0, les composants peuvent dire au serveur quels médias ont vraiment été vus, ce que les requêtes seules ne permettent pas (un CDN répond à la plupart d’entre elles). L’option est désactivée par défaut :
+
+```ts
+app.use(createSurgeMedia({
+  baseUrl: 'https://media.example.com',
+  projectId: 'cm…',
+  publishableKey: 'sm_pk_…',
+  analytics: true, // ou { sampleRate: 0.25, views: true, playback: true, respectPrivacySignals: true }
+}))
+```
+
+- Une **vue** est comptée quand `SmImage`, `SmPicture`, `SmThumbnail`, `SmVideo` ou `SmAudio` reste visible au moins à moitié pendant 1 seconde, une fois par élément et par page. Pour les vidéos et les sons, les composants envoient aussi la première **lecture**, les repères de 25 %, 50 % et 75 %, la fin, le **temps de lecture** et les erreurs de lecture (une vidéo `ambient` n’envoie que des vues).
+- Les événements partent par lots toutes les 10 secondes, quand la page passe en arrière-plan et quand elle se ferme (`sendBeacon`), vers `POST /api/v1/projects/{projectId}/events`, avec la clé publique ou le jeton délégué du plugin. L’origine de votre site doit être autorisée dans le projet.
+- Rien n’est envoyé tant que le projet n’a pas confirmé qu’il accepte le signal (`componentSignal`) : l’administrateur peut le refuser pour l’installation ou pour chaque projet. Rien n’est mesuré quand le navigateur envoie Global Privacy Control (`respectPrivacySignals: false` pour l’ignorer).
+- Ni cookie ni stockage dans le navigateur : la file reste en mémoire. `sampleRate` (de 0,01 à 1) ne mesure qu’une partie des pages ; le serveur rapporte les compteurs à l’ensemble.
+- Les vues et les lectures apparaissent dans les statistiques du projet, dans l’administration, et dans l’API (`…/stats`, `sort=views` ou `plays`).
+
 `useMedia(id)` charge un média dans le navigateur, renouvelle les URL signées d’un média privé avant leur échéance et suit le traitement d’une vidéo jusqu’à ce qu’elle soit prête.
 
 ### Envoyer des fichiers
@@ -227,6 +246,8 @@ const srcset = srcsetAttribute(widthCandidates(items[0], {
 ```
 
 Il gère la revalidation par ETag, le renouvellement des jetons délégués et les erreurs traduites (`SurgeApiError`), et construit les URL de transformation sous forme canonique (exactement celle qu’attend le serveur, donc sans redirection). `imageSourceSet()` calcule tous les attributs d’une image (`src`, `srcset`, `sizes`, `width`, `height`) d’après la politique du projet, et `imageSource()` les tire des propriétés d’un composant et des réglages du projet : c’est le cœur de tout composant d’image.
+
+Avec `createSurgeClient({ …, analytics: true })`, `client.analytics` mesure les [vues et lectures](#vues-et-lectures) de vos propres éléments : `observeView(element, mediaId)`, `trackPlayback(videoOrAudio, mediaId)` et `record(event)` renvoient chacune une fonction qui arrête la mesure, et `flush()` envoie la file tout de suite.
 
 Pour l’envoi, `client.media.upload()` envoie un fichier (avec sa progression dans un navigateur), `client.uploadRules()` lit les règles du jeton, `checkFile()` et `acceptAttribute()` les appliquent, et `createUploadQueue()` est la file sans framework sur laquelle repose `SmUploader`. Sur votre serveur, `@surge-media/client/server` émet les jetons délégués et vérifie les [webhooks](../../guides/webhooks/) (`verifyWebhook()`).
 

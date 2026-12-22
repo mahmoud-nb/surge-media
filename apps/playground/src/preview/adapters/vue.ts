@@ -12,7 +12,7 @@ import {
 import { type Component, createApp, h, ref, shallowRef } from 'vue'
 import { config, configured } from '../../config'
 import { fetchToken } from '../../data/clients'
-import type { RenderRequest } from '../bridge'
+import type { RenderRequest, SignalStatus } from '../bridge'
 
 /**
  * Adaptateur Vue de l'aperçu (ED39, PG7) : `mount(el, request)` → `{ update, unmount }`. Le composant reçoit le
@@ -33,10 +33,14 @@ const COMPONENTS: Readonly<Record<string, Component>> = {
 
 export interface AdapterHooks {
   onEvent: (name: string, payload: unknown) => void
+  /** État du signal des composants une fois le projet lu (option `analytics` activée). */
+  onSignalStatus: (status: SignalStatus) => void
 }
 
 export interface MountedPreview {
   update: (request: RenderRequest) => void
+  /** Envoie la file du signal tout de suite. */
+  flush: () => void
   unmount: () => void
 }
 
@@ -64,17 +68,30 @@ export function mount(element: HTMLElement, request: RenderRequest, hooks: Adapt
       return h(target, { key: `${component}:${media?.id ?? ''}:${media?.version ?? ''}:${scenario}`, ...props, ...input, ...listeners })
     },
   })
-  app.use(createSurgeMedia(configured
-    ? { baseUrl: config.baseUrl, projectId: config.projectId, ...credentialOptions(request), locale }
-    : { locale }))
+  const plugin = createSurgeMedia(configured
+    ? { baseUrl: config.baseUrl, projectId: config.projectId, ...credentialOptions(request), locale, analytics: request.analytics }
+    : { locale })
+  app.use(plugin)
   app.mount(element)
+  const client = plugin.context.client
+  if (request.analytics && client) {
+    // Inactif dès la création : Global Privacy Control (le navigateur le demande). Sinon, la réponse du projet.
+    if (!client.analytics.enabled) hooks.onSignalStatus('gpc')
+    else void client.project().then(project => hooks.onSignalStatus(project.componentSignal === true ? 'accepted' : 'refused'), () => {})
+  }
   return {
     update(next) {
       current.value = next
       locale.value = next.locale
     },
+    flush() {
+      client?.analytics.flush()
+    },
     unmount() {
       app.unmount()
+      // Composant démonté (autre identifiant, statistiques coupées) : la file part, puis la mesure s'arrête.
+      client?.analytics.flush()
+      client?.analytics.disable()
     },
   }
 }

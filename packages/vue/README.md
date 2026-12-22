@@ -22,6 +22,9 @@ Vue 3 components for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), th
   against the token's rules before sending, progress, cancel, retry, poster captured from videos, title and
   alternative text entered before the upload (`details`); `useUploadQueue()` and `useUploadRules()` for your own UI.
 - **`SmMedia`**, **`SmThumbnail`**, **`SmProcessingStatus`**, `useMedia()`.
+- **Views and playbacks** (SurgeMedia 0.4.0 or later): `createSurgeMedia({ …, analytics: true })` makes the image,
+  thumbnail, video and audio components report views and playbacks to the server statistics, with no cookie
+  (`useViewSignal()` and `usePlaybackSignal()` for your own components).
 - Server-side rendering, French (default) and English strings, WCAG 2.2 AA, optional theme (`--sm-*` tokens, light
   and dark) in a CSS layer your styles always override.
 - Built on [`@surge-media/client`](https://www.npmjs.com/package/@surge-media/client), which holds the

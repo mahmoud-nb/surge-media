@@ -25,6 +25,11 @@ export function connectionLines(context: Pick<CodeContext, 'connection'> & { doc
   return lines
 }
 
+/** Option `analytics` (statistiques allumées dans l'aperçu) : vues et lectures mesurées par les composants. */
+export function analyticsLines(context: Pick<CodeContext, 'analytics' | 't'>, indent = '  '): string[] {
+  return context.analytics ? [`${indent}analytics: true, // ${context.t('code.comments.analytics')}`] : []
+}
+
 /** Route du back-end qui émet les jetons délégués (comme la documentation des SDK, avec Express). */
 export function tokenServerBlock(context: Pick<CodeContext, 't'> & { doc: { credential: DocCredential } }): CodeBlock {
   const { credential } = context.doc

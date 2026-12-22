@@ -14,12 +14,16 @@ import { getProjectState } from '../lib/projects/state'
  *      l'authentification). Jamais `Access-Control-Allow-Credentials` ;
  *   3. preflight OPTIONS : réponse 204, sans authentification (le navigateur n'envoie pas l'en-tête
  *      Authorization) ;
- *   4. authentification Bearer + limitation de débit (sauf documents publics) ; erreurs RFC 9457 ;
+ *   4. authentification Bearer + limitation de débit (sauf documents publics, et signal des composants, dont
+ *      l'identifiant est dans le corps : `navigator.sendBeacon` n'envoie aucun en-tête choisi ; la route
+ *      l'authentifie elle-même) ; erreurs RFC 9457 ;
  *   5. statistiques des appels (AN-2), hors preflight et documents publics.
  * Les cookies ne sont jamais lus : aucune confusion possible avec la session d'administration.
  */
 
 const PUBLIC_PATHS = new Set(['/api/v1/openapi.json', '/api/v1/errors'])
+/** Signal des composants (AN-3) : `POST /api/v1/projects/:projectId/events`. */
+const SIGNAL_PATH = /^\/api\/v1\/projects\/[^/]+\/events\/?$/
 const ALLOW_METHODS = 'GET, HEAD, POST, PATCH, PUT, DELETE'
 const ALLOW_HEADERS = 'Authorization, Content-Type, If-None-Match'
 const EXPOSE_HEADERS = 'ETag, Location, RateLimit, RateLimit-Policy, Retry-After, X-Request-Id'
@@ -68,6 +72,7 @@ export default defineEventHandler(async (event) => {
 
   if (isPublic) return
   trackApiCall(event, started)
+  if (event.method === 'POST' && SIGNAL_PATH.test(pathname)) return
   try {
     event.context.apiPrincipal = await authenticateApiRequest(event)
   }

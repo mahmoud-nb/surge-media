@@ -44,13 +44,23 @@ export const REFERRER_SPECIAL = {
   unknown: '(inconnu)',
 } as const
 
-/** Compteurs d'un espace écrits par la partie AN-1 (SpaceUsage). */
-export const SPACE_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied', 'generations'] as const
+/** Classements des médias les plus servis (administration, API v1) ; vues et lectures : signal des composants. */
+export const TOP_MEDIA_SORTS = ['requests', 'bytes', 'views', 'plays'] as const
+export type TopMediaSort = (typeof TOP_MEDIA_SORTS)[number]
+
+/** Compteurs du signal des composants (AN-3), écrits pour l'espace et pour le média. */
+export const SIGNAL_COUNTERS = ['views', 'plays', 'completions', 'watchSeconds'] as const
+
+/** Compteurs d'un espace (SpaceUsage) : diffusion (AN-1) puis signal des composants (AN-3). */
+export const SPACE_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied', 'generations', ...SIGNAL_COUNTERS] as const
 export type SpaceCounter = (typeof SPACE_COUNTERS)[number]
 
-/** Compteurs d'un média écrits par la partie AN-1 (MediaUsage). */
-export const MEDIA_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied'] as const
+/** Compteurs d'un média (MediaUsage) : diffusion (AN-1) puis signal des composants, quartiles et erreurs compris (AN-3). */
+export const MEDIA_COUNTERS = ['requests', 'notModified', 'bytes', 'savedBytes', 'streamStarts', 'bots', 'oldVersion', 'trashed', 'denied', 'views', 'plays', 'q25', 'q50', 'q75', 'completions', 'watchSeconds', 'playbackErrors'] as const
 export type MediaCounter = (typeof MEDIA_COUNTERS)[number]
+
+/** Tout compteur d'espace ou de média. */
+export type UsageCounter = SpaceCounter | MediaCounter
 
 export type SpaceTotals = Record<SpaceCounter, number>
 export type MediaTotals = Record<MediaCounter, number>
@@ -152,3 +162,35 @@ export function purgeBounds(beforeDay: number): { day: number, hour: number, mon
 
 /** Tables des statistiques (effacement, diagnostic). */
 export const ANALYTICS_TABLES = ['SpaceUsage', 'MediaUsage', 'UsageBreakdown', 'ApiUsage'] as const
+
+// ─── Signal des composants (AN-3) ──────────────────────────────────────────────
+
+/**
+ * Événements envoyés par les composants (architecture-analytics § 4.2, § 7) : vue (visible à 50 % pendant 1 s), première
+ * lecture, quartiles, fin, temps regardé (secondes), erreur de lecture.
+ */
+export const SIGNAL_EVENT_TYPES = ['view', 'play', 'q25', 'q50', 'q75', 'complete', 'watch', 'error'] as const
+export type SignalEventType = (typeof SIGNAL_EVENT_TYPES)[number]
+
+/** Compteur de média de chaque événement. */
+export const SIGNAL_EVENT_COUNTERS: Record<SignalEventType, MediaCounter> = {
+  view: 'views',
+  play: 'plays',
+  q25: 'q25',
+  q50: 'q50',
+  q75: 'q75',
+  complete: 'completions',
+  watch: 'watchSeconds',
+  error: 'playbackErrors',
+}
+
+/** Corps d'un lot : 16 Kio et 100 événements au plus ; 60 lots par minute par identifiant et adresse. */
+export const SIGNAL_MAX_BODY_BYTES = 16_384
+export const SIGNAL_MAX_EVENTS = 100
+export const SIGNAL_BATCHES_PER_MINUTE = 60
+
+/** Échantillonnage accepté (`sampleRate`) : de 1 % à 100 %. */
+export const SIGNAL_MIN_SAMPLE_RATE = 0.01
+
+/** Doublons écartés pendant 30 min (une vue, une lecture, un quartile par adresse, média et événement). */
+export const SIGNAL_DEDUPE_MS = 30 * 60_000

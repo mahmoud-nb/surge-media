@@ -11,6 +11,7 @@ import {
   type AnalyticsPeriod,
   type MediaCounter,
   type SpaceCounter,
+  type TopMediaSort,
 } from '#shared/utils/analytics'
 import { hasPermission, hasScope, spaceScopes } from '#shared/utils/permissions'
 import type { User } from '../../generated/prisma/client'
@@ -157,9 +158,6 @@ function detailPeriods(range: StatsRange) {
   return range.months ? { OR: [days, { bucket: 'month', period: { gte: range.months.from, lte: range.months.to } }] } : days
 }
 
-export const TOP_MEDIA_SORTS = ['requests', 'bytes'] as const
-export type TopMediaSort = (typeof TOP_MEDIA_SORTS)[number]
-
 /** Médias les plus servis : identifiants et compteurs (50 au plus ; `skip` : pages de l'API v1). */
 export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = 50, skip = 0): Promise<({ mediaId: string } & Record<MediaCounter, number>)[]> {
   if (scope?.length === 0) return []
@@ -174,7 +172,10 @@ export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: T
   })
   return rows
     .map(row => ({ mediaId: row.mediaId, ...readSums(MEDIA_COUNTERS, row._sum) }))
-    .filter(row => row.requests > 0 || row.bytes > 0 || row.notModified > 0)
+    // Classement par vues ou lectures : les médias qui en ont ; sinon tout média servi ou vu (CDN devant le serveur).
+    .filter(row => sort === 'views' || sort === 'plays'
+      ? row[sort] > 0
+      : row.requests > 0 || row.bytes > 0 || row.notModified > 0 || row.views > 0 || row.plays > 0)
 }
 
 export const BREAKDOWN_LIMIT = 20

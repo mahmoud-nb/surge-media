@@ -9,6 +9,7 @@
 import type { ImageStage, ImageTransform, Media, PlaceholderMode, TransformFormat } from '@surge-media/client'
 import { imageErrorFrameStyle, imagePlaceholderStyle, imageSource, imageStyle } from '@surge-media/client'
 import { computed, type CSSProperties, ref } from 'vue'
+import { useViewSignal } from '../composables/analytics'
 import { useAltText, useImageFallback, usePlaceholder } from '../composables/image'
 import { useDisplaySettings } from '../context'
 
@@ -72,6 +73,8 @@ const display = useDisplaySettings()
 const alt = useAltText(props)
 const element = ref<HTMLImageElement | null>(null)
 const { stage, handleError } = useImageFallback(() => props.media, element, failed => emit('error', failed))
+// Vue de l'image affichée (dérivé ou original), jamais de son cadre d'erreur.
+useViewSignal(() => props.media.id, element)
 
 const set = computed(() => imageSource(props.media, props, display.value))
 const style = computed<CSSProperties>(() => imageStyle(props.media, set.value, props))
@@ -104,6 +107,7 @@ function onLoad(event: Event) {
   >
   <img
     v-else-if="stage === 'original'"
+    ref="element"
     class="sm-image sm-image--original"
     :src="props.media.url"
     :width="set.width"
