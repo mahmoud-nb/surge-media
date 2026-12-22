@@ -1,7 +1,8 @@
 import { createServer, type Server } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import { checkPort, findFreePort, listenHost, parsePort } from '../cli/lib/port'
-import { listenErrorMessage } from '../server/lib/listen-error'
+import { listenFailure } from '../server/lib/listen-error'
+import { logMessage } from '../server/lib/log'
 
 const servers: Server[] = []
 
@@ -82,7 +83,11 @@ describe('listenHost', () => {
   })
 })
 
-describe('listenErrorMessage', () => {
+describe('échec d\'écoute du serveur', () => {
+  const listenErrorMessage = (error: unknown, worker: boolean) => {
+    const failure = listenFailure(error, worker)
+    return failure && logMessage(failure.event, failure.fields)
+  }
   const listenError = (code: string, extra: Record<string, unknown> = {}) =>
     Object.assign(new Error(`listen ${code}`), { code, syscall: 'listen', port: 3000, address: '::', ...extra })
 

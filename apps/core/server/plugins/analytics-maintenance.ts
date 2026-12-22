@@ -2,6 +2,7 @@ import { runAnalyticsMaintenance } from '../lib/analytics/maintenance'
 import { sendDueStatsReports } from '../lib/analytics/report'
 import { useAnalyticsSettings } from '../lib/analytics/settings'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 const INTERVAL_MS = 60 * 60_000
 
@@ -15,9 +16,9 @@ export default defineNitroPlugin((nitroApp) => {
   if (import.meta.prerender || isWorkerRole() || !useAnalyticsSettings().enabled) return
   const run = () => {
     runAnalyticsMaintenance()
-      .catch((error: unknown) => console.error('[surge-media] Maintenance des statistiques impossible :', error))
+      .catch((error: unknown) => log.error('stats.maintenance.failed', {}, error))
       .then(() => sendDueStatsReports())
-      .catch((error: unknown) => console.error('[surge-media] Rapports mensuels des statistiques impossibles :', error))
+      .catch((error: unknown) => log.error('stats.reports.failed', {}, error))
   }
   const first = setTimeout(run, 60_000)
   const timer = setInterval(run, INTERVAL_MS)

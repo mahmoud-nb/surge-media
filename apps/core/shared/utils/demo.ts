@@ -76,20 +76,20 @@ export function nextDemoReset(nowMs: number, intervalMinutes: number): number {
 
 /**
  * Comptes de NUXT_DEMO_ACCOUNTS : JSON `[{ "email": "…", "password": "…" }]` (Nitro peut l'avoir déjà
- * converti en tableau). Entrées invalides ignorées, 4 comptes au plus ; `problem` dit pourquoi s'il y en a.
+ * converti en tableau). Entrées invalides ignorées (`ignored`), 4 comptes au plus ; `problem` dit pourquoi s'il y en a.
  */
-export function parseDemoAccounts(raw: unknown): { accounts: DemoAccount[], problem: string | null } {
-  if (raw === undefined || raw === null || raw === '') return { accounts: [], problem: null }
+export function parseDemoAccounts(raw: unknown): { accounts: DemoAccount[], problem: 'unreadable' | 'not_array' | 'ignored' | null, ignored: number } {
+  if (raw === undefined || raw === null || raw === '') return { accounts: [], problem: null, ignored: 0 }
   let value = raw
   if (typeof value === 'string') {
     try {
       value = JSON.parse(value)
     }
     catch {
-      return { accounts: [], problem: 'JSON illisible' }
+      return { accounts: [], problem: 'unreadable', ignored: 0 }
     }
   }
-  if (!Array.isArray(value)) return { accounts: [], problem: 'un tableau JSON est attendu' }
+  if (!Array.isArray(value)) return { accounts: [], problem: 'not_array', ignored: 0 }
   const accounts: DemoAccount[] = []
   let ignored = 0
   for (const entry of value) {
@@ -102,7 +102,7 @@ export function parseDemoAccounts(raw: unknown): { accounts: DemoAccount[], prob
     }
     accounts.push({ email, password })
   }
-  return { accounts, problem: ignored ? `${ignored} entrée(s) ignorée(s)` : null }
+  return { accounts, problem: ignored ? 'ignored' : null, ignored }
 }
 
 /** Lien configuré du bandeau : `https:`, `http:` ou `mailto:` seulement, sinon vide (jamais de `javascript:`). */

@@ -17,6 +17,7 @@ import {
 import type { Prisma, User } from '../generated/prisma/client'
 import { createDemoUploadQuota, type DemoUploadQuota } from '../lib/demo/quota'
 import { clientRateKey } from '../lib/http/client-ip'
+import { log } from '../lib/log'
 
 /**
  * Mode démo (NUXT_DEMO_*, architecture : .claude/architecture-demo.md). La configuration est lue une fois
@@ -47,8 +48,8 @@ export function useDemo(): DemoSettings {
   if (settings) return settings
   const config = useRuntimeConfig().demo ?? {}
   const enabled = config.mode === true || String(config.mode) === 'true'
-  const { accounts, problem } = parseDemoAccounts(config.accounts)
-  if (enabled && problem) console.warn(`[surge-media] NUXT_DEMO_ACCOUNTS : ${problem}.`)
+  const { accounts, problem, ignored } = parseDemoAccounts(config.accounts)
+  if (enabled && problem) log.warn(`demo.accounts.${problem}`, { count: ignored })
   const { legal, missing } = parseDemoLegal(config.legal)
   settings = {
     enabled,
@@ -88,7 +89,7 @@ export function demoReferenceAt(): Promise<number> {
     const setting = await prisma.setting.findUnique({ where: { key: DEMO_REFERENCE_SETTING_KEY } })
     const value = parseDemoReference(setting?.value)
     if (value !== null) return value
-    console.warn('[surge-media] Démo : aucun instantané de référence (surge-media demo snapshot) ; le contenu existant au démarrage est protégé.')
+    log.warn('demo.reference.missing')
     return PROCESS_STARTED_AT
   })().catch((error) => {
     reference = null

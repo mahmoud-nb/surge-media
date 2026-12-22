@@ -14,6 +14,7 @@ import { onWebhookDisabled } from './notify'
 import { type MediaEventData, toWebhookDeletedMedia, toWebhookMedia, webhookBody } from './payload'
 import { backlogExceeded, disableEndpoint } from './queue'
 import { useWebhookSettings } from './settings'
+import { log } from '../log'
 
 /**
  * Émission des événements de médias (.claude/architecture-webhooks.md § 10, WH21) : appelée par le service des
@@ -119,6 +120,6 @@ export async function emitMediaEvents(inputs: readonly MediaEventInput[]): Promi
     if (rows.length > 0) wakeWebhookDispatcher()
   }
   catch (error) {
-    console.error('[surge-media] Webhooks : événements non enregistrés.', error)
+    log.error('webhook.events.failed', {}, error)
   }
 }

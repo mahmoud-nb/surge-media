@@ -8,6 +8,7 @@ import { flushBatches, type FlushReport } from './flush'
 import { createGeoipReader, type GeoipReader } from './geoip'
 import { recordDeliveryBytes, recordVariantGeneration, useMetrics } from '../metrics/registry'
 import { DEFAULT_ANALYTICS_PREFERENCES, readAnalyticsPreferences, useAnalyticsSettings, type AnalyticsPreferences } from './settings'
+import { log } from '../log'
 
 /**
  * Comptage de la diffusion (architecture-analytics § 6.2) : appelé par `/m/` et la génération des dérivés, sans
@@ -47,7 +48,7 @@ export function useAnalytics(): AnalyticsState | null {
     collector: createAnalyticsCollector(createAnalyticsCalendar(settings.timeZone)),
     classifier: createRequestClassifier(siteHost ? siteHost.replace(/:\d+$/, '') : null),
     siteHost,
-    geoip: createGeoipReader(settings.geoipDb, message => console.warn(`[surge-media] ${message}`)),
+    geoip: createGeoipReader(settings.geoipDb, log.warn),
     preferences: DEFAULT_ANALYTICS_PREFERENCES,
   }
   return state
@@ -240,11 +241,11 @@ export function flushAnalytics(): Promise<FlushReport | null> {
       const now = Date.now()
       if (overflow > 0 && now - lastOverflowWarning > 15 * 60_000) {
         lastOverflowWarning = now
-        console.warn(`[surge-media] Statistiques : plus de 50 000 médias distincts servis en un quart d'heure, ${overflow} requête(s) comptée(s) dans les totaux de l'espace seulement.`)
+        log.warn('stats.media.overflow', { requests: overflow })
       }
       if (report.error && now - lastFailureWarning > 15 * 60_000) {
         lastFailureWarning = now
-        console.warn(`[surge-media] Statistiques : écriture des compteurs impossible${report.dropped ? ` (${report.dropped} lot(s) abandonné(s) après trois essais)` : ', nouvel essai au prochain vidage'}.`, report.error)
+        log.warn(report.dropped ? 'stats.write.dropped' : 'stats.write.retry', { batches: report.dropped }, report.error)
       }
       return report
     }

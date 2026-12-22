@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { loginSchema } from '#shared/schemas/auth'
 import type { User } from '../../generated/prisma/client'
 import { clientRateKey } from '../../lib/http/client-ip'
+import { log } from '../../lib/log'
 
 // Échecs comptés par adresse e-mail (anti force brute ciblée) et par IP (anti balayage ; IPv6 : par réseau /64).
 // Essai réservé avant la vérification du mot de passe : une rafale d'essais simultanés ne dépasse pas la limite.
@@ -63,6 +64,6 @@ export default defineEventHandler(async (event) => {
 
   failuresByEmail.reset(email)
   // Démo : visites comptées dans le journal du serveur, sans traceur (rôle seulement, ni adresse ni IP).
-  if (useDemo().enabled && await isDemoReferenceItem(user.createdAt)) console.info(`[surge-media] Démo : connexion (${user.role})`)
+  if (useDemo().enabled && await isDemoReferenceItem(user.createdAt)) log.info('demo.login', { userRole: user.role })
   return continueLogin(event, user)
 })

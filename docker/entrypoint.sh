@@ -8,7 +8,8 @@
 #   migrate  applique les migrations en attente puis s'arrête
 #   …        toute autre commande est exécutée telle quelle (ex. : sh)
 #
-# Messages en français, ou en anglais avec SURGE_MEDIA_LANG=en.
+# Messages en français, ou en anglais avec SURGE_MEDIA_LANG=en ; au format JSON avec NUXT_LOG_FORMAT=json, comme ceux
+# du serveur (.claude/architecture-supervision.md § 3).
 set -eu
 
 # /app : dossier de l'installation (données dans /app/data) ; le paquet npm est installé dans node_modules.
@@ -18,13 +19,35 @@ SERVER="$PACKAGE_DIR/.output/server/index.mjs"
 PRISMA="$APP_DIR/node_modules/prisma/build/index.js"
 SECRETS_DIR="${SURGE_MEDIA_SECRETS_DIR:-$APP_DIR/data/secrets}"
 
-# say "texte français" "English text"
-say() {
+case "${NUXT_LOG_FORMAT:-text}" in
+  json | JSON) LOG_JSON=true ;;
+  *) LOG_JSON=false ;;
+esac
+
+# Lignes de l'entrée standard vers la sortie d'erreur : telles quelles, ou une ligne JSON chacune.
+# log_lines niveau événement [préfixe du format texte]
+log_lines() {
+  if [ "$LOG_JSON" = true ]; then
+    # Caractères de commande retirés, barre oblique inverse et guillemet échappés : JSON toujours valide.
+    tr '\011' ' ' | tr -d '\000-\010\013-\037' | sed -e '/^[[:space:]]*$/d' -e 's/\\/\\\\/g' -e 's/"/\\"/g' | while IFS= read -r line; do
+      printf '{"time":"%s","level":"%s","event":"%s","msg":"%s","service":"surge-media"}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" "$line"
+    done >&2
+  else
+    sed "s/^/${3:-}/" >&2
+  fi
+}
+
+localized() {
   case "${SURGE_MEDIA_LANG:-fr}" in
-    en*) printf '[surge-media] %s\n' "$2" >&2 ;;
-    *) printf '[surge-media] %s\n' "$1" >&2 ;;
+    en*) printf '%s\n' "$2" ;;
+    *) printf '%s\n' "$1" ;;
   esac
 }
+
+# say "texte français" "English text" ; complain : la même chose, au niveau erreur.
+say() { localized "$1" "$2" | log_lines info container.step '[surge-media] '; }
+complain() { localized "$1" "$2" | log_lines error container.failed '[surge-media] '; }
 
 # Variables sensibles lisibles dans un fichier (secrets Docker) : NOM_FILE=/run/secrets/…
 load_file_variables() {
@@ -40,7 +63,7 @@ load_file_variables() {
     elif [ -r "$file" ]; then
       export "$name=$(cat "$file")"
     else
-      say "${name}_FILE : fichier illisible ($file)." "${name}_FILE: unreadable file ($file)."
+      complain "${name}_FILE : fichier illisible ($file)." "${name}_FILE: unreadable file ($file)."
       exit 1
     fi
     unset "${name}_FILE"
@@ -60,7 +83,7 @@ detect_provider() {
   case "$DATABASE_PROVIDER" in
     sqlite | postgresql | mysql) ;;
     *)
-      say "DATABASE_PROVIDER=\"$DATABASE_PROVIDER\" n'est pas supporté (sqlite, postgresql ou mysql)." \
+      complain "DATABASE_PROVIDER=\"$DATABASE_PROVIDER\" n'est pas supporté (sqlite, postgresql ou mysql)." \
         "DATABASE_PROVIDER=\"$DATABASE_PROVIDER\" is not supported (sqlite, postgresql or mysql)."
       exit 1
       ;;
@@ -76,7 +99,7 @@ ensure_secret() {
   file="$SECRETS_DIR/$name"
   if [ ! -s "$file" ]; then
     if ! (umask 077 && mkdir -p "$SECRETS_DIR") 2>/dev/null; then
-      say "Impossible d'écrire $SECRETS_DIR : définissez $name, ou rendez le volume accessible à l'utilisateur 1000." \
+      complain "Impossible d'écrire $SECRETS_DIR : définissez $name, ou rendez le volume accessible à l'utilisateur 1000." \
         "Cannot write $SECRETS_DIR: set $name, or make the volume writable by user 1000."
       exit 1
     fi
@@ -132,7 +155,7 @@ migrate() {
   while :; do
     if output=$(cd "$PACKAGE_DIR" && DATABASE_URL="$url" node "$PRISMA" migrate deploy \
       --schema "server/generated/schemas/$DATABASE_PROVIDER.prisma" 2>&1); then
-      printf '%s\n' "$output" | grep -E '^(Applying migration|No pending migrations)' >&2 || true
+      printf '%s\n' "$output" | grep -E '^(Applying migration|No pending migrations)' | log_lines info container.migration || true
       return 0
     fi
     # P1001 : base injoignable (encore en cours de démarrage ?) : nouvel essai, 20 au plus, toutes les 3 s.
@@ -142,8 +165,8 @@ migrate() {
       sleep 3
       continue
     fi
-    printf '%s\n' "$output" >&2
-    say "Échec des migrations." "Migrations failed."
+    printf '%s\n' "$output" | log_lines error container.migration
+    complain "Échec des migrations." "Migrations failed."
     exit 1
   done
 }
@@ -155,7 +178,7 @@ restore_demo_snapshot() {
   snapshot="${SURGE_MEDIA_DEMO_SNAPSHOT:-}"
   [ -n "$snapshot" ] || return 0
   if [ "${NUXT_DEMO_MODE:-false}" != true ]; then
-    say "SURGE_MEDIA_DEMO_SNAPSHOT exige NUXT_DEMO_MODE=true : rien n'est restauré, le serveur ne démarre pas." \
+    complain "SURGE_MEDIA_DEMO_SNAPSHOT exige NUXT_DEMO_MODE=true : rien n'est restauré, le serveur ne démarre pas." \
       "SURGE_MEDIA_DEMO_SNAPSHOT requires NUXT_DEMO_MODE=true: nothing is restored, the server does not start."
     exit 1
   fi

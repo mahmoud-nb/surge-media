@@ -74,6 +74,7 @@ import { adminMediaPaths, type AdminMediaPaths } from './urls'
 import type { VideoProbe } from './video/probe'
 import { mediaPlaceholder } from './placeholder'
 import { hasDerivedFiles, mediaFocalPoint, pregenerateVariants } from './variants'
+import { log } from '../log'
 
 /**
  * Logique métier des médias. Indépendante du stockage physique (MediaStorage) et du genre
@@ -768,25 +769,25 @@ async function commitFile(media: Media, data: FileData, options: CommitOptions =
 }
 
 /** Suppression après validation : un échec ne laisse qu'un fichier orphelin (journalisé), jamais une erreur à l'utilisateur. */
-async function deleteQuietly(label: string, task: () => Promise<void>): Promise<void> {
+async function deleteQuietly(mediaId: string, target: string, task: () => Promise<void>): Promise<void> {
   try {
     await task()
   }
   catch (error) {
-    console.error(`[surge-media] ${label} non supprimé(s) du stockage :`, error)
+    log.error('storage.cleanup.failed', { mediaId, target }, error)
   }
 }
 
 /** Après un nouveau fichier : ancien original, rendus, paquets de streaming et dérivés de l'ancienne version supprimés, caches invalidés. */
 async function afterNewFile(media: Media, outcome: Extract<CommitOutcome, { status: 'ok' }>): Promise<MediaWithUploader> {
   const storage = await useMediaStorage()
-  await deleteQuietly(`Dérivés de la version ${media.version} du média ${media.id}`, () => deleteVersionVariants(media))
-  await deleteQuietly(`Ancien fichier du média ${media.id}`, () => storage.delete(media.storageKey))
+  await deleteQuietly(media.id, `variants v${media.version}`, () => deleteVersionVariants(media))
+  await deleteQuietly(media.id, 'original', () => storage.delete(media.storageKey))
   for (const rendition of outcome.renditions) {
-    await deleteQuietly(`Rendu ${rendition.name} du média ${media.id}`, () => storage.delete(rendition.storageKey))
+    await deleteQuietly(media.id, `rendition ${rendition.name}`, () => storage.delete(rendition.storageKey))
   }
   for (const stream of outcome.streams) {
-    await deleteQuietly(`Paquet de streaming ${stream.protocol} du média ${media.id}`, () => storage.deletePrefix(stream.storagePrefix))
+    await deleteQuietly(media.id, `stream ${stream.protocol}`, () => storage.deletePrefix(stream.storagePrefix))
   }
   await mediaChanged([media.id], spaceOfMedia(media))
   if (outcome.queued) notifyJobQueued()
@@ -1008,7 +1009,7 @@ export async function deleteStoredFiles(items: Pick<Media, 'id' | 'storageKey'>[
       await storage.deletePrefix(variantPrefix(item.id))
     }
     catch (error) {
-      console.error(`[surge-media] Fichiers du média ${item.id} non supprimés du stockage :`, error)
+      log.error('storage.delete.failed', { mediaId: item.id }, error)
     }
   }
 }
@@ -1072,7 +1073,7 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
     const withPoster = media.posterKey ? await copyPoster(media, copy) : copy
     // Copie déjà enregistrée : un échec ici ne doit pas supprimer son original (bloc catch ci-dessous).
     const queued = media.kind === 'VIDEO' && await copyProcessing(media, copy).catch((error: unknown) => {
-      console.error(`[surge-media] Traitement du média ${media.id} non repris par sa copie ${copy.id} :`, error)
+      log.error('media.copy.processing_failed', { mediaId: media.id, copyId: copy.id }, error)
       return false
     })
     const duplicate = media.kind === 'VIDEO' || media.kind === 'AUDIO' || tagIds.length ? await findMediaOrFail(copy.id) : withPoster
@@ -1182,10 +1183,10 @@ async function attachCover(media: Media, cover: Buffer): Promise<boolean> {
     return false
   }
   catch (error) {
-    console.warn(`[surge-media] Pochette du son ${media.id} non reprise comme affiche :`, error)
+    log.warn('media.cover.failed', { mediaId: media.id }, error)
     if (key) {
       const written = key
-      await deleteQuietly(`Affiche du média ${media.id}`, async () => (await useMediaStorage()).delete(written))
+      await deleteQuietly(media.id, 'poster', async () => (await useMediaStorage()).delete(written))
     }
     return false
   }
@@ -1285,7 +1286,7 @@ async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKe
       copied.push(name)
     }
     catch (error) {
-      console.error(`[surge-media] Rendu ${name} du média ${source.id} non copié vers ${copy.id} :`, error)
+      log.error('media.copy.rendition_failed', { rendition: name, mediaId: source.id, copyId: copy.id }, error)
       await storage.delete(key).catch(() => {})
     }
   }
@@ -1317,7 +1318,7 @@ async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKe
       copiedStreams.push(stream.protocol)
     }
     catch (error) {
-      console.error(`[surge-media] Paquet de streaming ${stream.protocol} du média ${source.id} non copié vers ${copy.id} :`, error)
+      log.error('media.copy.stream_failed', { protocol: stream.protocol, mediaId: source.id, copyId: copy.id }, error)
       await storage.deletePrefix(prefix).catch(() => {})
     }
   }
@@ -1349,7 +1350,7 @@ async function copyPoster(source: Media, copy: MediaWithUploader): Promise<Media
     })
   }
   catch (error) {
-    console.error(`[surge-media] Affiche du média ${source.id} non copiée vers ${copy.id} :`, error)
+    log.error('media.copy.poster_failed', { mediaId: source.id, copyId: copy.id }, error)
     await storage.delete(key).catch(() => {})
     return copy
   }
@@ -1778,8 +1779,8 @@ export async function saveRendition(media: Media, lease: JobLease, name: Renditi
   lease.result = result
   if (outcome.previous) {
     const previous = outcome.previous
-    await deleteQuietly(`Ancien rendu ${name} du média ${media.id}`, () => storage.delete(previous.storageKey))
-    await deleteQuietly(`Dérivés de la version ${outcome.oldVersion} du média ${media.id}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
+    await deleteQuietly(media.id, `rendition ${name}`, () => storage.delete(previous.storageKey))
+    await deleteQuietly(media.id, `variants v${outcome.oldVersion}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
   }
   await mediaChanged([media.id], spaceOfMedia(media))
   const updated = await findMediaOrFail(media.id)
@@ -1875,8 +1876,8 @@ export async function saveStreamPackage(media: Media, lease: JobLease, input: St
   lease.result = result
   if (outcome.previous) {
     const previous = outcome.previous
-    await deleteQuietly(`Ancien paquet de streaming du média ${media.id}`, () => storage.deletePrefix(previous.storagePrefix))
-    await deleteQuietly(`Dérivés de la version ${outcome.oldVersion} du média ${media.id}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
+    await deleteQuietly(media.id, 'stream', () => storage.deletePrefix(previous.storagePrefix))
+    await deleteQuietly(media.id, `variants v${outcome.oldVersion}`, () => deleteVersionVariants({ id: media.id, version: outcome.oldVersion }))
   }
   await mediaChanged([media.id], spaceOfMedia(media))
   const updated = await findMediaOrFail(media.id)

@@ -1,5 +1,6 @@
 import type { Space } from '../../utils/access'
 import { createLruCache } from './lru'
+import { log } from '../log'
 
 /**
  * Compteurs de révision par espace (table CacheRevision) : toute écriture de médias dans un espace
@@ -64,7 +65,7 @@ async function bumpScopes(scopes: readonly string[]): Promise<void> {
       })
     }
     catch (error) {
-      console.error(`[surge-media] Révision de cache « ${scope} » non incrémentée :`, error)
+      log.error('cache.revision.failed', { scope }, error)
     }
   }
 }

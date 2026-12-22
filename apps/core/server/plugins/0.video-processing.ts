@@ -9,6 +9,7 @@ import { registerJobRunner, superviseJobRunner, type SupervisorState } from '../
 import { useVideoProcessingSettings } from '../lib/video-processing/settings'
 import { invalidateVideoProcessingStatus, setVideoProcessingStopped } from '../lib/video-processing/status'
 import { useWorkerId } from '../lib/video-processing/worker-id'
+import { log, logSettings } from '../lib/log'
 
 /**
  * Traitement des vidéos par ffmpeg (phase D3, architecture § 30, DD25 et DD26) : démarre la boucle des
@@ -49,8 +50,7 @@ async function storageShared(): Promise<boolean> {
   for (const media of recent) {
     if (await storage.stat(media.storageKey)) return true
   }
-  console.error('[surge-media] Processus de travail : fichiers des médias introuvables dans le stockage configuré (NUXT_MEDIA_STORAGE_*). '
-    + 'Le stockage doit être partagé avec le serveur web (S3, ou disque monté au même endroit) : traitement des vidéos non démarré.')
+  log.error('video.worker.storage_not_shared')
   return false
 }
 
@@ -59,7 +59,7 @@ export default defineNitroPlugin((nitroApp) => {
   const settings = useVideoProcessingSettings()
   const worker = settings.role === 'worker'
   if (settings.mode === 'off') {
-    if (worker) console.warn('[surge-media] NUXT_SERVER_ROLE=worker avec NUXT_VIDEO_PROCESSING=off : ce processus n\'a aucune tâche à exécuter.')
+    if (worker) log.warn('video.worker.idle')
     return
   }
   if (!worker && settings.mode === 'external') return
@@ -88,7 +88,7 @@ export default defineNitroPlugin((nitroApp) => {
     invalidateVideoProcessingStatus()
   }
   const beatQuietly = (): void => {
-    beat().catch((error: unknown) => console.error('[surge-media] Présence du processus de travail non écrite :', error))
+    beat().catch((error: unknown) => log.error('video.worker.presence_failed', { workerId }, error))
   }
 
   const supervisor = superviseJobRunner({
@@ -96,8 +96,9 @@ export default defineNitroPlugin((nitroApp) => {
       if (recovering) resetFfmpegCapabilities()
       capabilities = await useFfmpegCapabilities()
       if (!capabilities.ok && !recovering) {
-        const problems = capabilities.problems.map(ffmpegProblemMessage).join(' ; ')
-        console.warn(`[surge-media] Traitement des vidéos désactivé : ${problems}. Voir NUXT_FFMPEG_PATH, NUXT_FFPROBE_PATH.`)
+        const { locale } = logSettings()
+        const problems = capabilities.problems.map(problem => ffmpegProblemMessage(problem, locale)).join(' ; ')
+        log.warn('video.runner.disabled', { problems, codes: capabilities.problems })
       }
       return capabilities.ok
     },
@@ -105,9 +106,9 @@ export default defineNitroPlugin((nitroApp) => {
       if (worker && !await storageShared()) return false
       if (import.meta.dev) await expireDeadHolderLeases()
       const removed = await cleanupJobDirectories()
-      if (removed > 0) console.info(`[surge-media] Traitement des vidéos : ${removed} dossier(s) temporaire(s) abandonné(s) supprimé(s).`)
+      if (removed > 0) log.info('video.temp.cleaned', { count: removed })
       const caught = await catchUpProcessing()
-      if (caught > 0) console.info(`[surge-media] Traitement des vidéos : ${caught} tâche(s) recréée(s) (médias en attente sans tâche).`)
+      if (caught > 0) log.info('video.jobs.recreated', { count: caught })
       return true
     },
     createRunner: onHalt => createVideoJobRunner(settings, workerId, onHalt),
@@ -120,10 +121,15 @@ export default defineNitroPlugin((nitroApp) => {
       // seul `halted` est suivi d'une nouvelle détection.
       setVideoProcessingStopped(next === 'halted' || next === 'disabled' ? next : null)
       if (next === 'running') {
-        console.info(`[surge-media] Traitement des vidéos ${previous === 'halted' ? 'repris' : 'actif'} (${worker ? 'processus de travail' : 'mode embedded'}, ffmpeg ${capabilities?.version ?? '?'}, ${settings.concurrency} tâche(s) à la fois, ${settings.threads} fil(s)).`)
+        log.info(previous === 'halted' ? 'video.runner.resumed' : 'video.runner.started', {
+          mode: worker ? 'worker' : 'embedded',
+          ffmpeg: capabilities?.version ?? '?',
+          concurrency: settings.concurrency,
+          threads: settings.threads,
+        })
       }
       else if (next === 'halted') {
-        console.error('[surge-media] Traitement des vidéos arrêté sur ce processus : nouvelle détection de ffmpeg chaque minute.')
+        log.error('video.runner.stopped')
       }
       if (!worker || next === 'stopped') return
       // Présence : publiée dès que la boucle tourne, et aussitôt mise à jour quand elle s'arrête (le
@@ -145,7 +151,7 @@ export default defineNitroPlugin((nitroApp) => {
     if (worker && published) {
       await usePrisma()
         .then(prisma => removeWorkerPresence(prisma, workerId))
-        .catch((error: unknown) => console.error('[surge-media] Présence du processus de travail non effacée :', error))
+        .catch((error: unknown) => log.error('video.worker.removal_failed', { workerId }, error))
     }
   })
 })

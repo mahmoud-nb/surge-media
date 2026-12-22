@@ -59,6 +59,7 @@ import { createJobRunner, type JobRunner, RunnerHalt, RunnerStopping } from './r
 import { encodeTimeoutMs, isMissingTool, POSTER_TIMEOUT_MS, REMUX_TIMEOUT_MS, type RunResult, runTool, toolFailure, VideoToolError } from './run'
 import type { VideoProcessingSettings } from './settings'
 import { parseWorkerId, useWorkerId } from './worker-id'
+import { log } from '../log'
 
 /**
  * Exécution d'une tâche vidéo prise dans la file (phase D3, architecture § 32, DD28 à DD31) :
@@ -153,7 +154,7 @@ export function classifyFailure(error: unknown): JobFailure {
   // reste dans le journal ; la fiche ne reçoit qu'un résumé fixe et le code système (EACCES, ENOSPC…),
   // sans parler d'un nouvel essai : le même détail est gardé en échec définitif, et la fiche montre déjà
   // les essais et le prochain essai.
-  console.error('[surge-media] Traitement des vidéos, erreur interne :', error)
+  log.error('video.job.internal_error', {}, error)
   const code = (error as NodeJS.ErrnoException | null)?.code
   const known = typeof code === 'string' && /^[A-Z][A-Z0-9_]{1,31}$/.test(code) ? ` (${code})` : ''
   return { code: 'CONVERSION_FAILED', detail: `Erreur interne${known}.`, retryable: true }
@@ -184,7 +185,7 @@ function trackProgress(lease: JobLease, onLost: () => void): ProgressTracker {
     }
     catch (error) {
       // Base momentanément indisponible : le bail (2 min) laisse le temps d'un nouvel essai.
-      console.warn(`[surge-media] Avancement de la tâche ${lease.id} non enregistré :`, error)
+      log.warn('video.job.progress_failed', { jobId: lease.id }, error)
     }
   }
   const flush = (): void => {
@@ -658,7 +659,7 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
           // continue (rendu, affiche), au lieu de priver la vidéo de tout le reste. Arrêt, bail perdu, ffmpeg
           // absent ou erreur passagère : remontés tels quels (nouvel essai de toute la tâche).
           if (signal.aborted || !(error instanceof StepFailure) || error.failure.retryable) throw error
-          console.warn(`[surge-media] Streaming du média ${lease.mediaId} non produit : ${error.failure.code} — ${error.failure.detail}`)
+          log.warn('video.stream.failed', { jobId: lease.id, mediaId: lease.mediaId, code: error.failure.code, detail: error.failure.detail })
           addWarning(lease.result, 'streaming_failed')
           await rm(outputDir, { recursive: true, force: true }).catch(() => {})
           continue
@@ -728,7 +729,7 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
         catch (error) {
           if (signal.aborted || error instanceof JobLost || error instanceof VideoToolError) throw error
           // Affiche : jamais un échec de la tâche, la vidéo reste utilisable.
-          console.warn(`[surge-media] Affiche du média ${lease.mediaId} non extraite :`, error)
+          log.warn('video.poster.failed', { jobId: lease.id, mediaId: lease.mediaId }, error)
           addWarning(lease.result, 'poster_failed')
         }
         break
@@ -774,7 +775,7 @@ export async function runVideoJob(lease: JobLease, stop: AbortSignal, settings: 
   finally {
     await progress.stop()
     stop.removeEventListener('abort', onStop)
-    if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch((error: unknown) => console.warn(`[surge-media] Dossier temporaire de la tâche ${lease.id} non supprimé :`, error))
+    if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch((error: unknown) => log.warn('video.temp.failed', { jobId: lease.id }, error))
   }
 }
 
@@ -797,19 +798,18 @@ async function settle(lease: JobLease, error: unknown, signal: AbortSignal): Pro
     }
     if (error instanceof VideoToolError && error.code === 'FFMPEG_UNAVAILABLE') {
       await releaseProcessingJob(lease, result)
-      throw new RunnerHalt(`[surge-media] Traitement des vidéos arrêté sur ce processus : ${error.message} La tâche ${lease.id} est rendue à la file.`)
+      throw new RunnerHalt(error.message, lease.id)
     }
     const failure = classifyFailure(error)
     const outcome = await failProcessingJob(lease, failure, result)
     if (outcome !== 'lost') {
-      const next = outcome === 'retry' ? 'nouvel essai différé' : 'échec définitif'
-      console.warn(`[surge-media] Tâche vidéo ${lease.id} (média ${lease.mediaId}) : ${failure.code} — ${failure.detail} (${next}).`)
+      log.warn(outcome === 'retry' ? 'video.job.retry' : 'video.job.failed', { jobId: lease.id, mediaId: lease.mediaId, code: failure.code, detail: failure.detail })
     }
   }
   catch (settleError) {
     if (settleError instanceof RunnerHalt) throw settleError
     // Base indisponible : la tâche reste RUNNING, reprise à l'expiration de son bail.
-    console.error(`[surge-media] Fin de la tâche vidéo ${lease.id} non enregistrée :`, settleError)
+    log.error('video.job.settle_failed', { jobId: lease.id }, settleError)
   }
 }
 
@@ -891,7 +891,7 @@ export function createVideoJobRunner(settings: VideoProcessingSettings, workerId
     maintenance: async () => {
       const reaped = await reapProcessingJobs()
       for (const job of reaped) {
-        console.warn(`[surge-media] Tâche vidéo ${job.id} (média ${job.mediaId}) : bail expiré, ${job.outcome === 'retry' ? 'remise en file' : 'échec définitif'}.`)
+        log.warn(job.outcome === 'retry' ? 'video.job.lease_expired' : 'video.job.lease_lost', { jobId: job.id, mediaId: job.mediaId })
       }
       if (reaped.length > 0 || Date.now() - lastCleanup >= CLEANUP_INTERVAL_MS) {
         lastCleanup = Date.now()
@@ -900,12 +900,12 @@ export function createVideoJobRunner(settings: VideoProcessingSettings, workerId
       if (Date.now() - lastCatchUp >= CATCH_UP_INTERVAL_MS) {
         lastCatchUp = Date.now()
         const caught = await catchUpProcessing()
-        if (caught > 0) console.info(`[surge-media] Traitement des vidéos : ${caught} tâche(s) recréée(s) (médias en attente sans tâche).`)
+        if (caught > 0) log.info('video.jobs.recreated', { count: caught })
       }
     },
     onError: (error) => {
-      if (error instanceof RunnerHalt) console.error(error.message)
-      else console.error('[surge-media] Traitement des vidéos :', error)
+      if (error instanceof RunnerHalt) log.error('video.runner.halted', { jobId: error.jobId ?? '-' })
+      else log.error('video.runner.failed', {}, error)
     },
   })
 }

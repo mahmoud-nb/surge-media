@@ -1,5 +1,6 @@
 import { BlockList, isIP } from 'node:net'
 import type { H3Event } from 'h3'
+import type { LogFunction } from '../log'
 
 /**
  * Adresse IP réelle du client derrière un ou plusieurs mandataires inverses (Docker, nginx, Traefik, CDN), à partir
@@ -86,7 +87,7 @@ export function clientRateKey(event: H3Event): string {
  * Mandataires de confiance d'après le réglage (`true` / `false` / liste). Entrées invalides signalées par
  * `warn` et ignorées ; aucune entrée valide → null (en-tête ignoré : en cas de doute, ne pas faire confiance).
  */
-export function trustedProxies(setting: unknown, warn: (message: string) => void = () => {}): TrustedProxies | null {
+export function trustedProxies(setting: unknown, warn: LogFunction = () => {}, name = 'NUXT_TRUST_PROXY'): TrustedProxies | null {
   const text = typeof setting === 'string' ? setting.trim().toLowerCase() : setting
   if (text === false || text === 'false' || text === '0' || text === 'off' || text === 'no') return null
   // Absent ou vide : le défaut (`true`).
@@ -109,7 +110,7 @@ export function trustedProxies(setting: unknown, warn: (message: string) => void
     const valid = address !== null && extra === undefined
       && (prefix === null || (Number.isInteger(prefix) && prefix >= 0 && prefix <= (type === 'ipv6' ? 128 : 32)))
     if (!valid) {
-      warn(`NUXT_TRUST_PROXY : « ${token} » n'est ni une adresse IP, ni une plage CIDR, ni loopback / private (ignoré).`)
+      warn('config.address.invalid', { name, value: token })
       continue
     }
     if (prefix === null) list.addAddress(address!, type)
