@@ -1,6 +1,6 @@
 ---
 question: "Dans quelles langues l’interface est-elle disponible ?"
-order: 5
+order: 6
 status: available
 keywords: ["langue","traduction","français","anglais","i18n","internationalisation"]
 ---

@@ -27,8 +27,11 @@ export function isAnalyticsPeriod(value: unknown): value is AnalyticsPeriod {
   return typeof value === 'string' && (ANALYTICS_PERIODS as readonly string[]).includes(value)
 }
 
-/** Répartitions d'un espace (UsageBreakdown.dimension) ; `country` arrive avec AN-4. */
-export const ANALYTICS_DIMENSIONS = ['format', 'target', 'preset', 'referrer', 'error', 'robot', 'client'] as const
+/**
+ * Répartitions d'un espace (UsageBreakdown.dimension). `country` : code ISO du pays, seulement avec une base GeoIP
+ * locale (NUXT_ANALYTICS_GEOIP_DB, AN21).
+ */
+export const ANALYTICS_DIMENSIONS = ['format', 'target', 'preset', 'referrer', 'country', 'error', 'robot', 'client'] as const
 export type AnalyticsDimension = (typeof ANALYTICS_DIMENSIONS)[number]
 
 export function isAnalyticsDimension(value: unknown): value is AnalyticsDimension {
@@ -43,6 +46,16 @@ export const REFERRER_SPECIAL = {
   direct: '(direct ou masqué)',
   unknown: '(inconnu)',
 } as const
+
+/** Pays d'une adresse absente de la base GeoIP (réseau privé, plage inconnue) ; même valeur que pour un site. */
+export const COUNTRY_UNKNOWN = REFERRER_SPECIAL.unknown
+
+/** Contenus de l'export CSV (AN-4) : série de l'espace, médias, répartitions. */
+export const STATS_EXPORTS = ['series', 'media', 'breakdowns'] as const
+export type StatsExport = (typeof STATS_EXPORTS)[number]
+
+/** Médias au plus dans un export. */
+export const STATS_EXPORT_MAX_MEDIA = 5000
 
 /** Classements des médias les plus servis (administration, API v1) ; vues et lectures : signal des composants. */
 export const TOP_MEDIA_SORTS = ['requests', 'bytes', 'views', 'plays'] as const

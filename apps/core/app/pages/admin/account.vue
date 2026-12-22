@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * « Mon compte » (tous les rôles) : identité et double authentification — activer (application puis
- * codes de secours), régénérer les codes, désactiver avec un code. Actions en mode sudo (dialogue de
+ * « Mon compte » (tous les rôles) : identité, double authentification — activer (application puis
+ * codes de secours), régénérer les codes, désactiver avec un code — et rapport mensuel des statistiques. Actions en mode sudo (dialogue de
  * confirmation du mot de passe au besoin). Architecture : .claude/architecture-mfa.md § 6.
  */
 import { ShieldCheck, ShieldOff } from '@lucide/vue'
@@ -212,6 +212,8 @@ async function onDisable() {
         </p>
       </div>
     </section>
+
+    <AdminStatsReport />
 
     <UiDialog v-model:open="disableOpen" :title="t('account.mfa.disableTitle')" :description="t('account.mfa.disableDescription')">
       <form :id="disableFormId" novalidate class="grid gap-4" @submit.prevent="onDisable">

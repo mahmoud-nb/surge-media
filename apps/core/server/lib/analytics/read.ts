@@ -180,8 +180,8 @@ export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: T
 
 export const BREAKDOWN_LIMIT = 20
 
-/** Répartition d'une dimension : 20 premières valeurs, le reste dans « (autres) ». */
-export async function readBreakdown(scope: StatsScope, range: StatsRange, dimension: AnalyticsDimension) {
+/** Répartition d'une dimension : 20 premières valeurs (toutes pour un export), le reste dans « (autres) ». */
+export async function readBreakdown(scope: StatsScope, range: StatsRange, dimension: AnalyticsDimension, limit = BREAKDOWN_LIMIT) {
   if (scope?.length === 0) return { values: [], total: { requests: 0, bytes: 0 } }
   const prisma = await usePrisma()
   const rows = await prisma.usageBreakdown.groupBy({
@@ -193,10 +193,26 @@ export async function readBreakdown(scope: StatsScope, range: StatsRange, dimens
     .map(row => ({ value: row.value, requests: Number(row._sum.requests ?? 0), bytes: Number(row._sum.bytes ?? 0) }))
     .sort((a, b) => b.requests - a.requests || b.bytes - a.bytes || a.value.localeCompare(b.value))
   const total = values.reduce((sum, row) => ({ requests: sum.requests + row.requests, bytes: sum.bytes + row.bytes }), { requests: 0, bytes: 0 })
-  const head = values.filter(row => row.value !== ANALYTICS_OTHER_VALUE).slice(0, BREAKDOWN_LIMIT)
+  const head = values.filter(row => row.value !== ANALYTICS_OTHER_VALUE).slice(0, limit)
   const kept = new Set(head.map(row => row.value))
   const rest = values.filter(row => !kept.has(row.value)).reduce((sum, row) => ({ requests: sum.requests + row.requests, bytes: sum.bytes + row.bytes }), { requests: 0, bytes: 0 })
   return { values: rest.requests || rest.bytes ? [...head, { value: ANALYTICS_OTHER_VALUE, ...rest }] : head, total }
+}
+
+/** Bornes d'un mois clos : ses jours, et son cumul si la maintenance l'a déjà fait (jamais les deux pour une ligne). */
+export function monthRange(month: number): StatsRange {
+  return { interval: 'month', keys: [month], days: { from: month * 100 + 1, to: month * 100 + 31 }, months: { from: month, to: month } }
+}
+
+/** Requêtes et octets de chaque espace d'une période, du plus servi au moins servi (rapport mensuel). */
+export async function readSpaceTotals(scope: StatsScope, range: StatsRange): Promise<{ space: string, requests: number, bytes: number }[]> {
+  if (scope?.length === 0) return []
+  const prisma = await usePrisma()
+  const rows = await prisma.spaceUsage.groupBy({ by: ['space'], where: { ...spaceWhere(scope), ...detailPeriods(range) }, _sum: { requests: true, bytes: true } })
+  return rows
+    .map(row => ({ space: row.space, requests: Number(row._sum.requests ?? 0), bytes: Number(row._sum.bytes ?? 0) }))
+    .filter(row => row.requests > 0 || row.bytes > 0)
+    .sort((a, b) => b.requests - a.requests || b.bytes - a.bytes || a.space.localeCompare(b.space))
 }
 
 export const MEDIA_STATS_DAYS = 30

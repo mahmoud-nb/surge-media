@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso, TOP_MEDIA_SORTS } from '../utils/analytics'
+import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso, STATS_EXPORTS, TOP_MEDIA_SORTS } from '../utils/analytics'
+import { EMAIL_LOCALES } from '../utils/users'
 
 /** PUT /api/admin/settings/analytics : réglages de l'administration (les variables l'emportent). */
 export const analyticsPreferencesSchema = z.object({
@@ -26,6 +27,18 @@ export const statsQuerySchema = z.object({
 
 export const statsMediaQuerySchema = statsQuerySchema.extend({
   sort: z.enum(TOP_MEDIA_SORTS).catch('requests').default('requests'),
+})
+
+/** GET /api/admin/stats/export.csv : contenu, et langue du tableur (séparateur « ; » en français, « , » en anglais). */
+export const statsExportQuerySchema = statsMediaQuerySchema.extend({
+  content: z.enum(STATS_EXPORTS).catch('series').default('series'),
+  lang: z.enum(EMAIL_LOCALES).catch('fr').default('fr'),
+})
+
+/** PUT /api/admin/account/stats-report : rapport mensuel par e-mail du compte connecté (AN-4), et sa langue. */
+export const statsReportSchema = z.object({
+  enabled: z.boolean('validation.required'),
+  locale: z.enum(EMAIL_LOCALES),
 })
 
 /** GET /api/admin/stats/recent?ids=a,b : 100 médias au plus. */

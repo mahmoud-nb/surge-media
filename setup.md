@@ -267,7 +267,7 @@ For video processing in `external` mode, add a second unit running `surge-media 
 | `import plan --from <directory\|s3://bucket/prefix>` | Scan a directory or an S3 bucket of existing media and write a CSV manifest, one line per file (§ 9.1). No SurgeMedia server needed. `--out <manifest.csv>`, `--folders-from-path`, `--force`; for a bucket: `--s3-endpoint`, `--s3-region`, `--s3-path-style` |
 | `import run <manifest.csv>` | Upload the files of a manifest to a project through the API (§ 9.1): resumable, without duplicates. API key in `SURGE_MEDIA_API_KEY` or `--key-file`. `--dry-run`, `--project`, `--root`, `--url`, `--create-folders`, `--create-tags`, `--concurrency`, `--visibility`, `--public-url`, `--no-dedupe`, `--retry-rejected`, `--reset-state`, `--json`; for `s3://` sources: `--s3-endpoint`, `--s3-region`, `--s3-path-style` |
 | `import redirects <mapping.csv>` | Write the 301 redirects from the former addresses to the imported media (§ 9.1). `--format nginx\|caddy\|apache\|cloudflare\|json`, `--prefix`, `--origin`, `--out <file>`, `--force` |
-| `demo snapshot --out <file.tar.gz>` | Capture the demo's reference content (database and media) into an archive, server running or not (§ 7.11); SQLite and local storage only |
+| `demo snapshot --out <file.tar.gz>` | Capture the demo's reference content (database and media) into an archive, server running or not (§ 7.11); SQLite and local storage only. `--with-stats`: each restore writes a year of simulated statistics |
 | `demo restore --from <file.tar.gz>` | Replace the database and media with those of a demo archive, server stopped (§ 7.11). Only with `NUXT_DEMO_MODE=true`, and never over a database that does not come from a demo snapshot |
 
 Every command accepts `--cwd <directory>` (installation directory, default: the current one) and `--lang en`
@@ -404,7 +404,8 @@ Requests per minute on `/api/v1`, counted in each process's memory:
 ### 7.8 Email (SMTP)
 
 Optional. With a host and a sender, invitation and password reset links can be emailed from the administration
-("Send by email"); without them, links are copied and passed on by hand.
+("Send by email"); without them, links are copied and passed on by hand. Email also carries security notices,
+disabled webhook notices and the monthly statistics report (§ 7.13).
 
 | Variable | Default | Role |
 | --- | --- | --- |
@@ -509,13 +510,16 @@ docker compose -f docker/compose.demo.yaml --profile prepare up -d prepare
 # Sign in at http://localhost:3001 (bootstrap administrator), create the demo accounts, projects, media you own
 # the rights to, processed videos, a royalty-free sound with its cover and transcript, keys… then capture:
 docker compose -f docker/compose.demo.yaml exec prepare \
-  node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --yes
+  node node_modules/@surge-media/core/dist/cli/index.mjs demo snapshot --out /snapshot/demo.tar.gz --with-stats --yes
 docker compose -f docker/compose.demo.yaml up -d demo
 ```
 
 The archive (`docker/snapshot/demo.tar.gz`) holds the database and the media folder, without sessions, trusted
-devices, password links, audit log or secrets. A snapshot taken with an older version is migrated at each start;
-capture a new one after an update to save that time. Snapshots work with SQLite and local storage only.
+devices, password links, audit log or secrets. With `--with-stats`, each restore also writes a year of **simulated
+statistics** for the reference media, up to the time of the reset, in place of those in the snapshot: the Statistics
+pages have something to show, and say that these figures are simulated. A snapshot taken with an older version is
+migrated at each start; capture a new one after an update to save that time. Snapshots work with SQLite and local
+storage only.
 
 ### 7.12 Webhooks
 
@@ -554,6 +558,7 @@ calls to its API, by credential (see **API calls** below).
 | `NUXT_ANALYTICS_ENABLED` | `on` | `off`: nothing is counted and the pages are hidden. Data already recorded stays until it is erased |
 | `NUXT_ANALYTICS_RETENTION_DAYS` | `395` | Days of monthly totals kept, from 30 to 1100. Hourly totals are kept 48 hours and daily totals 90 days, then added to their month |
 | `NUXT_ANALYTICS_TIMEZONE` | `UTC` | IANA time zone of days and months (`Europe/Paris`…). Hours are always UTC and shown in this zone |
+| `NUXT_ANALYTICS_GEOIP_DB` | — | Path of a local GeoIP database in MMDB format: requests are then also counted by country (see **Setting up countries** below). Empty: countries are not counted |
 
 - **Counted**: `GET` requests for originals, presets, free transformations, video renditions, posters and text tracks;
   one **streaming play** per HLS master playlist; `304` responses apart (already in the browser cache); bytes actually
@@ -571,12 +576,13 @@ calls to its API, by credential (see **API calls** below).
   project and the **Personal tokens** page show the calls of the last 7 days; a click opens the usage of the credential
   (24 hours to 90 days: series, routes, statuses, durations), and revoking a credential still in use shows a warning.
   Project owners and developers see the keys of their projects; each user sees their own personal tokens.
-- **From the API**: a secret key or a personal token with the `stats:read` scope reads the statistics of its project:
+- **From the API**: a secret key or a personal token with the `stats:read` scope can read a project's statistics:
   `GET /api/v1/projects/{projectId}/stats` (totals and series, `period` = `24h`, `7d`, `30d`, `90d` or `12m`),
   `…/stats/media` (most served media, paginated), `…/stats/breakdown/{dimension}` (formats, targets, presets,
-  displaying sites, refusals, robots, clients) and `GET /api/v1/projects/{projectId}/media/{mediaId}/stats` (30 days and
-  last hour served). The scope is optional: a secret key only gets it when the person creating it holds it, a personal token
-  only on the projects where its owner can read statistics, and publishable keys and delegated tokens never get it. The OpenAPI document
+  displaying sites, countries, refusals, robots, clients) and
+  `GET /api/v1/projects/{projectId}/media/{mediaId}/stats` (30 days and last hour served). The scope is optional: a
+  secret key only gets it when the person creating it holds it, a personal token only on the projects where its owner
+  can read statistics, and publishable keys and delegated tokens never get it. The OpenAPI document
   (`/api/v1/openapi.json`) describes every field. When `NUXT_ANALYTICS_ENABLED=off`, these routes answer `404`.
 - **Component signal (views and playbacks)**: requests do not tell whether a media item was seen, and a CDN hides
   most of them. When an application turns on the `analytics` option of `@surge-media/client` or `@surge-media/vue`
@@ -595,19 +601,31 @@ calls to its API, by credential (see **API calls** below).
   Component signal** turns them off for the whole installation, and the **Component signal** switch of each project
   for that project: batches are then ignored, and the components see it in the project (`componentSignal: false`)
   and send nothing.
+- **Countries** (optional): requests are also counted by country when you provide a GeoIP database: see **Setting up
+  countries** below. The address of each counted request is looked up in memory, then forgotten: only the country code
+  is added to the totals, `(unknown)` when the address is not in the database.
+- **CSV export**: **Export as CSV** on the Statistics pages downloads what the page shows (space and period) for a
+  spreadsheet: the series, the served media (5,000 at most) or the breakdowns. Columns have the same names as the API
+  fields; the separator is a semicolon when the interface is in French, a comma in English. A title or file name that
+  a spreadsheet would run as a formula is preceded by an apostrophe.
+- **Monthly report**: with email configured (§ 7.8), each user can subscribe in **My account** to a report sent at
+  the start of each month: requests and bytes for the past month, compared with the month before, and the most served
+  spaces and media, limited to the spaces this user can read when it is sent. The first one covers the month of the
+  subscription. The web server sends it during its hourly maintenance; if sending fails, it tries again every hour, 5
+  attempts in all. `NUXT_SITE_URL` is needed for the links in the message.
 - **Precision**: each process adds its counters in memory and writes them every minute in a few grouped statements,
   and when it stops. Figures are therefore up to one minute behind; a crash loses at most that minute. Several
   processes or servers add up their own counters. The web server rolls up and purges old rows every hour.
-- **Privacy**: SurgeMedia never stores an IP address, a cookie, a visitor or device identifier, a User-Agent or the
-  address of the page that displays a media. It stores totals by space, media, hour, day and month; the **domain** of
-  the displaying site (from the `Referer` header, which browsers already reduce to the origin), a family of client
-  (browser, robot, tool, application with an API credential), the format, preset and refusal code. The domain of the
-  displaying sites can be turned off in **Settings › Statistics**. Have your counsel confirm it, but these counters
-  read and write nothing on the visitor's device and keep no personal data. The component signal sets no cookie and
-  writes nothing in the browser storage either; to discard duplicates, the server keeps in memory only a salted hash
-  of the address, the media item and the event for 30 minutes, with a salt renewed every 24 hours, and never writes
-  it. The components measure nothing when the browser sends Global Privacy Control (`respectPrivacySignals`, on by
-  default).
+- **Privacy**: these statistics never contain an IP address, a cookie, a visitor or device identifier, a User-Agent
+  or the address of the page that displays the media. They are totals by space (hour, day, month) and by media (day,
+  month), with the **domain** of the displaying site (from the `Referer` header, which browsers already reduce to the
+  origin), the type of client (browser, robot, tool, application with an API credential), the format, preset and
+  refusal code, and the country if you installed a GeoIP database. Counting displaying sites can be turned off in
+  **Settings › Statistics**. Have your counsel confirm it, but these counters read and write nothing on the visitor's
+  device and keep no personal data. The component signal sets no cookie and writes nothing to browser storage either;
+  to discard duplicates, the server keeps in memory only a salted hash of the address, the media item and the event
+  for 30 minutes, with a salt renewed every 24 hours, and never writes it. The components measure nothing when the
+  browser sends Global Privacy Control (`respectPrivacySignals`, on by default).
 - **Erasing**: **Settings › Statistics** erases everything, or everything before a date (your password is asked
   again). From the command line, on the server:
 
@@ -623,18 +641,71 @@ Paragraph you can adapt for the privacy policy of the sites that display your me
 
 > **English** — Media on this site are served by SurgeMedia, a self-hosted media platform operated by
 > [organization]. To measure how they are delivered, it keeps aggregated totals (number of requests, data sent, type
-> of file, domain of the page that displays a media) by hour, day and month. [If the site measures views: The page
+> of file, domain of the page that displays a media) by hour, day and month. [If countries are counted: The country
+> is deduced from your IP address on our own server, and the address is not kept.] [If the site measures views: The page
 > also reports when a media is displayed or played (views, playbacks, time played), to add them to these totals.] It
 > sets no cookie, does not record your IP address or browser details, and keeps no data that could identify you.
 > Monthly totals are kept for [13 months].
 >
 > **Français** — Les médias de ce site sont servis par SurgeMedia, une plateforme de médias auto-hébergée exploitée
 > par [organisation]. Pour mesurer leur diffusion, elle conserve des totaux agrégés (nombre de requêtes, volume
-> envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. [Si le site
-> mesure les vues : La page signale aussi quand un média est affiché ou lu (vues, lectures, temps de lecture), pour
+> envoyé, type de fichier, domaine de la page qui affiche un média) par heure, par jour et par mois. [Si les pays
+> sont comptés : Le pays est déduit de votre adresse IP sur notre propre serveur, sans conserver cette adresse.] [Si
+> le site mesure les vues : La page signale aussi quand un média est affiché ou lu (vues, lectures, temps de lecture), pour
 > l'ajouter à ces totaux.] Elle ne dépose aucun cookie, n'enregistre ni votre adresse IP ni les caractéristiques de
 > votre navigateur, et ne garde aucune donnée permettant de vous identifier. Les totaux mensuels sont conservés
 > [13 mois].
+
+#### Setting up countries (GeoIP)
+
+SurgeMedia ships no GeoIP database and calls no location service: each installation downloads its own file, under its
+publisher's license. Nothing else has to be installed, SurgeMedia reads the file itself.
+
+1. **Download a country database in MMDB format.** Two free ones (check their current conditions):
+
+   | Database | Account | Updates | Conditions |
+   | --- | --- | --- | --- |
+   | [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) | None | Monthly, manual download | Attribution (CC BY 4.0) |
+   | [MaxMind GeoLite2 Country](https://dev.maxmind.com/geoip/geolite2-free-geolocation-data/) | Free account and license key | Automatic with [`geoipupdate`](https://dev.maxmind.com/geoip/updating-databases/) | Attribution; old versions deleted within 30 days of a new release |
+
+   IPinfo databases work too, as do city databases (only the country is read from them).
+2. **Place the file on the server**, readable by the user that runs SurgeMedia (`node` in the Docker image). Extract it
+   first if it is compressed:
+
+   ```bash
+   sudo mkdir -p /var/lib/GeoIP
+   gunzip dbip-country-lite-2026-12.mmdb.gz
+   sudo mv dbip-country-lite-2026-12.mmdb /var/lib/GeoIP/country.mmdb
+   sudo chmod 644 /var/lib/GeoIP/country.mmdb
+   ```
+
+3. **Give its path to SurgeMedia**, then restart it. With the npm package, in `.env`:
+
+   ```bash
+   NUXT_ANALYTICS_GEOIP_DB="/var/lib/GeoIP/country.mmdb"
+   ```
+
+   With Docker Compose, mount the folder read-only and give the path as the container sees it. Mount the folder rather
+   than the file alone, or the container may keep reading the old file after an update:
+
+   ```yaml
+   services:
+     surge-media:
+       environment:
+         NUXT_ANALYTICS_GEOIP_DB: /geoip/country.mmdb
+       volumes:
+         - data:/app/data
+         - /var/lib/GeoIP:/geoip:ro
+   ```
+
+4. **Check it** in **Settings › Statistics**: **Visitor countries** shows the database in use and its date, or why
+   countries are not counted (no database, file not found, unreadable file). The **Countries** breakdown appears on the
+   Statistics pages with the first requests; earlier requests are not counted afterward. Requests from a local or
+   private address are counted as unknown.
+
+To update, replace the file: it is read again within a minute, without a restart, and the previous database stays in
+use if the new file is unreadable. The country is that of the address SurgeMedia sees: behind a proxy or a CDN, check
+`NUXT_TRUST_PROXY` first (§ 11.3).
 
 ### 7.14 Metrics (Prometheus)
 

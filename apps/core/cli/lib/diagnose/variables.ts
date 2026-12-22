@@ -45,7 +45,7 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
   ...spec('api', 'shown', ['NUXT_WEBHOOKS_ENABLED', 'NUXT_WEBHOOKS_DISPATCH', 'NUXT_WEBHOOKS_RETENTION_DAYS']),
   ...spec('api', 'host', ['NUXT_WEBHOOKS_ALLOWED_NETWORKS']),
   // Statistiques de diffusion (.claude/architecture-analytics.md § 6.6).
-  ...spec('media', 'shown', ['NUXT_ANALYTICS_ENABLED', 'NUXT_ANALYTICS_RETENTION_DAYS', 'NUXT_ANALYTICS_TIMEZONE']),
+  ...spec('media', 'shown', ['NUXT_ANALYTICS_ENABLED', 'NUXT_ANALYTICS_RETENTION_DAYS', 'NUXT_ANALYTICS_TIMEZONE', 'NUXT_ANALYTICS_GEOIP_DB']),
   // Supervision (§ 8) : jeton de GET /metrics.
   ...spec('install', 'secret', ['NUXT_METRICS_TOKEN']),
   ...spec('mail', 'host', ['NUXT_SMTP_HOST']),

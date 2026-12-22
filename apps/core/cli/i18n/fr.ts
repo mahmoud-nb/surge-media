@@ -66,6 +66,7 @@ export const fr = {
   'command.demo.snapshot': 'Capture le contenu de référence de la démo (base et médias) dans une archive',
   'command.demo.restore': 'Remplace la base et les médias par ceux d\'une archive de démo (serveur arrêté)',
   'args.out': 'Archive à écrire (.tar.gz)',
+  'args.withStats': 'Simule une année de statistiques à chaque restauration de la démo',
   'args.from': 'Archive à restaurer (.tar.gz)',
   'intro.demoSnapshot': 'SurgeMedia · instantané de la démo',
   'intro.demoRestore': 'SurgeMedia · restauration de la démo',
@@ -88,6 +89,9 @@ export const fr = {
   'demo.restoreConfirm': 'Remplacer la base ({database}) et les médias ({media}) par ceux de l\'archive ? Le serveur doit être arrêté.',
   'demo.archiveInvalid': 'Archive de démo invalide : {path}.',
   'demo.restoreDone': 'Démo restaurée : contenu de référence du {date}.',
+  'demo.statsPlanned': 'Statistiques simulées : écrites à chaque restauration, jusqu\'à l\'heure de celle-ci.',
+  'demo.statsWritten': 'Statistiques simulées écrites ({rows} lignes).',
+  'demo.statsFailed': 'Statistiques simulées non écrites : {message}',
   'sql.provider': 'Fournisseur de base de données inconnu : {provider}.',
   'sql.connection': 'Connexion à la base impossible : {message}',
 

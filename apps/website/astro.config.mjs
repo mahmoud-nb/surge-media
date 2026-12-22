@@ -73,6 +73,7 @@ export default defineConfig({
             { slug: 'guides/security' },
             { slug: 'guides/roles' },
             { slug: 'guides/webhooks' },
+            { slug: 'guides/statistics' },
           ],
         },
         {

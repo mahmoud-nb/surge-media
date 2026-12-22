@@ -9,9 +9,12 @@ export const ANALYTICS_FLUSH_MS = 60_000
  * minute de compteurs (documenté). Rien quand NUXT_ANALYTICS_ENABLED=off.
  */
 export default defineNitroPlugin((nitroApp) => {
-  if (import.meta.prerender || !useAnalytics()) return
+  if (import.meta.prerender) return
+  const analytics = useAnalytics()
+  if (!analytics) return
   const flush = () => flushAnalytics().catch((error: unknown) => console.warn('[surge-media] Statistiques : vidage impossible.', error))
   refreshAnalyticsPreferences().catch(() => {})
+  void analytics.geoip.refresh()
   const timer = setInterval(() => void flush(), ANALYTICS_FLUSH_MS)
   timer.unref()
   nitroApp.hooks.hook('close', async () => {

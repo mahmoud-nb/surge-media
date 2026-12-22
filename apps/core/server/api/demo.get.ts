@@ -1,4 +1,4 @@
-import type { DemoInfo } from '#shared/utils/demo'
+import { DEMO_STATS_SETTING_KEY, parseDemoReference, type DemoInfo } from '#shared/utils/demo'
 
 /**
  * GET /api/demo — public : `{ enabled: false }` hors du mode démo ; sinon l'heure de la prochaine remise à zéro,
@@ -17,6 +17,7 @@ export default defineEventHandler(async (event): Promise<DemoInfo> => {
     : []
   const roles = new Map(known.map(user => [user.email, user.role]))
   const user = await currentSessionUser(event)
+  const statsUntil = parseDemoReference((await prisma.setting.findUnique({ where: { key: DEMO_STATS_SETTING_KEY } }))?.value)
 
   return {
     enabled: true,
@@ -26,6 +27,7 @@ export default defineEventHandler(async (event): Promise<DemoInfo> => {
     abuseUrl: demo.abuseUrl,
     termsUrl: demo.termsUrl || (demo.legal ? '/terms' : ''),
     legal: demo.legal,
+    statsUntil: statsUntil === null ? null : new Date(statsUntil).toISOString(),
     accounts: demo.accounts.map(account => ({ ...account, role: roles.get(account.email) ?? null })),
     protectedAccount: user ? await isDemoReferenceItem(user.createdAt) : false,
   }

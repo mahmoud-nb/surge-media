@@ -65,6 +65,7 @@ export const en: Record<MessageKey, string> = {
   'command.demo.snapshot': 'Capture the demo\'s reference content (database and media) into an archive',
   'command.demo.restore': 'Replace the database and media with those of a demo archive (server stopped)',
   'args.out': 'Archive to write (.tar.gz)',
+  'args.withStats': 'Simulate a year of statistics each time the demo is restored',
   'args.from': 'Archive to restore (.tar.gz)',
   'intro.demoSnapshot': 'SurgeMedia · demo snapshot',
   'intro.demoRestore': 'SurgeMedia · demo restore',
@@ -87,6 +88,9 @@ export const en: Record<MessageKey, string> = {
   'demo.restoreConfirm': 'Replace the database ({database}) and media ({media}) with those of the archive? The server must be stopped.',
   'demo.archiveInvalid': 'Invalid demo archive: {path}.',
   'demo.restoreDone': 'Demo restored: reference content of {date}.',
+  'demo.statsPlanned': 'Simulated statistics: written on each restore, up to the time of that restore.',
+  'demo.statsWritten': 'Simulated statistics written ({rows} rows).',
+  'demo.statsFailed': 'Simulated statistics not written: {message}',
   'sql.provider': 'Unknown database provider: {provider}.',
   'sql.connection': 'Cannot connect to the database: {message}',
 
