@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
+import { type FileHandle, open } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { COUNTRY_UNKNOWN } from '#shared/utils/analytics'
 import { type CountryDatabase, openCountryDatabase } from './mmdb'
@@ -9,6 +9,9 @@ import { type CountryDatabase, openCountryDatabase } from './mmdb'
  * code du pays est compté. Le fichier est relu quand sa date ou sa taille change (mise à jour hebdomadaire ou mensuelle
  * par `geoipupdate`), sans redémarrage ; une nouvelle version illisible laisse la précédente en service.
  */
+
+/** Erreurs d'ouverture qui veulent dire « pas de fichier à ce chemin » ; les autres (droits…) : fichier illisible. */
+const ABSENT = new Set(['ENOENT', 'ENOTDIR', 'EISDIR'])
 
 /** Une base de villes complète fait environ 130 Mo ; au-delà de 512 Mo, le chemin désigne autre chose. */
 const MAX_BYTES = 512 * 1024 * 1024
@@ -44,6 +47,13 @@ export function createGeoipReader(path: string, warn: (message: string) => void 
     problem = message
   }
 
+  /** Fichier en cours de remplacement ou retiré : la base déjà chargée reste en service. */
+  function absent() {
+    if (!database) state = 'missing'
+    seen = ''
+    report(`NUXT_ANALYTICS_GEOIP_DB : fichier introuvable (${file})${database ? ', la base déjà chargée reste utilisée' : ', pays non comptés'}.`)
+  }
+
   return {
     country(address) {
       if (!database) return null
@@ -52,30 +62,27 @@ export function createGeoipReader(path: string, warn: (message: string) => void 
 
     async refresh() {
       if (!file) return
-      let info: Awaited<ReturnType<typeof stat>>
+      // Ouvert une seule fois : la taille contrôlée est celle du contenu lu, même si le fichier est remplacé entre-temps.
+      let handle: FileHandle | undefined
       try {
-        info = await stat(file)
-        if (!info.isFile()) throw new Error('not a file')
-      }
-      catch {
-        // Fichier en cours de remplacement ou retiré : la base déjà chargée reste en service.
-        if (!database) state = 'missing'
-        seen = ''
-        report(`NUXT_ANALYTICS_GEOIP_DB : fichier introuvable (${file})${database ? ', la base déjà chargée reste utilisée' : ', pays non comptés'}.`)
-        return
-      }
-      const signature = `${info.mtimeMs}:${info.size}`
-      if (signature === seen) return
-      seen = signature
-      try {
+        handle = await open(file, 'r')
+        const info = await handle.stat()
+        if (!info.isFile()) return absent()
+        const signature = `${info.mtimeMs}:${info.size}`
+        if (signature === seen) return
+        seen = signature
         if (info.size > MAX_BYTES) throw new Error(`${info.size} bytes`)
-        database = openCountryDatabase(await readFile(file))
+        database = openCountryDatabase(await handle.readFile())
         state = 'ready'
         problem = ''
       }
       catch (error) {
+        if (!handle && ABSENT.has((error as NodeJS.ErrnoException).code ?? '')) return absent()
         if (!database) state = 'invalid'
         report(`NUXT_ANALYTICS_GEOIP_DB : base illisible (${(error as Error).message})${database ? ', la précédente reste utilisée' : ', pays non comptés'}.`)
+      }
+      finally {
+        await handle?.close().catch(() => {})
       }
     },
 

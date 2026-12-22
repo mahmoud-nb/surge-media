@@ -140,4 +140,10 @@ describe('lecteur', () => {
     expect(reader.status().state).toBe('invalid')
     expect(reader.country('192.0.2.1')).toBeNull()
   })
+
+  it('un dossier à la place du fichier : base absente', async () => {
+    const reader = createGeoipReader(folder)
+    await reader.refresh()
+    expect(reader.status().state).toBe('missing')
+  })
 })
