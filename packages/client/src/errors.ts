@@ -40,7 +40,11 @@ export class SurgeApiError extends Error {
   readonly requestId: string | null
   /** Délai conseillé avant un nouvel essai, en secondes (`Retry-After`) ; null s'il n'est pas indiqué. */
   readonly retryAfter: number | null
-  readonly errors: ProblemFieldError[]
+  /**
+   * Champs invalides signalés par l'API (`INVALID_REQUEST`) ; absent sinon, jamais une liste vide : Astro prend toute
+   * erreur qui porte un tableau `errors` pour une erreur groupée, et n'affiche plus le message si ce tableau est vide.
+   */
+  readonly errors?: ProblemFieldError[]
   /** Taille maximale, types acceptés, délai : erreurs d'envoi du serveur ou du pré-contrôle du client. */
   readonly extensions: ProblemExtensions
 
@@ -51,7 +55,7 @@ export class SurgeApiError extends Error {
     this.detail = init.detail ?? null
     this.requestId = init.requestId ?? null
     this.retryAfter = init.retryAfter ?? null
-    this.errors = init.errors ?? []
+    if (init.errors?.length) this.errors = init.errors
     this.extensions = init.extensions ?? {}
   }
 
@@ -110,7 +114,7 @@ export function errorFromBody(status: number, parsed: unknown, header: (name: st
     detail,
     requestId: typeof body.requestId === 'string' ? body.requestId : header('x-request-id'),
     retryAfter: parseRetryAfter(header('retry-after')),
-    errors: Array.isArray(body.errors) ? body.errors as ProblemFieldError[] : [],
+    errors: Array.isArray(body.errors) ? body.errors as ProblemFieldError[] : undefined,
     extensions: extensionsOf(typeof body.code === 'string' ? body : data),
   })
 }

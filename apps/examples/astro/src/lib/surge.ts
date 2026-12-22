@@ -1,4 +1,4 @@
-import { createSurgeClient, type Media } from '@surge-media/client'
+import { createSurgeClient, isSurgeApiError, type Media } from '@surge-media/client'
 
 const projectId = import.meta.env.SURGE_PROJECT_ID ?? ''
 
@@ -14,9 +14,20 @@ const surge = projectId
     })
   : null
 
-/** Images publiques du projet de test ; aucune sans projet configuré (le build vérifie alors que les pages compilent). */
+/**
+ * Images publiques du projet de test ; aucune sans projet configuré (le build vérifie alors que les pages compilent) ou
+ * si le core n'est pas démarré : le build continue avec un avertissement. Toute autre erreur (clé refusée, projet
+ * inconnu…) arrête le build.
+ */
 export async function listImages(limit = 6): Promise<Media[]> {
   if (!surge) return []
-  const { items } = await surge.media.list({ kind: 'image', limit })
-  return items
+  try {
+    const { items } = await surge.media.list({ kind: 'image', limit })
+    return items
+  }
+  catch (error) {
+    if (!isSurgeApiError(error) || error.code !== 'NETWORK_ERROR') throw error
+    console.warn('SurgeMedia is unreachable (SURGE_BASE_URL): pages are built without images. Start the core, then build again.')
+    return []
+  }
 }
