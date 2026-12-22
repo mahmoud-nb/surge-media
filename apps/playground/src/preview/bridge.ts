@@ -28,6 +28,8 @@ export interface RenderRequest {
   theme: PreviewTheme
   background: PreviewBackground
   credential: DocCredential
+  /** Signal des composants (option `analytics`, core 0.4.0) : vues et lectures envoyées par lots. */
+  analytics: boolean
 }
 
 export interface PreviewResource {
@@ -40,7 +42,19 @@ export interface PreviewResource {
   fileWidth: number
 }
 
-export type ParentMessage = { channel: typeof CHANNEL, type: 'render', request: RenderRequest }
+/** Lot du signal envoyé par les composants (sans l'identifiant), montré par l'inspecteur. */
+export interface SignalBatch {
+  events: { type: string, mediaId: string, seconds?: number }[]
+  sampleRate?: number
+}
+
+/** État du signal dans l'aperçu : accepté par le serveur, refusé (ou core antérieur à 0.4.0), coupé par GPC. */
+export type SignalStatus = 'accepted' | 'refused' | 'gpc'
+
+export type ParentMessage
+  = | { channel: typeof CHANNEL, type: 'render', request: RenderRequest }
+    // « Envoyer maintenant » de l'inspecteur : la file du signal part sans attendre les 10 s.
+    | { channel: typeof CHANNEL, type: 'flush' }
 
 export type PreviewMessage
   = | { channel: typeof CHANNEL, type: 'ready' }
@@ -49,6 +63,8 @@ export type PreviewMessage
     | { channel: typeof CHANNEL, type: 'rendered', html: string }
     | { channel: typeof CHANNEL, type: 'resources', items: PreviewResource[] }
     | { channel: typeof CHANNEL, type: 'size', height: number }
+    | { channel: typeof CHANNEL, type: 'signal', batch: SignalBatch, at: number }
+    | { channel: typeof CHANNEL, type: 'signal-status', status: SignalStatus }
 
 type Distribute<T> = T extends unknown ? Omit<T, 'channel'> : never
 

@@ -4,7 +4,7 @@
  * référence. Bureau : props à droite, collantes ; plus étroit : props sous l'aperçu (ordre du DOM = ordre de lecture).
  * Les composants d'une même page partagent l'atelier (la page le recrée : clé `page`).
  */
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import CatalogStatus from '../data/CatalogStatus.vue'
 import { type CatalogEntry, useMediaCatalog } from '../data/catalog'
 import { usePresetNames } from '../data/presets'
@@ -21,6 +21,9 @@ import { useWorkbench } from './state'
 
 const props = defineProps<{ doc: ComponentDoc }>()
 
+/** Composants qui mesurent des vues ou des lectures (signal des composants, option `analytics`, AN-3). */
+const MEASURING = new Set(['SmAudio', 'SmImage', 'SmMedia', 'SmPicture', 'SmThumbnail', 'SmVideo'])
+
 const { t } = useI18n()
 const doc = toRef(props, 'doc')
 // PG3 : clé publique (médias publics) pour l'affichage public, jetons délégués sinon (médias privés, envoi).
@@ -36,7 +39,10 @@ const catalog = hasMedia
   : { state: computed(() => READY), message: computed(() => null), reload: async () => {} }
 const presets = hasMedia ? usePresetNames(credential) : computed<string[]>(() => [])
 const workbench = useWorkbench(doc)
-const { values, props: changed, mediaId, scenario, preview, html, resources, events } = workbench
+const { values, props: changed, mediaId, scenario, preview, html, resources, events, signals, signalStatus } = workbench
+const measures = MEASURING.has(props.doc.name)
+const analytics = computed(() => measures && preview.value.analytics)
+const pane = ref<{ flush: () => void } | null>(null)
 
 /** Média réel : celui de l'adresse s'il existe encore, sinon le premier du catalogue. */
 const selected = computed(() => {
@@ -66,6 +72,7 @@ const request = computed<RenderRequest>(() => ({
   theme: preview.value.theme,
   background: preview.value.background,
   credential: props.doc.credential,
+  analytics: analytics.value,
 }))
 </script>
 
@@ -75,12 +82,16 @@ const request = computed<RenderRequest>(() => ({
       <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
         <section :aria-label="t('workbench.preview')" class="min-w-0 xl:col-start-1">
           <PreviewPane
+            ref="pane"
             v-model:settings="preview"
+            :measures="measures"
             :request="request"
             :title="t('workbench.previewTitle', { name: props.doc.name })"
             @event="workbench.logEvent"
             @rendered="value => (html = value)"
             @resources="value => (resources = value)"
+            @signal="workbench.logSignal"
+            @signal-status="value => (signalStatus = value)"
           />
         </section>
         <PropsPanel
@@ -100,9 +111,15 @@ const request = computed<RenderRequest>(() => ({
           :resources="resources"
           :events="events"
           :media="selected"
+          :measures="measures"
+          :analytics="analytics"
+          :signals="signals"
+          :signal-status="signalStatus"
           @clear="events = []"
+          @clear-signals="signals = []"
+          @flush="pane?.flush()"
         />
-        <CodePanel class="xl:col-start-1" :doc="props.doc" :values="changed" :media-id="selected?.id ?? null" />
+        <CodePanel class="xl:col-start-1" :doc="props.doc" :values="changed" :media-id="selected?.id ?? null" :analytics="analytics" />
       </div>
     </CatalogStatus>
     <ExamplesList v-if="props.doc.examples.length > 0" :doc="props.doc" @apply="workbench.applyExample" />

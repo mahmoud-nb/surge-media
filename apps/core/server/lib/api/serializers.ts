@@ -204,6 +204,7 @@ export interface ApiProjectSource {
   slug: string
   description: string | null
   publicListing: boolean
+  componentSignal: boolean
   transformPolicy: TransformPolicy
   createdAt: Date
   updatedAt: Date
@@ -215,13 +216,15 @@ export interface ApiTransformLimits {
   maxDimension: number
 }
 
-export function toApiProject(project: ApiProjectSource, scopes: readonly TokenScope[], transforms: ApiTransformLimits): ApiProject {
+/** `signalAccepted` : l'installation compte les statistiques et accepte le signal des composants (AN-3). */
+export function toApiProject(project: ApiProjectSource, scopes: readonly TokenScope[], transforms: ApiTransformLimits, signalAccepted: boolean): ApiProject {
   return {
     id: project.id,
     name: project.name,
     slug: project.slug,
     description: project.description,
     publicListing: project.publicListing,
+    componentSignal: signalAccepted && project.componentSignal,
     transformPolicy: project.transformPolicy.toLowerCase() as ApiProject['transformPolicy'],
     transformFormats: [...transforms.formats],
     transformMaxDimension: transforms.maxDimension,

@@ -44,5 +44,11 @@ export function useStatsFormat() {
     return value
   }
 
-  return { number, bytes, periodLabels, dimensionValue }
+  /** Temps regardé ou écouté, dans l'unité la plus lisible (« 38 s », « 4,5 min », « 1 234 h »). */
+  function watchTime(seconds: number): string {
+    const [unit, value] = seconds >= 3600 ? ['hour', seconds / 3600] : seconds >= 60 ? ['minute', seconds / 60] : ['second', seconds]
+    return new Intl.NumberFormat(locale.value, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: unit !== 'second' && value < 10 ? 1 : 0 }).format(value)
+  }
+
+  return { number, bytes, periodLabels, dimensionValue, watchTime }
 }

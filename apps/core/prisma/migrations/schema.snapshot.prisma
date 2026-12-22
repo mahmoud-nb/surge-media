@@ -175,6 +175,8 @@ model Project {
   archivedAt      DateTime?
   /// Liste publique : la clé publique peut lister et chercher les médias publics (sinon : lecture par identifiants)
   publicListing   Boolean         @default(false)
+  /// Signal des composants accepté (vues, lectures : POST /api/v1/projects/:id/events, AN-3) ; refusé : lots ignorés
+  componentSignal Boolean         @default(true)
   /// Transformations libres de ses médias par URL (/m/…) : ouvertes, signées, ou préréglages seulement
   transformPolicy TransformPolicy @default(OPEN)
   createdById     String?

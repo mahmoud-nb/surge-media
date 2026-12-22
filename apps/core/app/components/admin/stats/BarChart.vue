@@ -50,7 +50,9 @@ const axis = computed(() => {
       <div class="mt-4" aria-hidden="true">
         <div class="flex items-start gap-2">
           <span class="-mt-2 w-10 shrink-0 text-right text-xs text-muted-foreground tabular-nums">{{ maxLabel }}</span>
-          <svg :viewBox="`0 0 ${Math.max(1, points.length) * WIDTH} ${HEIGHT}`" preserveAspectRatio="none" class="h-32 w-full overflow-visible" focusable="false">
+          <!-- min-w-0 : comme UploadsChart, le SVG en w-full ne rétrécissait pas sous 100 % et dépassait de la largeur
+               du libellé (w-10 + gap-2) : défilement horizontal de la page sur un écran étroit. -->
+          <svg :viewBox="`0 0 ${Math.max(1, points.length) * WIDTH} ${HEIGHT}`" preserveAspectRatio="none" class="h-32 w-full min-w-0 overflow-visible" focusable="false">
             <line x1="0" :x2="points.length * WIDTH" :y1="HEIGHT" :y2="HEIGHT" class="stroke-border" stroke-width="1" vector-effect="non-scaling-stroke" />
             <line x1="0" :x2="points.length * WIDTH" y1="0" y2="0" class="stroke-border" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
             <rect

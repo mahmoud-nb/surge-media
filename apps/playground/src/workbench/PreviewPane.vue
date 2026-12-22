@@ -1,26 +1,34 @@
 <script setup lang="ts">
 /**
- * Aperçu (PG7) : barre (largeur, thème, langue, fond), iframe de même origine et poignée de largeur (motif ARIA
+ * Aperçu (PG7) : barre (largeur, thème, langue, fond, statistiques), iframe de même origine et poignée de largeur (motif ARIA
  * « séparateur » : flèches, Maj + flèches, Début, Fin). La largeur de l'iframe est la vraie largeur de fenêtre du
  * composant : `sizes` et les media queries d'un `<picture>` y sont calculés comme dans une application.
  */
 import { Moon, Sun } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { SwitchRoot, SwitchThumb } from 'reka-ui'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { LOCALES, useI18n } from '../i18n'
-import { accept, type ParentMessage, type PreviewMessage, type PreviewResource, type RenderRequest, send } from '../preview/bridge'
+import { accept, type ParentMessage, type PreviewMessage, type PreviewResource, type RenderRequest, send, type SignalBatch, type SignalStatus } from '../preview/bridge'
 import UiSegmented, { type SegmentOption } from '../ui/UiSegmented.vue'
 import type { PreviewSettings } from './state'
 
 const props = defineProps<{
   request: RenderRequest
   title: string
+  /** Le composant mesure des vues ou des lectures : interrupteur « Statistiques » (option `analytics`). */
+  measures?: boolean
 }>()
 const settings = defineModel<PreviewSettings>('settings', { required: true })
 const emit = defineEmits<{
   event: [name: string, payload: unknown, at: number]
   rendered: [html: string]
   resources: [items: PreviewResource[]]
+  signal: [batch: SignalBatch, at: number]
+  signalStatus: [status: SignalStatus]
 }>()
+
+const analyticsId = useId()
+const analyticsHintId = useId()
 
 const { t } = useI18n()
 const MIN_WIDTH = 200
@@ -99,6 +107,14 @@ function onPointerUp() {
   dragging.value = false
 }
 
+/** « Envoyer maintenant » de l'inspecteur. */
+function flush() {
+  const target = frame.value?.contentWindow
+  if (ready.value && target) send<ParentMessage>(target, { type: 'flush' })
+}
+
+defineExpose({ flush })
+
 // Requête copiée en objets simples : un proxy réactif ne passe pas `postMessage`.
 function post() {
   const target = frame.value?.contentWindow
@@ -129,6 +145,12 @@ function onMessage(event: MessageEvent) {
     case 'event':
       emit('event', message.name, message.payload, message.at)
       break
+    case 'signal':
+      emit('signal', message.batch, message.at)
+      break
+    case 'signal-status':
+      emit('signalStatus', message.status)
+      break
   }
 }
 
@@ -153,6 +175,19 @@ onBeforeUnmount(() => {
       <UiSegmented :model-value="settings.theme" :options="themeOptions" :legend="t('workbench.previewTheme')" icon-only @update:model-value="value => value && update({ theme: value })" />
       <UiSegmented :model-value="settings.locale" :options="localeOptions" :legend="t('workbench.previewLocale')" @update:model-value="value => value && update({ locale: value })" />
       <UiSegmented :model-value="settings.background" :options="backgroundOptions" :legend="t('workbench.background')" @update:model-value="value => value && update({ background: value })" />
+      <div v-if="props.measures" class="flex items-center gap-2">
+        <SwitchRoot
+          :id="analyticsId"
+          :model-value="settings.analytics"
+          :aria-describedby="analyticsHintId"
+          class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-input bg-muted transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+          @update:model-value="value => update({ analytics: value })"
+        >
+          <SwitchThumb class="block size-4 translate-x-1 rounded-full bg-foreground transition-transform data-[state=checked]:translate-x-6 data-[state=checked]:bg-primary-foreground" />
+        </SwitchRoot>
+        <label :for="analyticsId" class="text-sm font-medium">{{ t('workbench.analytics') }}</label>
+        <span :id="analyticsHintId" class="sr-only">{{ t('workbench.analyticsHint') }}</span>
+      </div>
     </div>
 
     <div ref="area" class="bg-checker overflow-hidden rounded-xl border border-border p-2">

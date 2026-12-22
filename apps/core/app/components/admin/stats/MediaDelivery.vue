@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * Bloc « Diffusion » de la fiche d'un média (architecture-analytics § 9.1) : 30 derniers jours (requêtes par jour,
- * totaux), dernière diffusion à l'heure près. Masqué quand les statistiques sont coupées. Chargé sans bloquer la
- * fiche (lazy) : les statistiques ne sont pas indispensables pour la lire.
+ * totaux), dernière diffusion à l'heure près ; vues, et pour une vidéo ou un son lectures, temps lu et progression
+ * (quartiles), quand le signal des composants en a reçu (AN-3). Masqué quand les statistiques sont coupées. Chargé sans
+ * bloquer la fiche (lazy) : les statistiques ne sont pas indispensables pour la lire.
  */
 const props = defineProps<{
   mediaId: string
@@ -13,7 +14,7 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 const { spaces } = useAnalyticsSpaces()
-const { number, bytes, periodLabels } = useStatsFormat()
+const { number, bytes, periodLabels, watchTime } = useStatsFormat()
 
 const enabled = computed(() => Boolean(spaces.value?.enabled))
 const { data } = useApiFetch(() => `/api/admin/media/${props.mediaId}/stats`, { lazy: true, server: false })
@@ -48,6 +49,8 @@ const lastServed = computed(() => {
 })
 const timed = computed(() => props.kind === 'VIDEO' || props.kind === 'AUDIO')
 const derived = computed(() => props.kind === 'IMAGE' || props.kind === 'VIDEO')
+/** Signal des composants reçu ces 30 jours. */
+const signal = computed(() => Boolean(data.value && (data.value.totals.views || data.value.totals.plays)))
 const facts = computed(() => {
   const totals = data.value?.totals
   if (!totals) return []
@@ -58,8 +61,26 @@ const facts = computed(() => {
     ...(derived.value ? [{ key: 'saved', label: t('stats.cards.saved'), value: bytes(totals.savedBytes) }] : []),
     ...(timed.value ? [{ key: 'streams', label: t('stats.cards.streams'), value: number(totals.streamStarts) }] : []),
     { key: 'denied', label: t('stats.secondary.denied'), value: number(totals.denied) },
+    ...(signal.value ? [{ key: 'views', label: t('stats.cards.views'), value: number(totals.views) }] : []),
+    ...(signal.value && timed.value
+      ? [
+          { key: 'plays', label: t('stats.cards.plays'), value: number(totals.plays) },
+          { key: 'watch', label: t(props.kind === 'AUDIO' ? 'stats.mediaBlock.listened' : 'stats.mediaBlock.watched'), value: watchTime(totals.watchSeconds) },
+          { key: 'errors', label: t('stats.mediaBlock.playbackErrors'), value: number(totals.playbackErrors) },
+        ]
+      : []),
     { key: 'last', label: t('stats.mediaBlock.lastServed'), value: lastServed.value },
   ]
+})
+/** Progression des lectures : part des lectures arrivées à 25, 50, 75 % de la durée, puis terminées. */
+const progress = computed(() => {
+  const totals = data.value?.totals
+  if (!totals || !timed.value || !totals.plays) return []
+  return ([['q25', totals.q25], ['q50', totals.q50], ['q75', totals.q75], ['complete', totals.completions]] as const).map(([key, count]) => ({
+    key,
+    label: t(`stats.mediaBlock.progress.${key}`),
+    value: t('stats.mediaBlock.progress.value', { count: number(count), share: new Intl.NumberFormat(locale.value, { style: 'percent' }).format(Math.min(1, count / totals.plays)) }, count),
+  }))
 })
 const spaceLink = computed(() => (props.projectId ? `/admin/projects/${props.projectId}/stats` : '/admin/stats?space=library'))
 </script>
@@ -84,6 +105,21 @@ const spaceLink = computed(() => (props.projectId ? `/admin/projects/${props.pro
         </dd>
       </div>
     </dl>
+    <div v-if="progress.length" class="mt-4 grid gap-2 border-t border-border pt-3 text-sm">
+      <p class="font-medium text-foreground">
+        {{ t('stats.mediaBlock.progress.title') }}
+      </p>
+      <dl class="grid grid-cols-2 gap-x-6 gap-y-2">
+        <div v-for="step in progress" :key="step.key" class="grid gap-0.5">
+          <dt class="text-muted-foreground">
+            {{ step.label }}
+          </dt>
+          <dd class="font-medium text-foreground tabular-nums">
+            {{ step.value }}
+          </dd>
+        </div>
+      </dl>
+    </div>
     <p class="mt-3 text-sm">
       <NuxtLink :to="spaceLink" class="font-medium text-primary underline-offset-4 hover:underline">
         {{ t('stats.mediaBlock.spaceLink') }}

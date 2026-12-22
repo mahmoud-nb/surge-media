@@ -1,4 +1,5 @@
 import {
+  type AnalyticsOptions,
   type ComponentMessages,
   createSurgeClient,
   createTranslate,
@@ -28,6 +29,11 @@ export interface SurgeMediaOptions {
   publishableKey?: string
   getToken?: TokenProvider
   fetch?: typeof fetch
+  /**
+   * Signal des composants (core 0.4.0) : vues et lectures mesurées dans le navigateur, sans cookie ; désactivé par
+   * défaut. Ignoré avec `client` (passer l'option à `createSurgeClient`).
+   */
+  analytics?: boolean | AnalyticsOptions
   /** Langue des textes (`fr` par défaut) : chaîne, ou `Ref` à garder synchronisée (vue-i18n…). */
   locale?: string | Ref<string>
   /** Langue de repli d'une langue sans traduction (`fr` par défaut). */
@@ -75,6 +81,7 @@ export function createSurgeMediaContext(options: SurgeMediaOptions = {}): SurgeM
           publishableKey: options.publishableKey,
           getToken: options.getToken,
           fetch: options.fetch,
+          analytics: options.analytics,
         })
       : null)
   const locale = isRef(options.locale) ? options.locale : ref(options.locale ?? 'fr')

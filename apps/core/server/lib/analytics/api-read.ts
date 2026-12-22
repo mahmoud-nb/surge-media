@@ -1,11 +1,11 @@
 import type { H3Event } from 'h3'
 import { API_STATS_MEDIA_MAX_RANK } from '#shared/schemas/api-stats'
-import { ANALYTICS_OTHER_VALUE, dayIso, hourStart, monthIso, REFERRER_SPECIAL, type AnalyticsDimension, type AnalyticsPeriod } from '#shared/utils/analytics'
+import { ANALYTICS_OTHER_VALUE, dayIso, hourStart, monthIso, REFERRER_SPECIAL, type AnalyticsDimension, type AnalyticsPeriod, type TopMediaSort } from '#shared/utils/analytics'
 import type { ApiPrincipal, ApiProjectAccess } from '../api/context'
 import { requireApiProject } from '../api/context'
 import { decodeCursor, encodeCursor } from '../api/cursor'
 import { apiProblem } from '../api/problem'
-import { readBreakdown, readStatsSeries, readTopMedia, useStatsRange, type StatsInterval, type TopMediaSort } from './read'
+import { readBreakdown, readStatsSeries, readTopMedia, useStatsRange, type StatsInterval } from './read'
 import { useAnalytics } from './service'
 
 /**

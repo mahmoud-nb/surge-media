@@ -23,6 +23,7 @@ import {
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
 import { computed, type CSSProperties, ref } from 'vue'
+import { useViewSignal } from '../composables/analytics'
 import { usePlaceholder } from '../composables/image'
 import { useDisplaySettings, useSurgeMedia } from '../context'
 import { ICON_COMPONENTS } from '../icons'
@@ -48,6 +49,9 @@ const { locale, t } = useSurgeMedia()
 const display = useDisplaySettings()
 const failed = ref(false)
 const element = ref<HTMLImageElement | null>(null)
+const frameElement = ref<HTMLElement | null>(null)
+// Vue de la vignette, image ou icône du genre.
+useViewSignal(() => props.media.id, frameElement)
 
 const hasImage = computed(() => Boolean(props.media.urlTemplate) && !failed.value)
 const set = computed(() => thumbnailSource(props.media, props.size, display.value))
@@ -71,7 +75,7 @@ const placeholder = usePlaceholder(
 </script>
 
 <template>
-  <span class="sm-thumbnail" :class="`sm-thumbnail--${props.media.kind}`" :style="frame">
+  <span ref="frameElement" class="sm-thumbnail" :class="`sm-thumbnail--${props.media.kind}`" :style="frame">
     <img
       v-if="hasImage"
       ref="element"

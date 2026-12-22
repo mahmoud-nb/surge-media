@@ -1,5 +1,5 @@
 import type { PropValues } from '../docs/values'
-import { connectionLines, tokenServerBlock } from './connection'
+import { analyticsLines, connectionLines, tokenServerBlock } from './connection'
 import { jsLiteral, jsObjectBlock, jsString } from './format'
 import { type CodeBlock, type CodeContext, type CodeTarget, type GeneratedCode, MEDIA_PLACEHOLDER } from './types'
 
@@ -248,6 +248,16 @@ export function clientRecipe(context: CodeContext): ClientRecipe | null {
   return null
 }
 
+/** Statistiques allumées : vue de l'élément rendu, lectures d'un lecteur (pas en mode ambiance, comme SmVideo). */
+function signalLines(context: CodeContext): string[] {
+  if (!context.analytics) return []
+  const players: Record<string, string> = { SmVideo: 'video', SmAudio: 'audio' }
+  const element = players[context.doc.name] ?? 'img'
+  const lines = ['', `client.analytics.observeView(${element}, media.id)`]
+  if (element !== 'img' && context.props.ambient !== true) lines.push(`client.analytics.trackPlayback(${element}, media.id)`)
+  return lines
+}
+
 function generate(context: CodeContext): GeneratedCode | null {
   const recipe = clientRecipe(context)
   if (!recipe) return null
@@ -255,7 +265,7 @@ function generate(context: CodeContext): GeneratedCode | null {
   const code = [
     `import {\n${imports.map(name => `  ${name},`).join('\n')}\n} from '@surge-media/client'`,
     '',
-    `const client = createSurgeClient({\n${connectionLines(context).join('\n')}\n})`,
+    `const client = createSurgeClient({\n${[...connectionLines(context), ...analyticsLines(context)].join('\n')}\n})`,
     '',
     `// ${context.t('code.comments.loadMedia')}`,
     'const [media, project, presets] = await Promise.all([',
@@ -266,6 +276,7 @@ function generate(context: CodeContext): GeneratedCode | null {
     'const settings = displaySettings(projectSettings(project), knownPresets(presets))',
     '',
     recipe.render,
+    ...signalLines(context),
   ].join('\n')
   const setup: CodeBlock[] = [{ language: 'bash', file: 'npm', code: 'npm install @surge-media/client' }]
   if (context.doc.credential === 'delegated') setup.push(tokenServerBlock(context))

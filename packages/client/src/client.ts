@@ -1,3 +1,4 @@
+import { type AnalyticsOptions, createSurgeAnalytics, type SurgeAnalytics } from './analytics'
 import { normalizeBaseUrl } from './base-url'
 import { type Credential, delegatedCredential, NO_CREDENTIAL, publishableCredential, type TokenProvider } from './credentials'
 import { isSurgeApiError } from './errors'
@@ -27,6 +28,12 @@ export interface SurgeClientOptions {
   locale?: string
   /** Durée de mise en cache du projet (politique, formats), en millisecondes : 5 min par défaut. */
   projectTtlMs?: number
+  /**
+   * Signal des composants (core 0.4.0) : vues et lectures mesurées dans le navigateur, sans cookie ni stockage local,
+   * envoyées par lots au serveur. Désactivé par défaut ; `true` ou des options (`sampleRate`, `views`, `playback`,
+   * `respectPrivacySignals`). Clé publique ou jeton délégué seulement.
+   */
+  analytics?: boolean | AnalyticsOptions
 }
 
 export interface SurgeClient {
@@ -35,6 +42,8 @@ export interface SurgeClient {
   readonly apiBaseUrl: string
   readonly projectId: string
   readonly credential: Credential
+  /** Signal des composants (option `analytics`) ; inactif par défaut et hors navigateur. */
+  readonly analytics: SurgeAnalytics
   /** Identifiant utilisé par l'appel (`GET /me`). */
   me: (options?: RequestOptions) => Promise<Me>
   /** Projet : politique de transformation, formats activés, dimension maximale (mis en cache). */
@@ -112,22 +121,25 @@ export function createSurgeClient(options: SurgeClientOptions): SurgeClient {
     return http.get<MediaList>(`${project}/media`, { ...rest, tags: tags?.length ? tags.join(',') : undefined }, requestOptions)
   }
 
+  function readProject(requestOptions: RequestOptions & { refresh?: boolean } = {}): Promise<Project> {
+    if (!requestOptions.refresh && projectCache && Date.now() - projectCache.at < projectTtl) return projectCache.value
+    const value = http.get<Project>(project, undefined, requestOptions)
+    const entry = { value, at: Date.now() }
+    projectCache = entry
+    value.catch(() => {
+      if (projectCache === entry) projectCache = null
+    })
+    return value
+  }
+
   return {
     baseUrl,
     apiBaseUrl,
     projectId: options.projectId,
     credential,
+    analytics: createSurgeAnalytics({ apiBaseUrl, projectId: options.projectId, credential, project: () => readProject(), options: options.analytics }),
     me: requestOptions => http.get<Me>('/me', undefined, requestOptions),
-    project(requestOptions = {}) {
-      if (!requestOptions.refresh && projectCache && Date.now() - projectCache.at < projectTtl) return projectCache.value
-      const value = http.get<Project>(project, undefined, requestOptions)
-      const entry = { value, at: Date.now() }
-      projectCache = entry
-      value.catch(() => {
-        if (projectCache === entry) projectCache = null
-      })
-      return value
-    },
+    project: readProject,
     presets: async requestOptions => (await http.get<{ items: Preset[] }>(`${project}/presets`, undefined, requestOptions)).items,
     tags: {
       async list(listOptions = {}) {

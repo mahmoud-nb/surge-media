@@ -38,9 +38,9 @@ function errorMessage(error: unknown): string {
 // ─── Réglages ────────────────────────────────────────────────────────────────
 
 const FIELD_IDS = { name: 'project-name', slug: 'project-slug', description: 'project-description' } as const
-const form = reactive({ name: '', slug: '', description: '', publicListing: false })
+const form = reactive({ name: '', slug: '', description: '', publicListing: false, componentSignal: true })
 watch(project, (value) => {
-  if (value) Object.assign(form, { name: value.name, slug: value.slug, description: value.description ?? '', publicListing: value.publicListing })
+  if (value) Object.assign(form, { name: value.name, slug: value.slug, description: value.description ?? '', publicListing: value.publicListing, componentSignal: value.componentSignal })
 }, { immediate: true })
 
 const { validate, message, clear, setError } = useFormValidation(updateProjectSchema, FIELD_IDS)
@@ -254,6 +254,7 @@ async function remove() {
                 <UiInput v-bind="field" v-model="form.description" name="description" autocomplete="off" :maxlength="PROJECT_DESCRIPTION_MAX_LENGTH" @input="clear('description')" />
               </UiFormField>
               <UiSwitch v-model="form.publicListing" :label="t('projects.fields.publicListing')" :description="t('projects.fields.publicListingHint')" />
+              <UiSwitch v-model="form.componentSignal" :label="t('projects.fields.componentSignal')" :description="t('projects.fields.componentSignalHint')" />
               <div class="flex justify-end">
                 <UiButton type="submit" :loading="saving">
                   {{ t('common.save') }}

@@ -19,6 +19,8 @@ const props = defineProps<{
   doc: ComponentDoc
   values: PropValues
   mediaId: string | null
+  /** Statistiques allumées dans l'aperçu : option `analytics` dans le code. */
+  analytics?: boolean
 }>()
 
 type TargetId = CodeTarget['id']
@@ -57,6 +59,7 @@ const generated = computed(() => {
     doc: props.doc,
     props: props.values,
     mediaId: props.mediaId,
+    analytics: props.analytics,
     connection: { baseUrl: config.baseUrl, projectId: config.projectId, publishableKey: config.publishableKey },
     t,
   }

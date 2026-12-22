@@ -53,11 +53,11 @@ export function mediaSpace(projectId: string | null): string {
 }
 
 export function emptySpaceTotals(): SpaceTotals {
-  return { requests: 0, notModified: 0, bytes: 0, savedBytes: 0, streamStarts: 0, bots: 0, oldVersion: 0, trashed: 0, denied: 0, generations: 0 }
+  return Object.fromEntries(SPACE_COUNTERS.map(counter => [counter, 0])) as SpaceTotals
 }
 
 export function emptyMediaTotals(): MediaTotals {
-  return { requests: 0, notModified: 0, bytes: 0, savedBytes: 0, streamStarts: 0, bots: 0, oldVersion: 0, trashed: 0, denied: 0 }
+  return Object.fromEntries(MEDIA_COUNTERS.map(counter => [counter, 0])) as MediaTotals
 }
 
 export function emptyApiTotals(): ApiTotals {
@@ -141,7 +141,8 @@ export function createAnalyticsCollector(calendar: AnalyticsCalendar, now: () =>
       const totals = spaceTotals(target, space)
       for (const counter in increments) {
         const value = increments[counter as MediaCounter]
-        if (value) totals[counter as SpaceCounter] += value
+        // Quartiles et erreurs de lecture : par média seulement (SpaceUsage ne les a pas).
+        if (value && counter in totals) totals[counter as SpaceCounter] += value
       }
       if (!mediaId) return
       const key = `${mediaId}|${space}`

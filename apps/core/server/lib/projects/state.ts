@@ -24,6 +24,8 @@ export interface ProjectState {
   description: string | null
   archived: boolean
   publicListing: boolean
+  /** Signal des composants accepté par le projet (AN-3). */
+  componentSignal: boolean
   transformPolicy: TransformPolicy
   createdAt: Date
   updatedAt: Date
@@ -57,6 +59,7 @@ export async function getProjectState(id: string): Promise<ProjectState | null> 
         description: project.description,
         archived: project.archivedAt !== null,
         publicListing: project.publicListing,
+        componentSignal: project.componentSignal,
         transformPolicy: project.transformPolicy,
         createdAt: project.createdAt,
         updatedAt: project.updatedAt,
