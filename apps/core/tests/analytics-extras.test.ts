@@ -168,7 +168,7 @@ describe('historique simulé de la démo', () => {
   const input: DemoStatsInput = {
     now,
     timeZone: 'Europe/Paris',
-    media: Array.from({ length: 40 }, (_, index) => ({ id: `media${index}`, projectId: index % 3 ? `p${index % 3}` : null, kind: kinds[index % 4]!, size: 2_000_000 + index, duration: index % 4 === 1 || index % 4 === 2 ? 42.5 : null, private: index % 5 === 0 })),
+    media: Array.from({ length: 40 }, (_, index) => ({ id: `media${index}`, projectId: index % 3 ? `p${index % 3}` : null, kind: kinds[index % 4]!, size: 2_000_000 + index, duration: index % 4 === 1 || index % 4 === 2 ? 42.5 : null, private: index % 5 === 0, streaming: index % 8 === 1 })),
     credentials: [{ id: 'k1', type: 'secret', projectId: 'p1' }, { id: 'k2', type: 'publishable', projectId: 'p2' }],
     presets: ['thumb', 'hero'],
   }
@@ -228,6 +228,38 @@ describe('historique simulé de la démo', () => {
     expect(values('country')).toContain(COUNTRY_UNKNOWN)
     for (const host of values('referrer')) expect(host).toMatch(/^\(|\.example\.(com|org|net)$/)
     expect(values('preset')).toEqual(new Set(['thumb', 'hero']))
+  })
+
+  it('vidéos : affiches et listes HLS légères, octets conservés, streaming seulement si la vidéo est préparée', () => {
+    const rows = (result: DemoStats, dimension: string) => {
+      const values: Record<string, { requests: number, bytes: number }> = {}
+      for (const [, bucket, , name, value, requests, bytes] of result.usageBreakdown) {
+        if (bucket !== 'day' || name !== dimension) continue
+        const row = values[String(value)] ??= { requests: 0, bytes: 0 }
+        row.requests += Number(requests)
+        row.bytes += Number(bytes)
+      }
+      return values
+    }
+    const videos = (streaming: boolean) => buildDemoStats({ ...input, media: input.media.filter(item => item.kind === 'VIDEO').map(item => ({ ...item, size: 80_000_000, streaming })) })
+    const total = (result: DemoStats, counter: 'bytes' | 'streamStarts') => result.spaceUsage.filter(row => row[1] === 'day').reduce((sum, row) => sum + Number(row[3 + SPACE_COUNTERS.indexOf(counter)]), 0)
+
+    const adaptive = videos(true)
+    const targets = rows(adaptive, 'target')
+    expect(targets.poster!.bytes / targets.poster!.requests).toBeLessThanOrEqual(60_000)
+    expect(targets.stream!.bytes / targets.stream!.requests).toBeGreaterThan(10_000_000)
+    const formats = rows(adaptive, 'format')
+    expect(formats.m3u8!.bytes / formats.m3u8!.requests).toBeLessThanOrEqual(2_000)
+    for (const values of [targets, formats]) {
+      const sum = Object.values(values).reduce((bytes, row) => bytes + row.bytes, 0)
+      expect(Math.abs(sum - total(adaptive, 'bytes'))).toBeLessThan(5_000)
+    }
+    expect(total(adaptive, 'streamStarts')).toBeGreaterThan(0)
+
+    const direct = videos(false)
+    expect(total(direct, 'streamStarts')).toBe(0)
+    expect(Object.keys(rows(direct, 'target')).sort()).toEqual(['poster', 'rendition'])
+    expect(Object.keys(rows(direct, 'format')).sort()).toEqual(['avif', 'jpg', 'mp4'])
   })
 
   it('clés uniques, médias dormants, appels de l\'API', () => {

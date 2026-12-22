@@ -190,8 +190,8 @@ export async function runDemoSnapshot(ctx: CliContext, args: { out?: string, wit
  */
 async function writeDemoStats(db: SqlClient, now: number, timeZone: string): Promise<number> {
   const q = db.quote
-  const media = await db.query<Omit<DemoMedia, 'private'> & { visibility: string }>(
-    `SELECT ${['id', 'projectId', 'kind', 'size', 'duration', 'visibility'].map(q).join(', ')} FROM ${q('Media')} WHERE ${q('deletedAt')} IS NULL AND ${q('kind')} <> 'OTHER'`,
+  const media = await db.query<Omit<DemoMedia, 'private' | 'streaming'> & { visibility: string, streams: number | bigint }>(
+    `SELECT ${['id', 'projectId', 'kind', 'size', 'duration', 'visibility'].map(q).join(', ')}, (SELECT COUNT(*) FROM ${q('MediaStream')} WHERE ${q('MediaStream')}.${q('mediaId')} = ${q('Media')}.${q('id')}) AS ${q('streams')} FROM ${q('Media')} WHERE ${q('deletedAt')} IS NULL AND ${q('kind')} <> 'OTHER'`,
   )
   const credentials = await db.query<{ id: string, type: string, projectId: string }>(
     `SELECT ${['id', 'type', 'projectId'].map(q).join(', ')} FROM ${q('AccessToken')} WHERE ${q('projectId')} IS NOT NULL AND ${q('revokedAt')} IS NULL AND ${q('type')} IN ('SECRET', 'PUBLISHABLE')`,
@@ -200,7 +200,7 @@ async function writeDemoStats(db: SqlClient, now: number, timeZone: string): Pro
   const stats = buildDemoStats({
     now,
     timeZone,
-    media: media.map(({ visibility, ...item }) => ({ ...item, private: visibility === 'PRIVATE' })),
+    media: media.map(({ visibility, streams, ...item }) => ({ ...item, private: visibility === 'PRIVATE', streaming: Number(streams) > 0 })),
     credentials: credentials.map(({ id, type, projectId }) => ({ id, type: type === 'SECRET' ? 'secret' : 'publishable', projectId })),
     presets: presets.map(({ name }) => name),
   })
