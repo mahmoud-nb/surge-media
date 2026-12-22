@@ -12,6 +12,7 @@ import {
 import { browserGuard, principalProjectScopes, resolvePrincipal } from '../access/principal'
 import { apiProblem } from '../api/problem'
 import { createTokenBucketLimiter } from '../api/rate-limit'
+import { clientRateKey } from '../http/client-ip'
 import { createLruCache } from '../cache/lru'
 import { getProjectState } from '../projects/state'
 import { type CounterIncrements, mediaSpace } from './collector'
@@ -227,7 +228,7 @@ export async function receiveSignal(event: H3Event, projectId: string): Promise<
   if (await browserGuard(event, principal)) return
 
   const ip = getRequestIP(event) ?? 'unknown'
-  if (!limiter.take(`ev:${principal.credential.id}:${ip}`, SIGNAL_BATCHES_PER_MINUTE).allowed) return
+  if (!limiter.take(`ev:${principal.credential.id}:${clientRateKey(event)}`, SIGNAL_BATCHES_PER_MINUTE).allowed) return
 
   const media = await projectMedia(project.id, [...new Set(body.events.map(item => item.mediaId))])
   deduper ??= createSignalDeduper()

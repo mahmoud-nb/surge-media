@@ -28,6 +28,16 @@ const ALLOW_METHODS = 'GET, HEAD, POST, PATCH, PUT, DELETE'
 const ALLOW_HEADERS = 'Authorization, Content-Type, If-None-Match'
 const EXPOSE_HEADERS = 'ETag, Location, RateLimit, RateLimit-Policy, Retry-After, X-Request-Id'
 
+/** Identifiant de projet de l'URL, ou null s'il est mal encodé (`%`) : aucun projet, traité comme un inconnu. */
+function decodeProjectId(value: string): string | null {
+  try {
+    return decodeURIComponent(value)
+  }
+  catch {
+    return null
+  }
+}
+
 export default defineEventHandler(async (event) => {
   const pathname = event.path.split('?')[0]!
   if (pathname !== '/api/v1' && !pathname.startsWith('/api/v1/')) return
@@ -46,7 +56,8 @@ export default defineEventHandler(async (event) => {
       corsAllowed = true
     }
     else {
-      const project = await getProjectState(decodeURIComponent(projectId))
+      const id = decodeProjectId(projectId)
+      const project = id === null ? null : await getProjectState(id)
       corsAllowed = Boolean(project && isOriginAllowed(origin, project.origins))
     }
     appendResponseHeader(event, 'Vary', 'Origin')

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -209,6 +210,11 @@ export default defineNuxtConfig({
     '/admin/**': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
     '/login': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
     '/password/**': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
+    // API de l'administration : comptes, clés, journal… Jamais gardés par un navigateur ou un CDN réglé pour tout
+    // mettre en cache ; une route peut encore choisir le sien (aperçu d'une transformation : privé, 5 minutes).
+    '/api/admin/**': { headers: { 'Cache-Control': 'no-store' } },
+    '/api/auth/**': { headers: { 'Cache-Control': 'no-store' } },
+    '/api/_auth/**': { headers: { 'Cache-Control': 'no-store' } },
   },
 
   optimization: {
@@ -245,6 +251,13 @@ export default defineNuxtConfig({
   },
   typescript: {
     strict: true,
+  },
+  hooks: {
+    // Erreurs de `/m/` en JSON court, avant le gestionnaire de Nuxt qui rendrait la page d'erreur complète à `<img>`.
+    'nitro:init'(nitro) {
+      const handler = fileURLToPath(new URL('./server/lib/http/error-handler.ts', import.meta.url)).replace(/\\/g, '/')
+      nitro.options.errorHandler = [handler, ...[nitro.options.errorHandler ?? []].flat()]
+    },
   },
 
   // ESLint (eslint.config.mjs, `pnpm lint`) : configuration générée par @nuxt/eslint (règles JavaScript,

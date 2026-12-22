@@ -66,6 +66,10 @@ const RELEASED = { lockedBy: null, leaseUntil: null } as const
  * Prend jusqu'à `slots` livraisons prêtes (les plus anciennes d'abord), en respectant `perEndpoint` envois
  * simultanés par destination (`busy` : envois déjà en cours dans ce processus, par destination). Prise conditionnelle
  * au statut QUEUED : une livraison prise entre-temps par un autre processus est sautée.
+ *
+ * Une destination qui a tous ses envois en cours est écartée de la recherche : sinon, la file d'une destination lente
+ * (les livraisons les plus anciennes) remplirait chaque lecture et retarderait toutes les autres. La lecture reprend
+ * tant qu'il reste des places et qu'une nouvelle destination vient d'être saturée.
  */
 export async function claimDeliveries(
   store: WebhookStore,
@@ -76,25 +80,31 @@ export async function claimDeliveries(
   busy: ReadonlyMap<string, number> = new Map(),
 ): Promise<DeliveryLease[]> {
   if (slots <= 0) return []
-  const candidates = await store.webhookDelivery.findMany({
-    where: { status: 'QUEUED', runAfter: { lte: now } },
-    orderBy: [{ runAfter: 'asc' }, { createdAt: 'asc' }],
-    take: slots * CLAIM_LOOKAHEAD,
-  })
   const taken = new Map(busy)
+  const saturated = () => [...taken].filter(([, count]) => count >= perEndpoint).map(([endpointId]) => endpointId)
   const leases: DeliveryLease[] = []
-  for (const delivery of candidates) {
-    if (leases.length >= slots) break
-    if ((taken.get(delivery.endpointId) ?? 0) >= perEndpoint) continue
-    const { count } = await store.webhookDelivery.updateMany({
-      where: { id: delivery.id, status: 'QUEUED' },
-      data: { status: 'RUNNING', lockedBy: workerId, leaseUntil: new Date(now.getTime() + DELIVERY_LEASE_MS) },
+  for (;;) {
+    const excluded = saturated()
+    const take = slots * CLAIM_LOOKAHEAD
+    const candidates = await store.webhookDelivery.findMany({
+      where: { status: 'QUEUED', runAfter: { lte: now }, ...(excluded.length > 0 ? { endpointId: { notIn: excluded } } : {}) },
+      orderBy: [{ runAfter: 'asc' }, { createdAt: 'asc' }],
+      take,
     })
-    if (count !== 1) continue
-    taken.set(delivery.endpointId, (taken.get(delivery.endpointId) ?? 0) + 1)
-    leases.push({ id: delivery.id, eventId: delivery.eventId, endpointId: delivery.endpointId, lockedBy: workerId, attempts: delivery.attempts })
+    for (const delivery of candidates) {
+      if (leases.length >= slots) break
+      if ((taken.get(delivery.endpointId) ?? 0) >= perEndpoint) continue
+      const { count } = await store.webhookDelivery.updateMany({
+        where: { id: delivery.id, status: 'QUEUED' },
+        data: { status: 'RUNNING', lockedBy: workerId, leaseUntil: new Date(now.getTime() + DELIVERY_LEASE_MS) },
+      })
+      if (count !== 1) continue
+      taken.set(delivery.endpointId, (taken.get(delivery.endpointId) ?? 0) + 1)
+      leases.push({ id: delivery.id, eventId: delivery.eventId, endpointId: delivery.endpointId, lockedBy: workerId, attempts: delivery.attempts })
+    }
+    // Places prises, file lue en entier, ou aucune destination de plus à écarter : terminé.
+    if (leases.length >= slots || candidates.length < take || saturated().length === excluded.length) return leases
   }
-  return leases
 }
 
 /** Issue d'un essai enregistré : réussi, nouvel essai prévu, échec définitif, ou livraison perdue (bail échu, annulée). */

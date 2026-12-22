@@ -5,6 +5,7 @@ import type { Media } from '../../generated/prisma/client'
 import { formatOfMime } from '../../lib/analytics/classify'
 import { recordDeliveryFailure, recordOldVersion, trackDelivery, type DeliveryInfo, type DeliveryTracker } from '../../lib/analytics/service'
 import { createTokenBucketLimiter } from '../../lib/api/rate-limit'
+import { clientRateKey } from '../../lib/http/client-ip'
 import { closeWhenShort, closeWithResponse, countSentBytes, responseReady } from '../../lib/http/stream'
 import { findDeliveryMedia, reloadDeliveryMedia, type DeliveryMedia } from '../../lib/media/cache'
 import {
@@ -53,7 +54,7 @@ import { resolvePreset, spaceTransformPolicy } from '../../lib/transforms/servic
 import { HLS_PLAYLIST_TYPE } from '../../lib/video-processing/hls'
 import { useVideoProcessingSettings } from '../../lib/video-processing/settings'
 
-/** Débit de nouvelles générations libres non signées, par IP (architecture phase C § 6). */
+/** Débit de nouvelles générations libres non signées, par IP (IPv6 : par réseau /64 ; architecture phase C § 6). */
 const generations = createTokenBucketLimiter()
 
 /**
@@ -160,7 +161,7 @@ async function deliverMedia(event: H3Event, media: DeliveryMedia, target: Delive
 
   const { object, mutable } = await deliverable(media, target, access, () => {
     if (!generationRateLimited(access) || settings.rateLimit === 0) return
-    const result = generations.take(`gen:${getRequestIP(event) ?? 'unknown'}`, settings.rateLimit)
+    const result = generations.take(`gen:${clientRateKey(event)}`, settings.rateLimit)
     if (!result.allowed) {
       throw mediaError(429, 'TRANSFORM_QUOTA', {
         retryAfter: result.retryAfter,

@@ -16,6 +16,7 @@ import {
 } from '#shared/utils/demo'
 import type { Prisma, User } from '../generated/prisma/client'
 import { createDemoUploadQuota, type DemoUploadQuota } from '../lib/demo/quota'
+import { clientRateKey } from '../lib/http/client-ip'
 
 /**
  * Mode démo (NUXT_DEMO_*, architecture : .claude/architecture-demo.md). La configuration est lue une fois
@@ -153,16 +154,12 @@ function uploadQuota(): DemoUploadQuota {
   return quota
 }
 
-function clientAddress(event: H3Event): string {
-  return getRequestIP(event) ?? 'unknown'
-}
-
 /**
  * Mode démo : refuse un envoi quand le volume du cycle est épuisé (en tout ou pour cette adresse) →
  * `429 DEMO_QUOTA`, `Retry-After` jusqu'à la remise à zéro. Sans effet hors démo.
  */
 export function assertDemoUploadAllowed(event: H3Event): void {
-  if (!useDemo().enabled || uploadQuota().allows(clientAddress(event))) return
+  if (!useDemo().enabled || uploadQuota().allows(clientRateKey(event))) return
   const retryAfter = Math.max(1, Math.ceil((demoNextResetAt() - Date.now()) / 1000))
   setResponseHeader(event, 'Retry-After', retryAfter)
   throw demoError(429, 'DEMO_QUOTA', { retryAfter, resetAt: new Date(demoNextResetAt()).toISOString() })
@@ -170,7 +167,7 @@ export function assertDemoUploadAllowed(event: H3Event): void {
 
 /** Mode démo : compte un fichier reçu dans le volume du cycle. */
 export function recordDemoUpload(event: H3Event, bytes: number): void {
-  if (useDemo().enabled) uploadQuota().record(clientAddress(event), bytes)
+  if (useDemo().enabled) uploadQuota().record(clientRateKey(event), bytes)
 }
 
 /** Erreur de la démo : statut HTTP + code (`data.code`) et précisions, traduits par l'interface. */

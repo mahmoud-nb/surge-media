@@ -61,6 +61,8 @@ watch(user, (value) => {
 
 const { validate, message, clear } = useFormValidation(updateUserSchema, FIELD_IDS)
 const profileStatus = ref<StatusMessage | null>(null)
+// Rôle, statut, lien de mot de passe, double authentification et suppression : mot de passe redemandé (mode sudo).
+const reauth = useReauth()
 const saving = ref(false)
 
 async function saveProfile() {
@@ -71,13 +73,15 @@ async function saveProfile() {
 
   saving.value = true
   try {
-    await $api(`/api/admin/users/${userId.value}`, { method: 'PATCH', body: input })
+    await reauth.run(async () => {
+      await $api(`/api/admin/users/${userId.value}`, { method: 'PATCH', body: input })
+    })
     await refresh()
     if (isSelf.value) await refreshSession()
     profileStatus.value = { variant: 'success', message: t('users.edit.saved') }
   }
   catch (err) {
-    profileStatus.value = { variant: 'error', message: userErrorMessage(err) }
+    if (!isReauthCancelled(err)) profileStatus.value = { variant: 'error', message: userErrorMessage(err) }
   }
   finally {
     saving.value = false
@@ -96,12 +100,12 @@ async function generateLink() {
   link.value = null
   generating.value = true
   try {
-    const result = await $api(`/api/admin/users/${userId.value}/password-link`, { method: 'POST' })
+    const result = await reauth.run(() => $api(`/api/admin/users/${userId.value}/password-link`, { method: 'POST' }))
     link.value = { ...result, email: user.value?.email ?? '' }
     await refresh()
   }
   catch (err) {
-    accessStatus.value = { variant: 'error', message: userErrorMessage(err) }
+    if (!isReauthCancelled(err)) accessStatus.value = { variant: 'error', message: userErrorMessage(err) }
   }
   finally {
     generating.value = false
@@ -112,7 +116,6 @@ const revokingDevices = ref(false)
 
 // ─── Double authentification : réinitialisation par un administrateur (mode sudo) ──
 
-const reauth = useReauth()
 const { mfaErrorMessage } = useMfaErrors()
 const mfaResetOpen = ref(false)
 const resettingMfa = ref(false)
@@ -178,13 +181,15 @@ async function deleteUser() {
   deleteError.value = undefined
   deleting.value = true
   try {
-    await $api(`/api/admin/users/${userId.value}`, { method: 'DELETE' })
+    await reauth.run(async () => {
+      await $api(`/api/admin/users/${userId.value}`, { method: 'DELETE' })
+    })
     flash.set({ variant: 'success', message: t('users.delete.success', { email: user.value?.email ?? '' }) })
     deleteOpen.value = false
     await navigateTo('/admin/users')
   }
   catch (err) {
-    deleteError.value = userErrorMessage(err)
+    if (!isReauthCancelled(err)) deleteError.value = userErrorMessage(err)
   }
   finally {
     deleting.value = false
