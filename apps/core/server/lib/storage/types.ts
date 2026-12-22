@@ -15,6 +15,8 @@ export interface MediaStorage {
   /**
    * Lit un fichier en flux, en entier ou seulement les octets [start, end] (requêtes `Range` :
    * reprise de téléchargement, lecture vidéo). Sous S3, la plage est demandée au service.
+   * Le flux rendu est **déjà ouvert** : un fichier absent rejette la promesse (`StorageFileMissing`), il
+   * n'arrive jamais plus tard en événement `error` d'un flux que personne n'écoute encore.
    */
   getStream: (key: string, range?: ByteRange) => Promise<Readable>
   /**
@@ -36,6 +38,14 @@ export interface MediaStorage {
    * lui (S3), le fichier est d'abord copié dans un dossier temporaire (ffmpeg doit pouvoir s'y déplacer).
    */
   localPath?: (key: string) => string
+}
+
+/** Fichier absent du stockage (perdu, restauration incomplète) alors que la base le connaît. */
+export class StorageFileMissing extends Error {
+  constructor(readonly key: string, options?: ErrorOptions) {
+    super(`Stored file not found: ${key}`, options)
+    this.name = 'StorageFileMissing'
+  }
 }
 
 /** Plage d'octets incluse aux deux bornes. */

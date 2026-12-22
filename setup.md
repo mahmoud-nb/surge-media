@@ -1255,6 +1255,7 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | Video upload cut after exactly 5 minutes | `NUXT_MEDIA_UPLOAD_TIMEOUT` or the proxy timeouts too low |
 | 503 `SERVER_BUSY` | Image queue full: retry after `Retry-After`; adjust `NUXT_MEDIA_PROCESSING_*` |
 | 429 `TRANSFORM_QUOTA` on `/m/` | 50 derivatives for this media version (reuse sizes or presets), or too many new transformations from one address (CDN: raise `NUXT_MEDIA_TRANSFORM_RATE_LIMIT`, list it in `NUXT_TRUST_PROXY`) |
+| A media item answers 404 or its download is cut, although it is listed in the administration | Its file is missing from the storage or incomplete (partial restore, other disk or bucket): the server log gives its storage key, once per hour and file. Restore it from the backup, or replace the file in the administration |
 | Private image broken on an external page after a secret change | Old links were signed with the previous secret: set it in `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET` for 7 days |
 | Upload refused with 415 | Format not accepted (HEIC, TIFF, SVG…), or MKV/AVI/… while video processing is inactive |
 | "Video processing disabled: ffmpeg not found or unusable" at startup | Install ffmpeg 6+ with `libx264` and `aac`, or set `NUXT_FFMPEG_PATH`/`NUXT_FFPROBE_PATH`, then restart |
