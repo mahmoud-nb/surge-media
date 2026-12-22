@@ -114,12 +114,16 @@ The country is that of the address SurgeMedia sees. Set `NUXT_TRUST_PROXY` so th
 
 The address of each request is looked up in memory, on your server, then forgotten: only the country is added to the totals.
 
+## Most served media
+
+The list shows the first 25 media items, and the button below it shows up to 50 in all. Sort them by requests, bytes sent, views or playbacks, and filter them by type: images, videos or audio. A deleted media item no longer has a type, so it only appears without a filter.
+
 ## Export as CSV
 
 **Export as CSV**, on the Statistics pages, downloads the figures of the space and period shown, ready for a spreadsheet. Choose what the file contains:
 
 - **Over time**: one row per hour, day or month, with every counter;
-- **Media**: one row per media item served, up to 5,000;
+- **Media**: one row per media item served, up to 5,000, in the order and of the type chosen on the page;
 - **Breakdowns**: one row per format, preset, site, country and so on.
 
 Columns have the same names as in the API. The separator follows the language of the interface: a comma in English, a semicolon in French.

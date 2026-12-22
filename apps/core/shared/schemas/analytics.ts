@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ANALYTICS_PERIODS, API_USAGE_PERIODS, parseDayIso, STATS_EXPORTS, TOP_MEDIA_SORTS } from '../utils/analytics'
+import { ENABLED_MEDIA_KINDS, type MediaKind } from '../utils/media'
 import { EMAIL_LOCALES } from '../utils/users'
 
 /** PUT /api/admin/settings/analytics : réglages de l'administration (les variables l'emportent). */
@@ -27,6 +28,8 @@ export const statsQuerySchema = z.object({
 
 export const statsMediaQuerySchema = statsQuerySchema.extend({
   sort: z.enum(TOP_MEDIA_SORTS).catch('requests').default('requests'),
+  /** Un seul genre de médias (images, vidéos, audio) ; absent ou inconnu : tous. */
+  kind: z.enum(ENABLED_MEDIA_KINDS as [MediaKind, ...MediaKind[]]).optional().catch(undefined),
 })
 
 /** GET /api/admin/stats/export.csv : contenu, et langue du tableur (séparateur « ; » en français, « , » en anglais). */

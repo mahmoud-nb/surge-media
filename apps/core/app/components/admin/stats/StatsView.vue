@@ -6,8 +6,17 @@
  * encart « Ce que mesurent ces chiffres » et export CSV. Vues et lectures (signal des composants, AN-3) dès qu'il en est reçu sur la
  * période. Données à une minute près, jours et mois dans le fuseau des statistiques.
  */
-import { ArrowDownToLine, Eye, FileAudio, FileQuestion, FileText, Film, Gauge, Image as ImageIcon, MonitorPlay, PlayCircle } from '@lucide/vue'
-import { ANALYTICS_PERIODS, type AnalyticsDimension, type AnalyticsPeriod, type TopMediaSort } from '#shared/utils/analytics'
+import { ArrowDownToLine, ChevronDown, Eye, FileAudio, FileQuestion, FileText, Film, Gauge, Image as ImageIcon, MonitorPlay, PlayCircle } from '@lucide/vue'
+import {
+  ANALYTICS_PERIODS,
+  STATS_EXPORT_MAX_MEDIA,
+  STATS_TOP_MEDIA_MAX,
+  STATS_TOP_MEDIA_SHOWN,
+  type AnalyticsDimension,
+  type AnalyticsPeriod,
+  type TopMediaSort,
+} from '#shared/utils/analytics'
+import { ENABLED_MEDIA_KINDS, type MediaKind } from '#shared/utils/media'
 
 const props = defineProps<{
   /** Projet imposé (onglet du projet) ; sinon sélecteur d'espace. */
@@ -22,7 +31,7 @@ const { spaces } = useAnalyticsSpaces()
 const { number, bytes, periodLabels, dimensionValue, watchTime } = useStatsFormat()
 const demo = useDemoInfo()
 
-const ids = { controls: useId(), media: useId(), breakdowns: useId(), explain: useId() }
+const ids = { controls: useId(), media: useId(), mediaTable: useId(), mediaMore: useId(), breakdowns: useId(), explain: useId() }
 const heading = computed(() => (props.headingLevel === 3 ? 'h3' : 'h2'))
 const subheading = computed(() => (props.headingLevel === 3 ? 'h4' : 'h3'))
 
@@ -62,10 +71,29 @@ const sortOptions = computed(() => [
     ? [{ value: 'views' as const, label: t('stats.media.sort.views') }, { value: 'plays' as const, label: t('stats.media.sort.plays') }]
     : []),
 ])
+/** Genre des médias du classement (et de l'export des médias) ; vide = tous. */
+const mediaKind = ref<MediaKind | ''>('')
+const kindOptions = computed(() => [
+  { value: '' as const, label: t('media.filters.allKinds') },
+  ...ENABLED_MEDIA_KINDS.map(kind => ({ value: kind, label: t(`media.kinds.${kind}`) })),
+])
 
 const query = computed(() => ({ space: space.value, period: period.value }))
 const { data, error, refresh, status } = useApiFetch('/api/admin/stats', { query })
-const { data: top } = useApiFetch('/api/admin/stats/media', { query: computed(() => ({ ...query.value, sort: mediaSort.value })) })
+const { data: top } = useApiFetch('/api/admin/stats/media', { query: computed(() => ({ ...query.value, sort: mediaSort.value, kind: mediaKind.value || undefined })) })
+
+// ─── Médias affichés : les premiers, puis tous ceux reçus (50 au plus) ───────
+const showAllMedia = ref(false)
+const topItems = computed(() => top.value?.items ?? [])
+const hiddenMediaCount = computed(() => Math.max(0, topItems.value.length - STATS_TOP_MEDIA_SHOWN))
+const shownMedia = computed(() => (showAllMedia.value ? topItems.value : topItems.value.slice(0, STATS_TOP_MEDIA_SHOWN)))
+async function toggleAllMedia() {
+  showAllMedia.value = !showAllMedia.value
+  if (showAllMedia.value) return
+  // Liste raccourcie : le bouton, qui garde le focus, est remonté au-dessus de l'écran.
+  await nextTick()
+  document.getElementById(ids.mediaMore)?.scrollIntoView({ block: 'center' })
+}
 
 const BREAKDOWNS: readonly AnalyticsDimension[] = ['format', 'target', 'preset', 'referrer', 'country', 'error', 'robot', 'client']
 const breakdowns = BREAKDOWNS.map(dimension => ({
@@ -172,7 +200,7 @@ function share(value: number, total: number): string {
       <p class="pb-2 text-sm text-muted-foreground">
         {{ freshness }}
       </p>
-      <AdminStatsExport v-if="data" class="sm:ml-auto" :space="space" :space-label="spaceLabel" :period="period" :sort="mediaSort" />
+      <AdminStatsExport v-if="data" class="sm:ml-auto" :space="space" :space-label="spaceLabel" :period="period" :sort="mediaSort" :kind="mediaKind || undefined" />
     </div>
 
     <UiAlert v-if="simulatedUntil" variant="info">
@@ -217,17 +245,27 @@ function share(value: number, total: number): string {
       <!-- Médias les plus servis -->
       <section :aria-labelledby="ids.media" class="grid gap-4 rounded-xl border border-border bg-surface p-6 shadow-xs">
         <div class="flex flex-wrap items-end justify-between gap-4">
-          <component :is="heading" :id="ids.media" class="text-lg font-semibold text-foreground">
-            {{ t('stats.media.title') }}
-          </component>
-          <UiFormField v-slot="field" :label="t('stats.media.sort.label')" class="min-w-44">
-            <UiSelect v-bind="field" v-model="mediaSort" :options="sortOptions" />
-          </UiFormField>
+          <div class="grid gap-1">
+            <component :is="heading" :id="ids.media" class="text-lg font-semibold text-foreground">
+              {{ t('stats.media.title') }}
+            </component>
+            <p class="text-sm text-muted-foreground">
+              {{ t('stats.media.limit', { max: number(STATS_TOP_MEDIA_MAX), exported: number(STATS_EXPORT_MAX_MEDIA) }) }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-end gap-4">
+            <UiFormField v-slot="field" :label="t('media.filters.kind')" class="min-w-36">
+              <UiSelect v-bind="field" v-model="mediaKind" :options="kindOptions" />
+            </UiFormField>
+            <UiFormField v-slot="field" :label="t('stats.media.sort.label')" class="min-w-44">
+              <UiSelect v-bind="field" v-model="mediaSort" :options="sortOptions" />
+            </UiFormField>
+          </div>
         </div>
-        <p v-if="!top?.items.length" class="text-sm text-muted-foreground">
-          {{ t('stats.media.empty') }}
+        <p v-if="!topItems.length" class="text-sm text-muted-foreground">
+          {{ mediaKind ? t('stats.media.emptyKind') : t('stats.media.empty') }}
         </p>
-        <div v-else class="overflow-x-auto rounded-lg border border-border" tabindex="0" role="region" :aria-label="t('stats.media.table')">
+        <div v-else :id="ids.mediaTable" class="overflow-x-auto rounded-lg border border-border" tabindex="0" role="region" :aria-label="t('stats.media.table')">
           <table class="w-full text-left text-sm">
             <thead class="bg-muted/50 text-muted-foreground">
               <tr>
@@ -254,9 +292,9 @@ function share(value: number, total: number): string {
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
-              <tr v-for="item in top.items" :key="item.mediaId">
+              <tr v-for="item in shownMedia" :key="item.mediaId">
                 <th scope="row" class="px-3 py-2 font-normal">
-                  <div v-if="item.media" class="flex min-w-0 items-center gap-3">
+                  <div v-if="item.media" class="flex min-w-40 items-center gap-3">
                     <span class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
                       <img v-if="item.media.previewUrl" :src="item.media.previewUrl" alt="" loading="lazy" class="size-full object-cover">
                       <component :is="kindIcon(item.media.kind)" v-else class="size-5 text-muted-foreground" aria-hidden="true" />
@@ -290,6 +328,25 @@ function share(value: number, total: number): string {
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p role="status" class="text-sm text-muted-foreground">
+            <template v-if="topItems.length">
+              {{ t('stats.media.shown', { shown: number(shownMedia.length), total: number(topItems.length) }, topItems.length) }}
+            </template>
+          </p>
+          <UiButton
+            v-if="hiddenMediaCount > 0"
+            :id="ids.mediaMore"
+            variant="ghost"
+            size="sm"
+            :aria-expanded="showAllMedia"
+            :aria-controls="ids.mediaTable"
+            @click="toggleAllMedia"
+          >
+            <ChevronDown :class="cn('transition-transform', showAllMedia && 'rotate-180')" aria-hidden="true" />
+            {{ showAllMedia ? t('stats.media.showLess') : t('stats.media.showMore', { count: number(hiddenMediaCount) }, hiddenMediaCount) }}
+          </UiButton>
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import {
   type StatsExport,
   type TopMediaSort,
 } from '#shared/utils/analytics'
+import type { MediaKind } from '#shared/utils/media'
 import type { EmailLocale } from '#shared/utils/users'
 import { apiBreakdownValue, apiPeriodLabel } from './api-read'
 import { mediaSpace } from './collector'
@@ -53,8 +54,8 @@ async function seriesRows(scope: StatsScope, range: StatsRange): Promise<CsvValu
 }
 
 /** Médias du classement ; titre et nom vides pour un média supprimé, ou parti dans un espace que le compte ne lit pas. */
-async function mediaRows(scope: StatsScope, range: StatsRange, sort: TopMediaSort): Promise<CsvValue[][]> {
-  const rows = await readTopMedia(scope, range, sort, STATS_EXPORT_MAX_MEDIA)
+async function mediaRows(scope: StatsScope, range: StatsRange, sort: TopMediaSort, kind?: MediaKind): Promise<CsvValue[][]> {
+  const rows = await readTopMedia(scope, range, sort, STATS_EXPORT_MAX_MEDIA, 0, kind)
   const prisma = await usePrisma()
   const details = new Map<string, { title: string | null, originalName: string, kind: string, projectId: string | null }>()
   for (const ids of chunk(rows.map(row => row.mediaId))) {
@@ -88,9 +89,9 @@ async function breakdownRows(scope: StatsScope, range: StatsRange): Promise<CsvV
   return rows
 }
 
-export async function buildStatsExport(scope: StatsScope, range: StatsRange, options: { content: StatsExport, sort: TopMediaSort, locale: EmailLocale }): Promise<string> {
+export async function buildStatsExport(scope: StatsScope, range: StatsRange, options: { content: StatsExport, sort: TopMediaSort, kind?: MediaKind, locale: EmailLocale }): Promise<string> {
   const rows = options.content === 'media'
-    ? await mediaRows(scope, range, options.sort)
+    ? await mediaRows(scope, range, options.sort, options.kind)
     : options.content === 'breakdowns'
       ? await breakdownRows(scope, range)
       : await seriesRows(scope, range)

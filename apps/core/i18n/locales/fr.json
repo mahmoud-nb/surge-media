@@ -2278,6 +2278,7 @@
     },
     "media": {
       "title": "Médias les plus servis",
+      "limit": "{max} médias au plus, dans l'ordre choisi. L'export CSV en contient jusqu'à {exported}.",
       "table": "Tableau des médias les plus servis",
       "sort": {
         "label": "Classer par",
@@ -2287,6 +2288,10 @@
         "plays": "Lectures"
       },
       "empty": "Aucun média servi sur la période.",
+      "emptyKind": "Aucun média de ce type dans ce classement sur la période.",
+      "shown": "{shown} média affiché sur {total} | {shown} médias affichés sur {total}",
+      "showMore": "Afficher le média suivant | Afficher les {count} médias suivants",
+      "showLess": "Afficher moins de médias",
       "columns": {
         "media": "Média"
       },
@@ -2420,7 +2425,7 @@
       },
       "media": {
         "label": "Médias",
-        "description": "Une ligne par média servi, {max} au plus, dans le classement choisi."
+        "description": "Une ligne par média servi, {max} au plus, dans le classement et le type choisis."
       },
       "breakdowns": {
         "label": "Répartitions",

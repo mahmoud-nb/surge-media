@@ -341,6 +341,8 @@ describe('lecture', () => {
     expect(statsQuerySchema.parse({ space: 'abc_123-x', period: '12m' })).toEqual({ space: 'abc_123-x', period: '12m' })
     expect(statsQuerySchema.parse({ space: '../x', period: '1y' })).toEqual({ space: 'all', period: '30d' })
     expect(statsMediaQuerySchema.parse({ sort: 'name' }).sort).toBe('requests')
+    expect(statsMediaQuerySchema.parse({ kind: 'VIDEO' }).kind).toBe('VIDEO')
+    expect(statsMediaQuerySchema.parse({ kind: 'OTHER' }).kind).toBeUndefined()
     expect(statsRecentQuerySchema.parse({ ids: 'a, b,,a' }).ids).toEqual(['a', 'b'])
     expect(statsRecentQuerySchema.parse({ ids: Array.from({ length: 150 }, (_, i) => `m${i}`).join(',') }).ids).toHaveLength(100)
   })

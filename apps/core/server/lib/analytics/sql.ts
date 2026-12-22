@@ -102,6 +102,61 @@ export function buildLastServedStatement(provider: DatabaseProvider, ids: readon
   }
 }
 
+export interface TopMediaQuery {
+  /** Compteurs additionnés, dont celui du classement. */
+  counters: readonly string[]
+  sort: string
+  /** Genre des médias (`Media.kind`). */
+  kind: string
+  /** Espaces lus ; null = tous. */
+  spaces: readonly string[] | null
+  days: { from: number, to: number }
+  months: { from: number, to: number } | null
+  limit: number
+  skip: number
+}
+
+/**
+ * Classement des médias d'un genre : `MediaUsage` n'a ni genre, ni lien avec `Media` (statistiques gardées après une
+ * suppression), donc une sous-requête. Un média supprimé n'a plus de genre ; un média parti dans un autre espace que ceux
+ * lus est écarté aussi : sa présence révélerait son genre. Genre écrit en clair : PostgreSQL ne compare pas un paramètre
+ * texte à une énumération.
+ */
+export function buildTopMediaStatement(provider: DatabaseProvider, query: TopMediaQuery): SqlStatement {
+  if (!/^[A-Z]+$/.test(query.kind)) throw new TypeError(`Invalid media kind: ${query.kind}`)
+  const q = (name: string) => quoteIdentifier(provider, name)
+  const params: SqlValue[] = []
+  const mark = (value: SqlValue) => {
+    params.push(value)
+    return placeholder(provider, params.length)
+  }
+  const list = (values: readonly string[]) => values.map(mark).join(', ')
+  const slice = (bucket: string, { from, to }: { from: number, to: number }) => `(${q('bucket')} = ${mark(bucket)} AND ${q('period')} >= ${mark(from)} AND ${q('period')} <= ${mark(to)})`
+
+  // Dans l'ordre du texte : MySQL et SQLite numérotent leurs `?` par position.
+  const where = [`(${[slice('day', query.days), ...(query.months ? [slice('month', query.months)] : [])].join(' OR ')})`]
+  const media = [`${q('kind')} = '${query.kind}'`]
+  if (query.spaces) {
+    where.push(`${q('space')} IN (${list(query.spaces)})`)
+    const projects = query.spaces.filter(space => space.startsWith('project:')).map(space => space.slice('project:'.length))
+    const owners = [
+      ...(query.spaces.includes('library') ? [`${q('projectId')} IS NULL`] : []),
+      ...(projects.length > 0 ? [`${q('projectId')} IN (${list(projects)})`] : []),
+    ]
+    media.push(`(${owners.join(' OR ')})`)
+  }
+  where.push(`${q('mediaId')} IN (SELECT ${q('id')} FROM ${q('Media')} WHERE ${media.join(' AND ')})`)
+  return {
+    sql: [
+      `SELECT ${[q('mediaId'), ...query.counters.map(counter => `SUM(${q(counter)}) AS ${q(counter)}`)].join(', ')}`,
+      `FROM ${q('MediaUsage')} WHERE ${where.join(' AND ')}`,
+      `GROUP BY ${q('mediaId')} ORDER BY SUM(${q(query.sort)}) DESC, ${q('mediaId')} ASC`,
+      `LIMIT ${Math.trunc(query.limit)} OFFSET ${Math.trunc(query.skip)}`,
+    ].join(' '),
+    params,
+  }
+}
+
 /** Découpe en lots de `size`. */
 export function chunk<T>(items: readonly T[], size = ROWS_PER_STATEMENT): T[][] {
   const out: T[][] = []
