@@ -1,3 +1,4 @@
+import { readDatabaseEnv } from '#shared/database'
 import {
   addDays,
   addMonths,
@@ -7,18 +8,21 @@ import {
   MEDIA_COUNTERS,
   monthOfDay,
   SPACE_COUNTERS,
+  STATS_TOP_MEDIA_MAX,
   type AnalyticsDimension,
   type AnalyticsPeriod,
   type MediaCounter,
   type SpaceCounter,
   type TopMediaSort,
 } from '#shared/utils/analytics'
+import type { MediaKind } from '#shared/utils/media'
 import { hasPermission, hasScope, spaceScopes } from '#shared/utils/permissions'
 import type { User } from '../../generated/prisma/client'
 import { createLruCache } from '../cache/lru'
 import { createAnalyticsCalendar } from './calendar'
 import { mediaSpace } from './collector'
 import { useAnalyticsSettings } from './settings'
+import { buildTopMediaStatement } from './sql'
 
 /**
  * Lecture des statistiques pour l'administration (architecture-analytics § 9) : séries et totaux d'un espace (ou de
@@ -186,19 +190,20 @@ export function forgetTopMedia(): void {
 
 /**
  * Médias les plus servis : identifiants et compteurs (50 par défaut ; `skip` : pages de l'API v1), au plus vieux de
- * 5 minutes. Demandes simultanées d'un même classement : un seul calcul. Résultat partagé : ne pas le modifier.
+ * 5 minutes. Demandes simultanées d'un même classement : un seul calcul. Résultat partagé : ne pas le modifier. `kind` :
+ * un seul genre, médias supprimés ou partis dans un espace non lu écartés (buildTopMediaStatement).
  */
-export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = 50, skip = 0): Promise<readonly TopMedia[]> {
+export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit = STATS_TOP_MEDIA_MAX, skip = 0, kind?: MediaKind): Promise<readonly TopMedia[]> {
   if (scope?.length === 0) return []
-  if (limit > TOP_MEDIA_PAGE_MAX) return rankMedia(scope, range, sort, limit, skip)
-  const key = JSON.stringify([scope && [...scope].sort(), range.days, range.months, sort, limit, skip])
+  if (limit > TOP_MEDIA_PAGE_MAX) return rankMedia(scope, range, sort, limit, skip, kind)
+  const key = JSON.stringify([scope && [...scope].sort(), range.days, range.months, sort, limit, skip, kind ?? null])
   const cached = topMediaCache.get(key)
   if (cached) return cached
   let pending = topMediaPending.get(key)
   if (!pending) {
     const generation = topMediaGeneration
     const started = performance.now()
-    pending = rankMedia(scope, range, sort, limit, skip).then((rows) => {
+    pending = rankMedia(scope, range, sort, limit, skip, kind).then((rows) => {
       const ttl = Math.min(TOP_MEDIA_TTL_MAX_MS, Math.round((performance.now() - started) * TOP_MEDIA_TTL_FACTOR))
       if (generation === topMediaGeneration) topMediaCache.set(key, rows, ttl)
       return rows
@@ -213,18 +218,28 @@ export async function readTopMedia(scope: StatsScope, range: StatsRange, sort: T
   return pending
 }
 
-async function rankMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit: number, skip: number): Promise<TopMedia[]> {
+async function rankMedia(scope: StatsScope, range: StatsRange, sort: TopMediaSort, limit: number, skip: number, kind: MediaKind | undefined): Promise<TopMedia[]> {
   const prisma = await usePrisma()
   const paged = limit <= TOP_MEDIA_PAGE_MAX
-  const rows = await prisma.mediaUsage.groupBy({
-    by: ['mediaId'],
-    where: { ...spaceWhere(scope), ...detailPeriods(range) },
-    // Une page : le rang seul d'abord (moitié moins de temps que les 17 sommes de tous les médias).
-    _sum: paged ? sumOf([sort]) : sumOf(MEDIA_COUNTERS),
-    orderBy: [{ _sum: { [sort]: 'desc' } }, { mediaId: 'asc' }],
-    skip,
-    take: limit,
-  })
+  // Une page : le rang seul d'abord (moitié moins de temps que les 17 sommes de tous les médias).
+  const summed: readonly MediaCounter[] = paged ? [sort] : MEDIA_COUNTERS
+  let rows: { mediaId: string, _sum: Partial<Record<string, bigint | number | null>> }[]
+  if (kind) {
+    const statement = buildTopMediaStatement(readDatabaseEnv().provider, { counters: summed, sort, kind, spaces: scope, days: range.days, months: range.months, limit, skip })
+    const found = await prisma.$queryRawUnsafe<({ mediaId: string } & Record<string, bigint | number | null>)[]>(statement.sql, ...statement.params)
+    rows = found.map(({ mediaId, ...sums }) => ({ mediaId, _sum: sums }))
+  }
+  else {
+    const groups = await prisma.mediaUsage.groupBy({
+      by: ['mediaId'],
+      where: { ...spaceWhere(scope), ...detailPeriods(range) },
+      _sum: paged ? sumOf([sort]) : sumOf(MEDIA_COUNTERS),
+      orderBy: [{ _sum: { [sort]: 'desc' } }, { mediaId: 'asc' }],
+      skip,
+      take: limit,
+    })
+    rows = groups
+  }
   const counters = paged ? await readMediaCounters(scope, range, rows.map(row => row.mediaId)) : null
   return rows
     .map(row => ({ mediaId: row.mediaId, ...(counters?.get(row.mediaId) ?? readSums(MEDIA_COUNTERS, row._sum)) }))

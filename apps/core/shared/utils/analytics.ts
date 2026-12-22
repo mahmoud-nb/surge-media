@@ -54,6 +54,10 @@ export const COUNTRY_UNKNOWN = REFERRER_SPECIAL.unknown
 export const STATS_EXPORTS = ['series', 'media', 'breakdowns'] as const
 export type StatsExport = (typeof STATS_EXPORTS)[number]
 
+/** Médias les plus servis de la page Statistiques : nombre renvoyé, et nombre affiché avant « Afficher plus ». */
+export const STATS_TOP_MEDIA_MAX = 50
+export const STATS_TOP_MEDIA_SHOWN = 25
+
 /** Médias au plus dans un export. */
 export const STATS_EXPORT_MAX_MEDIA = 5000
 

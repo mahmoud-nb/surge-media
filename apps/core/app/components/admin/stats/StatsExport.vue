@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * Export CSV des statistiques affichées (architecture-analytics § 9.2, AN-4) : contenu au choix, puis téléchargement par
- * un lien ordinaire (session du compte). Espace, période et classement sont ceux de la page.
+ * un lien ordinaire (session du compte). Espace, période, classement et type de médias sont ceux de la page.
  */
 import { Download } from '@lucide/vue'
 import { STATS_EXPORT_MAX_MEDIA, STATS_EXPORTS, type AnalyticsPeriod, type StatsExport, type TopMediaSort } from '#shared/utils/analytics'
+import type { MediaKind } from '#shared/utils/media'
 
 const props = defineProps<{
   space: string
@@ -12,6 +13,8 @@ const props = defineProps<{
   spaceLabel: string
   period: AnalyticsPeriod
   sort: TopMediaSort
+  /** Genre des médias du classement affiché ; absent = tous. */
+  kind?: MediaKind
 }>()
 
 const { t, locale } = useI18n()
@@ -23,7 +26,7 @@ const options = computed(() => STATS_EXPORTS.map(value => ({
   label: t(`stats.export.${value}.label`),
   description: t(`stats.export.${value}.description`, { max: number(STATS_EXPORT_MAX_MEDIA) }),
 })))
-const href = computed(() => `/api/admin/stats/export.csv?${new URLSearchParams({ space: props.space, period: props.period, content: content.value, sort: props.sort, lang: locale.value })}`)
+const href = computed(() => `/api/admin/stats/export.csv?${new URLSearchParams({ space: props.space, period: props.period, content: content.value, sort: props.sort, ...(props.kind ? { kind: props.kind } : {}), lang: locale.value })}`)
 </script>
 
 <template>

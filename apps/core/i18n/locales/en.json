@@ -2278,6 +2278,7 @@
     },
     "media": {
       "title": "Most served media",
+      "limit": "Up to {max} media items, in the chosen order. The CSV export holds up to {exported}.",
       "table": "Table of the most served media",
       "sort": {
         "label": "Sort by",
@@ -2287,6 +2288,10 @@
         "plays": "Playbacks"
       },
       "empty": "No media served in this period.",
+      "emptyKind": "No media of this type in this ranking for the period.",
+      "shown": "{shown} of {total} media item shown | {shown} of {total} media items shown",
+      "showMore": "Show the next media item | Show the next {count} media items",
+      "showLess": "Show fewer media items",
       "columns": {
         "media": "Media"
       },
@@ -2420,7 +2425,7 @@
       },
       "media": {
         "label": "Media",
-        "description": "One row per media item served, up to {max}, in the chosen order."
+        "description": "One row per media item served, up to {max}, in the chosen order and of the chosen type."
       },
       "breakdowns": {
         "label": "Breakdowns",

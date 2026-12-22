@@ -114,12 +114,16 @@ Le pays est celui de l’adresse que voit SurgeMedia. Réglez `NUXT_TRUST_PROXY`
 
 L’adresse de chaque requête est recherchée en mémoire, sur votre serveur, puis oubliée : seul le pays s’ajoute aux totaux.
 
+## Médias les plus servis
+
+La liste montre les 25 premiers médias, et le bouton placé dessous en ajoute jusqu’à 50 en tout. Classez-les par requêtes, octets envoyés, vues ou lectures, et filtrez-les par type : images, vidéos ou audio. Un média supprimé n’a plus de type : il n’apparaît que sans filtre.
+
 ## Exporter en CSV
 
 **Exporter en CSV**, dans les pages Statistiques, télécharge les chiffres de l’espace et de la période affichés, prêts pour un tableur. Choisissez le contenu du fichier :
 
 - **Évolution** : une ligne par heure, par jour ou par mois, avec tous les compteurs ;
-- **Médias** : une ligne par média servi, 5 000 au plus ;
+- **Médias** : une ligne par média servi, 5 000 au plus, avec le classement et le type choisis dans la page ;
 - **Répartitions** : une ligne par format, préréglage, site, pays, etc.
 
 Les colonnes portent les mêmes noms que dans l’API. Le séparateur suit la langue de l’interface : point-virgule en français, virgule en anglais.
