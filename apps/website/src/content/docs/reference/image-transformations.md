@@ -71,3 +71,5 @@ Each project chooses what free parameters can do: `OPEN` (default), `SIGNED` (si
 | `404` | `PRESET_NOT_FOUND` | Unknown preset. |
 | `429` | `TRANSFORM_QUOTA` | Too many variants for this media, or too many generations from this IP (`Retry-After`). |
 | `503` | `SERVER_BUSY` | Processing queue full. Retry after `Retry-After` seconds. |
+
+The response body is JSON, with the code in `data.code`. Only a visitor who opens the address in a browser tab gets an error page.

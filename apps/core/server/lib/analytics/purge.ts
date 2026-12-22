@@ -1,5 +1,6 @@
 import { readDatabaseEnv } from '#shared/database'
 import { purgeBounds } from '#shared/utils/analytics'
+import { forgetTopMedia } from './read'
 import { useAnalytics } from './service'
 import { buildClearLastServedStatement } from './sql'
 
@@ -11,6 +12,12 @@ export type AnalyticsPurge = { all: true } | { all: false, beforeDay: number }
  * autres processus écrivent encore au plus une minute de compteurs. → lignes supprimées.
  */
 export async function purgeAnalytics(purge: AnalyticsPurge): Promise<number> {
+  const deleted = await deleteCounters(purge)
+  forgetTopMedia()
+  return deleted
+}
+
+async function deleteCounters(purge: AnalyticsPurge): Promise<number> {
   const prisma = await usePrisma()
   if (purge.all) {
     useAnalytics()?.collector.drain()

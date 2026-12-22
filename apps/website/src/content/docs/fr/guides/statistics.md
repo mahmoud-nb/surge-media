@@ -26,7 +26,7 @@ Chaque compte ne voit que les projets dont il peut lire les médias. Les clés d
 - **Réponses 304**, refus (lien expiré, média privé…) et robots déclarés, chacun compté à part.
 - **Répartitions** : formats, fichiers servis, préréglages, sites d’affichage (domaine seulement), pays, refus, robots, clients.
 
-Les aperçus de l’administration ne sont jamais comptés. Les chiffres ont au plus une minute de retard.
+Les aperçus de l’administration ne sont jamais comptés. Les chiffres ont au plus une minute de retard ; sur une très grande installation, le classement des médias les plus servis peut en avoir jusqu’à 5.
 
 :::caution[Derrière un CDN]
 Un CDN répond lui-même à la plupart des requêtes : SurgeMedia ne compte que celles qui lui parviennent. Pour savoir ce que les visiteurs voient vraiment, activez les vues et les lectures.

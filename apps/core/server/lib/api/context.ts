@@ -5,6 +5,7 @@ import { touchCredential } from '../access/credentials'
 import { browserGuard, type Principal, principalProjectScopes, resolvePrincipal } from '../access/principal'
 import { getProjectState, type ProjectState } from '../projects/state'
 import { apiProblem, invalidRequest, sendProblem } from './problem'
+import { clientRateKey } from '../http/client-ip'
 import { createTokenBucketLimiter, rateLimitHeaders } from './rate-limit'
 
 /**
@@ -50,7 +51,8 @@ function rateLimits(event: H3Event): RateLimits {
 /** Identité de l'appelant, ou problème 400/401/403/429. */
 export async function authenticateApiRequest(event: H3Event): Promise<ApiPrincipal> {
   const limits = rateLimits(event)
-  const ip = getRequestIP(event) ?? 'unknown'
+  // Limites par adresse : une IPv6 compte pour son réseau /64.
+  const ip = clientRateKey(event)
 
   if ('access_token' in getQuery(event)) {
     throw apiProblem('INVALID_REQUEST', 'Send credentials in the Authorization header, never in the URL.')
@@ -94,7 +96,7 @@ export async function authenticateApiRequest(event: H3Event): Promise<ApiPrincip
   if (!result.allowed) throw apiProblem('RATE_LIMITED', undefined, { headers: { 'Retry-After': String(result.retryAfter) } })
 
   // Dernière utilisation : celle de l'identifiant présenté (pas de l'émetteur d'un jeton délégué).
-  if (!principal.delegated) touchCredential(credential, ip)
+  if (!principal.delegated) touchCredential(credential, getRequestIP(event) ?? 'unknown')
   return principal
 }
 
@@ -105,7 +107,7 @@ export async function authenticateApiRequest(event: H3Event): Promise<ApiPrincip
 export function requireUploadAllowance(event: H3Event, principal: ApiPrincipal): void {
   const limits = rateLimits(event)
   const key = principal.delegated
-    ? `up:dt:${principal.credential.id}:${getRequestIP(event) ?? 'unknown'}`
+    ? `up:dt:${principal.credential.id}:${clientRateKey(event)}`
     : `up:${principal.credential.id}`
   const result = limiter.take(key, limits.uploads)
   for (const [name, value] of Object.entries(rateLimitHeaders('uploads', result))) appendResponseHeader(event, name, value)
