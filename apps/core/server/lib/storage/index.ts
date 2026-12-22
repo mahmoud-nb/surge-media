@@ -6,7 +6,7 @@ import { Disk } from 'flydrive'
 import { createFlydriveStorage } from './flydrive'
 import type { MediaStorage, MediaStorageConfig } from './types'
 
-export type { MediaStorage } from './types'
+export { StorageFileMissing, type MediaStorage } from './types'
 
 /**
  * Crée le stockage configuré. Ajouter un backend (GCS, Azure…) = un `case` ici et, si besoin,

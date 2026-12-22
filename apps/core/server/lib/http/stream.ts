@@ -62,3 +62,21 @@ export function countSentBytes(response: ServerResponse, stream: Readable, expec
   })
   response.once('close', () => done(sent, sent >= expected && response.writableFinished))
 }
+
+/**
+ * Fichier du stockage plus court que la taille annoncée (copie ou restauration interrompue) : la connexion est
+ * coupée à la fin du flux. Sinon la réponse se termine sans tous les octets du `Content-Length` et le client les
+ * attend sur la connexion persistante, jusqu'à son propre délai. À appeler avant `sendStream`, dans le même tour
+ * de boucle : l'écouteur `end` doit passer avant celui qui termine la réponse.
+ */
+export function closeWhenShort(response: ServerResponse, stream: Readable, expected: number, onShort: (received: number) => void): void {
+  let received = 0
+  stream.on('data', (chunk: { length: number }) => {
+    received += chunk.length
+  })
+  stream.once('end', () => {
+    if (received >= expected) return
+    response.destroy()
+    onShort(received)
+  })
+}
