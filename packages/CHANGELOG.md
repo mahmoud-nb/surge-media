@@ -5,6 +5,12 @@ released together with the same version — are documented in this file. Version
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
 
+## [0.4.1](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.4.0...libs-v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+* **client:** Let Astro show SurgeMedia errors during a build ([#121](https://github.com/mahmoud-nb/surge-media/issues/121)) ([c6007de](https://github.com/mahmoud-nb/surge-media/commit/c6007dee7a347c9de85a81faf1eb17e1a2107eaf))
+
 ## [0.4.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.3.1...libs-v0.4.0) (2026-12-22)
 
 ### Features
