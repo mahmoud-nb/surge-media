@@ -5,6 +5,18 @@ released together with the same version — are documented in this file. Version
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
 
+## [0.5.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.4.1...libs-v0.5.0) (2026-12-23)
+
+### Features
+
+* **api:** Limit delegated tokens to a folder and add browsing stores ([#132](https://github.com/mahmoud-nb/surge-media/issues/132)) ([dd43a83](https://github.com/mahmoud-nb/surge-media/commit/dd43a83fb69a7fe36ba86be2ca860ebc554ae333))
+* **core:** Convert audio files to AAC and accept seven more formats ([#128](https://github.com/mahmoud-nb/surge-media/issues/128)) ([d3b7903](https://github.com/mahmoud-nb/surge-media/commit/d3b79031ab0ae7d0e4f7da2458e3f9dab4678f11))
+* **core:** Warn administrators of operations problems by e-mail and webhook ([#127](https://github.com/mahmoud-nb/surge-media/issues/127)) ([2845803](https://github.com/mahmoud-nb/surge-media/commit/28458031636020e2353afef09340ab2b11195192)), references [#124](https://github.com/mahmoud-nb/surge-media/issues/124) [#125](https://github.com/mahmoud-nb/surge-media/issues/125)
+* **vue:** Add a media browser with folders, filters and selection ([#134](https://github.com/mahmoud-nb/surge-media/issues/134)) ([d799ab8](https://github.com/mahmoud-nb/surge-media/commit/d799ab8ef602c0605809d35ced9f1207d13d8297)), references [#132](https://github.com/mahmoud-nb/surge-media/issues/132)
+* **vue:** Add a media gallery and a full-screen lightbox ([#133](https://github.com/mahmoud-nb/surge-media/issues/133)) ([7399c44](https://github.com/mahmoud-nb/surge-media/commit/7399c44f86a32671f6bf454f772df30d7571af72))
+* **vue:** Add a media picker and a form field ([#135](https://github.com/mahmoud-nb/surge-media/issues/135)) ([09a0e59](https://github.com/mahmoud-nb/surge-media/commit/09a0e5909651343cef3b461dcbb193f520cd4c5a)), references [#132](https://github.com/mahmoud-nb/surge-media/issues/132)
+* **vue:** Follow audio conversion in SmAudio and document it ([#131](https://github.com/mahmoud-nb/surge-media/issues/131)) ([97610ad](https://github.com/mahmoud-nb/surge-media/commit/97610ad398610bf5f69d170abb150b0d8463a7a8)), references [#128](https://github.com/mahmoud-nb/surge-media/issues/128) [#130](https://github.com/mahmoud-nb/surge-media/issues/130) [#128](https://github.com/mahmoud-nb/surge-media/issues/128)
+
 ## [0.4.1](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.4.0...libs-v0.4.1) (2026-12-22)
 
 ### Bug Fixes
