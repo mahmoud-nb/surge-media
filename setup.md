@@ -311,7 +311,7 @@ over `.env`.
 | `NUXT_SITE_URL` | — | **Public URL of the installation** (`https://media.example.com`). Required in production: absolute links, API and OpenAPI URLs are built from it. Without a reverse proxy, include the port |
 | `NUXT_MEDIA_PUBLIC_URL` | `NUXT_SITE_URL` | Base URL of delivered media (`/m/…`) when it differs: CDN or dedicated media domain (§ 11.3) |
 | `NUXT_TRUST_PROXY` | `true` | Trusted reverse proxies for `X-Forwarded-For`: `true` = loopback and private networks (including Docker networks), `false` = header ignored, or a list of addresses and CIDR ranges with `loopback` and `private` (`"private,203.0.113.10"`) |
-| `SURGE_MEDIA_LANG` | system locale, else `fr` | Language of the CLI and of the container's startup messages (`en`, `fr`) |
+| `SURGE_MEDIA_LANG` | system locale, else `fr` | Language of the CLI, of the container's startup messages and of the server logs (`en`, `fr`). The server ignores the system locale: `fr` unless this variable, or `start --lang`, says otherwise |
 
 ### 7.2 Database
 
@@ -719,6 +719,16 @@ use if the new file is unreadable. The country is that of the address SurgeMedia
 
 Every process (web server, video workers) serves its own metrics with the same token: see § 14.1.
 
+### 7.15 Logs
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_LOG_FORMAT` | `text` | `text`: readable lines. `json`: one JSON object per line, for a log collector (§ 14.2) |
+| `NUXT_LOG_LEVEL` | `info` | Lowest level written: `error`, `warn`, `info` or `debug` |
+| `NUXT_LOG_REQUESTS` | `off` | Request log: `off`, `errors` (`5xx` and `429` responses) or `all` |
+
+Set `SURGE_MEDIA_LANG=en` (§ 7.1) for messages in English.
+
 ## 8. Database
 
 | Provider | `DATABASE_URL` example | Use it for |
@@ -1091,8 +1101,8 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
 
 - It reveals neither host nor version and can serve as the health probe for Docker (built in), Kubernetes or a load
   balancer. `videoProcessing` never changes the status (`null` values in `off` mode).
-- Logs go to the standard output: `docker logs`, `journalctl`, or your log collector. Some server messages are
-  in French only.
+- Logs go to the standard output and standard error: `docker logs`, `journalctl`, or your log collector, as text or
+  JSON, in French or English (§ 14.2).
 - The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
   pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
   problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server,
@@ -1144,6 +1154,67 @@ The repository provides examples in [`docker/monitoring/`](docker/monitoring/):
 
 Keep `/metrics` off the public Internet when you can (internal network, or a proxy rule that only lets your Prometheus
 server through): the token protects it, but the route has no rate limit of its own.
+
+### 14.2 Logs
+
+With `NUXT_LOG_FORMAT=json` (§ 7.15), every line is a JSON object, including those of the framework, the CLI
+(`surge-media start`, `surge-media worker`) and the container's startup script:
+
+```json
+{"time":"2026-12-23T09:14:02.113Z","level":"warn","event":"video.job.failed","msg":"Video job cm1… (media cm2…): TOO_LONG — … (final failure).","service":"surge-media","version":"0.5.0","role":"worker","instance":"web-1","jobId":"cm1…","mediaId":"cm2…","code":"TOO_LONG"}
+```
+
+| Field | Content |
+| --- | --- |
+| `time`, `level` | UTC time; `error`, `warn`, `info` or `debug`. `error` and `warn` go to standard error |
+| `event` | **Stable code**, whatever the language. Filter and alert on it, never on the message |
+| `msg` | Message in the language of `SURGE_MEDIA_LANG` |
+| `service`, `version`, `role`, `instance` | `surge-media`, version, `web` or `worker`, host name |
+| `error` | `name`, `code`, `message`, `stack` and `cause`, when an error is involved |
+| Other fields | Identifiers and values of the event: `mediaId`, `jobId`, `userId`, `requestId`… |
+
+Events are grouped by prefix:
+
+| Prefix | Examples |
+| --- | --- |
+| `server.*`, `container.*` | `server.starting`, `server.listen.port_busy`, `container.migration` |
+| `http.*`, `api.*` | `http.unhandled` (unexpected error), `http.request` (request log), `api.request.failed` (API error `500`, with the `requestId` returned to the caller) |
+| `config.*` | Unknown or invalid variable, and the value used instead |
+| `account.*`, `credential.*`, `delegated_token.*`, `audit.*`, `license.*` | `account.mfa.unreadable`, `audit.write.failed` |
+| `mail.*` | `mail.password_link.failed`, `mail.stats_report.failed` |
+| `database.*`, `cache.*`, `search.*`, `transform.*`, `stats.*` | `database.sqlite.pressure`, `stats.write.dropped` |
+| `media.*`, `storage.*`, `upload.*`, `delivery.*` | `delivery.file.missing`, `storage.delete.failed` |
+| `video.*` | `video.runner.disabled`, `video.job.retry`, `video.job.failed` |
+| `webhook.*`, `demo.*` | `webhook.queue.failed`, `demo.reset.started` |
+| `console`, `process.warning` | Lines written by the framework, a library or Node.js |
+
+The full list is in the source code
+([`messages/en.ts`](apps/core/server/lib/log/messages/en.ts)).
+
+```bash
+# Errors only
+docker logs surge-media 2>&1 | jq -c 'select(.level == "error")'
+
+# The log line behind an API error 500 (requestId of the response)
+docker logs surge-media 2>&1 | jq -c 'select(.requestId == "2f1c…")'
+```
+
+In Grafana Loki: `{container="surge-media"} | json | event="http.unhandled"`. In a tool with its own field names, map
+`time`, `level`, `msg` and `event` to them (`@timestamp`, `log.level`, `message` and `event.action` in Elastic Common
+Schema).
+
+**Request log.** `NUXT_LOG_REQUESTS=errors` or `all` writes one `http.request` line when a response ends: method,
+route, status, duration (ms), bytes sent, area, project, media, credential. The route is the pattern
+(`/api/v1/projects/:projectId/media`), never the requested address, which can hold the signature of a private link. The
+health probe and `/metrics` appear only when they fail; interface files (`/_nuxt/…`) never do. Avoid `all` on a busy
+delivery server: in our test it lowered the throughput of `304` responses by about 20 %. Your reverse proxy already
+keeps an access log.
+
+**Personal data.** Log lines hold neither e-mail addresses, client IP addresses, file names given by users nor secrets:
+accounts and media appear by identifier. Free text from an error (mail server, database, storage) is cleaned of e-mail
+addresses, tokens, signatures and the values sent to the database. It can still quote something unexpected: read a
+log before sharing it, or use `surge-media diagnose --log` (§ 17.1), which also removes IP addresses and accepts
+both formats.
 
 ## 15. Backup and restore
 

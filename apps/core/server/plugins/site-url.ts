@@ -1,4 +1,5 @@
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Rappel au démarrage : sans NUXT_SITE_URL, les URL absolues (liens de partage, puis API
@@ -10,6 +11,6 @@ export default defineNitroPlugin(() => {
   if (isWorkerRole()) return
   const { siteUrl } = useRuntimeConfig()
   if (!siteUrl && !import.meta.dev) {
-    console.warn('[surge-media] NUXT_SITE_URL non défini : les URL absolues sont déduites de chaque requête. Définissez l\'URL publique de l\'installation (ex. https://media.example.com).')
+    log.warn('config.site_url.missing')
   }
 })

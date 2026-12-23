@@ -53,6 +53,7 @@ import type { ByteRange } from '../../lib/storage/types'
 import { resolvePreset, spaceTransformPolicy } from '../../lib/transforms/service'
 import { HLS_PLAYLIST_TYPE } from '../../lib/video-processing/hls'
 import { useVideoProcessingSettings } from '../../lib/video-processing/settings'
+import { log, withoutStack } from '../../lib/log'
 
 /** Débit de nouvelles générations libres non signées, par IP (IPv6 : par réseau /64 ; architecture phase C § 6). */
 const generations = createTokenBucketLimiter()
@@ -329,7 +330,7 @@ async function sendStoredFile(event: H3Event, key: string, range: ByteRange | un
     // Demande comptée une fois le fichier ouvert : un fichier absent n'est pas une diffusion.
     tracker?.begin(range?.start ?? 0)
     if (tracker) countSentBytes(res, stream, length, tracker.sent)
-    closeWhenShort(res, stream, length, received => reportStorageProblem(key, `fichier tronqué (${received} octets lus sur ${length})`))
+    closeWhenShort(res, stream, length, received => reportStorageProblem(key, storageKey => log.error('delivery.file.truncated', { storageKey, received, expected: length })))
     return await sendStream(event, stream)
   }
   catch (error) {
@@ -337,7 +338,7 @@ async function sendStoredFile(event: H3Event, key: string, range: ByteRange | un
     if (res.destroyed) return
     if (!res.headersSent) throw unreadable(event, error)
     res.destroy()
-    reportStorageProblem(key, `lecture interrompue (${error instanceof Error ? error.message : error})`)
+    reportStorageProblem(key, storageKey => log.error('delivery.file.interrupted', { storageKey }, withoutStack(error)))
   }
 }
 
@@ -352,7 +353,7 @@ function unreadable(event: H3Event, error: unknown): unknown {
   for (const name of FILE_HEADERS) removeResponseHeader(event, name)
   setResponseHeaders(event, { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' })
   if (!(error instanceof StorageFileMissing)) return error
-  reportStorageProblem(error.key, 'fichier absent du stockage')
+  reportStorageProblem(error.key, storageKey => log.error('delivery.file.missing', { storageKey }))
   return createError({ statusCode: 404, statusMessage: 'Not Found' })
 }
 

@@ -8,8 +8,8 @@ const reported = createLruCache<true>({ max: 1000, ttlMs: REPORT_INTERVAL_MS })
  * Journalise un fichier que la base connaît mais que le stockage ne donne pas entier (absent, tronqué, lecture
  * interrompue). La clé est celle du stockage : jamais rendue au client, elle dit à l'exploitant quoi restaurer.
  */
-export function reportStorageProblem(key: string, problem: string): void {
+export function reportStorageProblem(key: string, report: (storageKey: string) => void): void {
   if (reported.get(key)) return
   reported.set(key, true)
-  console.error(`[surge-media] Diffusion : ${problem} : ${key}`)
+  report(key)
 }

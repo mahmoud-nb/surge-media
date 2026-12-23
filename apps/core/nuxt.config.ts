@@ -129,6 +129,13 @@ export default defineNuxtConfig({
     metrics: {
       token: '',
     },
+    // Journaux du serveur (.claude/architecture-supervision.md § 3), lus au démarrage (server/lib/log) ; langue des
+    // messages : SURGE_MEDIA_LANG (fr par défaut, ou en) — NUXT_LOG_*
+    log: {
+      format: 'text', // text | json : une ligne JSON par événement — NUXT_LOG_FORMAT
+      level: 'info', // error | warn | info | debug — NUXT_LOG_LEVEL
+      requests: 'off', // off | errors (5xx et 429) | all : journal des requêtes, sans adresse IP — NUXT_LOG_REQUESTS
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',

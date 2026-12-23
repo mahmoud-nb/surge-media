@@ -5,6 +5,7 @@ import { VIDEO_PREPARATIONS } from '#shared/utils/video'
 import { type IsoMovie, probeIsoBmff, XMP_UUID } from './isobmff'
 import { probeVideo, type VideoProbe } from './probe'
 import { type ByteSource, guardedSource, MAX_READ_LENGTH, VideoProbeError } from './source'
+import type { LogFunction } from '../../log'
 
 /**
  * Préparation d'un MP4/MOV à l'envoi, sans réencodage (architecture phase D, § 18, DD15) :
@@ -58,14 +59,14 @@ const CHECKED_CHUNKS = 8
 const CHECKED_BYTES = 32
 
 /** NUXT_MEDIA_VIDEO_PREPARE : `faststart,metadata` (défaut), `none`, ou une partie. Pure, testée. */
-export function parseVideoPreparation(raw: unknown, warn: (message: string) => void = () => {}): PreparationOptions {
+export function parseVideoPreparation(raw: unknown, warn: LogFunction = () => {}): PreparationOptions {
   const value = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.join(',') : 'faststart,metadata'
   const tokens = value.split(/[\s,]+/).map(token => token.trim().toLowerCase()).filter(Boolean)
   const options = { faststart: false, metadata: false }
   for (const token of tokens) {
     if (token === 'none') continue
     if ((VIDEO_PREPARATIONS as readonly string[]).includes(token)) options[token as VideoPreparation] = true
-    else warn(`[surge-media] NUXT_MEDIA_VIDEO_PREPARE : « ${token} » inconnu (valeurs : faststart, metadata, none), ignoré.`)
+    else warn('config.value.ignored', { name: 'NUXT_MEDIA_VIDEO_PREPARE', value: token, allowed: 'faststart, metadata, none' })
   }
   return options
 }

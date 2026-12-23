@@ -1,6 +1,7 @@
 import { PRESSURE_MINUTE_MS } from '#shared/utils/database-pressure'
 import { reportDatabasePressure, useDatabasePressureMonitor } from '../lib/database/pressure'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Alerte « base SQLite sous pression » (server/lib/database/pressure.ts) : compte les requêtes HTTP du
@@ -19,8 +20,7 @@ export default defineNitroPlugin((nitroApp) => {
       if (hook.name === 'request') monitor.request()
     })
     if (!import.meta.dev) {
-      console.info('[surge-media] Base SQLite : adaptée à un seul serveur et à un trafic modéré (chaque accès à la base bloque le processus). '
-        + 'Pour un trafic soutenu ou plusieurs processus, préférez PostgreSQL ou MySQL ; le tableau de bord signale une base sous pression.')
+      log.info('database.sqlite.notice')
     }
   }
   const timer = setInterval(() => {

@@ -1,5 +1,6 @@
 import { resolveClientIp, trustedProxies } from '../lib/http/client-ip'
 import { hookEvent } from '../lib/http/runtime-config'
+import { log } from '../lib/log'
 
 /**
  * Adresse IP réelle du client derrière un mandataire inverse (`X-Forwarded-For`, réglage `NUXT_TRUST_PROXY`,
@@ -11,7 +12,7 @@ import { hookEvent } from '../lib/http/runtime-config'
  * connexion reste celle de h3.
  */
 export default defineNitroPlugin((nitroApp) => {
-  const trusted = trustedProxies(useRuntimeConfig().trustProxy, message => console.warn(`[surge-media] ${message}`))
+  const trusted = trustedProxies(useRuntimeConfig().trustProxy, log.warn)
   if (!trusted) return
   nitroApp.hooks.beforeEach((hook) => {
     if (hook.name !== 'request') return

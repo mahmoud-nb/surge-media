@@ -4,6 +4,7 @@ import type { Media } from '../../generated/prisma/client'
 import { spaceFor, type Space } from '../../utils/access'
 import { bumpRevision, revisionScope } from '../cache/revisions'
 import { invalidateMedia } from './cache'
+import { log } from '../log'
 
 /**
  * Aperçus pendant le chargement (.claude/architecture-integrations.md § 7, IN13 et IN14) : une **ThumbHash**
@@ -97,7 +98,7 @@ export async function recordPlaceholder(media: Pick<Media, 'id' | 'version' | 'p
     return await savePlaceholder(media, await computePlaceholder(preview))
   }
   catch (error) {
-    console.error(`[surge-media] Aperçu de chargement du média ${media.id} non calculé :`, error)
+    log.error('media.placeholder.failed', { mediaId: media.id }, error)
     return false
   }
 }

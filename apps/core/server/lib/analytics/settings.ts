@@ -5,6 +5,7 @@ import {
 } from '#shared/utils/analytics'
 import { switchValue } from '../webhooks/settings'
 import { isValidTimeZone } from './calendar'
+import { log, type LogFunction } from '../log'
 
 /**
  * Réglages des statistiques (architecture-analytics § 6.6, AN20) : variables NUXT_ANALYTICS_* (runtimeConfig.analytics),
@@ -20,17 +21,17 @@ export interface AnalyticsSettings {
   geoipDb: string
 }
 
-export function resolveAnalyticsSettings(config: { enabled?: unknown, retentionDays?: unknown, timezone?: unknown, geoipDb?: unknown } | undefined, warn: (message: string) => void = () => {}): AnalyticsSettings {
+export function resolveAnalyticsSettings(config: { enabled?: unknown, retentionDays?: unknown, timezone?: unknown, geoipDb?: unknown } | undefined, warn: LogFunction = () => {}): AnalyticsSettings {
   const retention = Number(config?.retentionDays)
   const retentionDays = Number.isInteger(retention) && retention >= ANALYTICS_MIN_RETENTION_DAYS && retention <= ANALYTICS_MAX_RETENTION_DAYS
     ? retention
     : ANALYTICS_DEFAULT_RETENTION_DAYS
   if (config?.retentionDays !== undefined && config.retentionDays !== '' && retentionDays !== retention) {
-    warn(`NUXT_ANALYTICS_RETENTION_DAYS : ${String(config.retentionDays)} ignoré (${ANALYTICS_MIN_RETENTION_DAYS} à ${ANALYTICS_MAX_RETENTION_DAYS}), ${ANALYTICS_DEFAULT_RETENTION_DAYS} retenu.`)
+    warn('config.integer.invalid', { name: 'NUXT_ANALYTICS_RETENTION_DAYS', value: String(config.retentionDays), min: ANALYTICS_MIN_RETENTION_DAYS, max: ANALYTICS_MAX_RETENTION_DAYS, fallback: ANALYTICS_DEFAULT_RETENTION_DAYS })
   }
   const zone = String(config?.timezone ?? '').trim() || 'UTC'
   const timeZone = isValidTimeZone(zone) ? zone : 'UTC'
-  if (timeZone !== zone) warn(`NUXT_ANALYTICS_TIMEZONE : fuseau « ${zone} » inconnu, UTC retenu.`)
+  if (timeZone !== zone) warn('config.timezone.unknown', { name: 'NUXT_ANALYTICS_TIMEZONE', value: zone })
   return { enabled: switchValue(config?.enabled, true), retentionDays, timeZone, geoipDb: String(config?.geoipDb ?? '').trim() }
 }
 
@@ -39,7 +40,7 @@ let cached: AnalyticsSettings | undefined
 export function useAnalyticsSettings(): AnalyticsSettings {
   cached ??= resolveAnalyticsSettings(
     useRuntimeConfig().analytics as Record<string, unknown> | undefined,
-    message => console.warn(`[surge-media] ${message}`),
+    log.warn,
   )
   return cached
 }

@@ -28,6 +28,7 @@ import {
   webmCopyable,
   webmRepairArgs,
 } from '../server/lib/video-processing/args'
+import { logMessage } from '../server/lib/log'
 import { evaluateCapabilities, ffmpegProblemMessage, FFMPEG_PROBLEMS, parseEncoders, parseFfmpegVersion, parseFilters } from '../server/lib/video-processing/ffmpeg'
 import { normalizeAudioCodec, normalizeVideoCodec, parseFfprobe, type ProbeResult } from '../server/lib/video-processing/ffprobe'
 import { frameLuminance, type PlanInput, planVideoJob, posterTimes, scaledDimensions } from '../server/lib/video-processing/plan'
@@ -105,7 +106,7 @@ describe('resolveVideoProcessingSettings', () => {
     const settings = resolveVideoProcessingSettings({
       serverRole: 'admin',
       video: { processing: 'cloud', concurrency: 0, threads: -1, rendition: 'sometimes', preset: 'turbo', crf: 52, av1: 'maybe', maxDuration: 1.5 },
-    }, 4, message => warnings.push(message))
+    }, 4, (event, ...[fields]) => warnings.push(logMessage(event, fields)))
     expect(settings).toMatchObject({ mode: 'off', role: 'web', concurrency: 1, threads: 2, rendition: 'auto', preset: 'veryfast', crf: 23, av1: false, maxDuration: 10_800 })
     expect(warnings).toHaveLength(9)
     expect(warnings.some(message => message.startsWith('NUXT_VIDEO_PROCESSING : valeur « cloud »'))).toBe(true)
@@ -242,7 +243,10 @@ describe('détection de ffmpeg', () => {
   })
 
   it('chaque problème a un message de journal', () => {
-    for (const problem of FFMPEG_PROBLEMS) expect(ffmpegProblemMessage(problem)).toMatch(/\S/)
+    for (const problem of FFMPEG_PROBLEMS) {
+      expect(ffmpegProblemMessage(problem, 'fr')).toMatch(/\S/)
+      expect(ffmpegProblemMessage(problem, 'en')).toMatch(/\S/)
+    }
   })
 })
 

@@ -24,6 +24,7 @@ import {
 } from '#shared/utils/license'
 import { LICENSE_PUBLIC_KEYS, trustedLicenseKeys } from '../lib/license/keys'
 import { licenseDetails, licensePeriod, verifyLicense } from '../lib/license/token'
+import { log } from '../lib/log'
 
 /**
  * Licence commerciale — architecture : .claude/architecture-licence.md.
@@ -83,7 +84,7 @@ async function databaseTime(): Promise<number | null> {
     return Number.isFinite(now) && now > 0 ? now : null
   }
   catch (error) {
-    console.warn('[surge-media] Licence : heure du serveur de base illisible, ignorée.', error)
+    log.warn('license.clock.unreadable', {}, error)
     return null
   }
 }
