@@ -73,3 +73,27 @@ export function readDatabaseEnv(env: Record<string, string | undefined> = proces
 export function sqliteFilePath(url: string): string {
   return url.trim().replace(/^file:(\/\/)?/, '').split('?')[0]!
 }
+
+/**
+ * Première instruction de chaque connexion MySQL/MariaDB : coupe innodb_snapshot_isolation pour la session.
+ * Active par défaut depuis MariaDB 11.6.2, cette option refuse (erreur 1020, « Record has changed since last
+ * read ») d'écrire une ligne modifiée par une autre connexion depuis la première lecture de la transaction ; or
+ * Prisma enveloppe update et upsert dans une transaction. Le code du core compte sur le comportement de MySQL et
+ * des MariaDB antérieures : l'écriture attend le verrou, puis s'applique à la dernière version de la ligne
+ * (updateMany conditionnels, increment).
+ *
+ * Seule MariaDB 11.6.2 et plus exécute le commentaire « M!110602 » ; ailleurs, où la variable peut manquer, il ne
+ * reste qu'une affectation sans effet (un commentaire seul serait une requête vide, refusée). Tabulations et non
+ * espaces : l'adaptateur Prisma réécrit les paramètres de l'URL, un espace y devient « + » que le pilote garde.
+ */
+export const MYSQL_SESSION_SQL = 'SET\t@surge_media=NULL\t/*M!110602,SESSION\tinnodb_snapshot_isolation=OFF*/'
+
+/**
+ * URL de connexion MySQL/MariaDB pour le pilote mariadb (serveur et CLI) : MYSQL_SESSION_SQL y est ajouté par
+ * l'option initSql, exécutée à l'ouverture de chaque connexion du pool ; les autres paramètres restent tels quels.
+ * Un initSql déjà présent dans l'URL est gardé : à lui de couper l'option si besoin.
+ */
+export function mysqlConnectionUrl(url: string): string {
+  if (/[?&]initSql=/.test(url)) return url
+  return `${url}${url.includes('?') ? '&' : '?'}initSql=${encodeURIComponent(MYSQL_SESSION_SQL)}`
+}
