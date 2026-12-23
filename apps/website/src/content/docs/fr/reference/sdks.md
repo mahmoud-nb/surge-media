@@ -102,6 +102,8 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmThumbnail` | Vignette carrée recadrée autour du point d’intérêt ; pour une vidéo ou un son, l’affiche ou la pochette (sinon une icône), une pastille et la durée ; pastille d’état du traitement. Options : `size`, `fluid` pour remplir la largeur d’une grille, `fit` (`cover` par défaut, `contain` pour montrer l’image entière). |
 | `SmGallery` | Grille régulière de vignettes avec visionneuse, à partir de vos médias ou d’une liste lue page par page (voir [Galerie](#galerie)). |
 | `SmLightbox` | Visionneuse plein écran, un média à la fois : image adaptée à l’écran, vidéo ou son. Boutons, flèches du clavier, glissement du doigt, touche Échap. `SmGallery` l’utilise déjà. |
+| `SmMediaBrowser` | Navigateur de médias : dossiers, recherche, filtres, grille ou liste, et choix d’un ou plusieurs médias (voir [Navigateur de médias](#navigateur-de-médias)). |
+| `SmFolderBreadcrumb`, `SmFolderActions` | Chemin du dossier affiché, et création, renommage, déplacement et suppression de dossiers. `SmMediaBrowser` les utilise déjà. |
 | `SmProcessingStatus` | État du traitement d’une vidéo ou d’un son, avec barre de progression et annonces polies pour les lecteurs d’écran. |
 | `SmUploader` | Envoi d’images, de vidéos et de sons avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
 
@@ -141,6 +143,38 @@ La visionneuse ne charge qu’un média à la fois et prépare les images voisin
 ```
 
 Pour une grille à votre image, `useMediaList({ query, pageSize })` donne la même liste réactive : `items`, `total`, `hasMore`, `loadMore()`, `setFilters()`, `error` et `retry()`. Un exemple complet avec rendu serveur se trouve dans [`apps/examples/nuxt`](https://github.com/mahmoud-nb/surge-media/tree/main/apps/examples/nuxt).
+
+### Navigateur de médias
+
+Depuis la version 0.5.0, `SmMediaBrowser` permet de parcourir les médias d’un projet et d’en choisir :
+
+```vue
+<script setup lang="ts">
+import { SmMediaBrowser } from '@surge-media/vue'
+import { ref } from 'vue'
+
+// Identifiants choisis, dans l'ordre du choix
+const selected = ref<string[]>([])
+</script>
+
+<template>
+  <SmMediaBrowser v-model="selected" selection="multiple" :max="5" preview />
+</template>
+```
+
+- **`selection`** vaut `none` (par défaut), `single` (`v-model` est un identifiant ou `null`) ou `multiple` (une liste d’identifiants). Avec `max`, un choix de trop est refusé, avec l’explication. L’événement `change` donne les médias choisis.
+- **`query`** impose des filtres que l’utilisateur ne peut que restreindre ; `query.folder` est le dossier de départ. `v-model:filters` donne les filtres de l’utilisateur, à garder dans l’adresse de la page par exemple.
+- **`controls`** choisit les réglages montrés parmi `search`, `kind`, `visibility`, `tags`, `sort` et `layout`. La recherche couvre le dossier affiché et ses sous-dossiers ; les autres filtres, seulement le dossier affiché.
+- `preview` ajoute un bouton « Voir en grand ». `folderActions` ajoute la gestion des dossiers, si le jeton a la portée `media:write`. Supprimer un dossier déplace son contenu dans le dossier parent : aucun média n’est supprimé.
+- Les emplacements `item`, `toolbar` et `empty` remplacent le contenu d’un média, complètent la barre du haut et remplacent le message d’une liste vide.
+
+Le composant ne montre que ce que l’identifiant permet : avec une clé publique, la liste publique du projet, sans dossiers ; avec un jeton délégué, les dossiers et les médias privés aussi.
+
+:::caution[Limitez le jeton, pas seulement l’affichage]
+`query.folder` ne change que l’affichage. Un jeton `media:read` lit tous les médias du projet, privés compris. Si chaque client de votre application a son dossier, émettez le jeton avec `folderId` : le serveur le limite alors à ce dossier et à ses sous-dossiers.
+:::
+
+Choisir n’est pas regarder : les médias parcourus ici ne comptent pas dans les statistiques de vues. Pour votre propre interface, `useFolders()` donne l’arbre des dossiers et leurs actions, et `useMediaSelection({ multiple, max, ids })` la sélection.
 
 ### Aperçus pendant le chargement
 
@@ -359,6 +393,7 @@ import {
   SmGallery,
   SmImage,
   SmMedia,
+  SmMediaBrowser,
   SmPicture,
   SmThumbnail,
   SmUploader,
@@ -382,7 +417,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // Disponibles partout (pages et composants), sans import.
   const components = {
     SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
-    SmGallery, SmUploader,
+    SmGallery, SmMediaBrowser, SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)

@@ -132,7 +132,7 @@ export const en: Messages = {
       videos: 'Native player, poster, captions, HLS adaptive streaming.',
       audio: 'Cover and synchronized transcript, clickable line by line.',
       media: 'One component for any kind, thumbnails and processing status.',
-      browse: 'Thumbnail gallery and full-screen lightbox, by keyboard or by touch.',
+      browse: 'Gallery, full-screen lightbox and media browser, by keyboard or by touch.',
       upload: 'Drag and drop, checks before sending, progress, captured poster.',
       urlBuilder: 'Transformation URLs, setting by setting, with the resulting weight.',
     },
@@ -167,7 +167,7 @@ export const en: Messages = {
     },
     browse: {
       title: 'Browse and pick',
-      description: 'SmGallery and SmLightbox: thumbnail gallery and full-screen lightbox, for images, videos and audio.',
+      description: 'SmGallery, SmLightbox and SmMediaBrowser: thumbnail gallery, full-screen lightbox and media browser with folders, search and selection.',
     },
     upload: {
       title: 'Upload',
@@ -226,6 +226,8 @@ export const en: Messages = {
     analytics: 'Statistics',
     analyticsHint: 'analytics option: views and playbacks sent to the server (Signal tab of the inspector).',
     noMedia: 'Pick a media item to show the component.',
+    browserNotice: 'The preview reads this project, folders and private media included, with delegated tokens that can read media and manage folders. Turn on folderActions to create, rename, move or delete folders: these changes are real.',
+    browserDemoNotice: 'The preview reads the demo with read-only delegated tokens. Folder actions (folderActions) are not shown there: the demo protects its content. Try them on your own instance.',
     uploadNotice: 'Uploaded files go to this instance’s project; the event log shows the API response.',
     uploadDemoNotice: 'Public demo: uploaded files are received (progress, checks, API response in the event log), but the demo only serves them to its own sessions and deletes them at the next reset. Don’t upload any personal data.',
   },
@@ -475,6 +477,8 @@ export const en: Messages = {
     unavailable: 'No example yet for this component with this target.',
     comments: {
       listMedia: 'With server rendering, read the media on the server instead and pass them to the media prop',
+      selection: 'Selected ids, to save in your application',
+      tokenFolder: 'One folder per customer: without this limit, the token reads the whole project',
       loadMedia: 'The media item, then the project’s policy, formats and presets',
       theme: 'optional theme',
       auth: 'your own authentication',

@@ -249,6 +249,16 @@ describe('liste paginée', () => {
     expect(requests[3]!.query).toEqual({ limit: 24, withTotal: true })
   })
 
+  it('première lettre d\'une recherche : attend aussi quand elle change le dossier où chercher', async () => {
+    const { client, requests } = fakeClient()
+    const list = createMediaList({ client, filters: { folder: 'root' } })
+    list.setFilters({ q: 'p', folder: undefined, recursive: true })
+    expect(requests).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.query).toMatchObject({ q: 'p', recursive: true })
+  })
+
   it('réponse en retard d\'une demande annulée : ignorée, même en erreur', async () => {
     const { client, requests } = fakeClient()
     const list = createMediaList({ client })

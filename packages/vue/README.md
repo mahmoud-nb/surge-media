@@ -23,6 +23,10 @@ Vue 3 components for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), th
   time) with buttons, arrow keys and swiping, focus returned to the last item viewed. Give it media read by your server
   (`media`: server-rendered, no key in the page) or let it read a list page by page (`query`); `useMediaList()` for your
   own grid.
+- **`SmMediaBrowser`** (SurgeMedia 0.5.0 or later): folders, search, filters, grid or list, and selection of one or several
+  media items (`v-model`: ids), with a publishable key or a delegated token. It only shows what the credential allows: to
+  limit a user to a folder, issue the token with `folderId`. `SmFolderBreadcrumb`, `SmFolderActions`, `useFolders()` and
+  `useMediaSelection()` for your own interface.
 - **`SmUploader`**: uploads images, videos and audio with delegated tokens (`media:upload`). Native file input, drag and drop, paste, checks
   against the token's rules before sending, progress, cancel, retry, poster captured from videos, title and
   alternative text entered before the upload (`details`); `useUploadQueue()` and `useUploadRules()` for your own UI.
@@ -59,6 +63,7 @@ app.use(createSurgeMedia({
 <SmVideo :media="video" />
 <SmAudio :media="episode" />
 <SmGallery :media="photos" label="Project photos" />
+<SmMediaBrowser v-model="selected" selection="multiple" :max="5" />
 <SmUploader :kinds="['image']" details @uploaded="onUploaded" />
 ```
 
