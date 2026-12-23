@@ -1,8 +1,9 @@
 /**
- * Règles d'affichage du traitement d'une vidéo dans sa fiche (phase D3, architecture § 37), sans Vue ni
+ * Règles d'affichage du traitement d'une vidéo ou d'un son dans sa fiche (phase D3, architecture § 37), sans Vue ni
  * Nuxt (tests/processing-view.test.ts) : changements d'état à annoncer, réponses du suivi qui demandent de
  * recharger la fiche, essai affiché, langue des parties du détail technique d'un échec.
  */
+import type { MediaKind } from '#shared/utils/media'
 import { type JobStep, JOB_MAX_ATTEMPTS, JOB_STEPS, type ProcessingStateValue } from '#shared/utils/video-processing'
 import { type ProcessingJobView, type ProcessingSnapshot, processingInProgress } from '../composables/useProcessingPoll'
 
@@ -46,6 +47,7 @@ export function processingTransition(before: ProcessingView, after: ProcessingVi
 
 /** Ce que la fiche affiche quand arrive la réponse du suivi. */
 export interface ProcessingPage {
+  kind: MediaKind
   version: number
   processingState: ProcessingStateValue | null
   processing: Pick<ProcessingJobView, 'status' | 'step' | 'createdAt'> | null
@@ -69,7 +71,8 @@ function stepIndex(step: JobStep | null | undefined): number {
  *     restauration quand le traitement est inactif laisse le média en attente avec cette tâche ;
  *   - même tâche passée au-delà de la conversion H.264 alors que la fiche n'a pas ce rendu : il est enregistré
  *     en cours de tâche, sans nouvelle version (lecteur, téléchargement, format converti enfin lisible). Une
- *     fois par essai (sans conversion prévue, un rechargement inutile au plus).
+ *     fois par essai (sans conversion prévue, un rechargement inutile au plus). Un son attend la fin de sa tâche :
+ *     quelques secondes, et son rendu est la dernière étape longue.
  */
 export function processingNeedsReload(page: ProcessingPage, snapshot: ProcessingSnapshot): boolean {
   if (snapshot.version !== page.version || !processingInProgress(snapshot.processingState)) return true
@@ -77,7 +80,7 @@ export function processingNeedsReload(page: ProcessingPage, snapshot: Processing
   if (!job) return false
   const sameJob = page.processing?.createdAt === job.createdAt
   if (job.status === 'CANCELLED') return !(sameJob && page.processing?.status === 'CANCELLED')
-  if (!sameJob || page.renditions.some(rendition => rendition.name === 'h264')) return false
+  if (page.kind !== 'VIDEO' || !sameJob || page.renditions.some(rendition => rendition.name === 'h264')) return false
   return stepIndex(page.processing?.step) <= TRANSCODE_STEP && stepIndex(job.step) > TRANSCODE_STEP
 }
 

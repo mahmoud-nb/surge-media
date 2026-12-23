@@ -157,7 +157,7 @@ export async function collectMetrics(inputs: ScrapeInputs): Promise<MetricFamily
   ])
 
   const [jobs, stored] = await Promise.all([readJobs, readStored].map(read => withDeadline(() => read(now), SCRAPE_DATABASE_TIMEOUT_MS).catch(() => null)))
-  if (jobs) add('surgemedia_video_jobs', 'gauge', 'Video processing jobs in the database, by state (cached 15 s).', JOB_STATES.map(status => ({ labels: { state: status.toLowerCase() }, value: jobs[status] ?? 0 })))
+  if (jobs) add('surgemedia_video_jobs', 'gauge', 'Video and audio processing jobs in the database, by state (cached 15 s).', JOB_STATES.map(status => ({ labels: { state: status.toLowerCase() }, value: jobs[status] ?? 0 })))
   if (stored) add('surgemedia_media_stored_bytes', 'gauge', 'Bytes stored for originals (trash included), image derivatives and video renditions (cached 5 min).', Object.entries(stored).map(([kind, value]) => ({ labels: { kind }, value })))
 
   const pressure = useDatabasePressureMonitor()

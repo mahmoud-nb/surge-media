@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * État du traitement d'une vidéo (phase D3, § 37), commun à la carte de la médiathèque et à la section
+ * État du traitement d'une vidéo ou d'un son (phase D3, § 37 ; audio A2), commun à la carte de la médiathèque et à la section
  * « Traitement » de la fiche : même texte (`media.processing.states.*`), même couleur, même icône fixe
  * (aucune animation continue, WCAG 2.2.2). Le texte porte le sens ; couleur et icône ne sont que des
- * repères. Échec en « avertissement » : la vidéo reste servie (original, rendus déjà produits).
+ * repères. Échec en « avertissement » : le média reste servi (original, rendus déjà produits).
  */
 import type { HTMLAttributes } from 'vue'
 import { CircleCheck, Cog, Hourglass, TriangleAlert } from '@lucide/vue'

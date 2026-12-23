@@ -1,5 +1,5 @@
 /**
- * Suivi du traitement d'une vidéo dans sa fiche (phase D3, architecture § 37) : interroge
+ * Suivi du traitement d'une vidéo ou d'un son dans sa fiche (phase D3, architecture § 37) : interroge
  * GET /api/admin/media/:id/processing toutes les 5 s, et seulement :
  *   - dans le navigateur (rien au rendu serveur), après le montage ;
  *   - tant que `target()` désigne un média (la fiche le fait tant que la tâche est en attente ou en
@@ -12,7 +12,7 @@
 import type { JobStep, MediaJobStatusValue, ProcessingStateValue, VideoJobErrorCode, VideoJobWarning } from '#shared/utils/video-processing'
 import { JOB_POLL_MS } from '#shared/utils/video-processing'
 
-/** Dernière tâche d'une vidéo, telle que la renvoie l'API de l'administration (dates sérialisées). */
+/** Dernière tâche d'une vidéo ou d'un son, telle que la renvoie l'API de l'administration (dates sérialisées). */
 export interface ProcessingJobView {
   /** Statut de la tâche (et non l'état du média, `processingState`). */
   status: MediaJobStatusValue

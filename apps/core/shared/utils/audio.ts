@@ -1,3 +1,5 @@
+import type { RenditionMode } from './video-processing'
+
 /**
  * Audio (.claude/architecture-audio.md, A1) : métadonnées techniques extraites des en-têtes du fichier (aucun
  * décodage) et règles de compatibilité de lecture. Partagé par le serveur (gestionnaire audio) et l'interface
@@ -108,6 +110,24 @@ export function audioPlayback(container: AudioContainer, audioCodec: string, cod
     case 'm4a': return (audioCodec === 'mp4a' || audioCodec === 'mp3') && codecs !== null && BROAD_MP4_CODECS.has(codecs) ? 'broad' : 'variable'
     default: return 'variable'
   }
+}
+
+/** Débit au-delà duquel un son sans perte (WAV, FLAC) mérite un rendu : le maximum d'un MP3. */
+export const LOSSLESS_MAX_BITRATE = 320_000
+
+/**
+ * Le rendu sert-il ? Format converti : toujours, il serait illisible sans lui. Sinon, selon NUXT_AUDIO_RENDITION :
+ * `auto` → lecture variable selon le navigateur (Ogg, WebM, ALAC…), ou WAV et FLAC au-dessus de 320 kbit/s. Un MP3
+ * ou un M4A en AAC n'en a jamais besoin : le plus lourd d'entre eux est déjà compressé, et un nouvel encodage
+ * lui ferait perdre en qualité. Sans métadonnées audio : non.
+ */
+export function audioRenditionUseful(metadata: AudioMetadata | null, mode: RenditionMode): boolean {
+  if (!metadata) return false
+  if (isConvertedAudioContainer(metadata.container)) return true
+  if (mode !== 'auto') return mode === 'always'
+  if (metadata.playback !== 'broad') return true
+  const lossless = metadata.audioCodec === 'lpcm' || metadata.audioCodec === 'flac'
+  return lossless && (metadata.bitrate === null || metadata.bitrate > LOSSLESS_MAX_BITRATE)
 }
 
 function positiveInteger(value: unknown): number | null {

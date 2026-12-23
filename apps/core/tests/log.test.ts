@@ -100,7 +100,7 @@ describe('format JSON', () => {
       time: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
       level: 'warn',
       event: 'video.job.failed',
-      msg: 'Video job j1 (media m1): TOO_LONG — x (final failure).',
+      msg: 'Processing job j1 (media m1): TOO_LONG — x (final failure).',
       service: 'surge-media',
       version: '0.5.0',
       role: 'worker',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Traitement d'une vidéo par ffmpeg (phase D3, architecture § 32 et § 37) : état du média, étape en
+ * Traitement d'une vidéo (phase D3, architecture § 32 et § 37) ou d'un son (audio A2) par ffmpeg : état du média, étape en
  * cours et son avancement (barre native + pourcentage écrit), essais, dates, erreur traduite, remarques,
  * rendus produits (téléchargement), streaming adaptatif (phase D4 : définitions, débits, tailles) et « Traiter » /
  * « Relancer ». L'avancement est relu par la page
@@ -49,7 +49,8 @@ interface StreamingView {
 
 const props = defineProps<{
   mediaId: string
-  /** État du média (et non le statut de la tâche) ; null = jamais traitée. */
+  kind: 'VIDEO' | 'AUDIO'
+  /** État du média (et non le statut de la tâche) ; null = jamais traité. */
   state: ProcessingStateValue | null
   processing: ProcessingJobView | null
   renditions: readonly Rendition[]
@@ -76,6 +77,7 @@ const { $api } = useNuxtApp()
 const titleId = useId()
 const stepId = useId()
 
+const isAudio = computed(() => props.kind === 'AUDIO')
 const inProgress = computed(() => processingInProgress(props.state))
 const job = computed(() => props.processing)
 
@@ -84,7 +86,12 @@ const interrupted = computed(() => props.inTrash && inProgress.value)
 
 /** Étape en cours (tâche lancée), avancement de cette étape (null : inconnu, pas de barre). */
 const running = computed(() => !props.inTrash && props.state === 'PROCESSING' && job.value?.status === 'RUNNING')
-const stepLabel = computed(() => (job.value?.step ? t(`media.processing.steps.${job.value.step}`) : null))
+const stepLabel = computed(() => {
+  const step = job.value?.step
+  if (!step) return null
+  // L'affiche d'un son est la pochette de son fichier.
+  return isAudio.value && step === 'poster' ? t('media.processing.audio.coverStep') : t(`media.processing.steps.${step}`)
+})
 const progress = computed(() => {
   const value = job.value?.progress
   return running.value && typeof value === 'number' ? Math.min(1, Math.max(0, value)) : null
@@ -101,6 +108,8 @@ const nextAttempt = computed(() => {
 })
 
 function errorText(code: ProcessingJobView['errorCode']): string {
+  // Limite propre aux sons, fixe (celle des vidéos se règle sur le serveur).
+  if (isAudio.value && code === 'TOO_LONG') return t('media.processing.audio.tooLong', { duration: formatDuration(AUDIO_MAX_DURATION, locale.value) })
   return code ? t(`media.processing.errors.${code}`) : t('media.processing.errors.unknown')
 }
 
@@ -137,7 +146,10 @@ const failure = computed(() => {
 const PAGE_NOTICE_WARNINGS: ReadonlySet<string> = new Set(['hdr_converted', 'hdr_unconverted'])
 const warnings = computed(() => (job.value?.warnings ?? [])
   .filter(code => !PAGE_NOTICE_WARNINGS.has(code) && !(code === 'poster_failed' && props.hasPoster))
-  .map(code => ({ code, text: t(`media.processing.warnings.${code}`) })))
+  .map(code => ({
+    code,
+    text: isAudio.value && code === 'poster_failed' ? t('media.processing.audio.coverFailed') : t(`media.processing.warnings.${code}`),
+  })))
 
 // ─── Rendus ──────────────────────────────────────────────────────────────────
 
@@ -256,7 +268,7 @@ watch(
     </div>
 
     <p v-if="state === null" class="text-sm text-muted-foreground">
-      {{ t('media.processing.never') }}
+      {{ isAudio ? t('media.processing.audio.never') : t('media.processing.never') }}
     </p>
     <p v-else-if="interrupted" class="text-sm text-foreground">
       {{ t('media.processing.interrupted') }}
@@ -285,7 +297,7 @@ watch(
       {{ previousError }}
     </p>
 
-    <!-- « Avertissement » comme la pastille : la vidéo reste servie (original, rendus déjà produits). -->
+    <!-- « Avertissement » comme la pastille : le média reste servi (original, rendus déjà produits). -->
     <UiAlert v-if="failure" variant="warning">
       <p>{{ failure.message }}</p>
       <!-- Détail rédigé en français par le serveur (pipeline.ts), sortie de ffmpeg en anglais : langue de chaque partie. -->
@@ -358,7 +370,7 @@ watch(
           {{ t('media.processing.renditions.title') }}
         </h3>
         <p class="mt-1 text-sm text-muted-foreground">
-          {{ t('media.processing.renditions.description') }}
+          {{ isAudio ? t('media.processing.audio.renditions') : t('media.processing.renditions.description') }}
         </p>
       </div>
       <ul class="grid gap-3">
@@ -458,10 +470,10 @@ watch(
         <!-- Pas d'indicateur animé (WCAG 2.2.2) ni de `disabled` (le focus resterait perdu) : texte « en cours ». -->
         <UiButton variant="secondary" :aria-disabled="busy || undefined" @click="run">
           <RefreshCw aria-hidden="true" />
-          {{ busy ? t('media.processing.requesting') : state === null ? t('media.processing.run') : t('media.processing.rerun') }}
+          {{ busy ? t('media.processing.requesting') : state === null ? (isAudio ? t('media.processing.audio.run') : t('media.processing.run')) : t('media.processing.rerun') }}
         </UiButton>
       </div>
-      <!-- Sans rendu (vidéo déjà compatible, ou mode `never`) : « refait les versions » supposerait qu'il y en a. -->
+      <!-- Sans rendu (média déjà compatible, ou mode `never`) : « refait les versions » supposerait qu'il y en a. -->
       <p v-if="state === 'READY'" class="text-xs text-muted-foreground">
         {{ renditions.length > 0 ? t('media.processing.rerunReadyHint') : t('media.processing.rerunNoRenditionHint') }}
       </p>
