@@ -100,13 +100,13 @@ describe('SmProcessingStatus', () => {
     expect(live()).toBe('')
     processing.value = { status: 'processing', progress: 0.5, error: null, updatedAt: '2026-10-15T10:00:05.000Z' }
     await nextTick()
-    expect(live()).toBe('Le traitement de la vidéo a commencé.')
+    expect(live()).toBe('Le traitement du média a commencé.')
     processing.value = { status: 'processing', progress: 0.7, error: null, updatedAt: '2026-10-15T10:00:10.000Z' }
     await nextTick()
-    expect(live()).toBe('Le traitement de la vidéo a commencé.')
+    expect(live()).toBe('Le traitement du média a commencé.')
     processing.value = { status: 'ready', progress: null, error: null, updatedAt: '2026-10-15T10:00:15.000Z' }
     await nextTick()
-    expect(live()).toBe('La vidéo est prête.')
+    expect(live()).toBe('Le média est prêt.')
   })
 
   it('suit la langue du plugin (Ref)', async () => {
@@ -300,6 +300,70 @@ describe('SmAudio', () => {
     expect(wrapper.text()).toContain('Ce son ne peut pas être lu ici.')
     expect(wrapper.find('a.sm-audio__original').attributes('href')).toBe(audioMedia.url)
     expect(wrapper.emitted('error')).toHaveLength(1)
+  })
+
+  // ─── Conversion par le serveur (core 0.5.0, audio A2) ───
+  const original = audioMedia.sources[0]!
+  const aac = { ...original, url: 'https://media.example.com/m/cmaudio0001/v1/renditions/aac.m4a', type: 'audio/mp4; codecs="mp4a.40.2"', rendition: 'aac' as const }
+  const processing = (status: 'pending' | 'processing' | 'ready' | 'failed', extra: Partial<NonNullable<Media['processing']>> = {}) =>
+    ({ status, progress: null, error: null, updatedAt: '2026-12-23T10:00:00.000Z', ...extra })
+  function mountWithClient(media: Media, get: () => Promise<Media>) {
+    const client = { media: { get }, project: vi.fn(), presets: vi.fn() } as unknown as SurgeClient
+    return mount(SmAudio, { props: { media }, global: { plugins: [createSurgeMedia({ client, loadProject: false })] } })
+  }
+
+  it('format converti : message et état en attendant, puis lecteur dès que la version AAC existe', async () => {
+    vi.useFakeTimers()
+    const pending: Media = { ...audioMedia, mimeType: 'audio/aiff', sources: [], poster: null, urlTemplate: null, processing: processing('pending') }
+    const ready: Media = { ...audioMedia, mimeType: 'audio/aiff', sources: [aac], processing: processing('ready') }
+    const get = vi.fn(async () => ready)
+    const wrapper = mountWithClient(pending, get)
+    expect(wrapper.find('audio').exists()).toBe(false)
+    expect(wrapper.find('.sm-audio__message').text()).toBe('Ce son sera lisible ici dès que sa version compatible sera prête.')
+    expect(wrapper.find('.sm-status').text()).toContain('En attente de traitement')
+    expect(wrapper.find('a.sm-audio__original').attributes('href')).toBe(audioMedia.url)
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(wrapper.findAll('source').map(source => source.attributes('src'))).toEqual([aac.url])
+    // La pochette extraite par la conversion et la transcription arrivent avec le lecteur.
+    expect(wrapper.find('img.sm-audio__cover').exists()).toBe(true)
+    expect(wrapper.find('.sm-audio__empty').exists()).toBe(false)
+    expect(wrapper.find('details').exists()).toBe(true)
+    expect(wrapper.emitted('update')).toEqual([[ready]])
+    expect(wrapper.emitted('error')).toBeUndefined()
+  })
+
+  it('original que ce navigateur ne lit pas : en préparation, puis nouvel essai avec la version AAC', async () => {
+    vi.useFakeTimers()
+    const pending: Media = { ...audioMedia, processing: processing('processing', { progress: 0.5 }) }
+    const renewed: Media = { ...pending, sources: [{ ...original, url: `${original.url}?sig=2` }], processing: processing('processing', { progress: 0.8 }) }
+    const answers = [renewed, { ...audioMedia, sources: [aac, original], processing: processing('ready') }]
+    const wrapper = mountWithClient(pending, async () => answers.shift()!)
+    expect(wrapper.find('audio').exists()).toBe(true)
+    await wrapper.find('source').trigger('error')
+    expect(wrapper.find('.sm-audio__message').text()).toBe('Ce son sera lisible ici dès que sa version compatible sera prête.')
+    // Lien signé renouvelé, même fichier : pas de nouvel essai.
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(wrapper.find('audio').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(wrapper.findAll('source').map(source => source.attributes('src'))).toEqual([aac.url, original.url])
+  })
+
+  it('conversion en échec : raison et lien vers l\'original ; sans suivi, aucune relecture', async () => {
+    vi.useFakeTimers()
+    const failed: Media = { ...audioMedia, sources: [], processing: processing('failed', { error: 'NO_AUDIO_TRACK' }) }
+    const wrapper = mount(SmAudio, { props: { media: failed } })
+    expect(wrapper.find('audio').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Ce son ne peut pas être lu ici.')
+    expect(wrapper.text()).toContain('Le fichier ne contient aucun son lisible.')
+
+    const get = vi.fn(async () => audioMedia)
+    const still = mountWithClient({ ...audioMedia, sources: [], processing: processing('pending') }, get)
+    await still.setProps({ watch: false })
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(get).not.toHaveBeenCalled()
   })
 })
 

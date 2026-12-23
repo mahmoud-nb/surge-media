@@ -2,7 +2,7 @@ import type { SurgeClient } from './client'
 import { isSurgeApiError } from './errors'
 import type { Media } from './types'
 
-/** Le serveur prépare-t-il encore cette vidéo (tâche en attente ou en cours) ? */
+/** Le serveur prépare-t-il encore cette vidéo ou ce son (tâche en attente ou en cours) ? */
 export function isProcessing(media: Pick<Media, 'processing'>): boolean {
   const status = media.processing?.status
   return status === 'pending' || status === 'processing'
@@ -51,7 +51,7 @@ function fingerprint(media: Media): string {
 }
 
 /**
- * Suit le traitement d'une vidéo : relit le média toutes les `intervalMs` (onglet visible seulement) tant
+ * Suit le traitement d'une vidéo ou d'un son : relit le média toutes les `intervalMs` (onglet visible seulement) tant
  * qu'il est en attente ou en cours, et appelle `onUpdate` à chaque changement. S'arrête quand le
  * traitement est terminé (prêt ou échec), sur `signal`, ou sur une erreur définitive (403, 404).
  */

@@ -102,7 +102,7 @@ export interface MediaSource {
   height: number | null
   bitrate: number | null
   size: number
-  /** Rendu du serveur (`av1`, `h264`) ; null : le fichier original. */
+  /** Rendu du serveur (`av1`, `h264`, `aac` pour un son) ; null : le fichier original. */
   rendition: RenditionName | null
 }
 
@@ -128,7 +128,7 @@ export interface MediaStreaming {
   hls: HlsStream
 }
 
-/** Traitement d'une vidéo par le serveur : état de sa dernière tâche. */
+/** Traitement d'une vidéo ou d'un son par le serveur : état de sa dernière tâche (null pour un son qui n'en a pas besoin). */
 export interface MediaProcessing {
   status: ProcessingStatus
   /** Avancement du réencodage en cours (0 à 1), null hors réencodage. */
@@ -258,7 +258,7 @@ export interface UploadTypeRule {
   kind: MediaKind
   /** Taille maximale d'un fichier de ce type, en octets. */
   maxSize: number
-  /** Format vidéo lu par son rendu H.264 (MKV, AVI…), accepté pendant que le traitement des vidéos est actif. */
+  /** Format lu par son rendu (MKV ou AVI en H.264, AIFF ou WMA en AAC…), accepté pendant que le traitement est actif. */
   converted: boolean
 }
 

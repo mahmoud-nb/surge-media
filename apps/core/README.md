@@ -35,7 +35,7 @@ MIT. React and Svelte components are planned.
 | --- | --- | --- |
 | Node.js | 24 or later | |
 | Database | SQLite (default), PostgreSQL, MySQL or MariaDB | SQLite suits a single server with moderate traffic |
-| ffmpeg and ffprobe | 6 or later (optional) | only for video processing, with the `libx264` and `aac` encoders |
+| ffmpeg and ffprobe | 6 or later (optional) | only for video and audio processing, with the `libx264` and `aac` encoders |
 
 ## Getting started
 
@@ -81,7 +81,7 @@ To work on SurgeMedia itself, clone the repository and see
 ## Running with Docker
 
 The repository's `Dockerfile` builds one image for SQLite, PostgreSQL and MySQL/MariaDB (Debian 13, Node.js 24,
-non-root user). The default image includes ffmpeg for video processing; the `slim` target leaves it out.
+non-root user). The default image includes ffmpeg for video and audio processing; the `slim` target leaves it out.
 
 ```bash
 docker build -t surge-media .                      # with ffmpeg
@@ -103,7 +103,7 @@ docker run -d --name surge-media -p 127.0.0.1:3000:3000 -v surge-media-data:/app
 - Pending migrations are applied at startup, and the session, signing and two-factor encryption secrets are
   generated on first start when you do not provide them.
 - Another database is a matter of `DATABASE_URL` (`postgresql://…` or `mysql://…`): the provider is inferred from it.
-- The image command is `server` (default), `worker` (video processing worker) or `migrate`.
+- The image command is `server` (default), `worker` (video and audio processing worker) or `migrate`.
 - Port 3000 already taken on the host? Publish another one, such as `-p 127.0.0.1:8080:3000`, or set
   `SURGE_MEDIA_PORT=8080` with the Compose files. The container itself always listens on 3000.
 - Sensitive variables can be read from files (Docker secrets) with the `_FILE` suffix, such as
@@ -111,7 +111,7 @@ docker run -d --name surge-media -p 127.0.0.1:3000:3000 -v surge-media-data:/app
 
 Compose examples: [`docker/compose.sqlite.yaml`](https://github.com/mahmoud-nb/surge-media/blob/main/docker/compose.sqlite.yaml)
 (single container) and [`docker/compose.postgres.yaml`](https://github.com/mahmoud-nb/surge-media/blob/main/docker/compose.postgres.yaml)
-(PostgreSQL and a video processing worker).
+(PostgreSQL and a processing worker).
 
 ## Command-line interface
 
@@ -122,7 +122,7 @@ repository). It works in the current directory, or the one given by `--cwd`:
 | --- | --- |
 | `init` | choose the database (`--provider sqlite\|postgresql\|mysql`, `--url`), the web server port (`--port`, written to `.env` as `PORT`) and the public URL (`--site-url`), apply migrations, generate the missing secrets and declare the use of the instance (`--usage evaluation\|community\|commercial`); `--yes` for non-interactive use |
 | `start` | start the server (`--port`, default `PORT` or 3000); stops with exit code 1 if the port is taken |
-| `worker` | start a video processing worker (`--port`, default `WORKER_PORT` or 3001) |
+| `worker` | start a video and audio processing worker (`--port`, default `WORKER_PORT` or 3001) |
 | `db migrate` | apply pending migrations after an update |
 | `db reset` | recreate the database (confirmation required) |
 | `user mfa-reset <email>` | reset an account's two-factor authentication (`--all` when the encryption key is lost) |
@@ -209,6 +209,13 @@ stripped of location and device data at upload time, without re-encoding. With `
 also uses the system's ffmpeg to produce H.264 (and optionally AV1) renditions, extract posters and accept more
 formats (MKV, AVI, 3GP, MPEG-TS, OGV, WMV). Jobs are queued in the database and never run inside a request; the
 `external` mode runs them in separate worker processes (`surge-media worker`).
+
+## Audio
+
+MP3, M4A, Ogg, WebM, WAV and FLAC files are delivered as uploaded, without re-encoding; personal tags are removed and
+the embedded cover becomes the poster image. With `NUXT_VIDEO_PROCESSING` enabled, files that some browsers cannot play
+(Ogg, WebM, ALAC) or that are heavy to stream (WAV, FLAC) also get an AAC version, and AIFF, WMA, AMR, raw AAC, CAF,
+Matroska audio and 3GP audio are accepted and converted (`NUXT_AUDIO_RENDITION`).
 
 ## Production
 

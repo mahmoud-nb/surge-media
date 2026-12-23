@@ -18,14 +18,14 @@ SurgeMedia sépare **l’endroit où vivent vos médias** de **l’endroit où i
   │   /api/v1   projets, médias, dossiers, jetons, URL signées  │
   │   /m/…      diffusion et transformations à la volée         │
   │   /admin    équipes, rôles, réglages, journal d’audit       │
-  │   workers   traitements vidéo FFmpeg, hors des requêtes     │
+  │   workers   vidéos et sons par FFmpeg, hors des requêtes    │
   └─────────────────────────────────────────────────────────────┘
         │ SQL                                  │ fichiers
         ▼                                      ▼
   SQLite · PostgreSQL · MySQL / MariaDB   Disque local ou bucket compatible S3
 ```
 
-Par défaut, un seul processus sert tout. Quand le trafic vidéo augmente, le traitement des vidéos passe dans des **processus de travail** dédiés (`docker run … worker`) sans rien changer pour vos applications.
+Par défaut, un seul processus sert tout. Quand le trafic vidéo augmente, le traitement des vidéos et des sons passe dans des **processus de travail** dédiés (`docker run … worker`) sans rien changer pour vos applications.
 
 ## Les briques
 
@@ -150,13 +150,15 @@ Envoyez un MP4 ou un MOV : SurgeMedia place l’index en tête du fichier pour 
 
 Envoyez un fichier MP3, M4A, Ogg, WebM, WAV ou FLAC : SurgeMedia le reconnaît d’après son contenu, lit sa durée et son codec sans FFmpeg, retire les balises personnelles (informations d’achat, logiciel, dates) et fait de la pochette intégrée une image d’affiche. Ajoutez une transcription WebVTT ou SRT : `SmAudio` l’affiche sous le lecteur natif, synchronisée avec la lecture. La réplique en cours est mise en évidence, et un clic sur une réplique y place la lecture.
 
-**Impact métier :** les épisodes respectent le critère WCAG 1.2.1 sans page de transcription à part, et les fichiers sont servis sans réencodage, sans file de conversion à faire tourner.
+Avec FFmpeg activé, les fichiers que certains navigateurs ne lisent pas (Ogg, WebM, ALAC) ou lourds à diffuser (WAV, FLAC) reçoivent aussi une version AAC, placée en tête de `sources` ; l’original reste disponible. Les enregistrements AIFF, WMA, AMR et CAF sont acceptés et convertis de la même façon.
+
+**Impact métier :** les épisodes respectent le critère WCAG 1.2.1 sans page de transcription à part, et un enregistrement se lit sur tous les appareils, quel que soit son format d’envoi. Un MP3 ou un M4A en AAC est servi tel quel, sans conversion à attendre.
 
 ## Performances et montée en charge
 
 - **Généré une fois, servi pour toujours** : une transformation s’exécute à la première requête, puis le fichier est conservé et servi avec un cache immuable. Les demandes équivalentes partagent le même fichier.
 - **Travail borné** : le traitement des images passe par une file bornée ; sous pression, SurgeMedia répond `503` avec `Retry-After` au lieu de s’effondrer.
-- **Traitement vidéo horizontal** : les tâches FFmpeg sont placées dans une file persistante, traitée par un ou plusieurs processus de travail, hors du chemin des requêtes.
+- **Traitement horizontal des vidéos et des sons** : les tâches FFmpeg sont placées dans une file persistante, traitée par un ou plusieurs processus de travail, hors du chemin des requêtes.
 - **La base de données de votre choix** : SQLite pour un serveur unique, PostgreSQL ou MySQL / MariaDB pour plusieurs instances derrière un répartiteur de charge.
 
 ## Et ensuite ?

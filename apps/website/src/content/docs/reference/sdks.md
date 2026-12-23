@@ -96,10 +96,10 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmImage` | `<img>` with a `srcset` by width (or by density with a fixed `width`), `width` / `height` always set (no layout shift), server crop around the focal point (`aspect`, `fit`), presets (`preset`, `presets`), `loading`, `fetchpriority` or `priority`, `objectFit` to fill a box. Alternative text from `alt` or the media; `decorative` for purely decorative images. |
 | `SmPicture` | `<picture>` with one `<source>` per format enabled on the server (AVIF, WebP) and a JPEG fallback; art direction through `sources` (a crop per media query). |
 | `SmVideo` | The browser's native player with the server's playback `sources`, a sized poster, text tracks, `lazy` loading. No autoplay: `ambient` loops a muted video with a pause button. While the server is preparing a video, it shows its status and a link to the original. Adaptive streaming (HLS) when the server produced one: native in Safari, iOS, Android, Chrome and Edge, hls.js loaded on demand elsewhere (`streaming`: `auto`, `native`, `hlsjs` or `off`). |
-| `SmAudio` | The browser's native player with the server's sources and the cover beside it. Never autoplays or loops. Synchronized transcript below the player, built from the `captions` and `subtitles` tracks: each line is a button that moves playback to its start, the current line is highlighted, a choice of track when there are several, and a link to download the `.vtt` file. Options: `transcript`, `cover`, `preload` (`metadata` by default). |
+| `SmAudio` | The browser's native player with the server's sources and the cover beside it. Never autoplays or loops. Synchronized transcript below the player, built from the `captions` and `subtitles` tracks: each line is a button that moves playback to its start, the current line is highlighted, a choice of track when there are several, and a link to download the `.vtt` file. While the server converts a format browsers cannot play (AIFF, WMA…), it shows the processing status, then the player as soon as the AAC version is ready. Options: `transcript`, `cover`, `preload` (`metadata` by default), `watch`. |
 | `SmMedia` | Picks `SmImage`, `SmVideo` or `SmAudio` from the media kind. |
 | `SmThumbnail` | Square thumbnail cropped around the focal point; for a video or a sound, the poster or cover (otherwise an icon), a badge and the duration; processing badge. |
-| `SmProcessingStatus` | Processing status of a video, with a progress bar and polite announcements for screen readers. |
+| `SmProcessingStatus` | Processing status of a video or a sound, with a progress bar and polite announcements for screen readers. |
 | `SmUploader` | Uploads images, videos and audio with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
 
 The components follow the project's transformation policy: with **presets only**, they build their `srcset` from presets; with **signed only**, from presets too, unless the media is private (its URLs are already signed). If a derivative fails to load, the image falls back to the original file, then to its alternative text.
@@ -140,7 +140,7 @@ app.use(createSurgeMedia({
 - No cookie and no browser storage: the queue lives in memory. `sampleRate` (0.01 to 1) measures only part of the pages; the server scales the counters up.
 - Views and playbacks appear in the project [statistics](../../guides/statistics/) of the administration and in the API (`…/stats`, `sort=views` or `plays`).
 
-`useMedia(id)` loads a media item in the browser, refreshes the signed URLs of a private one before they expire, and follows the processing of a video until it is ready.
+`useMedia(id)` loads a media item in the browser, refreshes the signed URLs of a private one before they expire, and follows the processing of a video or a sound until it is ready.
 
 ### Upload files
 

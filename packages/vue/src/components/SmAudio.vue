@@ -8,8 +8,8 @@
  * la liste défile jusqu'à elle, sauf quand le focus y est. Choix de la piste s'il y en a plusieurs (transcriptions
  * et traductions), téléchargement du fichier `.vtt`, repliable (`<details>`). Langue de la piste (`lang`) sur le texte
  * des répliques seulement : les textes de l'interface (« Écouter à partir de… ») gardent la langue de la page. Sans
- * source lisible : message et lien
- * vers l'original. La logique sans framework est dans le client (`bindTranscript`, `audioSources`, styles en ligne).
+ * source lisible : message, état du traitement et lien vers l'original ; un son que le serveur convertit (AIFF, WMA…)
+ * est suivi avec un client, et le lecteur apparaît dès que sa version est prête. La logique sans framework est dans le client (`bindTranscript`, `audioSources`, styles en ligne).
  *
  *   <SmAudio :media="media" />
  *   <SmAudio :media="media" :transcript="false" :cover="false" />
@@ -20,6 +20,8 @@ import {
   AUDIO_PLAYER_STYLE,
   audioCoverSource,
   audioCoverStyle,
+  audioMessageKey,
+  audioPlayable,
   audioSources,
   bindTranscript,
   formatClock,
@@ -28,6 +30,7 @@ import {
   type Media,
   type PlaceholderMode,
   placeholderStyle,
+  processingVisible,
   resolvePlaceholderMode,
   revealActiveCue,
   TRANSCRIPT_LIST_STYLE,
@@ -39,10 +42,12 @@ import {
   videoLabel,
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
-import { computed, type CSSProperties, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { computed, type CSSProperties, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch as watchSource } from 'vue'
 import { usePlaceholder } from '../composables/image'
 import { usePlaybackSignal, useViewSignal } from '../composables/analytics'
+import { useLiveMedia } from '../composables/media'
 import { useDisplaySettings, useSurgeMedia } from '../context'
+import SmProcessingStatus from './SmProcessingStatus.vue'
 
 const props = withDefaults(defineProps<{
   media: Media
@@ -62,6 +67,8 @@ const props = withDefaults(defineProps<{
   tracks?: boolean
   /** Nom accessible du lecteur (sinon le titre du média, puis sa description courte). */
   label?: string
+  /** Suivre le traitement d'un son en préparation (avec un client). */
+  watch?: boolean
   /** Aperçu de la pochette pendant son chargement : `color` (défaut), `thumbhash`, `none` ; sinon le réglage global. */
   placeholder?: PlaceholderMode
 }>(), {
@@ -73,16 +80,20 @@ const props = withDefaults(defineProps<{
   transcriptOpen: true,
   tracks: true,
   label: undefined,
+  watch: true,
   placeholder: undefined,
 })
 
 const emit = defineEmits<{
+  /** Média relu pendant le suivi du traitement (sources, pochette, état). */
+  update: [media: Media]
   /** Aucune source n'a pu être lue. */
   error: []
 }>()
 
 const { locale, t } = useSurgeMedia()
 const display = useDisplaySettings()
+const live = useLiveMedia(() => props.media, () => props.watch, media => emit('update', media))
 const audio = ref<HTMLAudioElement | null>(null)
 // Signal des composants : vue et lectures du lecteur.
 useViewSignal(() => props.media.id, audio)
@@ -91,28 +102,30 @@ const listEl = ref<HTMLOListElement | null>(null)
 const selectId = useId()
 
 // ─── Lecteur ───
-const sources = computed(() => audioSources(props.media))
+/** Rien à lire tant qu'un format converti n'a pas sa version (conversion en attente, en cours ou en échec). */
+const playable = computed(() => audioPlayable(live.value))
+const sources = computed(() => audioSources(live.value))
 const sourcesKey = computed(() => sources.value.map(source => source.url).join('|'))
-const label = computed(() => videoLabel(props.media, props.label))
-const textTracks = computed(() => (props.tracks ? props.media.textTracks : []))
+const label = computed(() => videoLabel(live.value, props.label))
+const textTracks = computed(() => (props.tracks ? live.value.textTracks : []))
 /** Lecteur en mode CORS dès qu'il y a des pistes : lire leurs répliques exige des fichiers servis en CORS. */
 const crossOrigin = computed(() => (textTracks.value.length > 0 ? 'anonymous' : undefined))
-const cover = computed(() => (props.cover ? audioCoverSource(props.media, props.coverSize, display.value) : null))
+const cover = computed(() => (props.cover ? audioCoverSource(live.value, props.coverSize, display.value) : null))
 const coverFailed = ref(false)
-const coverStyle = computed<CSSProperties>(() => audioCoverStyle(props.media, props.coverSize))
+const coverStyle = computed<CSSProperties>(() => audioCoverStyle(live.value, props.coverSize))
 const coverElement = ref<HTMLImageElement | null>(null)
 // Pochette carrée recadrée sur le point d'intérêt (rapport 1), comme une vignette.
 const coverPlaceholder = usePlaceholder(
-  () => placeholderStyle(props.media, resolvePlaceholderMode(props.placeholder, display.value.placeholder), { aspect: 1 }),
+  () => placeholderStyle(live.value, resolvePlaceholderMode(props.placeholder, display.value.placeholder), { aspect: 1 }),
   coverElement,
-  () => `${props.media.id}:${props.media.version}`,
+  () => `${live.value.id}:${live.value.version}`,
 )
 const frame: CSSProperties = AUDIO_FRAME_STYLE
 const main: CSSProperties = AUDIO_MAIN_STYLE
 const playerStyle: CSSProperties = AUDIO_PLAYER_STYLE
 
 // Nouvelles sources (version, liens renouvelés) : rechargées seulement à l'arrêt, position gardée.
-watch(sourcesKey, () => {
+watchSource(sourcesKey, () => {
   const element = audio.value
   if (!element || !element.paused) return
   const time = element.currentTime
@@ -129,15 +142,19 @@ function onSourceError(index: number) {
   failed.value = true
   emit('error')
 }
-watch(() => `${props.media.id}:${props.media.version}`, () => {
+// Autre média, autre version, ou nouveau rendu (version AAC prête après un original illisible ici) : nouvel essai. Les
+// rendus et non leurs URL : un lien signé renouvelé ne relance pas une lecture qui a échoué.
+watchSource(() => [live.value.id, live.value.version, ...sources.value.map(source => source.rendition ?? 'original')].join(':'), () => {
   failed.value = false
+})
+watchSource(() => [live.value.id, live.value.version, live.value.poster ? 'cover' : ''].join(':'), () => {
   coverFailed.value = false
 })
 
 // ─── Transcription ───
 const tracksForTranscript = computed(() => (props.transcript ? transcriptTracks(textTracks.value) : []))
 const selectedId = ref(initialTranscriptTrack(tracksForTranscript.value)?.id ?? '')
-watch(tracksForTranscript, (list) => {
+watchSource(tracksForTranscript, (list) => {
   if (!list.some(track => track.id === selectedId.value)) selectedId.value = initialTranscriptTrack(list)?.id ?? ''
 })
 const selected = computed(() => tracksForTranscript.value.find(track => track.id === selectedId.value) ?? null)
@@ -170,11 +187,11 @@ function bind() {
 }
 
 // Lecteur recréé, pistes modifiées ou autre piste choisie : après la mise à jour du DOM.
-watch(() => [audio.value, selectedId.value, textTracks.value.map(track => `${track.id}:${track.url}`).join(' ')], bind, { flush: 'post' })
+watchSource(() => [audio.value, selectedId.value, textTracks.value.map(track => `${track.id}:${track.url}`).join(' ')], bind, { flush: 'post' })
 onMounted(bind)
 onBeforeUnmount(() => binding?.())
 
-watch(activeIndex, async (index) => {
+watchSource(activeIndex, async (index) => {
   await nextTick()
   if (listEl.value) revealActiveCue(listEl.value, index)
 })
@@ -192,7 +209,7 @@ function optionLabel(track: { label: string, kind: string }) {
 
 <template>
   <div class="sm-audio" :style="frame">
-    <template v-if="!failed">
+    <template v-if="playable && !failed">
       <div class="sm-audio__main" :style="main">
         <img
           v-if="cover && !coverFailed"
@@ -210,7 +227,7 @@ function optionLabel(track: { label: string, kind: string }) {
         >
         <audio
           ref="audio"
-          :key="props.media.id"
+          :key="live.id"
           class="sm-audio__player"
           :controls="props.controls"
           :preload="props.preload"
@@ -234,7 +251,7 @@ function optionLabel(track: { label: string, kind: string }) {
             :src="track.url"
             :data-track-id="track.id"
           >
-          <slot name="fallback" :media="props.media">
+          <slot name="fallback" :media="live">
             {{ t('audio.unsupported') }}
           </slot>
         </audio>
@@ -292,9 +309,10 @@ function optionLabel(track: { label: string, kind: string }) {
     </template>
     <div v-else class="sm-audio__empty">
       <p class="sm-audio__message">
-        {{ t('audio.unavailable') }}
+        {{ t(audioMessageKey(live)) }}
       </p>
-      <a class="sm-audio__original" :href="props.media.url" download>{{ t('audio.download') }}</a>
+      <SmProcessingStatus v-if="processingVisible(live.processing)" :processing="live.processing" />
+      <a class="sm-audio__original" :href="live.url" download>{{ t('audio.download') }}</a>
     </div>
   </div>
 </template>

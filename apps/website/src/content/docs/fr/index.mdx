@@ -91,7 +91,7 @@ import CtaBand from '../../../components/landing/CtaBand.astro';
       Développement, préproduction et production lisent la même médiathèque, avec des clés d’API par environnement : fini les envois en double et les synchronisations de buckets.
     </Feature>
     <Feature icon="setting" title="Traitements à la demande">
-      Redimensionnement, recadrage, point d’intérêt, AVIF et WebP avec Sharp, en changeant simplement l’URL, et un aperçu flou affiché pendant le chargement de chaque image. Rendus vidéo (H.264, AV1), streaming adaptatif HLS, affiches et sous-titres avec FFmpeg, hors du chemin des requêtes.
+      Redimensionnement, recadrage, point d’intérêt, AVIF et WebP avec Sharp, en changeant simplement l’URL, et un aperçu flou affiché pendant le chargement de chaque image. Rendus vidéo (H.264, AV1), streaming adaptatif HLS, affiches, sous-titres et sons lisibles partout avec FFmpeg, hors du chemin des requêtes.
     </Feature>
     <Feature icon="padlock" title="Des API verrouillées par conception">
       Clés publiques et secrètes, portées, échéances et rotation, origines autorisées (CORS), URL signées et jetons d’envoi éphémères. Les responsables de projet gèrent tout, sans ticket à l’exploitation.
@@ -127,7 +127,7 @@ import CtaBand from '../../../components/landing/CtaBand.astro';
     hubItems={[
       'API REST v1 — projets, médias, dossiers, étiquettes',
       'Transformations par URL — /m/…',
-      'Processus de traitement vidéo',
+      'Traitement des vidéos et des sons',
       'Administration, rôles et journal d’audit',
     ]}
     infraLabel="Votre infrastructure"
@@ -228,7 +228,7 @@ docker run -d --name surge-media -p 127.0.0.1:3000:3000 \
 <TabItem label="Compose + PostgreSQL" icon="seti:config">
 
 ```bash
-# Serveur web + processus vidéo + PostgreSQL 17, depuis le dossier docker/ du dépôt
+# Serveur web + processus de travail + PostgreSQL 17, depuis le dossier docker/ du dépôt
 POSTGRES_PASSWORD='a-changer' docker compose -f docker/compose.postgres.yaml up -d
 ```
 

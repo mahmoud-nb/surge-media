@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   activeCueIndex,
   audioCoverSource,
+  audioMessageKey,
+  audioPlayable,
   audioSources,
   cueSpeaker,
   cueText,
@@ -32,6 +34,21 @@ describe('sources et pochette', () => {
     expect(audioSources({ ...audioMedia, sources: [] })).toEqual([
       { url: audioMedia.url, type: 'audio/mpeg', width: null, height: null, bitrate: null, size: audioMedia.size, rendition: null },
     ])
+  })
+
+  it('format converti sans version AAC : rien à lire, message selon le traitement', () => {
+    const processing = (status: 'pending' | 'processing' | 'ready' | 'failed') => ({ status, progress: null, error: null, updatedAt: '2026-12-23T10:00:00.000Z' })
+    for (const status of ['pending', 'processing', 'failed'] as const) {
+      expect(audioPlayable({ sources: [], processing: processing(status) })).toBe(false)
+      // Original lisible en attendant sa version AAC (Ogg, WAV) : le lecteur reste.
+      expect(audioPlayable({ sources: audioMedia.sources, processing: processing(status) })).toBe(true)
+    }
+    // Serveur sans `sources` ni traitement : l'original est tenté.
+    expect(audioPlayable({ sources: [], processing: null })).toBe(true)
+    expect(audioMessageKey({ processing: processing('pending') })).toBe('audio.noSource')
+    expect(audioMessageKey({ processing: processing('processing') })).toBe('audio.noSource')
+    expect(audioMessageKey({ processing: processing('failed') })).toBe('audio.unavailable')
+    expect(audioMessageKey({ processing: null })).toBe('audio.unavailable')
   })
 
   it('pochette carrée recadrée par le serveur ; aucune sans pochette', () => {

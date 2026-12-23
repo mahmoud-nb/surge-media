@@ -25,13 +25,15 @@ Les médias de la bibliothèque partagée (hors de tout projet) n’envoient auc
 | `media.trashed` | Le média part à la corbeille : il n’est plus servi, mais peut être restauré | `media` |
 | `media.restored` | Le média sort de la corbeille | `media` |
 | `media.deleted` | Le média est supprimé définitivement, ou déplacé vers un autre projet (qui reçoit `media.created`) | `reason` (`purged`, `moved`), `media` (identifiant, genre, version, `sourceRef` et `deletedAt` seulement) |
-| `media.processing.completed` | Le traitement d’une vidéo est terminé : rendus, affiche et streaming adaptatif sont prêts | `media` |
-| `media.processing.failed` | Le traitement d’une vidéo a échoué définitivement | `error` (`code`, `detail`), `media` |
+| `media.processing.completed` | Le traitement d’une vidéo ou d’un son est terminé : rendus, affiche et, pour une vidéo, streaming adaptatif sont prêts | `media` |
+| `media.processing.failed` | Le traitement d’une vidéo ou d’un son a échoué définitivement | `error` (`code`, `detail`), `media` |
 | `webhook.test` | **Envoyer un test** dans l’administration, vers cette seule destination | `endpointId` |
+
+Un son déjà lu partout, comme un MP3, n’est pas traité : il n’envoie que `media.created` et il est prêt aussitôt. Dans cet événement, `media.processing` vaut alors `null` ; sinon, attendez la fin du traitement.
 
 `media` est le média tel que l’API le renvoie à une clé secrète, à une différence près : **un message ne contient jamais de lien signé**. Pour un média privé, `url`, `sources`, `streaming`, `previewUrl`, `urlTemplate`, `poster.url`, `textTracks[].url` et `urlExpiresAt` valent `null` : relisez le média par l’API pour obtenir des liens. Les schémas complets sont dans la section **Webhooks** de la documentation interactive de l’API et de `GET /api/v1/openapi.json`.
 
-`actor` dit qui a fait le changement : `{ "type": "user", "id": … }` (une personne dans l’administration), `{ "type": "credential", "id": …, "subject": … }` (une clé d’API, un jeton personnel, ou un jeton délégué avec son `subject`) ou `{ "type": "system" }` (traitement vidéo, ligne de commande). Votre application peut ignorer les changements qu’elle a faits elle-même, et éviter les boucles.
+`actor` dit qui a fait le changement : `{ "type": "user", "id": … }` (une personne dans l’administration), `{ "type": "credential", "id": …, "subject": … }` (une clé d’API, un jeton personnel, ou un jeton délégué avec son `subject`) ou `{ "type": "system" }` (traitement d’une vidéo ou d’un son, ligne de commande). Votre application peut ignorer les changements qu’elle a faits elle-même, et éviter les boucles.
 
 ## Format des messages
 

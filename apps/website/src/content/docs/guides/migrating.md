@@ -5,7 +5,7 @@ description: Bring your existing images, videos and audio files into SurgeMedia 
 
 You already have media: in an `uploads` directory on your server, in an S3 bucket, or behind URLs listed in your database. SurgeMedia only serves the media it has recorded, so these files are **imported once** with the `surge-media import` command. The import is free, resumable and safe to run again: it never creates the same media item twice.
 
-The command is a client of the [API](../architecture/): every file goes through the same upload path as your application (type detection, limits, analysis, previews, video processing, audit log). Nothing is read in place: files are **copied** into the SurgeMedia storage, and the original location stays untouched until you remove it.
+The command is a client of the [API](../architecture/): every file goes through the same upload path as your application (type detection, limits, analysis, previews, video and audio processing, audit log). Nothing is read in place: files are **copied** into the SurgeMedia storage, and the original location stays untouched until you remove it.
 
 ## The steps at a glance
 
@@ -56,7 +56,7 @@ npx surge-media import plan --from s3://old-media/uploads/ --s3-region eu-west-3
 
 For an S3-compatible service, add `--s3-endpoint https://…` and, where the service needs it (MinIO, Garage), `--s3-path-style`.
 
-`plan` reports the total volume, the estimated duration and the files it leaves out (in `uploads.rejected.csv`): SVG, HEIC and TIFF are not accepted, and MKV, AVI and similar videos are accepted only when video processing is enabled. `--folders-from-path` turns the directory tree into project folders.
+`plan` reports the total volume, the estimated duration and the files it leaves out (in `uploads.rejected.csv`): SVG, HEIC and TIFF are not accepted, and formats that need converting (MKV, AVI, AIFF, WMA…) are accepted only when processing is enabled. `--folders-from-path` turns the directory tree into project folders.
 
 ### Write or enrich the manifest
 

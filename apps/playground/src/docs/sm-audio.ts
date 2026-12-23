@@ -74,12 +74,23 @@ export default defineComponentDoc({
       control: { kind: 'text', maxLength: 120 },
       description: { fr: 'Nom accessible du lecteur (sinon le titre du média, puis sa description courte).', en: 'Accessible name of the player (otherwise the media title, then its short description).' },
     },
+    watch: {
+      type: 'boolean',
+      default: true,
+      group: 'advanced',
+      control: { kind: 'switch' },
+      description: { fr: 'Suivre la conversion d\'un son en préparation (AIFF, WMA…) : le lecteur apparaît dès que sa version est prête.', en: 'Follow the conversion of an audio file being prepared (AIFF, WMA…): the player appears as soon as its version is ready.' },
+    },
     placeholder: placeholderProp({
       fr: 'Aperçu pendant le chargement de la pochette : color (par défaut), thumbhash ou none ; sinon le réglage global. Retiré une fois la pochette chargée.',
       en: 'Placeholder while the cover loads: color (the default), thumbhash or none; otherwise the global setting. Removed once the cover has loaded.',
     }),
   },
   events: {
+    update: {
+      payload: 'Media',
+      description: { fr: 'Média relu pendant le suivi du traitement.', en: 'Media item read again while following its processing.' },
+    },
     error: {
       payload: '—',
       description: { fr: 'Aucune source n\'a pu être lue.', en: 'No source could be played.' },
