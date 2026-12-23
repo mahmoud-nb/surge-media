@@ -92,7 +92,7 @@ describe('aide reliée au champ', () => {
     expect(lines.map(line => line.key)).toEqual(['image', 'video', 'converted', 'remaining'])
     expect(lines[0]!.text).toMatch(/^Images : JPG, PNG, .+ au plus\.$/)
     expect(lines[1]!.text).toMatch(/^Vidéos : MP4, .+ au plus\.$/)
-    expect(lines[2]!.text).toBe('Vidéos converties après l\'envoi : TS.')
+    expect(lines[2]!.text).toBe('Formats convertis après l\'envoi : TS.')
     expect(lines[3]!.text).toBe('Envois restants : 3.')
     expect(uploadHelpLines({ ...rules, remaining: 1 }, ['image'], 4, t, 'fr').map(line => line.text)).toContain('Envois restants : 0.')
   })

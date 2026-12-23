@@ -1,9 +1,11 @@
 import {
+  AUDIO_PRIORITY,
   type JobStep,
   JOB_LEASE_MS,
   JOB_STEPS,
   MEDIA_JOB_STATUSES,
   type MediaJobStatusValue,
+  PROCESSED_KINDS,
   type ProcessingStateValue,
   type RenditionName,
   RENDITION_NAMES,
@@ -21,7 +23,7 @@ import {
 import type { Media, MediaJob, Prisma, Setting } from '../../generated/prisma/client'
 
 /**
- * File persistante des traitements vidéo (phase D3, architecture § 31, DD27) : une ligne `MediaJob` par
+ * File persistante des traitements vidéo et audio (phase D3, architecture § 31, DD27) : une ligne `MediaJob` par
  * fichier à traiter, prise par un processus à la fois (bail renouvelé), reprise après un arrêt, essais
  * limités. Portable sur SQLite, PostgreSQL et MySQL, sans `SKIP LOCKED` :
  *   - **prise atomique** : lecture des prochaines tâches, puis `updateMany({ id, status: 'QUEUED' })` ;
@@ -112,8 +114,12 @@ const CATCH_UP_BATCH = 200
 /** Détail enregistré quand le bail d'une tâche expire (processus arrêté net pendant le calcul). */
 export const LEASE_EXPIRED_DETAIL = 'Traitement interrompu : le processus qui l\'exécutait s\'est arrêté (bail expiré).'
 
-/** Priorité d'une tâche : `base`, relevée à HELD_PRIORITY si la vidéo a une piste de métadonnées. */
-export function jobPriority(metadata: unknown, base = 0): number {
+/**
+ * Priorité d'une tâche : `base`, relevée à HELD_PRIORITY si la vidéo a une piste de métadonnées. Un son (DA26) passe
+ * devant les vidéos de même origine : envoi (AUDIO_PRIORITY), import ou média existant (un cran de plus).
+ */
+export function jobPriority(kind: string, metadata: unknown, base = 0): number {
+  if (kind === 'AUDIO') return base < 0 ? base + 1 : base + AUDIO_PRIORITY
   const tracks = (metadata as { dataTracks?: unknown } | null)?.dataTracks
   return Array.isArray(tracks) && tracks.length > 0 ? Math.max(base, HELD_PRIORITY) : base
 }
@@ -439,7 +445,7 @@ export async function catchUpJobs(store: JobStore, now: Date, writeState: MediaS
   for (let round = 0; round < 50; round++) {
     const orphans = await store.media.findMany({
       where: {
-        kind: 'VIDEO',
+        kind: { in: [...PROCESSED_KINDS] },
         deletedAt: null,
         processingState: { in: ['PENDING', 'PROCESSING'] },
         jobs: { none: { status: { in: [...ACTIVE_JOB_STATUSES] } } },
@@ -450,7 +456,7 @@ export async function catchUpJobs(store: JobStore, now: Date, writeState: MediaS
     for (const media of orphans) {
       caught.push(media.id)
       await store.$transaction(async (tx) => {
-        await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.metadata) }, now)
+        await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.kind, media.metadata) }, now)
         if (media.processingState === 'PROCESSING') await writeState(tx, targetOf({ mediaId: media.id, sourceKey: media.storageKey }), 'PENDING')
       }, JOB_TRANSACTION)
       await dropDuplicateJobs(store, media.id, now)

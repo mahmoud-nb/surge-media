@@ -1,5 +1,6 @@
 import { audioMetadata } from '#shared/utils/audio'
 import { type AudioPreparationOptions, parseAudioPreparation, prepareAudio } from '../audio/prepare'
+import { convertedAudioContainerFor, convertedAudioMetadata, inspectConvertedAudio } from '../audio/converted'
 import { AudioProbeError, probeAudioFile } from '../audio/probe'
 import { mediaError } from '../errors'
 import { preparedStream } from '../video/prepare'
@@ -16,6 +17,10 @@ import { log } from '../../log'
  * A1-2 : le son est **préparé** avant d'être stocké (audio/prepare.ts) : métadonnées descriptives retirées par
  * liste de conservation, pochette intégrée retirée du fichier et rendue au métier, qui en fait l'image d'affiche.
  * Au moindre doute, le fichier est gardé tel qu'envoyé (`metadataKept`).
+ *
+ * A2 (.claude/architecture-audio-a2.md) : les formats convertis (AIFF, WMA…), acceptés seulement quand le traitement
+ * est actif, sont stockés tels qu'envoyés et analysés par ffprobe dans la tâche. Ici, seuls les refus certains
+ * sont vérifiés : AAC brut sans suite de trames (422), WMA protégé par DRM (415).
  */
 
 let preparation: AudioPreparationOptions | undefined
@@ -35,19 +40,26 @@ export const audioHandler: MediaTypeHandler = {
 
   async inspect(path, mimeType) {
     try {
+      const converted = convertedAudioContainerFor(mimeType)
+      if (converted) {
+        await withFileSource(path, source => inspectConvertedAudio(source, converted))
+        return { width: null, height: null, duration: null, metadata: { ...convertedAudioMetadata(converted) } }
+      }
       const probe = await probeAudioFile(path, mimeType)
       return { width: null, height: null, duration: probe.duration, metadata: { ...probe.metadata } }
     }
     catch (error) {
       if (!(error instanceof AudioProbeError)) throw error
       if (error.reason === 'retype') throw new MediaTypeChange(error.mimeType!, error.message)
-      // Format reconnu mais pas accepté (AAC brut, MPEG couches I et II, Speex, son chiffré).
+      // Format reconnu mais pas accepté (MPEG couches I et II, Speex, son chiffré).
       if (error.reason === 'unsupported') throw mediaError(415, 'UNSUPPORTED_TYPE', { detail: error.message })
       throw mediaError(422, 'UNREADABLE_FILE', { detail: error.message })
     }
   },
 
   async prepare(path, mimeType, inspected) {
+    // Conteneur converti : jamais proposé à `<audio>`, rien à préparer (`prepared: []` dès l'analyse).
+    if (convertedAudioContainerFor(mimeType)) return { inspected, file: null }
     // Préparation désactivée : `prepared` reste null (fichier jamais examiné).
     if (!useAudioPreparation().metadata) return { inspected, file: null }
     const original = audioMetadata(inspected.metadata)

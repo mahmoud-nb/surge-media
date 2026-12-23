@@ -2,9 +2,10 @@ import {
   AUDIO_CONTAINER_BY_MIME,
   AUDIO_MAX_CHANNELS,
   AUDIO_MAX_SAMPLE_RATE,
-  type AudioContainer,
   type AudioMetadata,
   audioPlayback,
+  isConvertedAudioContainer,
+  type PlayableAudioContainer,
 } from '#shared/utils/audio'
 import { probeWebm } from '../video/ebml'
 import { probeIsoBmff } from '../video/isobmff'
@@ -82,7 +83,7 @@ async function analyzeWebmAudio(source: ByteSource): Promise<AudioAnalysis> {
   }
 }
 
-const ANALYZERS: Record<AudioContainer, (source: ByteSource) => Promise<AudioAnalysis>> = {
+const ANALYZERS: Record<PlayableAudioContainer, (source: ByteSource) => Promise<AudioAnalysis>> = {
   mp3: analyzeMpeg,
   m4a: analyzeM4a,
   ogg: analyzeOgg,
@@ -91,10 +92,13 @@ const ANALYZERS: Record<AudioContainer, (source: ByteSource) => Promise<AudioAna
   flac: analyzeFlac,
 }
 
-/** Analyse depuis une source d'octets ; `mimeType` = type détecté (sniff.ts) ou réaffecté, l'un des six types audio. */
+/**
+ * Analyse depuis une source d'octets ; `mimeType` = type détecté (sniff.ts) ou réaffecté, l'un des six types lus
+ * tels quels. Un conteneur converti (AIFF, WMA… : converted.ts) ou un autre type : illisible ici.
+ */
 export async function probeAudio(source: ByteSource, mimeType: string): Promise<AudioProbe> {
   const container = Object.hasOwn(AUDIO_CONTAINER_BY_MIME, mimeType) ? AUDIO_CONTAINER_BY_MIME[mimeType]! : null
-  if (!container) throw unreadableAudio(`Unsupported audio type ${mimeType}.`)
+  if (!container || isConvertedAudioContainer(container)) throw unreadableAudio(`Unsupported audio type ${mimeType}.`)
   let analysis: AudioAnalysis
   try {
     analysis = await ANALYZERS[container](source)

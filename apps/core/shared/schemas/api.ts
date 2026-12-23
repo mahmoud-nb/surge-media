@@ -254,9 +254,9 @@ export const apiDuplicateBodySchema = z.strictObject({
 })
 
 /**
- * Types de fichiers que l'installation peut accepter (détectés d'après le contenu), formats vidéo convertis
- * compris (MKV, AVI…, phase D3) : un jeton peut les citer, ils ne sont reçus que pendant que le traitement
- * des vidéos est actif (server/lib/api/writes.ts, intersection avec les types du moment).
+ * Types de fichiers que l'installation peut accepter (détectés d'après le contenu), formats convertis compris
+ * (vidéos MKV, AVI…, phase D3 ; sons AIFF, WMA…, audio A2) : un jeton peut les citer, ils ne sont reçus que pendant
+ * que le traitement est actif (server/lib/api/writes.ts, intersection avec les types du moment).
  */
 const ACCEPTED_TYPES = acceptedMimeTypes(true) as [string, ...string[]]
 const CONVERTED_TYPES_LIST = CONVERTED_MIME_TYPES.map(type => `\`${type}\``).join(', ')
@@ -268,8 +268,8 @@ export const apiUploadConstraintsSchema = z.strictObject({
   maxSize: z.number().int().min(1).max(2_147_483_647).optional()
     .meta(doc('Taille maximale d\'un fichier, en octets (bornée par la limite de l\'installation).', 'Maximum file size in bytes (capped by the installation limit).')),
   types: z.array(z.enum(ACCEPTED_TYPES)).min(1).max(DELEGATED_MAX_TYPES).optional().meta(doc(
-    `Types MIME acceptés, détectés d'après le contenu du fichier. Les formats vidéo convertis (${CONVERTED_TYPES_LIST}) ne sont reçus que pendant que le traitement des vidéos est actif sur le serveur : sinon ils sont refusés (\`UNSUPPORTED_TYPE\`) comme tout type que l'installation n'accepte pas, et un jeton qui ne cite qu'eux ne peut rien envoyer.`,
-    `Accepted MIME types, detected from the file contents. Converted video formats (${CONVERTED_TYPES_LIST}) are received only while video processing is active on the server: otherwise they are rejected (\`UNSUPPORTED_TYPE\`) like any type the installation does not accept, and a token that lists only them cannot upload anything.`,
+    `Types MIME acceptés, détectés d'après le contenu du fichier. Les formats convertis, vidéos et sons (${CONVERTED_TYPES_LIST}), ne sont reçus que pendant que le traitement par ffmpeg est actif sur le serveur : sinon ils sont refusés (\`UNSUPPORTED_TYPE\`) comme tout type que l'installation n'accepte pas, et un jeton qui ne cite qu'eux ne peut rien envoyer.`,
+    `Accepted MIME types, detected from the file contents. Converted video and audio formats (${CONVERTED_TYPES_LIST}) are received only while ffmpeg processing is active on the server: otherwise they are rejected (\`UNSUPPORTED_TYPE\`) like any type the installation does not accept, and a token that lists only them cannot upload anything.`,
   )),
   visibility: z.enum(API_VISIBILITIES).optional().meta(doc('Visibilité imposée aux médias envoyés.', 'Visibility enforced on uploaded media.')),
   folderId: z.string().regex(ID_PATTERN).optional().meta(doc('Dossier du projet imposé aux médias envoyés.', 'Project folder enforced on uploaded media.')),
@@ -468,8 +468,8 @@ export const apiMediaSourceSchema = z.object({
   bitrate: z.number().int().nullable().meta(doc('Débit moyen, en bit/s ; null s\'il est inconnu.', 'Average bitrate in bit/s; null when unknown.')),
   size: z.number().int().meta(doc('Taille du fichier, en octets.', 'File size in bytes.')),
   rendition: z.enum(RENDITION_NAMES).nullable().meta(doc(
-    'Rendu produit par le serveur : `av1` (WebM, AV1 et Opus : plus léger, lu par les navigateurs récents) ou `h264` (MP4, H.264 et AAC : lu partout) ; `null` : le fichier original.',
-    'Rendition produced by the server: `av1` (WebM, AV1 and Opus: lighter, played by recent browsers) or `h264` (MP4, H.264 and AAC: played everywhere); `null`: the original file.',
+    'Rendu produit par le serveur : `av1` (WebM, AV1 et Opus : plus léger, lu par les navigateurs récents) ou `h264` (MP4, H.264 et AAC : lu partout) pour une vidéo, `aac` (M4A, AAC : lu partout) pour un son ; `null` : le fichier original.',
+    'Rendition produced by the server: `av1` (WebM, AV1 and Opus: lighter, played by recent browsers) or `h264` (MP4, H.264 and AAC: played everywhere) for a video, `aac` (M4A, AAC: played everywhere) for an audio file; `null`: the original file.',
   )),
 })
 export type ApiMediaSource = z.input<typeof apiMediaSourceSchema>
@@ -502,21 +502,21 @@ export const apiMediaStreamingSchema = z.object({
 export type ApiMediaStreaming = z.input<typeof apiMediaStreamingSchema>
 
 /**
- * Traitement d'une vidéo par le serveur (phase D3) : état résumé de sa dernière tâche. Jamais le détail
+ * Traitement d'une vidéo ou d'un son par le serveur (phase D3, audio A2) : état résumé de sa dernière tâche. Jamais le détail
  * technique d'un échec (messages de ffmpeg, chemins du serveur), seulement son code.
  */
 export const apiMediaProcessingSchema = z.object({
   status: z.enum(API_PROCESSING_STATUSES).meta(doc(
-    '`pending` : en attente d\'un processus de traitement (ou d\'un nouvel essai après un échec passager) ; `processing` : en cours ; `ready` : terminé, `sources` et les champs du fichier sont à jour ; `failed` : échec définitif (`error`), la vidéo reste servie avec ce qui a pu être fait (l\'original, éventuellement nettoyé, et les rendus déjà produits).',
-    '`pending`: waiting for a processing worker (or for a new attempt after a transient failure); `processing`: in progress; `ready`: done, `sources` and the file fields are up to date; `failed`: final failure (`error`), the video is still served with what could be done (the original, possibly cleaned, and any rendition already produced).',
+    '`pending` : en attente d\'un processus de traitement (ou d\'un nouvel essai après un échec passager) ; `processing` : en cours ; `ready` : terminé, `sources` et les champs du fichier sont à jour ; `failed` : échec définitif (`error`), le média reste servi avec ce qui a pu être fait (l\'original, éventuellement nettoyé, et les rendus déjà produits).',
+    '`pending`: waiting for a processing worker (or for a new attempt after a transient failure); `processing`: in progress; `ready`: done, `sources` and the file fields are up to date; `failed`: final failure (`error`), the media item is still served with what could be done (the original, possibly cleaned, and any rendition already produced).',
   )),
   progress: z.number().min(0).max(1).nullable().meta(doc(
-    'Avancement du réencodage en cours (0 à 1), mis à jour toutes les 5 s environ ; repart de 0 pour chaque rendu (H.264, puis AV1). null hors du statut `processing`, ou pendant une étape non mesurée (analyse, nettoyage, affiche).',
-    'Progress of the current encoding (0 to 1), updated about every 5 s; starts again from 0 for each rendition (H.264, then AV1). null outside the `processing` status, or during a step that is not measured (analysis, clean-up, poster).',
+    'Avancement du réencodage en cours (0 à 1), mis à jour toutes les 5 s environ ; repart de 0 pour chaque rendu (H.264, puis AV1). null hors du statut `processing`, ou pendant une étape non mesurée (analyse, nettoyage, affiche). Un son n\'a qu\'un rendu (AAC).',
+    'Progress of the current encoding (0 to 1), updated about every 5 s; starts again from 0 for each rendition (H.264, then AV1). null outside the `processing` status, or during a step that is not measured (analysis, clean-up, poster). An audio file has a single rendition (AAC).',
   )),
   error: z.enum(VIDEO_JOB_ERROR_CODES).nullable().meta(doc(
-    'Code de l\'échec, seulement au statut `failed` : `NO_VIDEO_TRACK` (aucune piste vidéo), `UNREADABLE` (fichier illisible), `CONVERSION_FAILED` (réencodage impossible), `TOO_LONG` (durée au-delà de la limite du serveur), `TIMEOUT` (délai dépassé), `SOURCE_MISSING` (fichier introuvable dans le stockage), `FFMPEG_UNAVAILABLE` (outil de traitement absent du serveur). D\'autres codes pourront s\'ajouter : traitez un code inconnu comme un échec quelconque.',
-    'Failure code, only with the `failed` status: `NO_VIDEO_TRACK` (no video track), `UNREADABLE` (unreadable file), `CONVERSION_FAILED` (encoding impossible), `TOO_LONG` (duration beyond the server limit), `TIMEOUT` (time limit exceeded), `SOURCE_MISSING` (file missing from storage), `FFMPEG_UNAVAILABLE` (processing tool missing on the server). More codes may be added: treat an unknown code as a generic failure.',
+    'Code de l\'échec, seulement au statut `failed` : `NO_VIDEO_TRACK` (aucune piste vidéo), `NO_AUDIO_TRACK` (aucun son dans un fichier audio), `UNREADABLE` (fichier illisible), `CONVERSION_FAILED` (réencodage impossible), `TOO_LONG` (durée au-delà de la limite du serveur), `TIMEOUT` (délai dépassé), `SOURCE_MISSING` (fichier introuvable dans le stockage), `FFMPEG_UNAVAILABLE` (outil de traitement absent du serveur). D\'autres codes pourront s\'ajouter : traitez un code inconnu comme un échec quelconque.',
+    'Failure code, only with the `failed` status: `NO_VIDEO_TRACK` (no video track), `NO_AUDIO_TRACK` (no sound in an audio file), `UNREADABLE` (unreadable file), `CONVERSION_FAILED` (encoding impossible), `TOO_LONG` (duration beyond the server limit), `TIMEOUT` (time limit exceeded), `SOURCE_MISSING` (file missing from storage), `FFMPEG_UNAVAILABLE` (processing tool missing on the server). More codes may be added: treat an unknown code as a generic failure.',
   )),
   updatedAt: isoDate.meta(doc('Dernière écriture de la tâche (avancement compris) ; à défaut, dernière modification du média.', 'Last write of the task (progress included); otherwise, last change of the media item.')),
 })
@@ -564,13 +564,13 @@ export const apiMediaSchema = z.object({
   width: z.number().int().nullable().meta(doc('Largeur affichée, en pixels (orientation EXIF d\'une image, rotation d\'une vidéo appliquées) ; null pour un son, et pour une vidéo d\'un format converti tant que le traitement ne l\'a pas analysée.', 'Displayed width in pixels (EXIF orientation of an image, rotation of a video applied); null for audio, and for a video in a converted format until processing has analysed it.')),
   height: z.number().int().nullable().meta(doc('Hauteur affichée, en pixels ; null pour un son.', 'Displayed height in pixels; null for audio.')),
   duration: z.number().nullable().meta(doc('Durée d\'une vidéo ou d\'un son en secondes (3 décimales) ; null pour une image, si le fichier ne l\'indique pas (Ogg enchaîné), ou pour un format converti tant que le traitement ne l\'a pas analysé.', 'Duration of a video or audio file in seconds (3 decimals); null for an image, when the file does not say (chained Ogg), or for a converted format until processing has analysed it.')),
-  version: z.number().int().meta(doc('Incrémentée à chaque remplacement du fichier, de l\'image d\'affiche ou d\'un rendu vidéo, à chaque réécriture du fichier par le traitement des vidéos, ou changement du point d\'intérêt ; fait partie des URL.', 'Incremented each time the file, the poster image or a video rendition is replaced, each time video processing rewrites the file, or when the focal point changes; part of the URLs.')),
+  version: z.number().int().meta(doc('Incrémentée à chaque remplacement du fichier, de l\'image d\'affiche ou d\'un rendu, à chaque réécriture du fichier par le traitement des vidéos, ou changement du point d\'intérêt ; fait partie des URL.', 'Incremented each time the file, the poster image or a rendition is replaced, each time video processing rewrites the file, or when the focal point changes; part of the URLs.')),
   folderId: z.string().nullable(),
   tags: z.array(apiTagRefSchema).meta(doc('Étiquettes du média : globales puis du projet, par nom.', 'Tags of the media item: global ones then those of the project, by name.')),
-  url: z.url().meta(doc('URL absolue du fichier original ; signée (temporaire) pour un média privé. Vidéo et son : pour la lecture, préférez `sources` ; l\'original d\'un format converti (MKV, AVI…) est servi en téléchargement (`Content-Disposition: attachment`). Requêtes partielles acceptées. Un long son ou une longue vidéo privés : lien signé d\'une durée au moins égale à la leur (`POST …/signed-url`).', 'Absolute URL of the original file; signed (temporary) for a private media item. Video and audio: for playback, prefer `sources`; the original of a converted format (MKV, AVI…) is served as a download (`Content-Disposition: attachment`). Partial requests accepted. Long private audio or video: signed link lasting at least as long as the media (`POST …/signed-url`).')),
+  url: z.url().meta(doc('URL absolue du fichier original ; signée (temporaire) pour un média privé. Vidéo et son : pour la lecture, préférez `sources` ; l\'original d\'un format converti (MKV, AVI, AIFF, WMA…) est servi en téléchargement (`Content-Disposition: attachment`). Requêtes partielles acceptées. Un long son ou une longue vidéo privés : lien signé d\'une durée au moins égale à la leur (`POST …/signed-url`).', 'Absolute URL of the original file; signed (temporary) for a private media item. Video and audio: for playback, prefer `sources`; the original of a converted format (MKV, AVI, AIFF, WMA…) is served as a download (`Content-Disposition: attachment`). Partial requests accepted. Long private audio or video: signed link lasting at least as long as the media (`POST …/signed-url`).')),
   sources: z.array(apiMediaSourceSchema).meta(doc(
-    'Sources de lecture d\'une vidéo ou d\'un son, par ordre de préférence, à reprendre dans cet ordre en éléments `<source src type>` de `<video>` ou d\'`<audio>` (le navigateur prend la première qu\'il sait lire) : les rendus produits par le serveur quand ils existent (AV1, puis H.264), sinon le fichier original s\'il est lisible par `<video>`. Son : le fichier original. Vide pour une image, et pour un format converti (MKV, AVI…) tant que son rendu H.264 n\'existe pas.',
-    'Playback sources of a video or audio file, in order of preference, to use in this order as `<source src type>` elements of `<video>` or `<audio>` (the browser takes the first one it can play): the renditions produced by the server when they exist (AV1, then H.264), otherwise the original file when `<video>` can play it. Audio: the original file. Empty for an image, and for a converted format (MKV, AVI…) until its H.264 rendition exists.',
+    'Sources de lecture d\'une vidéo ou d\'un son, par ordre de préférence, à reprendre dans cet ordre en éléments `<source src type>` de `<video>` ou d\'`<audio>` (le navigateur prend la première qu\'il sait lire) : les rendus produits par le serveur quand ils existent (AV1, puis H.264), sinon le fichier original s\'il est lisible par `<video>`. Son : le rendu AAC s\'il existe, puis le fichier original s\'il est lisible par `<audio>`. Vide pour une image, et pour un format converti (MKV, AIFF…) tant que son rendu n\'existe pas.',
+    'Playback sources of a video or audio file, in order of preference, to use in this order as `<source src type>` elements of `<video>` or `<audio>` (the browser takes the first one it can play): the renditions produced by the server when they exist (AV1, then H.264), otherwise the original file when `<video>` can play it. Audio: the AAC rendition when it exists, then the original file when `<audio>` can play it. Empty for an image, and for a converted format (MKV, AIFF…) until its rendition exists.',
   )),
   streaming: apiMediaStreamingSchema.nullable().meta(doc(
     'Streaming adaptatif d\'une vidéo (HLS), produit par le serveur après l\'envoi quand il sert (vidéo assez longue, au moins deux définitions) ; `null` pour une image, une vidéo courte, ou tant qu\'il n\'est pas produit. Complète `sources`, qui reste la lecture progressive (repli, téléchargement).',
@@ -584,8 +584,8 @@ export const apiMediaSchema = z.object({
   poster: apiPosterSchema.nullable().meta(doc('Image d\'affiche d\'une vidéo, ou pochette d\'un son (reprise du fichier envoyé, ou envoyée) ; null pour une image, ou une vidéo ou un son sans affiche.', 'Poster image of a video, or cover art of an audio file (taken from the uploaded file, or uploaded); null for an image, or a video or audio file without a poster.')),
   textTracks: z.array(apiTextTrackSchema).meta(doc('Pistes de texte d\'une vidéo ou d\'un son (sous-titres, chapitres…), dans leur ordre d\'ajout ; vide pour une image.', 'Text tracks of a video or audio file (subtitles, chapters…), in the order they were added; empty for an image.')),
   processing: apiMediaProcessingSchema.nullable().meta(doc(
-    'Traitement de la vidéo par le serveur (ffmpeg) : état de sa dernière tâche. null pour une image, ou pour une vidéo jamais traitée (traitement désactivé sur le serveur, ou vidéo envoyée avant son activation).',
-    'Processing of the video by the server (ffmpeg): state of its latest task. null for an image, or for a video never processed (processing disabled on the server, or video uploaded before it was enabled).',
+    'Traitement de la vidéo ou du son par le serveur (ffmpeg) : état de sa dernière tâche. null pour une image, pour une vidéo jamais traitée (traitement désactivé sur le serveur, ou vidéo envoyée avant son activation), et pour un son qui n\'a besoin d\'aucun rendu (MP3, M4A en AAC…).',
+    'Processing of the video or audio file by the server (ffmpeg): state of its latest task. null for an image, for a video never processed (processing disabled on the server, or video uploaded before it was enabled), and for an audio file that needs no rendition (MP3, AAC in M4A…).',
   )),
   focalPoint: z.object({ x: z.number(), y: z.number() }).nullable().meta(doc(
     'Point d\'intérêt (fractions 0 à 1 de la largeur et de la hauteur, depuis le coin haut gauche ; image d\'affiche pour une vidéo ou un son) : centre des recadrages `fit_cover` ; `null` = centre de l\'image.',
@@ -684,8 +684,8 @@ export const apiUploadRulesSchema = z.object({
       'Maximum size of a file of this type, in bytes. An MP4 or WebM file without a video track is audio (`audio/mp4`, `audio/webm`): its kind, hence its limit, is known only once it has been fully received.',
     )),
     converted: z.boolean().meta(doc(
-      'Format vidéo lu par son rendu H.264 (MKV, AVI…), accepté seulement pendant que le traitement des vidéos est actif.',
-      'Video format played through its H.264 rendition (MKV, AVI…), accepted only while video processing is active.',
+      'Format lu par son rendu (vidéos MKV, AVI… en H.264 ; sons AIFF, WMA… en AAC), accepté seulement pendant que le traitement par ffmpeg est actif.',
+      'Format played through its rendition (MKV, AVI… videos in H.264; AIFF, WMA… audio in AAC), accepted only while ffmpeg processing is active.',
     )),
   })).meta(doc('Types acceptés, dans l\'ordre de l\'installation.', 'Accepted types, in the order of the installation.')),
   remaining: z.number().int().min(0).nullable().meta(doc(

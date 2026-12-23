@@ -263,7 +263,13 @@ function fakePrisma(overrides: { database?: boolean | 'frozen', jobs?: () => Pro
     media: {
       aggregate: vi.fn(async () => ({ _count: { _all: 2 }, _sum: { duration: 90.5 } })),
       // Vidéos prêtes sans streaming (phase D4) : une couverte par la règle (1080p, 60 s), une trop courte.
-      findMany: vi.fn(async () => [{ width: 1920, height: 1080, duration: 60 }, { width: 1920, height: 1080, duration: 10 }]),
+      // Sons jamais traités (audio A2) : un Ogg à qui un rendu AAC sert, un MP3 lu partout.
+      findMany: vi.fn(async ({ where }: { where: { kind: string } }) => where.kind === 'AUDIO'
+        ? [
+            { kind: 'AUDIO', duration: 12.5, metadata: { container: 'ogg', audioCodec: 'opus', codecs: 'opus', playback: 'variable' } },
+            { kind: 'AUDIO', duration: 300, metadata: { container: 'mp3', audioCodec: 'mp3', codecs: 'mp3', playback: 'broad' } },
+          ]
+        : [{ width: 1920, height: 1080, duration: 60 }, { width: 1920, height: 1080, duration: 10 }]),
     },
   }
 }
@@ -357,9 +363,9 @@ describe('GET /api/admin/video-processing', () => {
       halted: false,
       ffmpeg: null,
       jobs: { queued: 4, running: 1, done: 1, failed: 1, cancelled: 1 },
-      backfill: { count: 2, totalDuration: 90.5, streaming: { count: 1, totalDuration: 60 } },
+      backfill: { count: 2, totalDuration: 90.5, streaming: { count: 1, totalDuration: 60 }, audio: { count: 1, totalDuration: 12.5 } },
     })
-    expect(body.settings).toEqual({ concurrency: 2, threads: expect.any(Number), rendition: 'auto', preset: 'veryfast', crf: 26, av1: true, maxDuration: 10_800, hls: 'auto', hlsMinDuration: 30, hlsLadder: [1080, 720, 480, 360] })
+    expect(body.settings).toEqual({ concurrency: 2, threads: expect.any(Number), rendition: 'auto', preset: 'veryfast', crf: 26, av1: true, maxDuration: 10_800, hls: 'auto', hlsMinDuration: 30, hlsLadder: [1080, 720, 480, 360], audioRendition: 'auto' })
     expect(body.workers).toEqual([
       { id: 'box:12:aa', host: 'box', seenAt: expect.any(Date), version: '7.1', concurrency: 2, active: true, halted: false },
       { id: 'box:13:bb', host: 'box', seenAt: expect.any(Date), version: '7.1', concurrency: 1, active: false, halted: true },

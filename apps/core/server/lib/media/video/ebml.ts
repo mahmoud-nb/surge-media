@@ -382,7 +382,11 @@ async function seekIds(context: Context, seekHead: Element): Promise<Set<number>
   return ids
 }
 
-export async function probeWebm(source: ByteSource): Promise<WebmFile> {
+/**
+ * En-têtes d'un WebM, ou d'un Matroska (`docType`) quand il s'agit seulement de savoir s'il porte une vidéo
+ * (audio/converted.ts) : un autre `DocType` que celui demandé est refusé.
+ */
+export async function probeWebm(source: ByteSource, expected: 'webm' | 'matroska' = 'webm'): Promise<WebmFile> {
   const context: Context = { source, elements: 0 }
   const header = await readElement(context, 0, source.size)
   if (!header || header.id !== ID.EBML || header.end === null) throw unreadable('Missing EBML header.')
@@ -390,7 +394,7 @@ export async function probeWebm(source: ByteSource): Promise<WebmFile> {
   for await (const element of elements(context, header.body, header.end)) {
     if (element.id === ID.DocType) docType = text(await readBody(context, element))
   }
-  if (docType !== 'webm') throw unreadable('Not a WebM file.')
+  if (docType !== expected) throw unreadable(`Not a ${expected === 'webm' ? 'WebM' : 'Matroska'} file.`)
 
   let segment: Element | null = null
   for await (const element of elements(context, header.end, source.size)) {

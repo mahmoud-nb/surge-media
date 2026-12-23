@@ -25,7 +25,7 @@ export const webhookActorSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('system') }),
 ]).meta(doc(
   'Auteur de l\'événement : personne de l\'administration (`user`), identifiant d\'API (`credential`) ou serveur lui-même (`system` : traitement vidéo, ligne de commande, purge). Permet à une application d\'ignorer ses propres écritures et d\'éviter les boucles.',
-  'Author of the event: person in the administration (`user`), API credential (`credential`) or the server itself (`system`: video processing, command line, purge). Lets an application ignore its own writes and avoid loops.',
+  'Author of the event: person in the administration (`user`), API credential (`credential`) or the server itself (`system`: video and audio processing, command line, purge). Lets an application ignore its own writes and avoid loops.',
 ))
 
 const nullableUrl = (fr: string, en: string) => z.url().nullable().meta(doc(fr, en))
@@ -97,7 +97,7 @@ export const mediaDeletedEventSchema = webhookEvent('media.deleted', {
   media: webhookDeletedMediaSchema,
 }, 'Média qui a quitté le projet.', 'Media item that left the project.')
 
-export const mediaProcessingCompletedEventSchema = webhookEvent('media.processing.completed', mediaData, 'Traitement d\'une vidéo terminé : rendus, affiche et streaming sont prêts (`media.sources`, `media.streaming`).', 'Video processing finished: renditions, poster and streaming are ready (`media.sources`, `media.streaming`).')
+export const mediaProcessingCompletedEventSchema = webhookEvent('media.processing.completed', mediaData, 'Traitement d\'une vidéo ou d\'un son terminé : rendus, affiche et streaming sont prêts (`media.sources`, `media.streaming`). Jamais envoyé pour un son qui n\'a besoin d\'aucun rendu.', 'Processing of a video or audio file finished: renditions, poster and streaming are ready (`media.sources`, `media.streaming`). Never sent for an audio file that needs no rendition.')
 
 export const mediaProcessingFailedEventSchema = webhookEvent('media.processing.failed', {
   ...mediaData,
@@ -105,7 +105,7 @@ export const mediaProcessingFailedEventSchema = webhookEvent('media.processing.f
     code: z.enum(VIDEO_JOB_ERROR_CODES).meta(doc('Code de l\'échec (`media.processing.error`). D\'autres codes pourront s\'ajouter.', 'Failure code (`media.processing.error`). More codes may be added.')),
     detail: z.string().nullable().meta(doc('Détail technique, en anglais.', 'Technical detail, in English.')),
   }),
-}, 'Traitement d\'une vidéo en échec définitif.', 'Video processing failed for good.')
+}, 'Traitement d\'une vidéo ou d\'un son en échec définitif.', 'Processing of a video or audio file failed for good.')
 
 export const webhookTestEventSchema = webhookEvent('webhook.test', {
   projectId,

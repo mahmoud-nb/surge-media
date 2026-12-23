@@ -190,7 +190,7 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(fr.components.schemas.MediaSource.properties.size.description).toBe('Taille du fichier, en octets.')
     expect(en.components.schemas.MediaSource.properties.size.description).toBe('File size in bytes.')
     expect(en.components.schemas.MediaProcessing.properties.error.description).toMatch(/^Failure code/)
-    expect(en.components.schemas.UploadConstraints.properties.types.description).toContain('only while video processing is active')
+    expect(en.components.schemas.UploadConstraints.properties.types.description).toContain('only while ffmpeg processing is active')
 
     for (const [document, heading] of [[fr, '## Vidéos'], [en, '## Videos']] as const) {
       const info = document.info.description as string

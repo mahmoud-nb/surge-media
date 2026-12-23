@@ -1,11 +1,11 @@
-import type { AudioContainer } from '#shared/utils/audio'
+import type { PlayableAudioContainer } from '#shared/utils/audio'
 
 /**
  * Résultat commun des lecteurs d'en-têtes audio (mpeg.ts, flac.ts, ogg.ts, riff.ts, et pistes son des lecteurs
  * ISO BMFF et EBML dans probe.ts). Aucun décodage : quelques lectures bornées par fichier.
  */
 export interface AudioAnalysis {
-  container: AudioContainer
+  container: PlayableAudioContainer
   audioCodec: string
   codecs: string | null
   sampleRate: number | null
@@ -22,8 +22,8 @@ export interface AudioAnalysis {
 
 /**
  * Lecture refusée : `unreadable` (structure incohérente, bornes dépassées : 422), `unsupported` (format reconnu
- * mais pas accepté : AAC brut, MPEG couches I et II, Speex, son chiffré : 415), `retype` (autre type que celui
- * annoncé : M4A avec une piste vidéo, Ogg avec un flux Theora, FLAC précédé d'une balise ID3 : `mimeType`).
+ * mais pas accepté : MPEG couches I et II, Speex, son chiffré : 415), `retype` (autre type que celui annoncé : M4A
+ * avec une piste vidéo, Ogg avec un flux Theora, FLAC ou AAC brut précédé d'une balise ID3 : `mimeType`).
  */
 export class AudioProbeError extends Error {
   constructor(readonly reason: 'unreadable' | 'unsupported' | 'retype', detail: string, readonly mimeType: string | null = null) {

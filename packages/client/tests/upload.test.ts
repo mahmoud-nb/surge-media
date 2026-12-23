@@ -114,6 +114,18 @@ describe('règles d\'envoi et pré-contrôle', () => {
     expect(checkFile(file('a.mp3', 'audio/mpeg'), rules)?.code).toBe('UNSUPPORTED_TYPE')
   })
 
+  it('sons convertis (core 0.5.0) : type annoncé, alias ou extension ; Matroska et 3GP annoncés comme vidéos', () => {
+    const rule = (mimeType: string, extension: string) => ({ mimeType, extension, kind: 'audio' as const, maxSize: 3000, converted: true })
+    const convertedRules: UploadRules = { ...rules, types: [rule('audio/aiff', 'aiff'), rule('audio/amr', 'amr'), rule('audio/x-matroska', 'mka'), rule('audio/3gpp', '3gp')] }
+    expect(matchFileType(file('a.aif', 'audio/x-aiff'), convertedRules)?.mimeType).toBe('audio/aiff')
+    expect(matchFileType(file('voix.awb', ''), convertedRules)?.mimeType).toBe('audio/amr')
+    expect(matchFileType(file('a.mka', 'video/x-matroska'), convertedRules)?.mimeType).toBe('audio/x-matroska')
+    expect(matchFileType(file('a.3gp', 'video/3gpp'), convertedRules, ['audio'])?.mimeType).toBe('audio/3gpp')
+    expect(acceptAttribute(convertedRules).split(',')).toEqual(expect.arrayContaining(['audio/aiff', 'audio/x-aiff', '.aif', 'video/3gpp', '.3gp']))
+    // Traitement inactif sur le serveur : ces types ne sont pas dans les règles.
+    expect(checkFile(file('a.aiff', 'audio/aiff'), rules)?.code).toBe('UNSUPPORTED_TYPE')
+  })
+
   it('messages précis dans la langue demandée', () => {
     expect(plain(errorMessage('FILE_TOO_LARGE', 'fr', { maxSize: 25 * 1024 * 1024 }))).toBe('Ce fichier est trop volumineux. Taille maximale : 25 Mo.')
     expect(plain(errorMessage('FILE_TOO_LARGE', 'en', { maxSize: 25 * 1024 * 1024 }))).toBe('This file is too large. Maximum size: 25 MB.')
