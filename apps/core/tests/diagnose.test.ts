@@ -1,11 +1,13 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createTranslator } from '../cli/i18n'
 import { en } from '../cli/i18n/en'
 import { fr } from '../cli/i18n/fr'
-import { displayVariable, healthUrl, tailLines } from '../cli/lib/diagnose/collect'
+import { collectTracing, displayVariable, healthUrl, tailLines } from '../cli/lib/diagnose/collect'
 import { APP_SECRET_MIN_LENGTH, computeFindings } from '../cli/lib/diagnose/findings'
 import { readEnvFile, renameLegacySecrets, renameLegacySecretsInFile, updateEnvFile } from '../cli/lib/env-file'
 import { readTextIfExists } from '../cli/lib/fs'
@@ -164,6 +166,7 @@ function sampleReport(overrides: Partial<DiagnoseReport> = {}): Omit<DiagnoseRep
     storage: { driver: 'local', prefix: null, local: { path: '/opt/surge-media/data/media', exists: true, writable: true, creatable: false }, s3: null },
     processing: { sharp: { version: '0.35.5', vips: '8.18.7', error: null }, ffmpeg: { path: 'ffmpeg', version: '7.1', error: null }, ffprobe: { path: 'ffprobe', version: '7.1', error: null }, videoMode: 'off', workers: 0 },
     mail: { configured: false, host: null, port: '587', secure: false, user: false, password: false, from: false },
+    tracing: { enabled: false, disabledBy: 'setting', endpoint: null, accepted: null, httpStatus: null, error: null },
     license: { ok: true, data: { source: null, state: 'none', reason: null, id: null, licensee: null, plan: null, features: [], instances: null, startsAt: null, expiresAt: null, supportEndsAt: null, usage: { usage: 'community', declaredAt: '2026-11-06T10:00:00.000Z' } } },
     server: { url: 'http://127.0.0.1:3000/api/health', reachable: true, httpStatus: 200, status: 'ok', checks: { database: 'ok', storage: 'ok', imageProcessing: 'ok' }, videoProcessing: { mode: 'off', workers: null, queued: null }, error: null },
     logs: { jobs: {}, failedLastDay: 0, failed: [], pressure: null, file: null },
@@ -183,6 +186,46 @@ const SECRETS = resolveVariables({
   secretsDir: null,
 })
 const codes = (report: Omit<DiagnoseReport, 'findings'>, variables = SECRETS) => computeFindings(report, variables, Date.parse('2026-11-06T12:00:00Z')).map(finding => finding.code)
+
+describe('traces', () => {
+  it('essai d\'envoi : adresse et jeton vérifiés avec une demande vide, jamais rendus', async () => {
+    const requests: { path?: string, authorization?: string, body: string }[] = []
+    let status = 200
+    const server = createServer(async (req, res) => {
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk)
+      requests.push({ path: req.url, authorization: req.headers.authorization, body: Buffer.concat(chunks).toString() })
+      res.writeHead(status).end('{}')
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const env: Record<string, string> = { NUXT_TRACING_ENABLED: 'on', OTEL_EXPORTER_OTLP_ENDPOINT: base, OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer%20jeton-secret' }
+    const value = (name: string) => env[name] ?? null
+
+    const accepted = await collectTracing(value, false)
+    expect(accepted).toEqual({ enabled: true, disabledBy: null, endpoint: `${base}/v1/traces`, accepted: true, httpStatus: 200, error: null })
+    expect(requests).toEqual([{ path: '/v1/traces', authorization: 'Bearer jeton-secret', body: '{"resourceSpans":[]}' }])
+    status = 401
+    const refused = await collectTracing(value, true)
+    expect(refused).toMatchObject({ endpoint: 'http://…', accepted: false, httpStatus: 401 })
+    await new Promise(resolve => (server.closeAllConnections(), server.close(resolve)))
+    const unreachable = await collectTracing(value, false)
+    expect(unreachable).toMatchObject({ accepted: false, httpStatus: null, error: expect.stringMatching(/^ECONN/) })
+    expect(JSON.stringify([accepted, refused, unreachable])).not.toContain('jeton-secret')
+
+    expect(codes(sampleReport({ tracing: refused }))).toEqual(['tracingRefused'])
+    expect(codes(sampleReport({ tracing: unreachable }))).toEqual(['tracingUnreachable'])
+    env.OTEL_EXPORTER_OTLP_ENDPOINT = ''
+    expect(codes(sampleReport({ tracing: await collectTracing(value, false) }))).toEqual(['tracingEndpoint'])
+    env.NUXT_TRACING_ENABLED = 'off'
+    expect(await collectTracing(value, false)).toMatchObject({ enabled: false, disabledBy: 'setting' })
+  })
+
+  it('adresse affichée sans jeton, même placé comme nom d\'utilisateur', () => {
+    expect(maskConnectionUrl('https://jeton-secret@otlp.example.com/v1')).toBe('https://****@otlp.example.com/v1')
+    expect(maskConnectionUrl('postgresql://surge@db/media')).toBe('postgresql://surge@db/media')
+  })
+})
 
 describe('points d\'attention', () => {
   it('ne signale rien sur une installation saine', () => {

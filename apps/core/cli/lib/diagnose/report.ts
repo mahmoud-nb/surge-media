@@ -1,4 +1,5 @@
 import type { LicenseState, LicenseUsageDeclaration } from '../../../shared/utils/license'
+import type { TracingDisabledReason } from '../../../server/lib/tracing/settings'
 import type { UnknownVariable, VariableGroup, VariableKind, VariableSource } from './variables'
 
 /**
@@ -154,6 +155,17 @@ export interface ServerInfo {
   error: string | null
 }
 
+/** Traces OpenTelemetry : réglages et essai d'envoi (une demande vide, sans aucune trace). */
+export interface TracingInfo {
+  enabled: boolean
+  disabledBy: TracingDisabledReason | null
+  endpoint: string | null
+  /** Le collecteur a accepté l'essai ; null si les traces sont coupées. */
+  accepted: boolean | null
+  httpStatus: number | null
+  error: string | null
+}
+
 export interface FailedJob {
   at: string | null
   code: string | null
@@ -182,6 +194,7 @@ export interface DiagnoseReport {
   storage: StorageInfo
   processing: ProcessingInfo
   mail: MailInfo
+  tracing: TracingInfo
   license: Section<LicenseInfo>
   server: ServerInfo | null
   logs: LogsInfo

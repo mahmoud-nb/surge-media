@@ -17,6 +17,7 @@ import {
 import { WORKER_PRESENCE_PREFIX, WORKER_SEEN_WINDOW_MS } from '../../../shared/utils/video-processing'
 import { LICENSE_PUBLIC_KEYS } from '../../../server/lib/license/keys'
 import { licenseDetails, licensePeriod, verifyLicense } from '../../../server/lib/license/token'
+import { displayedUrl, resolveTracingSettings } from '../../../server/lib/tracing/settings'
 import type { CliContext } from '../../database'
 import { SERVER_ENTRY } from '../../server'
 import { readEnvFile } from '../env-file'
@@ -40,8 +41,9 @@ import {
   type StorageInfo,
   type SystemInfo,
   type ToolInfo,
+  type TracingInfo,
 } from './report'
-import { resolveVariables, unknownVariables, variableValue, type ResolvedVariable } from './variables'
+import { DIAGNOSE_VARIABLES, resolveVariables, unknownVariables, variableValue, type ResolvedVariable } from './variables'
 
 /**
  * Collecte du rapport de `surge-media diagnose` (.claude/architecture-diagnose.md) : lecture seule, contrôles
@@ -494,10 +496,41 @@ async function collectServer(url: string, anonymize: boolean): Promise<ServerInf
     }
   }
   catch (error) {
-    // fetch() rend « fetch failed » : la cause dit pourquoi (ECONNREFUSED, délai dépassé…).
-    const cause = (error as { cause?: { code?: string } }).cause?.code
-    const reason = error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : cause ?? message(error)
-    return { url: shown, reachable: false, httpStatus: null, status: null, checks: null, videoProcessing: null, error: reason }
+    return { url: shown, reachable: false, httpStatus: null, status: null, checks: null, videoProcessing: null, error: fetchFailure(error) }
+  }
+}
+
+/** fetch() rend « fetch failed » : la cause dit pourquoi (ECONNREFUSED, délai dépassé…). */
+function fetchFailure(error: unknown): string {
+  const cause = (error as { cause?: { code?: string } }).cause?.code
+  return error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : cause ?? message(error)
+}
+
+// ─── Traces ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Réglages des traces lus comme le serveur, puis envoi d'une demande vide (aucune trace) : vérifie l'adresse, le chemin
+ * et le jeton. Les en-têtes ne sont jamais rendus.
+ */
+export async function collectTracing(value: (name: string) => string | null, anonymize: boolean): Promise<TracingInfo> {
+  const env = Object.fromEntries(DIAGNOSE_VARIABLES.filter(item => item.name.startsWith('OTEL_')).map(({ name }) => [name, value(name) ?? undefined]))
+  const { settings, disabledBy } = resolveTracingSettings({ enabled: value('NUXT_TRACING_ENABLED') }, env, { version: '', role: '', host: '', instance: '' })
+  if (!settings) return { enabled: false, disabledBy, endpoint: null, accepted: null, httpStatus: null, error: null }
+  const endpoint = displayedUrl(settings.url)
+  const base = { enabled: true, disabledBy: null, endpoint: anonymize ? anonymizeHost(endpoint) : endpoint }
+  try {
+    const response = await fetch(settings.url, {
+      method: 'POST',
+      headers: { ...settings.headers, 'content-type': 'application/json' },
+      body: '{"resourceSpans":[]}',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
+    })
+    await response.body?.cancel()
+    return { ...base, accepted: response.ok, httpStatus: response.status, error: null }
+  }
+  catch (error) {
+    return { ...base, accepted: false, httpStatus: null, error: fetchFailure(error) }
   }
 }
 
@@ -593,6 +626,7 @@ export async function collectReport(ctx: CliContext, options: DiagnoseOptions, n
     from: Boolean(value('NUXT_SMTP_FROM')),
   }
 
+  const tracing = await collectTracing(value, options.anonymize)
   const license = collectLicense(value('NUXT_LICENSE_KEY'), database.settings, database.info.ok, options.anonymize, now)
   const server = options.server === false
     ? null
@@ -628,6 +662,7 @@ export async function collectReport(ctx: CliContext, options: DiagnoseOptions, n
     storage,
     processing,
     mail,
+    tracing,
     license,
     server,
     logs,

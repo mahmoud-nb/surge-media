@@ -1,4 +1,5 @@
 import { availableParallelism } from 'node:os'
+import { currentSpan, endSpan, startSpan } from '../tracing/tracer'
 
 /**
  * Concurrence bornée des traitements de fichiers (sharp/libvips : analyse à l'envoi, génération des
@@ -78,10 +79,25 @@ export function useMediaProcessing(): Semaphore {
   return processing
 }
 
+/** Attente la plus courte montrée dans une trace. */
+const MIN_WAIT_MS = 1
+
+/** Attente d'une place, mesurée dans la trace en cours : une étape seulement si le traitement a vraiment attendu. */
+function measureWait<T>(task: () => Promise<T>): () => Promise<T> {
+  const parent = currentSpan()
+  if (!parent) return task
+  const { active, pending } = useMediaProcessing()
+  const wait = startSpan('processing.wait', { 'surgemedia.processing.active': active, 'surgemedia.processing.pending': pending }, parent)
+  return () => {
+    if (performance.now() - wait.start >= MIN_WAIT_MS) endSpan(wait)
+    return task()
+  }
+}
+
 /** Traitement dans la file ; file pleine → erreur métier 503 SERVER_BUSY (`data.retryAfter`). */
 export async function runProcessing<T>(task: () => Promise<T>): Promise<T> {
   try {
-    return await useMediaProcessing().run(task)
+    return await useMediaProcessing().run(measureWait(task))
   }
   catch (error) {
     if (error instanceof QueueFullError) {

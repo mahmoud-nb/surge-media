@@ -2681,6 +2681,68 @@
         "invalid": "Non comptés : le fichier de NUXT_ANALYTICS_GEOIP_DB n'est pas une base MMDB lisible"
       }
     },
+    "monitoringSection": {
+      "title": "Supervision",
+      "description": "Ce que ce serveur transmet à vos outils de supervision. Ces réglages viennent des variables d'environnement."
+    },
+    "monitoring": {
+      "on": "Actives",
+      "off": "Coupées",
+      "loadError": "Impossible de charger l'état de la supervision.",
+      "refresh": "Actualiser",
+      "traces": {
+        "title": "Traces OpenTelemetry",
+        "disabledBy": {
+          "setting": "NUXT_TRACING_ENABLED n'est pas actif : aucune trace n'est enregistrée ni envoyée.",
+          "sdk_disabled": "OTEL_SDK_DISABLED coupe les traces, bien que NUXT_TRACING_ENABLED soit actif.",
+          "endpoint_missing": "NUXT_TRACING_ENABLED est actif, mais OTEL_EXPORTER_OTLP_ENDPOINT n'est pas défini.",
+          "endpoint_invalid": "NUXT_TRACING_ENABLED est actif, mais OTEL_EXPORTER_OTLP_ENDPOINT n'est pas une adresse http ou https."
+        },
+        "failureTitle": "Le dernier envoi a échoué",
+        "reasons": {
+          "timeout": "Le collecteur n'a pas répondu à temps.",
+          "network": "Le collecteur est injoignable.",
+          "queue_full": "Trop de traces en attente : les plus récentes sont abandonnées.",
+          "rejected": "Le collecteur a refusé une partie des traces.",
+          "other": "Réponse ou erreur : {reason}. Vérifiez l'adresse et le jeton."
+        },
+        "endpoint": "Adresse d'envoi",
+        "service": "Nom du service",
+        "kept": "Requêtes gardées",
+        "keptValue": "{ratio}, diffusion {delivery}",
+        "lastSent": "Dernier envoi",
+        "never": "Aucun pour l'instant",
+        "counts": "Opérations depuis le démarrage",
+        "countsValue": "{sent} envoyées, {dropped} abandonnées",
+        "hint": "Les erreurs 5xx, les requêtes de plus de {slow} ms, les tâches vidéo et les webhooks sont toujours gardés. Pour la diffusion, la durée n'est mesurée que sur les requêtes tirées au sort."
+      },
+      "logs": {
+        "title": "Journaux",
+        "format": {
+          "label": "Format",
+          "text": "Texte",
+          "json": "JSON"
+        },
+        "level": {
+          "label": "Niveau minimal",
+          "error": "Erreurs",
+          "warn": "Avertissements",
+          "info": "Informations",
+          "debug": "Détails de mise au point"
+        },
+        "requests": {
+          "label": "Requêtes",
+          "off": "Non journalisées",
+          "errors": "Erreurs 5xx et 429",
+          "all": "Toutes"
+        }
+      },
+      "metrics": {
+        "title": "Mesures (/metrics)",
+        "enabledText": "Prometheus peut lire les mesures de ce serveur avec le jeton de NUXT_METRICS_TOKEN.",
+        "disabledText": "NUXT_METRICS_TOKEN n'est pas défini : la route répond 404."
+      }
+    },
     "license": {
       "title": "Licence",
       "description": "Licence commerciale de cette installation et fonctions payantes qu'elle active. Sans licence, l'édition Community reste complète pour gérer et diffuser les médias.",

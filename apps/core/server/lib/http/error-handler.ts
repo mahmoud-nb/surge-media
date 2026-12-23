@@ -3,6 +3,8 @@ import { redactText } from '#shared/redact'
 import { log } from '../log'
 import { markReported } from '../log/capture'
 import { requestArea } from '../metrics/format'
+import { requestSpan } from '../tracing/http'
+import { runInSpan } from '../tracing/tracer'
 
 /**
  * Erreurs de `/m/` en JSON court (`{ statusCode, statusMessage, message, data: { code } }`, la forme déjà rendue à
@@ -54,7 +56,7 @@ function reportUnhandled(error: H3Error, event: H3Event): void {
 }
 
 export default async function deliveryErrorHandler(error: H3Error, event: H3Event, { defaultHandler }: ErrorHandlerTools): Promise<void> {
-  reportUnhandled(error, event)
+  runInSpan(requestSpan(event, error.statusCode), () => reportUnhandled(error, event))
   if (event.handled || !wantsShortError(event.path, getRequestHeader(event, 'accept'))) return
   const { status, statusText, headers, body } = await defaultHandler(error, event, { json: true })
   setResponseHeaders(event, headers)

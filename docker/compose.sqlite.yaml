@@ -20,6 +20,10 @@ services:
       NUXT_BOOTSTRAP_ADMIN_PASSWORD: ${NUXT_BOOTSTRAP_ADMIN_PASSWORD:-}
       # Traitement des vidéos par ffmpeg (image complète, pas « -slim ») : off | embedded
       NUXT_VIDEO_PROCESSING: ${NUXT_VIDEO_PROCESSING:-off}
+      # Supervision (setup.md, § 14) : journaux « json », traces OpenTelemetry « on » et adresse du collecteur.
+      NUXT_LOG_FORMAT: ${NUXT_LOG_FORMAT:-text}
+      NUXT_TRACING_ENABLED: ${NUXT_TRACING_ENABLED:-off}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     volumes:
       - data:/app/data
     # Laisse le temps de rendre une tâche vidéo en cours avant l'arrêt forcé.

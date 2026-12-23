@@ -14,6 +14,7 @@ import { demoUploadGuard } from '../demo/quota'
 import { largestSize, type UploadRules } from './limits'
 import { detectMimeType, SNIFF_HEADER_BYTES } from './sniff'
 import { log } from '../log'
+import { withSpan } from '../tracing'
 
 /** Envoi abandonné si aucune donnée n'arrive pendant ce délai (connexion perdue sans fermeture). */
 export const UPLOAD_IDLE_TIMEOUT_MS = 60_000
@@ -130,7 +131,15 @@ function drainRequest(request: IncomingMessage, maxBytes: number): void {
  * Envoi arrêté après 60 s sans donnée reçue (408 UPLOAD_TIMEOUT). Le type MIME et le nom annoncés
  * par le client ne sont jamais utilisés pour la validation.
  */
-export async function receiveUpload(event: H3Event, rules: UploadRules): Promise<ReceivedUpload> {
+export function receiveUpload(event: H3Event, rules: UploadRules): Promise<ReceivedUpload> {
+  return withSpan('media.receive', {}, async (span) => {
+    const upload = await receive(event, rules)
+    span?.set({ 'surgemedia.file.size': upload.size })
+    return upload
+  })
+}
+
+async function receive(event: H3Event, rules: UploadRules): Promise<ReceivedUpload> {
   const headers = event.node.req.headers
   if (!headers['content-type']?.toLowerCase().startsWith('multipart/form-data')) {
     throw mediaError(400, 'MULTIPART_REQUIRED')
