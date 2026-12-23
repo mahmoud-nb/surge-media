@@ -1,7 +1,7 @@
 import type { ByteSource } from '../video/source'
 import { type AudioAnalysis, retypedAudio, unreadableAudio, unsupportedAudio } from './analysis'
 import { type LeadingId3, leadingId3 } from './id3'
-import { isAdtsHeader, mpegFrameHeader, type MpegFrameHeader, sameMpegStream } from './mpeg-frame'
+import { adtsFrameHeader, mpegFrameHeader, type MpegFrameHeader, sameMpegStream } from './mpeg-frame'
 
 /**
  * MP3 (MPEG-1, MPEG-2 et MPEG 2.5, couche III) : balises ID3v2 en tête, première trame, en-tête Xing / Info
@@ -133,7 +133,8 @@ export async function mpegLayout(source: ByteSource): Promise<MpegLayout> {
     }
   }
   if (!first) {
-    if (isAdtsHeader(buffer, 0)) throw unsupportedAudio('Raw AAC (ADTS) files are not accepted.')
+    // AAC brut derrière une balise ID3 : converti (audio A2), si le traitement est actif.
+    if (adtsFrameHeader(buffer, 0)) throw retypedAudio('audio/aac', 'Raw AAC (ADTS) file behind an ID3 tag.')
     throw unreadableAudio('No MPEG audio frames found.')
   }
   if (first.layer !== 3) throw unsupportedAudio(`MPEG audio layer ${first.layer} is not accepted.`)

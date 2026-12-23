@@ -47,6 +47,7 @@ export const en: ComponentMessages = {
     },
     errors: {
       NO_VIDEO_TRACK: 'The file contains no video image.',
+      NO_AUDIO_TRACK: 'The file contains no readable sound.',
       UNREADABLE: 'The video file cannot be read.',
       CONVERSION_FAILED: 'The video conversion failed.',
       TOO_LONG: 'The video exceeds the maximum processing duration.',
@@ -76,7 +77,7 @@ export const en: ComponentMessages = {
       image: 'Images: {types}, {max} at most.',
       video: 'Videos: {types}, {max} at most.',
       audio: 'Audio: {types}, {max} at most.',
-      converted: 'Videos converted after upload: {types}.',
+      converted: 'Formats converted after upload: {types}.',
       remaining: 'Uploads left: {count}.',
     },
     unavailable: 'File upload is not available.',

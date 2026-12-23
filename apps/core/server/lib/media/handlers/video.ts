@@ -1,3 +1,4 @@
+import { soundOnlyType } from '../audio/converted'
 import { mediaError } from '../errors'
 import { parseVideoPreparation, type PreparationOptions, preparedStream, prepareVideo } from '../video/prepare'
 import { convertedContainerFor, convertedVideoMetadata, probeVideoFile, VideoProbeError } from '../video/probe'
@@ -16,7 +17,8 @@ import { log } from '../../log'
  * sont ni lus ni préparés ici : stockés tels qu'envoyés, ils sont analysés par ffprobe dans la tâche de
  * traitement (dimensions, durée, codecs inconnus jusque-là). Un fichier sans vidéo ou illisible y échoue
  * avec un code affiché dans la fiche : le refus ne peut plus être immédiat (ffprobe ne tourne jamais
- * dans une requête).
+ * dans une requête). Seule lecture à l'envoi (audio A2, DA18) : les pistes d'un Matroska, d'un 3GP ou d'un ASF,
+ * pour rendre au gestionnaire audio un fichier sans image. Pistes illisibles : le fichier reste une vidéo.
  */
 
 let preparation: PreparationOptions | undefined
@@ -39,7 +41,11 @@ export const videoHandler: MediaTypeHandler = {
 
   async inspect(path, mimeType) {
     const converted = convertedContainerFor(mimeType)
-    if (converted) return { width: null, height: null, duration: null, metadata: { ...convertedVideoMetadata(converted) } }
+    if (converted) {
+      const audio = await withFileSource(path, source => soundOnlyType(source, mimeType))
+      if (audio) throw new MediaTypeChange(audio, 'No video track.')
+      return { width: null, height: null, duration: null, metadata: { ...convertedVideoMetadata(converted) } }
+    }
     try {
       const probe = await probeVideoFile(path, mimeType)
       return { width: probe.width, height: probe.height, duration: probe.duration, metadata: { ...probe.metadata } }

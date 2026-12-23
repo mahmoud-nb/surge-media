@@ -97,12 +97,9 @@ describe('detectMimeType (audio)', () => {
     expect(detectMimeType(oggPage([Buffer.concat([text('Speex   '), Buffer.alloc(72)])], { bos: true }))).toBeUndefined()
   })
 
-  it('refuse M4P, Flash audio, AAC brut, MPEG couches I et II, et les faux positifs', () => {
+  it('refuse M4P, Flash audio, MPEG couches I et II, et les faux positifs', () => {
     expect(detectMimeType(m4a({ brand: ['M4P ', 'M4P ', 'mp42'] }))).toBeUndefined()
     expect(detectMimeType(m4a({ brand: ['F4A ', 'F4A '] }))).toBeUndefined()
-    const adts = Buffer.concat([u8(0xFF, 0xF1, 0x50, 0x80, 0x02, 0x1F, 0xFC), Buffer.alloc(200)])
-    expect(detectMimeType(adts)).toBeUndefined()
-    expect(detectMimeType(Buffer.concat([id3([title]), adts]))).toBeUndefined()
     expect(detectMimeType(frames(3, { layer: 2 }))).toBeUndefined()
     expect(detectMimeType(Buffer.concat([id3([title]), frames(3, { layer: 2 })]))).toBeUndefined()
     // Trame valide suivie d'octets quelconques ; texte ; JPEG ; ID3 invalide (taille non « syncsafe »).
@@ -119,7 +116,7 @@ describe('detectMimeType (audio)', () => {
     expect(possibleMimeTypes('audio/mp4')).toEqual(['audio/mp4', 'video/mp4'])
     expect(possibleMimeTypes('video/webm')).toEqual(['video/webm', 'audio/webm'])
     expect(possibleMimeTypes('audio/ogg')).toEqual(['audio/ogg', 'video/ogg'])
-    expect(possibleMimeTypes('audio/mpeg')).toEqual(['audio/mpeg', 'audio/flac'])
+    expect(possibleMimeTypes('audio/mpeg')).toEqual(['audio/mpeg', 'audio/flac', 'audio/aac'])
     expect(possibleMimeTypes('image/png')).toEqual(['image/png'])
     expect(possibleMimeTypes('toString')).toEqual(['toString'])
   })
@@ -163,10 +160,10 @@ describe('probeAudio : MP3', () => {
     expect((await probe(frames(2), 'audio/mpeg')).duration).toBe(0.052)
   })
 
-  it('FLAC derrière une balise ID3 : réaffecté à audio/flac ; AAC brut et couche II refusés ; rien de lisible', async () => {
+  it('FLAC derrière une balise ID3 : réaffecté à audio/flac, AAC brut à audio/aac ; couche II refusée ; rien de lisible', async () => {
     await expect(probe(Buffer.concat([id3([cover(4000)]), flac()]), 'audio/mpeg')).rejects.toMatchObject({ reason: 'retype', mimeType: 'audio/flac' })
     const adts = Buffer.concat([u8(0xFF, 0xF1, 0x50, 0x80, 0x02, 0x1F, 0xFC), Buffer.alloc(200)])
-    await expect(probe(Buffer.concat([id3([title]), adts]), 'audio/mpeg')).rejects.toMatchObject({ reason: 'unsupported' })
+    await expect(probe(Buffer.concat([id3([title]), adts]), 'audio/mpeg')).rejects.toMatchObject({ reason: 'retype', mimeType: 'audio/aac' })
     await expect(probe(Buffer.concat([id3([title]), frames(5, { layer: 2 })]), 'audio/mpeg')).rejects.toMatchObject({ reason: 'unsupported' })
     await expect(probe(Buffer.concat([id3([title]), Buffer.alloc(5000, 0x22)]), 'audio/mpeg')).rejects.toMatchObject({ reason: 'unreadable' })
   })

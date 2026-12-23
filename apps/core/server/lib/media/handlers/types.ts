@@ -34,8 +34,8 @@ export interface PreparedMedia {
 
 /**
  * Levée par `inspect` quand le fichier est d'un autre type que celui reconnu d'après ses premiers octets
- * (.claude/architecture-audio.md § 4.1) : MP4 ou WebM sans piste vidéo (son), M4A avec une piste vidéo, Ogg
- * avec un flux Theora, FLAC derrière une balise ID3. Le métier refait l'analyse avec le gestionnaire du nouveau
+ * (.claude/architecture-audio.md § 4.1) : MP4, WebM, Matroska, 3GP ou ASF sans piste vidéo (son), M4A avec une
+ * piste vidéo, Ogg avec un flux Theora, FLAC ou AAC brut derrière une balise ID3. Le métier refait l'analyse avec le gestionnaire du nouveau
  * type, s'il fait partie des types possibles du type reconnu (`possibleMimeTypes`) ; sinon, 415.
  */
 export class MediaTypeChange extends Error {

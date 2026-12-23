@@ -1,5 +1,6 @@
+import type { AudioContainer } from '#shared/utils/audio'
 import type { VideoContainer, VideoHdrTransfer } from '#shared/utils/video'
-import { ffprobeArgs } from './args'
+import { audioFfprobeArgs, ffprobeArgs } from './args'
 import { isMissingTool, PROBE_TIMEOUT_MS, runTool, toolFailure, VideoToolError } from './run'
 import type { VideoProcessingSettings } from './settings'
 
@@ -117,9 +118,12 @@ interface RawStream {
   color_transfer?: unknown
   channels?: unknown
   sample_rate?: unknown
+  bits_per_sample?: unknown
+  bit_rate?: unknown
+  profile?: unknown
   duration?: unknown
   disposition?: { default?: unknown, attached_pic?: unknown, timed_thumbnails?: unknown }
-  tags?: { rotate?: unknown }
+  tags?: { rotate?: unknown } & Record<string, unknown>
   side_data_list?: unknown
 }
 
@@ -270,12 +274,8 @@ function dataCode(stream: RawStream): string | null {
   return code(stream.codec_tag_string) ?? code(stream.codec_name) ?? 'data'
 }
 
-/**
- * Lecture de la sortie JSON de ffprobe (`-show_format -show_streams`). Lève `VideoToolError`
- * (`UNREADABLE`) si la sortie n'est pas un JSON attendu ou si le fichier n'a aucun flux ; un fichier sans
- * flux vidéo donne `video: null` (le plan en fait un échec `NO_VIDEO_TRACK`).
- */
-export function parseFfprobe(json: string): ProbeResult {
+/** Flux et format de la sortie JSON de ffprobe ; `VideoToolError` (`UNREADABLE`) si elle est invalide ou sans flux. */
+function parseOutput(json: string): { streams: RawStream[], format: Record<string, unknown> } {
   let parsed: unknown
   try {
     parsed = JSON.parse(json)
@@ -288,8 +288,22 @@ export function parseFfprobe(json: string): ProbeResult {
     ? (root.streams as unknown[]).filter((stream): stream is RawStream => !!stream && typeof stream === 'object')
     : []
   if (streams.length === 0) throw new VideoToolError('UNREADABLE', 'Aucun flux lisible dans le fichier.')
-  const format = root?.format && typeof root.format === 'object' ? root.format : {}
+  return { streams, format: root?.format && typeof root.format === 'object' ? root.format : {} }
+}
 
+/** Première durée positive (s, 3 décimales), null sinon. */
+function firstDuration(...values: unknown[]): number | null {
+  const known = values.map(number).find(value => value !== null && value > 0)
+  return known ? Math.round(known * 1000) / 1000 : null
+}
+
+/**
+ * Lecture de la sortie JSON de ffprobe (`-show_format -show_streams`). Lève `VideoToolError`
+ * (`UNREADABLE`) si la sortie n'est pas un JSON attendu ou si le fichier n'a aucun flux ; un fichier sans
+ * flux vidéo donne `video: null` (le plan en fait un échec `NO_VIDEO_TRACK`).
+ */
+export function parseFfprobe(json: string): ProbeResult {
+  const { streams, format } = parseOutput(json)
   const videos = streams.filter(stream => stream.codec_type === 'video' && !isAttachedPicture(stream))
   const videoCandidate = preferred(videos)
   const video = videoCandidate ? videoStream(videoCandidate) : null
@@ -306,10 +320,7 @@ export function parseFfprobe(json: string): ProbeResult {
     if (dataStreams.length >= MAX_DATA_STREAMS) break
   }
 
-  const formatDuration = number(format.duration)
-  const streamDuration = videoCandidate ? number(videoCandidate.duration) : null
-  const rawDuration = formatDuration !== null && formatDuration > 0 ? formatDuration : streamDuration !== null && streamDuration > 0 ? streamDuration : null
-  const duration = rawDuration === null ? null : Math.round(rawDuration * 1000) / 1000
+  const duration = firstDuration(format.duration, videoCandidate?.duration)
   const bitrate = positiveInteger(format.bit_rate)
 
   return {
@@ -324,20 +335,79 @@ export function parseFfprobe(json: string): ProbeResult {
   }
 }
 
+/** Analyse d'un son par ffprobe (audio A2, étape `probe`). */
+export interface AudioFileProbe {
+  /** Secondes, null si inconnue. */
+  duration: number | null
+  /** Débit moyen du son, sinon du fichier (bit/s). */
+  bitrate: number | null
+  /** Son retenu : le flux par défaut, sinon le premier, parmi ceux au codec identifié. */
+  audio: (ProbeAudioStream & {
+    /** Profil du codec d'après ffprobe (`LC`, `HE-AAC`…), null si inconnu. */
+    profile: string | null
+    bitsPerSample: number | null
+  }) | null
+  /** Index de la pochette jointe, null s'il n'y en a pas. */
+  picture: number | null
+  /** Balises descriptives (titre, artiste, commentaire…) présentes dans le fichier. */
+  hasTags: boolean
+}
+
+/** Balises écrites par les logiciels ou les appareils, sans intérêt pour la vie privée. */
+const TECHNICAL_TAGS = new Set(['encoder', 'major_brand', 'minor_version', 'compatible_brands', 'handler_name', 'vendor_id', 'language', 'duration', 'wmfsdkversion', 'wmfsdkneeded', 'isvbr'])
+
+function descriptiveTags(tags: unknown): boolean {
+  return !!tags && typeof tags === 'object' && Object.keys(tags).some(name => !TECHNICAL_TAGS.has(name.toLowerCase()))
+}
+
+/** Codes du lecteur d'A1 : `float` pour un PCM flottant, `adpcm` pour ses variantes. */
+function audioFileCodec(codecName: string | null): string {
+  const name = code(codecName)
+  if (name?.startsWith('pcm_f')) return 'float'
+  if (name?.startsWith('adpcm_')) return 'adpcm'
+  return normalizeAudioCodec(codecName)
+}
+
+/** Lecture de la sortie JSON de ffprobe pour un son ; sans son au codec identifié : `audio: null`. */
+export function parseAudioFfprobe(json: string): AudioFileProbe {
+  const { streams, format } = parseOutput(json)
+  const sounds = streams.filter(stream => stream.codec_type === 'audio' && identified(stream) && streamIndex(stream) !== null)
+  const sound = preferred(sounds)
+  const picture = streams.find(stream => stream.codec_type === 'video' && isAttachedPicture(stream) && streamIndex(stream) !== null)
+  return {
+    duration: firstDuration(format.duration, sound?.duration),
+    bitrate: positiveInteger(sound?.bit_rate) ?? positiveInteger(format.bit_rate),
+    audio: sound && {
+      ...audioStream(sound, streamIndex(sound)!),
+      codec: audioFileCodec(text(sound.codec_name)),
+      profile: text(sound.profile)?.slice(0, 32) ?? null,
+      bitsPerSample: positiveInteger(sound.bits_per_raw_sample) ?? positiveInteger(sound.bits_per_sample),
+    },
+    picture: picture ? streamIndex(picture) : null,
+    hasTags: descriptiveTags(format.tags) || streams.some(stream => !isAttachedPicture(stream) && descriptiveTags(stream.tags)),
+  }
+}
+
+type ProbeSettings = Pick<VideoProcessingSettings, 'ffprobePath' | 'memoryLimit'>
+
 /**
  * Analyse d'un fichier local par ffprobe, format imposé (args.ts). Lève `VideoToolError` : ffprobe
  * introuvable (`FFMPEG_UNAVAILABLE`), délai dépassé (`TIMEOUT`), fichier illisible (`UNREADABLE`) ; un
  * arrêt demandé lève la raison du signal.
  */
-export async function runFfprobe(
-  settings: Pick<VideoProcessingSettings, 'ffprobePath' | 'memoryLimit'>,
-  container: VideoContainer,
-  input: string,
-  signal?: AbortSignal,
-): Promise<ProbeResult> {
+export async function runFfprobe(settings: ProbeSettings, container: VideoContainer, input: string, signal?: AbortSignal): Promise<ProbeResult> {
+  return parseFfprobe(await probeOutput(settings, ffprobeArgs(container, input), signal))
+}
+
+/** Même analyse pour un son, mêmes erreurs. */
+export async function runAudioFfprobe(settings: ProbeSettings, container: AudioContainer, input: string, signal?: AbortSignal): Promise<AudioFileProbe> {
+  return parseAudioFfprobe(await probeOutput(settings, audioFfprobeArgs(container, input), signal))
+}
+
+async function probeOutput(settings: ProbeSettings, args: string[], signal?: AbortSignal): Promise<string> {
   let result
   try {
-    result = await runTool(settings.ffprobePath, { args: ffprobeArgs(container, input), timeoutMs: PROBE_TIMEOUT_MS, signal, memoryLimit: settings.memoryLimit })
+    result = await runTool(settings.ffprobePath, { args, timeoutMs: PROBE_TIMEOUT_MS, signal, memoryLimit: settings.memoryLimit })
   }
   catch (error) {
     if (isMissingTool(error)) throw new VideoToolError('FFMPEG_UNAVAILABLE', 'ffprobe introuvable ou impossible à lancer.')
@@ -349,5 +419,5 @@ export async function runFfprobe(
     throw new VideoToolError('UNREADABLE', 'Analyse interrompue.')
   }
   if (result.code !== 0) throw toolFailure(result, 'UNREADABLE')
-  return parseFfprobe(result.stdout)
+  return result.stdout
 }

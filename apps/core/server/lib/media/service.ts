@@ -5,7 +5,7 @@ import type { MediaListQuery, MediaMetadataInput, MediaServedFilter } from '#sha
 import { ANALYTICS_DORMANT_DAYS, hourKey } from '#shared/utils/analytics'
 import { MEDIA_PAGE_SIZE } from '#shared/schemas/media'
 import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes, POSTER_KINDS } from '#shared/utils/media'
-import { AUDIO_PREPARATIONS } from '#shared/utils/audio'
+import { AUDIO_PREPARATIONS, audioMetadata, isConvertedAudioContainer } from '#shared/utils/audio'
 import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
@@ -14,6 +14,7 @@ import { type MediaChangeField, SYSTEM_ACTOR, type WebhookActor } from '#shared/
 import {
   BACKFILL_PRIORITY,
   IMPORT_PRIORITY,
+  isProcessedKind,
   isRenditionName,
   isStreamProtocol,
   type ProcessingStateValue,
@@ -29,7 +30,8 @@ import { useMediaStorage } from '../storage'
 import { type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import { applyMediaTags, carriedTags, type MediaTagsPlan, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
 import { emitMediaEvents } from '../webhooks/emit'
-import type { ProbeResult } from '../video-processing/ffprobe'
+import { audioRenditionUseful, probedAudioMetadata, renditionDuration } from '../video-processing/audio-plan'
+import type { AudioFileProbe, ProbeResult } from '../video-processing/ffprobe'
 import { HLS_PLAYLIST_TYPE, parseStreamVariants, type StreamVariant, streamingRungs } from '../video-processing/hls'
 import { findHlsStream } from './streaming'
 import {
@@ -71,7 +73,6 @@ import { PROCESSING_INCLUDE, type ProcessingRelations, playbackSources } from '.
 import { type ReceivedUpload, temporaryCopy } from './upload'
 import { copyTextTracks, TEXT_TRACK_ORDER } from './tracks'
 import { adminMediaPaths, type AdminMediaPaths } from './urls'
-import type { VideoProbe } from './video/probe'
 import { mediaPlaceholder } from './placeholder'
 import { hasDerivedFiles, mediaFocalPoint, pregenerateVariants } from './variants'
 import { log } from '../log'
@@ -614,13 +615,15 @@ interface FileData {
 }
 
 /**
- * Le nouveau fichier d'une vidéo doit-il être traité ? Oui quand le traitement est actif ; toujours pour
- * un format converti (MKV, AVI…), accepté seulement parce qu'il l'était à la réception : sans tâche, il
- * ne serait jamais lisible.
+ * Le nouveau fichier d'une vidéo ou d'un son doit-il être traité ? Oui quand le traitement est actif ; toujours
+ * pour un format converti (MKV, AIFF…), accepté seulement parce qu'il l'était à la réception : sans tâche, il ne
+ * serait jamais lisible. Un son n'a de tâche que si un rendu lui sert (audio-plan.ts, DA20).
  */
-async function processesFile(kind: MediaKind, mimeType: string): Promise<boolean> {
-  if (kind !== 'VIDEO') return false
-  return CONVERTED_MIME_TYPES.includes(mimeType) || await videoProcessingActive()
+async function processesFile(file: Pick<FileData, 'kind' | 'mimeType' | 'metadata'>): Promise<boolean> {
+  if (!isProcessedKind(file.kind)) return false
+  if (CONVERTED_MIME_TYPES.includes(file.mimeType)) return true
+  if (file.kind === 'AUDIO' && !audioRenditionUseful(audioMetadata(file.metadata), useVideoProcessingSettings().audioRendition)) return false
+  return videoProcessingActive()
 }
 
 /**
@@ -644,7 +647,7 @@ const SOURCE_REF_CANDIDATES = 50
 
 /**
  * Nouveau média dans un espace : fichier écrit dans le stockage puis enregistré en base (annulé si l'une échoue).
- * Vidéo, traitement actif : tâche créée dans la même écriture (création imbriquée, atomique), état « en attente ».
+ * Vidéo ou son à traiter : tâche créée dans la même écriture (création imbriquée, atomique), état « en attente ».
  * `provenance.sourceRef` (import par l'API v1) : refus si un média actif de l'espace la porte déjà
  * (409 SOURCE_REF_EXISTS, `data.mediaId`), avant toute analyse et toute écriture. Deux envois simultanés
  * de la même référence peuvent passer tous les deux (aucune contrainte en base) : l'outil d'import
@@ -673,7 +676,7 @@ export async function createMedia(
     const title = input.title ?? null
     const altText = input.altText ?? null
     const data = fileData(upload, analyzed, stored)
-    const processing = await processesFile(analyzed.kind, analyzed.mimeType)
+    const processing = await processesFile(data)
     const created = await prisma.media.create({
       data: {
         ...data,
@@ -686,8 +689,8 @@ export async function createMedia(
         ...provenanceData(provenance),
         sourceRef,
         ...(processing
-          // Vidéo d'un import (IM9) : après les envois courants, sauf si le fichier est retenu en attendant.
-          ? { processingState: 'PENDING', jobs: { create: { sourceKey: stored.key, priority: jobPriority(data.metadata, sourceRef ? IMPORT_PRIORITY : 0), runAfter: new Date() } } }
+          // Média d'un import (IM9) : après les envois courants, sauf si le fichier est retenu en attendant.
+          ? { processingState: 'PENDING', jobs: { create: { sourceKey: stored.key, priority: jobPriority(data.kind, data.metadata, sourceRef ? IMPORT_PRIORITY : 0), runAfter: new Date() } } }
           : {}),
       },
       include: MEDIA_INCLUDE,
@@ -748,9 +751,10 @@ async function commitFile(media: Media, data: FileData, options: CommitOptions =
   const prisma = await usePrisma()
   const now = new Date()
   const { carry } = options
-  const processing = !carry && await processesFile(data.kind, data.mimeType)
-  // Vidéo sans traitement : l'état de l'ancien fichier ne décrit pas le nouveau (« non concerné »).
-  const state: Prisma.MediaUncheckedUpdateManyInput = carry || data.kind !== 'VIDEO' ? {} : { processingState: processing ? 'PENDING' : null }
+  const processed = isProcessedKind(data.kind)
+  const processing = !carry && await processesFile(data)
+  // Vidéo ou son sans traitement : l'état de l'ancien fichier ne décrit pas le nouveau (« non concerné »).
+  const state: Prisma.MediaUncheckedUpdateManyInput = carry || !processed ? {} : { processingState: processing ? 'PENDING' : null }
   return prisma.$transaction(async (tx): Promise<CommitOutcome> => {
     if (carry && !await renewLease(tx, carry, now)) return { status: 'lost' }
     const { count } = await tx.media.updateMany({
@@ -765,7 +769,7 @@ async function commitFile(media: Media, data: FileData, options: CommitOptions =
       const same = await tx.media.count({ where: { id: media.id, storageKey: carry.sourceKey, deletedAt: null } })
       return { status: same === 1 ? 'conflict' : 'lost' }
     }
-    const renditions = data.kind === 'VIDEO' ? await tx.mediaRendition.findMany({ where: { mediaId: media.id } }) : []
+    const renditions = processed ? await tx.mediaRendition.findMany({ where: { mediaId: media.id } }) : []
     if (renditions.length > 0) await tx.mediaRendition.deleteMany({ where: { mediaId: media.id } })
     const streams = data.kind === 'VIDEO' ? await tx.mediaStream.findMany({ where: { mediaId: media.id } }) : []
     if (streams.length > 0) await tx.mediaStream.deleteMany({ where: { mediaId: media.id } })
@@ -773,8 +777,8 @@ async function commitFile(media: Media, data: FileData, options: CommitOptions =
       await tx.mediaJob.updateMany({ where: { id: carry.id, lockedBy: carry.lockedBy, status: 'RUNNING' }, data: { sourceKey: data.storageKey } })
       return { status: 'ok', renditions, streams, queued: false }
     }
-    if (data.kind === 'VIDEO') await cancelActiveJobs(tx, media.id, now)
-    if (processing) await enqueueJob(tx, { mediaId: media.id, sourceKey: data.storageKey, priority: jobPriority(data.metadata) }, now)
+    if (processed) await cancelActiveJobs(tx, media.id, now)
+    if (processing) await enqueueJob(tx, { mediaId: media.id, sourceKey: data.storageKey, priority: jobPriority(data.kind, data.metadata) }, now)
     return { status: 'ok', renditions, streams, queued: processing }
   }, JOB_TRANSACTION)
 }
@@ -947,7 +951,7 @@ export async function updateMediaMetadata(
 }
 
 /**
- * Corbeille : le média n'est plus diffusé mais reste restaurable. Ses tâches vidéo sont annulées (aucun
+ * Corbeille : le média n'est plus diffusé mais reste restaurable. Ses tâches de traitement sont annulées (aucun
  * calcul pour un média en corbeille, ffmpeg arrêté au prochain contrôle) ; son état est gardé.
  */
 export async function trashMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<void> {
@@ -955,14 +959,14 @@ export async function trashMedia(media: Media, actor: WebhookActor = SYSTEM_ACTO
   const now = new Date()
   await prisma.$transaction(async (tx) => {
     await tx.media.update({ where: { id: media.id }, data: { deletedAt: now } })
-    if (media.kind === 'VIDEO') await cancelActiveJobs(tx, media.id, now)
+    if (isProcessedKind(media.kind)) await cancelActiveJobs(tx, media.id, now)
   }, JOB_TRANSACTION)
   await mediaChanged([media.id], spaceOfMedia(media))
   if (!media.deletedAt) await emitMediaEvents([{ type: 'media.trashed', mediaId: media.id, projectId: media.projectId, actor }])
 }
 
 /**
- * Restauration. Vidéo dont le traitement n'était pas terminé (en attente, en cours ou en échec), traitement
+ * Restauration. Vidéo ou son dont le traitement n'était pas terminé (en attente, en cours ou en échec), traitement
  * actif : nouvelle tâche (celle d'avant a été annulée par la corbeille). Traitement inactif : « en attente »
  * sans tâche, repris par le rattrapage quand le traitement redevient actif. Média hors de la corbeille
  * (double clic, deux onglets) : rien ne change — surtout pas l'annulation d'un traitement en cours.
@@ -970,21 +974,21 @@ export async function trashMedia(media: Media, actor: WebhookActor = SYSTEM_ACTO
 export async function restoreMedia(media: Media, actor: WebhookActor = SYSTEM_ACTOR): Promise<MediaWithUploader> {
   const prisma = await usePrisma()
   const now = new Date()
-  const active = media.kind === 'VIDEO' && await videoProcessingActive()
+  const active = isProcessedKind(media.kind) && await videoProcessingActive()
   const outcome = await prisma.$transaction(async (tx) => {
     // Écriture conditionnelle d'abord (jobs.ts, « écriture d'abord ») : seulement depuis la corbeille.
     const { count } = await tx.media.updateMany({ where: { id: media.id, deletedAt: { not: null } }, data: { deletedAt: null } })
     if (count !== 1) return 'unchanged' as const
     const restored = await tx.media.findUniqueOrThrow({ where: { id: media.id } })
     const state = restored.processingState
-    if (restored.kind !== 'VIDEO' || state === null || state === 'READY') return 'restored' as const
+    if (!isProcessedKind(restored.kind) || state === null || state === 'READY') return 'restored' as const
     if (!active) {
       if (state === 'PROCESSING') await tx.media.updateMany({ where: { id: media.id }, data: { processingState: 'PENDING' } })
       return 'restored' as const
     }
     await tx.media.updateMany({ where: { id: media.id }, data: { processingState: 'PENDING' } })
     await cancelActiveJobs(tx, media.id, now)
-    await enqueueJob(tx, { mediaId: media.id, sourceKey: restored.storageKey, priority: jobPriority(restored.metadata) }, now)
+    await enqueueJob(tx, { mediaId: media.id, sourceKey: restored.storageKey, priority: jobPriority(restored.kind, restored.metadata) }, now)
     return 'queued' as const
   }, JOB_TRANSACTION)
   if (outcome !== 'unchanged') {
@@ -1037,8 +1041,8 @@ function copiedPlaceholder(media: Media) {
  * Copie indépendante d'un média dans un espace (le même ou un autre) et l'un de ses dossiers
  * (racine par défaut) : nouvel identifiant, version 1, fichier copié dans le stockage, métadonnées
  * reprises (point d'intérêt compris), provenance conservée. Les dérivés ne sont pas copiés :
- * l'aperçu est pré-généré. Vidéo (phase D3) : rendus copiés (copie côté stockage, aucun calcul) et état
- * du traitement repris ; une vidéo dont le traitement n'était pas terminé reçoit sa propre tâche quand le
+ * l'aperçu est pré-généré. Vidéo ou son traité (phase D3) : rendus copiés (copie côté stockage, aucun calcul) et état
+ * du traitement repris ; un média dont le traitement n'était pas terminé reçoit sa propre tâche quand le
  * traitement est actif (sans refaire les rendus copiés).
  */
 export async function duplicateMedia(media: Media, target: Space, provenance: MediaProvenance, folderId: string | null = null): Promise<MediaWithUploader> {
@@ -1083,7 +1087,7 @@ export async function duplicateMedia(media: Media, target: Space, provenance: Me
     if (media.kind === 'VIDEO' || media.kind === 'AUDIO') await copyTextTracks(media, copy.id)
     const withPoster = media.posterKey ? await copyPoster(media, copy) : copy
     // Copie déjà enregistrée : un échec ici ne doit pas supprimer son original (bloc catch ci-dessous).
-    const queued = media.kind === 'VIDEO' && await copyProcessing(media, copy).catch((error: unknown) => {
+    const queued = isProcessedKind(media.kind) && await copyProcessing(media, copy).catch((error: unknown) => {
       log.error('media.copy.processing_failed', { mediaId: media.id, copyId: copy.id }, error)
       return false
     })
@@ -1274,7 +1278,7 @@ export async function removeMediaPoster(media: Media, actor: WebhookActor = SYST
 }
 
 /**
- * Rendus, paquets de streaming (phase D4) et état du traitement d'une vidéo vers sa copie (duplication,
+ * Rendus, paquets de streaming (phase D4) et état du traitement d'une vidéo ou d'un son vers sa copie (duplication,
  * § 31.3) : fichiers copiés côté stockage (CopyObject sous S3), lignes recréées (un paquet copié reçoit un
  * nouvel identifiant et un nouveau dossier) ; un fichier non copié est journalisé. Copie complète d'une vidéo
  * prête : « prête », sans calcul. Sinon, traitement actif : tâche propre à la copie, qui ne refait ni les
@@ -1342,7 +1346,7 @@ async function copyProcessing(source: Media, copy: Pick<Media, 'id' | 'storageKe
   const now = new Date()
   await prisma.$transaction(async (tx) => {
     await tx.media.updateMany({ where: { id: copy.id }, data: { processingState: state } })
-    if (queue) await enqueueJob(tx, { mediaId: copy.id, sourceKey: copy.storageKey, priority: jobPriority(source.metadata), renditions: copied, streams: copiedStreams }, now)
+    if (queue) await enqueueJob(tx, { mediaId: copy.id, sourceKey: copy.storageKey, priority: jobPriority(source.kind, source.metadata), renditions: copied, streams: copiedStreams }, now)
   }, JOB_TRANSACTION)
   return queue
 }
@@ -1468,13 +1472,16 @@ export async function catchUpProcessing(): Promise<number> {
 }
 
 /**
- * Relance du traitement d'une vidéo (« Relancer » : échec, ou rendus à refaire avec d'autres réglages ;
- * première fois pour une vidéo envoyée avant D3) : tâche active annulée, nouvelle tâche pour le fichier
- * actuel, qui refait les rendus existants (un rendu remplacé change la version). 422 KIND_MISMATCH pour
- * une image, 409 IN_TRASH, 409 PROCESSING_DISABLED si le traitement est inactif.
+ * Relance du traitement d'une vidéo ou d'un son (« Relancer » : échec, ou rendus à refaire avec d'autres réglages ;
+ * première fois pour un média envoyé avant le traitement) : tâche active annulée, nouvelle tâche pour le fichier
+ * actuel, qui refait les rendus existants (un rendu remplacé change la version). 422 KIND_MISMATCH pour une image
+ * ou un son qui n'a besoin d'aucun rendu, 409 IN_TRASH, 409 PROCESSING_DISABLED si le traitement est inactif.
  */
 export async function requestProcessing(media: Media, options: { priority?: number } = {}): Promise<MediaWithUploader> {
-  if (media.kind !== 'VIDEO') throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos are processed.' })
+  // Son déjà passé par la file (échec sous un autre réglage) : relance admise, elle le ramène à « prêt ».
+  if (!isProcessedKind(media.kind) || (media.processingState === null && !needsProcessing(media))) {
+    throw mediaError(422, 'KIND_MISMATCH', { detail: 'Only videos, and audio files that need a compatible version, are processed.' })
+  }
   if (media.deletedAt) throw mediaError(409, 'IN_TRASH')
   if (!await videoProcessingActive()) throw mediaError(409, 'PROCESSING_DISABLED')
   const prisma = await usePrisma()
@@ -1486,7 +1493,7 @@ export async function requestProcessing(media: Media, options: { priority?: numb
     })
     if (count !== 1) return false
     await cancelActiveJobs(tx, media.id, now)
-    await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.metadata, options.priority ?? 0) }, now)
+    await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.kind, media.metadata, options.priority ?? 0) }, now)
     return true
   }, JOB_TRANSACTION)
   if (!queued) throw mediaError(409, 'VERSION_CONFLICT')
@@ -1495,7 +1502,12 @@ export async function requestProcessing(media: Media, options: { priority?: numb
   return findMediaOrFail(media.id)
 }
 
-/** Vidéos existantes traitées par lot de… */
+/** Vidéo, ou son auquel un rendu AAC sert d'après le réglage actuel (audio-plan.ts). */
+function needsProcessing(media: Pick<Media, 'kind' | 'metadata'>): boolean {
+  return media.kind !== 'AUDIO' || audioRenditionUseful(audioMetadata(media.metadata), useVideoProcessingSettings().audioRendition)
+}
+
+/** Médias existants traités par lot de… */
 const BACKFILL_BATCH = 200
 
 /**
@@ -1511,8 +1523,27 @@ export function streamingMissing(
   return streamingRungs(settings, { width: media.width, height: media.height }, media.duration) !== null
 }
 
-/** Vidéos prêtes lues au plus pour l'estimation de « Réglages » (au-delà : nombre minoré, sans erreur). */
-const STREAMING_ESTIMATE_LIMIT = 50_000
+/** Médias lus au plus pour une estimation de « Réglages » (au-delà : nombre minoré, sans erreur). */
+const ESTIMATE_LIMIT = 50_000
+
+/** Nombre et durée totale (s) des médias retenus. */
+function estimate(rows: readonly { duration: number | null }[]): { count: number, totalDuration: number } {
+  return { count: rows.length, totalDuration: Math.round(rows.reduce((sum, row) => sum + (row.duration ?? 0), 0) * 1000) / 1000 }
+}
+
+/**
+ * Sons jamais traités auxquels un rendu AAC sert (audio A2), pour l'estimation de « Traiter les médias existants ».
+ * La règle dépend des métadonnées (JSON) : filtrée ici, pas en base.
+ */
+export async function audioBackfillCandidates(): Promise<{ count: number, totalDuration: number }> {
+  const prisma = await usePrisma()
+  const rows = await prisma.media.findMany({
+    where: { kind: 'AUDIO', processingState: null, deletedAt: null },
+    select: { kind: true, metadata: true, duration: true },
+    take: ESTIMATE_LIMIT,
+  })
+  return estimate(rows.filter(needsProcessing))
+}
 
 /**
  * Vidéos prêtes sans paquet que la règle actuelle du streaming couvre (phase D4, `streamingMissing`) : nombre et
@@ -1525,19 +1556,18 @@ export async function streamingBackfillCandidates(): Promise<{ count: number, to
   const rows = await prisma.media.findMany({
     where: { kind: 'VIDEO', processingState: 'READY', deletedAt: null, streams: { none: {} } },
     select: { width: true, height: true, duration: true },
-    take: STREAMING_ESTIMATE_LIMIT,
+    take: ESTIMATE_LIMIT,
   })
-  const missing = rows.filter(row => streamingMissing(settings, row))
-  const totalDuration = missing.reduce((sum, row) => sum + (row.duration ?? 0), 0)
-  return { count: missing.length, totalDuration: Math.round(totalDuration * 1000) / 1000 }
+  return estimate(rows.filter(row => streamingMissing(settings, row)))
 }
 
 /**
  * « Traiter les vidéos existantes » : une tâche de priorité basse (BACKFILL_PRIORITY, après les envois
  * récents) pour chaque vidéo jamais traitée (`processingState` null), hors corbeille, puis (phase D4) pour
  * chaque vidéo **prête sans paquet de streaming** alors que la règle actuelle en prévoit un (`streamingMissing`) :
- * sa tâche ne refait pas les rendus existants (ni l'affiche, ni les réécritures déjà faites). Chaque vidéo est
- * prise par une écriture conditionnelle (toujours dans le même état, même fichier) : deux demandes simultanées
+ * sa tâche ne refait pas les rendus existants (ni l'affiche, ni les réécritures déjà faites), et enfin pour chaque
+ * son jamais traité auquel un rendu AAC sert (audio A2). Chaque média est
+ * pris par une écriture conditionnelle (toujours dans le même état, même fichier) : deux demandes simultanées
  * ne créent pas deux tâches. 409 PROCESSING_DISABLED si le traitement est inactif. Renvoie le nombre de
  * tâches créées ; `progress.count` le suit pendant la boucle : une écriture qui échoue en route (base
  * indisponible) laisse les tâches déjà créées, que l'appelant peut encore journaliser. Elles sont
@@ -1565,7 +1595,7 @@ export async function backfillProcessing(progress: { count: number } = { count: 
             data: { processingState: 'PENDING' },
           })
           if (count !== 1) return false
-          await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.metadata, BACKFILL_PRIORITY) }, now)
+          await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority('VIDEO', media.metadata, BACKFILL_PRIORITY) }, now)
           return true
         }, JOB_TRANSACTION)
         ;(queued ? changed : skipped).push(media.id)
@@ -1597,9 +1627,36 @@ export async function backfillProcessing(progress: { count: number } = { count: 
           await enqueueJob(tx, {
             mediaId: media.id,
             sourceKey: media.storageKey,
-            priority: jobPriority(media.metadata, BACKFILL_PRIORITY),
+            priority: jobPriority('VIDEO', media.metadata, BACKFILL_PRIORITY),
             renditions: renditions.map(rendition => rendition.name).filter(isRenditionName),
           }, now)
+          return true
+        }, JOB_TRANSACTION)
+        if (queued) changed.push(media.id)
+        progress.count = changed.length
+      }
+      if (batch.length < BACKFILL_BATCH) break
+    }
+    // Sons : même parcours par identifiant, la plupart (MP3, M4A) n'ayant besoin de rien.
+    after = null
+    for (let round = 0; round < 10_000; round++) {
+      const batch: Pick<Media, 'id' | 'kind' | 'storageKey' | 'metadata'>[] = await prisma.media.findMany({
+        where: { kind: 'AUDIO', processingState: null, deletedAt: null, ...(after ? { id: { gt: after } } : {}) },
+        select: { id: true, kind: true, storageKey: true, metadata: true },
+        orderBy: { id: 'asc' },
+        take: BACKFILL_BATCH,
+      })
+      for (const media of batch) {
+        after = media.id
+        if (!needsProcessing(media)) continue
+        const now = new Date()
+        const queued = await prisma.$transaction(async (tx) => {
+          const { count } = await tx.media.updateMany({
+            where: { id: media.id, storageKey: media.storageKey, processingState: null, deletedAt: null },
+            data: { processingState: 'PENDING' },
+          })
+          if (count !== 1) return false
+          await enqueueJob(tx, { mediaId: media.id, sourceKey: media.storageKey, priority: jobPriority(media.kind, media.metadata, BACKFILL_PRIORITY) }, now)
           return true
         }, JOB_TRANSACTION)
         if (queued) changed.push(media.id)
@@ -1690,6 +1747,38 @@ export async function applyProbeResult(media: Media, lease: JobLease, probe: Pro
 }
 
 /**
+ * Même étape pour un son (audio A2) : un format converti, inconnu jusque-là, reçoit sa durée, son codec, sa fréquence,
+ * ses canaux et la présence de balises, gardées dans l'original (`metadataKept` : la fiche avertit) ; `playback`
+ * reste `none`. Les formats lus tels quels ont déjà été analysés à l'envoi : rien ne change.
+ */
+export async function applyAudioProbeResult(media: Media, lease: JobLease, probe: AudioFileProbe): Promise<Media> {
+  const metadata = audioMetadata(media.metadata)
+  if (!metadata || !probe.audio || !isConvertedAudioContainer(metadata.container)) return media
+  const next = probedAudioMetadata(metadata, probe, media.size)
+  if (!await writeJobResult(lease, { duration: probe.duration, metadata: next as unknown as Prisma.InputJsonValue })) throw new JobLost('Fichier du média remplacé pendant l\'analyse.')
+  await mediaChanged([media.id], spaceOfMedia(media))
+  return findMediaOrFail(media.id)
+}
+
+/** Durée d'un son corrigée d'après son rendu AAC (audio-plan.ts) ; vide : rien à corriger, ou rendu d'une vidéo. */
+function correctedDuration(media: Media, name: RenditionName, duration: number | null): Prisma.MediaUncheckedUpdateManyInput {
+  const metadata = name === 'aac' ? audioMetadata(media.metadata) : null
+  const corrected = metadata && renditionDuration({ metadata, duration: media.duration, size: media.size }, duration)
+  return corrected ? { duration: corrected.duration, metadata: corrected.metadata as unknown as Prisma.InputJsonValue } : {}
+}
+
+/** Caractéristiques d'un rendu vérifié, telles qu'elles sont enregistrées. */
+export interface RenditionFile {
+  /** null pour un son. */
+  width: number | null
+  height: number | null
+  duration: number | null
+  /** Chaîne RFC 6381, ou codecs connus séparés par une virgule. */
+  codecs: string
+  bitrate: number | null
+}
+
+/**
  * Réécriture sans perte d'une vidéo par sa tâche (§ 32.1, DD28 : retrait des pistes de métadonnées,
  * réparation d'un WebM) : la sortie de ffmpeg remplace l'original par le même chemin qu'« Optimiser » —
  * réanalyse par le lecteur de D1, préparation de D2 (liste de ce qui est conservé, « faststart »),
@@ -1734,25 +1823,25 @@ export async function commitRewrittenFile(
 }
 
 /**
- * Rendu produit par une tâche (§ 34, DD33), déjà vérifié par le lecteur de D1 (`probe`) : fichier écrit
+ * Rendu produit par une tâche (§ 34, DD33), déjà vérifié par le lecteur de D1 ou d'A1 (`file`) : fichier écrit
  * dans le stockage, puis, en une transaction (bail d'abord), ligne `MediaRendition` créée ou remplacée si
  * le fichier du média est toujours celui de la tâche. Remplacer un rendu existant (relance avec d'autres
  * réglages) change la version : jamais de nouveaux octets à une URL déjà mise en cache ; les dérivés de
  * l'ancienne version et l'ancien fichier du rendu sont supprimés. Un rendu qui n'existait pas ne change
  * pas la version. Échec ou JobLost : le nouveau fichier est supprimé.
  */
-export async function saveRendition(media: Media, lease: JobLease, name: RenditionName, outputPath: string, probe: VideoProbe): Promise<MediaWithUploader> {
+export async function saveRendition(media: Media, lease: JobLease, name: RenditionName, outputPath: string, file: RenditionFile): Promise<MediaWithUploader> {
   const format = RENDITION_FORMATS[name]
   const { size, checksum } = await fileDigest(outputPath)
-  const duration = probe.duration ?? 0
+  const duration = file.duration ?? 0
   const fields = {
     container: format.container,
     mimeType: format.mimeType,
-    codecs: probe.metadata.codecs ?? [probe.metadata.videoCodec, probe.metadata.audioCodec].filter(Boolean).join(','),
-    width: probe.width,
-    height: probe.height,
+    codecs: file.codecs,
+    width: file.width,
+    height: file.height,
     duration,
-    bitrate: probe.metadata.bitrate ?? (duration > 0 ? Math.round(size * 8 / duration) : 0),
+    bitrate: file.bitrate ?? (duration > 0 ? Math.round(size * 8 / duration) : 0),
     size,
     checksum,
   }
@@ -1770,7 +1859,7 @@ export async function saveRendition(media: Media, lease: JobLease, name: Renditi
       const previous = await tx.mediaRendition.findUnique({ where: { mediaId_name: { mediaId: media.id, name } } })
       const { count } = await tx.media.updateMany({
         where: { id: media.id, storageKey: lease.sourceKey, deletedAt: null },
-        data: previous ? { version: { increment: 1 } } : { updatedAt: now },
+        data: { ...correctedDuration(media, name, file.duration), ...(previous ? { version: { increment: 1 } } : { updatedAt: now }) },
       })
       if (count !== 1) return { status: 'lost' }
       if (previous) await tx.mediaRendition.update({ where: { id: previous.id }, data: { ...fields, storageKey: key, createdAt: now } })
@@ -1910,7 +1999,8 @@ async function normalizeServerPoster(path: string): Promise<Awaited<ReturnType<t
 }
 
 /**
- * Affiche extraite par le serveur (§ 32.3, DD30), seulement si la vidéo n'en a **aucune** : normalisée
+ * Affiche extraite par le serveur (§ 32.3, DD30), ou pochette d'un son converti (audio A2), seulement si le média
+ * n'en a **aucune** : normalisée
  * comme une affiche envoyée (JPEG ≤ 3840 px, file des traitements d'images), puis enregistrée par une
  * écriture conditionnelle (toujours sans affiche, même fichier, hors corbeille), **sans nouvelle
  * version** (première affiche, DD18). Une affiche choisie entre-temps par l'utilisateur l'emporte : la

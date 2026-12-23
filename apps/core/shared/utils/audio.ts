@@ -5,8 +5,20 @@
  */
 
 /** Conteneurs servis tels quels et lus par `<audio>`. */
-export const AUDIO_CONTAINERS = ['mp3', 'm4a', 'ogg', 'webm', 'wav', 'flac'] as const
+export const PLAYABLE_AUDIO_CONTAINERS = ['mp3', 'm4a', 'ogg', 'webm', 'wav', 'flac'] as const
+/**
+ * Conteneurs acceptés seulement quand le traitement est actif (.claude/architecture-audio-a2.md, DA17) : jamais
+ * proposés à `<audio>` (original en téléchargement), la lecture passe par le rendu AAC.
+ */
+export const CONVERTED_AUDIO_CONTAINERS = ['aiff', 'wma', 'amr', 'aac', 'caf', 'mka', '3gp'] as const
+export const AUDIO_CONTAINERS = [...PLAYABLE_AUDIO_CONTAINERS, ...CONVERTED_AUDIO_CONTAINERS] as const
 export type AudioContainer = (typeof AUDIO_CONTAINERS)[number]
+export type PlayableAudioContainer = (typeof PLAYABLE_AUDIO_CONTAINERS)[number]
+export type ConvertedAudioContainer = (typeof CONVERTED_AUDIO_CONTAINERS)[number]
+
+export function isConvertedAudioContainer(container: string): container is ConvertedAudioContainer {
+  return (CONVERTED_AUDIO_CONTAINERS as readonly string[]).includes(container)
+}
 
 /** Conteneur d'un type MIME audio accepté (détecté d'après le contenu). */
 export const AUDIO_CONTAINER_BY_MIME: Readonly<Record<string, AudioContainer>> = {
@@ -16,14 +28,22 @@ export const AUDIO_CONTAINER_BY_MIME: Readonly<Record<string, AudioContainer>> =
   'audio/webm': 'webm',
   'audio/wav': 'wav',
   'audio/flac': 'flac',
+  'audio/aiff': 'aiff',
+  'audio/x-ms-wma': 'wma',
+  'audio/amr': 'amr',
+  'audio/aac': 'aac',
+  'audio/x-caf': 'caf',
+  'audio/x-matroska': 'mka',
+  'audio/3gpp': '3gp',
 }
 
 /**
  * Compatibilité de lecture (§ 2 de l'étude) : `broad` = lu par les navigateurs courants (MP3, AAC dans M4A,
  * FLAC natif, WAV en PCM entier) ; `variable` = selon le navigateur (Ogg et WebM : Safari ne lit l'Ogg que
- * depuis la 18.4 ; ALAC, AC-3, WAV compressé ou flottant…). Indication, jamais un refus.
+ * depuis la 18.4 ; ALAC, AC-3, WAV compressé ou flottant…). Indication, jamais un refus. `none` (A2) = conteneur
+ * converti (AIFF, WMA…) : jamais lu tel quel, seulement par son rendu AAC.
  */
-export const AUDIO_PLAYBACK_LEVELS = ['broad', 'variable'] as const
+export const AUDIO_PLAYBACK_LEVELS = ['broad', 'variable', 'none'] as const
 export type AudioPlayback = (typeof AUDIO_PLAYBACK_LEVELS)[number]
 
 /**
@@ -42,8 +62,11 @@ export const AUDIO_MAX_CHANNELS = 255
 /** Métadonnées d'un son (colonne `Media.metadata`). */
 export interface AudioMetadata {
   container: AudioContainer
-  /** Codec normalisé (`mp3`, `mp4a`, `alac`, `opus`, `vorbis`, `flac`, `lpcm`, `float`, `adpcm`…). */
-  audioCodec: string
+  /**
+   * Codec normalisé (`mp3`, `mp4a`, `alac`, `opus`, `vorbis`, `flac`, `lpcm`, `float`, `adpcm`…) ; null tant qu'un
+   * conteneur converti n'est pas analysé par la tâche.
+   */
+  audioCodec: string | null
   /** Chaîne RFC 6381 (`mp4a.40.2`, `opus`…) quand elle est calculable et utile à l'attribut `type`, sinon null. */
   codecs: string | null
   /** Hz ; null si inconnue. */
@@ -77,6 +100,7 @@ const BROAD_MP4_CODECS = new Set(['mp4a.40.2', 'mp4a.40.5', 'mp4a.40.29', 'mp4a.
 
 /** Compatibilité de lecture d'un conteneur et de son codec (`codecs` : chaîne RFC 6381 éventuelle). */
 export function audioPlayback(container: AudioContainer, audioCodec: string, codecs: string | null): AudioPlayback {
+  if (isConvertedAudioContainer(container)) return 'none'
   switch (container) {
     case 'mp3': return audioCodec === 'mp3' ? 'broad' : 'variable'
     case 'flac': return audioCodec === 'flac' ? 'broad' : 'variable'
@@ -94,17 +118,21 @@ function positiveInteger(value: unknown): number | null {
 export function audioMetadata(metadata: unknown): AudioMetadata | null {
   if (!metadata || typeof metadata !== 'object') return null
   const value = metadata as Partial<AudioMetadata>
-  if (!(AUDIO_CONTAINERS as readonly unknown[]).includes(value.container) || typeof value.audioCodec !== 'string') return null
+  if (!(AUDIO_CONTAINERS as readonly unknown[]).includes(value.container)) return null
+  const container = value.container as AudioContainer
+  const converted = isConvertedAudioContainer(container)
+  // Codec inconnu : seulement pour un conteneur converti pas encore analysé.
+  if (typeof value.audioCodec !== 'string' && !converted) return null
   return {
-    container: value.container as AudioContainer,
-    audioCodec: value.audioCodec,
+    container,
+    audioCodec: typeof value.audioCodec === 'string' ? value.audioCodec : null,
     codecs: typeof value.codecs === 'string' ? value.codecs : null,
     sampleRate: positiveInteger(value.sampleRate),
     channels: positiveInteger(value.channels),
     bitsPerSample: positiveInteger(value.bitsPerSample),
     bitrate: positiveInteger(value.bitrate),
     durationEstimated: value.durationEstimated === true,
-    playback: value.playback === 'broad' ? 'broad' : 'variable',
+    playback: converted ? 'none' : value.playback === 'broad' ? 'broad' : 'variable',
     hasPicture: value.hasPicture === true,
     hasTags: value.hasTags === true,
     prepared: Array.isArray(value.prepared)

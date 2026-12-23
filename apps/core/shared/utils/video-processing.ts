@@ -1,7 +1,17 @@
+import type { MediaKind } from './media'
+
 /**
- * Traitement des vidéos par ffmpeg (phase D3) : modes, états, étapes, codes d'erreur, rendus et règles
- * pures partagées par le serveur (file, processus de travail, diffusion) et l'interface (fiche, réglages).
+ * Traitement des vidéos (phase D3) et des sons (.claude/architecture-audio-a2.md) par ffmpeg : modes, états,
+ * étapes, codes d'erreur, rendus et règles pures partagées par le serveur (file, processus de travail, diffusion)
+ * et l'interface (fiche, réglages). Les sons partagent la file, l'interrupteur et les noms des vidéos (DA25).
  */
+
+/** Genres traités par ffmpeg : un média d'un autre genre n'a ni tâche, ni rendu, ni état de traitement. */
+export const PROCESSED_KINDS = ['VIDEO', 'AUDIO'] as const satisfies readonly MediaKind[]
+
+export function isProcessedKind(kind: string): kind is (typeof PROCESSED_KINDS)[number] {
+  return (PROCESSED_KINDS as readonly string[]).includes(kind)
+}
 
 /**
  * Mode de traitement (NUXT_VIDEO_PROCESSING) : `off` = aucun traitement, comportement de D2 ;
@@ -18,7 +28,7 @@ export type ServerRole = (typeof SERVER_ROLES)[number]
 /**
  * Production du rendu compatible (NUXT_VIDEO_RENDITION) : `auto` = seulement s'il sert (codec à
  * compatibilité variable, format converti, définition ou débit trop élevés, HDR) ; `always` ; `never`
- * (sauf format converti, illisible sans rendu).
+ * (sauf format converti, illisible sans rendu). Mêmes valeurs pour le rendu AAC des sons (NUXT_AUDIO_RENDITION).
  */
 export const RENDITION_MODES = ['auto', 'always', 'never'] as const
 export type RenditionMode = (typeof RENDITION_MODES)[number]
@@ -46,17 +56,19 @@ export function apiProcessingStatus(state: ProcessingStateValue): ApiProcessingS
 /**
  * Étapes d'une tâche, dans l'ordre d'exécution (§ 32). Les réécritures sans perte (`sanitize`, `repair`)
  * passent avant les réencodages ; l'affiche est extraite en dernier, d'un rendu SDR s'il existe (et
- * laisse le temps à l'affiche capturée par le navigateur d'arriver la première).
+ * laisse le temps à l'affiche capturée par le navigateur d'arriver la première). Un son n'a que `probe`,
+ * `audio` (rendu AAC) et `poster` (pochette d'un format converti).
  */
-export const JOB_STEPS = ['probe', 'sanitize', 'repair', 'hls', 'transcode', 'av1', 'poster', 'verify'] as const
+export const JOB_STEPS = ['probe', 'sanitize', 'repair', 'hls', 'transcode', 'av1', 'audio', 'poster', 'verify'] as const
 export type JobStep = (typeof JOB_STEPS)[number]
 
 /** Codes d'échec d'une tâche (`MediaJob.errorCode`), traduits par l'interface. */
 export const VIDEO_JOB_ERROR_CODES = [
   'NO_VIDEO_TRACK', // aucun flux vidéo dans le fichier
+  'NO_AUDIO_TRACK', // aucun son lisible dans un fichier audio
   'UNREADABLE', // fichier illisible par ffprobe ou ffmpeg
   'CONVERSION_FAILED', // ffmpeg a échoué, ou sa sortie n'a pas passé la vérification
-  'TOO_LONG', // durée au-delà de NUXT_VIDEO_MAX_DURATION
+  'TOO_LONG', // durée au-delà de NUXT_VIDEO_MAX_DURATION (vidéos) ou d'AUDIO_MAX_DURATION (sons)
   'TIMEOUT', // délai de l'opération dépassé
   'SOURCE_MISSING', // fichier original introuvable dans le stockage
   'FFMPEG_UNAVAILABLE', // ffmpeg absent ou inutilisable sur le processus de travail
@@ -67,18 +79,25 @@ export type VideoJobErrorCode = (typeof VIDEO_JOB_ERROR_CODES)[number]
 export const VIDEO_JOB_WARNINGS = [
   'hdr_converted', // couleurs HDR converties en SDR pour le rendu H.264
   'hdr_unconverted', // HDR sans les filtres de conversion : rendu fait sans correction des couleurs
-  'poster_failed', // affiche non extraite (la vidéo reste utilisable)
+  'poster_failed', // affiche non extraite (la vidéo ou le son reste utilisable)
   'streaming_failed', // streaming adaptatif non produit (sortie refusée) : la vidéo reste lisible sans lui (phase D4)
 ] as const
 export type VideoJobWarning = (typeof VIDEO_JOB_WARNINGS)[number]
 
-/** Rendus produits par réencodage (§ 32.2, § 34), dans l'ordre de préférence de `sources[]`. */
-export const RENDITION_NAMES = ['av1', 'h264'] as const
+/**
+ * Rendus produits par réencodage (§ 32.2, § 34), dans l'ordre de préférence de `sources[]` : AV1 et H.264 pour une
+ * vidéo, AAC pour un son (audio A2).
+ */
+export const RENDITION_NAMES = ['av1', 'h264', 'aac'] as const
 export type RenditionName = (typeof RENDITION_NAMES)[number]
 
-export const RENDITION_FORMATS: Readonly<Record<RenditionName, { container: 'mp4' | 'webm', mimeType: string }>> = {
+/** Conteneur d'un rendu, et extension de son URL. */
+export type RenditionContainer = 'mp4' | 'webm' | 'm4a'
+
+export const RENDITION_FORMATS: Readonly<Record<RenditionName, { container: RenditionContainer, mimeType: string }>> = {
   av1: { container: 'webm', mimeType: 'video/webm' },
   h264: { container: 'mp4', mimeType: 'video/mp4' },
+  aac: { container: 'm4a', mimeType: 'audio/mp4' },
 }
 
 export function isRenditionName(value: unknown): value is RenditionName {
@@ -150,6 +169,14 @@ export const BACKFILL_PRIORITY = -10
  * .claude/architecture-import.md, IM9) : après les envois courants, avant le traitement de l'existant.
  */
 export const IMPORT_PRIORITY = -5
+/**
+ * Priorité de la tâche d'un son qui vient d'être envoyé (DA26) : devant les vidéos en attente (0), derrière celles
+ * dont la diffusion est retenue (jobs.ts, HELD_PRIORITY). Un son prend quelques secondes, une vidéo parfois une
+ * heure.
+ */
+export const AUDIO_PRIORITY = 5
+/** Durée maximale d'un son converti (s) : 24 h, soit 1,4 Go à 128 kbit/s (un fichier s'arrête à 2 Gio − 1). */
+export const AUDIO_MAX_DURATION = 86_400
 /** Un processus de travail vu dans cette fenêtre rend le mode `external` actif. */
 export const WORKER_SEEN_WINDOW_MS = 300_000
 /** Présence d'un processus de travail : `Setting` `videoWorker:<id>`, réécrit toutes les 60 s. */

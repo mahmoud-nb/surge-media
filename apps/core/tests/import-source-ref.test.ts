@@ -137,7 +137,7 @@ describe('priorité des vidéos importées', () => {
   it('après les envois courants, avant le traitement de l\'existant ; un fichier retenu garde sa priorité haute', () => {
     expect(IMPORT_PRIORITY).toBeLessThan(0)
     expect(IMPORT_PRIORITY).toBeGreaterThan(BACKFILL_PRIORITY)
-    expect(jobPriority({ dataTracks: [] }, IMPORT_PRIORITY)).toBe(IMPORT_PRIORITY)
-    expect(jobPriority({ dataTracks: [{ codec: 'gpmd' }] }, IMPORT_PRIORITY)).toBeGreaterThan(0)
+    expect(jobPriority('VIDEO', { dataTracks: [] }, IMPORT_PRIORITY)).toBe(IMPORT_PRIORITY)
+    expect(jobPriority('VIDEO', { dataTracks: [{ codec: 'gpmd' }] }, IMPORT_PRIORITY)).toBeGreaterThan(0)
   })
 })

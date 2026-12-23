@@ -29,6 +29,13 @@ export const UPLOAD_FILE_TYPES: Readonly<Record<string, { extension: string, kin
   'audio/webm': { extension: 'webm', kind: 'audio', converted: false },
   'audio/wav': { extension: 'wav', kind: 'audio', converted: false },
   'audio/flac': { extension: 'flac', kind: 'audio', converted: false },
+  'audio/aiff': { extension: 'aiff', kind: 'audio', converted: true },
+  'audio/x-ms-wma': { extension: 'wma', kind: 'audio', converted: true },
+  'audio/amr': { extension: 'amr', kind: 'audio', converted: true },
+  'audio/aac': { extension: 'aac', kind: 'audio', converted: true },
+  'audio/x-caf': { extension: 'caf', kind: 'audio', converted: true },
+  'audio/x-matroska': { extension: 'mka', kind: 'audio', converted: true },
+  'audio/3gpp': { extension: '3gp', kind: 'audio', converted: true },
 }
 
 /**
@@ -49,6 +56,13 @@ export const FILE_TYPE_ALIASES: Readonly<Record<string, string>> = {
   'audio/vnd.wave': 'audio/wav',
   'audio/x-flac': 'audio/flac',
   'audio/opus': 'audio/ogg',
+  'audio/x-aiff': 'audio/aiff',
+  'audio/amr-wb': 'audio/amr',
+  'audio/x-aac': 'audio/aac',
+  'audio/aacp': 'audio/aac',
+  'audio/vnd.dlna.adts': 'audio/aac',
+  'audio/matroska': 'audio/x-matroska',
+  'audio/3gpp2': 'audio/3gpp',
 }
 
 /** Extensions reconnues en plus de l'extension canonique d'un type (`.m4v`, `.jpeg`, `.mts` des caméscopes…). */
@@ -59,13 +73,16 @@ export const EXTENSION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'video/mp2t': ['mts', 'm2ts'],
   'audio/mp4': ['m4b'],
   'audio/ogg': ['opus', 'oga'],
+  'audio/aiff': ['aif', 'aifc'],
+  'audio/amr': ['awb'],
+  'audio/3gpp': ['3ga'],
 }
 
 /**
  * Types qu'un type annoncé peut encore devenir une fois le contenu analysé par le serveur (miroir de
  * `possibleMimeTypes` du serveur, recoupé par les tests de contrat) : un MP4 ou un WebM sans image est un son, un M4A
  * avec une piste vidéo est une vidéo, un Ogg avec un flux Theora est une vidéo convertie, un fichier qui commence par
- * une balise ID3 peut être un FLAC. Le sélecteur de fichiers annonce souvent `video/webm` pour un enregistrement
+ * une balise ID3 peut être un FLAC ou un AAC brut, un MKV, un 3GP ou un WMV sans image est un son converti. Le sélecteur de fichiers annonce souvent `video/webm` pour un enregistrement
  * audio : le pré-contrôle et l'attribut `accept` en tiennent compte.
  */
 export const RECLASSIFIABLE_TYPES: Readonly<Record<string, readonly string[]>> = {
@@ -73,7 +90,11 @@ export const RECLASSIFIABLE_TYPES: Readonly<Record<string, readonly string[]>> =
   'audio/mp4': ['video/mp4'],
   'video/webm': ['audio/webm'],
   'audio/ogg': ['video/ogg'],
-  'audio/mpeg': ['audio/flac'],
+  'audio/mpeg': ['audio/flac', 'audio/aac'],
+  'video/x-matroska': ['audio/x-matroska'],
+  'video/3gpp': ['audio/3gpp'],
+  'video/3gpp2': ['audio/3gpp'],
+  'video/x-ms-wmv': ['audio/x-ms-wma'],
 }
 
 /** Le type, puis ceux qu'il peut devenir après l'analyse du serveur. */
