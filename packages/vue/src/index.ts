@@ -2,7 +2,7 @@
  * @surge-media/vue — composants Vue 3 de SurgeMedia : images responsives (SmImage, SmPicture), vidéos
  * (SmVideo), sons avec transcription (SmAudio), affichage selon le genre (SmMedia), vignettes (SmThumbnail), état du traitement
  * (SmProcessingStatus), galerie et visionneuse (SmGallery, SmLightbox), parcours et choix de médias (SmMediaBrowser,
- * SmFolderBreadcrumb, SmFolderActions), envoi de fichiers (SmUploader). Feuille de style facultative :
+ * SmFolderBreadcrumb, SmFolderActions), sélecteur et champ de formulaire (SmMediaPicker, SmMediaField), envoi de fichiers (SmUploader). Feuille de style facultative :
  * `import '@surge-media/vue/style.css'` (thème de `@surge-media/client`). La logique sans framework (textes,
  * icônes, URL, styles en ligne, états) est dans `@surge-media/client` ; les noms historiques sont réexportés.
  */
@@ -24,6 +24,8 @@ export { default as SmImage } from './components/SmImage.vue'
 export { default as SmLightbox } from './components/SmLightbox.vue'
 export { default as SmMedia } from './components/SmMedia.vue'
 export { default as SmMediaBrowser } from './components/SmMediaBrowser.vue'
+export { default as SmMediaField } from './components/SmMediaField.vue'
+export { default as SmMediaPicker } from './components/SmMediaPicker.vue'
 export { default as SmPicture } from './components/SmPicture.vue'
 export { default as SmProcessingStatus } from './components/SmProcessingStatus.vue'
 export { default as SmThumbnail } from './components/SmThumbnail.vue'

@@ -6,6 +6,8 @@ import {
   SmLightbox,
   SmMedia,
   SmMediaBrowser,
+  SmMediaField,
+  SmMediaPicker,
   SmPicture,
   SmProcessingStatus,
   SmThumbnail,
@@ -14,7 +16,7 @@ import {
 } from '@surge-media/vue'
 import { type Component, createApp, h, ref, shallowRef } from 'vue'
 import { config, configured } from '../../config'
-import { fetchToken } from '../../data/clients'
+import { browsePurpose, fetchToken } from '../../data/clients'
 import type { RenderRequest, SignalStatus } from '../bridge'
 
 /**
@@ -30,6 +32,8 @@ const COMPONENTS: Readonly<Record<string, Component>> = {
   SmLightbox,
   SmMedia,
   SmMediaBrowser: SmMediaBrowser as Component,
+  SmMediaField: SmMediaField as Component,
+  SmMediaPicker: SmMediaPicker as Component,
   SmPicture,
   SmProcessingStatus,
   SmThumbnail,
@@ -58,7 +62,7 @@ function listenerName(event: string): string {
 
 function credentialOptions(request: RenderRequest) {
   if (request.credential === 'publishable' && config.publishableKey) return { publishableKey: config.publishableKey }
-  const purpose = request.credential === 'upload' ? 'upload' : request.credential === 'manage' && config.mode === 'local' ? 'manage' : 'read'
+  const purpose = request.credential === 'upload' ? 'upload' : request.credential === 'manage' || request.credential === 'pick' ? browsePurpose : 'read'
   return { getToken: () => fetchToken(purpose) }
 }
 

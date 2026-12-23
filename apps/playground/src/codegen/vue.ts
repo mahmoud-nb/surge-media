@@ -1,5 +1,6 @@
 import { analyticsLines, connectionLines, tokenServerBlock } from './connection'
 import { jsLiteral, jsString, vueAttribute, vueTag } from './format'
+import { triggerOf } from '../docs/schema'
 import { type CodeBlock, type CodeContext, type CodeTarget, type GeneratedCode, MEDIA_PLACEHOLDER } from './types'
 
 /**
@@ -36,7 +37,7 @@ function listExample(context: CodeContext): string {
 /** Choix de l'utilisateur (`doc.model`) : une variable du bon type, ou rien si le composant ne laisse pas choisir. */
 function modelOf({ doc, props }: CodeContext): { name: string, declaration: string } | null {
   const { model } = doc
-  const initial = model?.initial[String(props[model.prop])]
+  const initial = model?.initial[String(props[model.prop] ?? doc.props[model.prop]?.default)]
   if (!model || initial === undefined) return null
   return { name: model.name, declaration: `const ${model.name} = ref<${initial === null ? 'string | null>(null)' : 'string[]>([])'}` }
 }
@@ -44,8 +45,10 @@ function modelOf({ doc, props }: CodeContext): { name: string, declaration: stri
 /** Composant qui reçoit un média (`useMedia`), ou aucun. */
 function singleExample(context: CodeContext): string {
   const { doc } = context
-  const props = Object.entries(context.props).map(([name, value]) => vueAttribute(name, value))
+  const trigger = triggerOf(doc, context.props)
+  const props = Object.entries(context.props).filter(([name]) => !trigger || name !== 'open').map(([name, value]) => vueAttribute(name, value))
   const model = modelOf(context)
+  if (trigger) props.unshift('v-model:open="open"')
   if (model) props.unshift(`v-model="${model.name}"`)
   const script = doc.media
     ? [
@@ -56,6 +59,7 @@ function singleExample(context: CodeContext): string {
     : [
         `import { ${doc.name} } from '${doc.package}'`,
         ...(model ? ['import { ref } from \'vue\'', '', `// ${context.t('code.comments.selection')}`, model.declaration] : []),
+        ...(trigger ? ['const open = ref(false)'] : []),
       ]
   const binding = doc.media?.prop === 'processing' ? ':processing="media.processing"' : ':media="media"'
   const attributes = doc.media ? ['v-if="media"', binding, ...props] : props
@@ -65,6 +69,7 @@ function singleExample(context: CodeContext): string {
     '</script>',
     '',
     '<template>',
+    ...(trigger ? [`  <button type="button" @click="open = true">${trigger[context.locale]}</button>`] : []),
     attributes.length > 0 ? vueTag(doc.name, attributes) : `  <${doc.name} />`,
     '</template>',
   ].join('\n')

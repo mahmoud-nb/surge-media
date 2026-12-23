@@ -16,7 +16,7 @@ SurgeMedia is API-first: everything the admin does with media, your code can do 
 | `@surge-media/react` | React, Next.js | MIT | Planned. `next/image` already works with the client's [loader](../image-components/#nextjs) |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Planned |
 
-The display components (images, `<picture>`, videos, audio, thumbnails, processing status) and uploads are available; media pickers and editing (focal point, crop, poster, subtitles) will come in a later version. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
+The components that display, upload and pick media (gallery, browser, picker, form field) are available; editing (focal point, crop, poster, subtitles) will come in a later version. To get notified, watch releases on the [GitHub repository](https://github.com/mahmoud-nb/surge-media).
 
 Already using `<NuxtImg>`, `next/image` or Astro's `<Image>`? Keep them: [Nuxt Image, Next.js and Astro](../image-components/) explains how to plug SurgeMedia into them.
 
@@ -102,6 +102,8 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmGallery` | Even grid of thumbnails with a lightbox, from your media or a list read page by page (see [Gallery](#gallery)). |
 | `SmLightbox` | Full-screen lightbox, one media item at a time: image fitted to the screen, video or audio. Buttons, arrow keys, swiping, Escape key. `SmGallery` already uses it. |
 | `SmMediaBrowser` | Media browser: folders, search, filters, grid or list, and selection of one or several media items (see [Media browser](#media-browser)). |
+| `SmMediaPicker` | Picker in a window or in the page (`inline`), with an upload tab if the token allows it (see [Picker and form field](#picker-and-form-field)). |
+| `SmMediaField` | Form field: selected media, ordering, removal, and `SmMediaPicker` to add more. |
 | `SmFolderBreadcrumb`, `SmFolderActions` | Path of the folder shown, and creating, renaming, moving and deleting folders. `SmMediaBrowser` already uses them. |
 | `SmProcessingStatus` | Processing status of a video or a sound, with a progress bar and polite announcements for screen readers. |
 | `SmUploader` | Uploads images, videos and audio with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
@@ -165,6 +167,7 @@ const selected = ref<string[]>([])
 - **`query`** imposes filters that users can only narrow; `query.folder` is the starting folder. `v-model:filters` gives the user's own filters, which you can keep in the page address, for example.
 - **`controls`** picks the controls to show among `search`, `kind`, `visibility`, `tags`, `sort` and `layout`. The search covers the folder shown and its subfolders; the other filters, only the folder shown.
 - `preview` adds an “Enlarge” button. `folderActions` adds folder management, if the token has the `media:write` scope. Deleting a folder moves its content to the parent folder: no media are deleted.
+- `:selection-bar="false"` removes the selection bar, if your page already shows the selection. `add(media)`, on the component ref, puts a media item you just uploaded at the top of the list and selects it.
 - The `item`, `toolbar` and `empty` slots replace the content of a media item, add to the top bar and replace the message of an empty list.
 
 The component only shows what the credential allows: with a publishable key, the project's public listing, without folders; with a delegated token, folders and private media too.
@@ -174,6 +177,25 @@ The component only shows what the credential allows: with a publishable key, the
 :::
 
 Picking is not viewing: media browsed here do not count in the view statistics. For an interface of your own, `useFolders()` gives the folder tree and its actions, and `useMediaSelection({ multiple, max, ids })` the selection.
+
+### Picker and form field
+
+Since version 0.5.0, `SmMediaPicker` opens the media browser in a window, and `SmMediaField` turns it into a form field:
+
+```vue
+<!-- Field: ids in v-model, and hidden "photos" inputs for an HTML form -->
+<SmMediaField v-model="photos" name="photos" label="Photos" multiple :max="5" />
+
+<!-- Window opened by your own button -->
+<SmMediaPicker v-model="cover" v-model:open="open" :accept="['image']" />
+```
+
+- Both share `multiple`, `max`, `accept` (kinds), `query`, `upload`, `controls`, `folders`, `folderActions` and `preview`. `v-model` is an id or `null`, or the list of ids with `multiple`.
+- For a single media item, one click picks it and closes the window. For several, nothing changes before “Add” or “Confirm”, and Cancel or the Escape key keep the previous selection. The picker's `select` event and the field's `change` event give the selected media.
+- The “Upload” tab needs the `media:upload` scope. Files go to the folder shown, then join the selection; the `upload` slot replaces the upload form. Closing during an upload warns first.
+- `SmMediaField` adds `label` (required), `help`, `error`, `required`, `disabled`, `name` and the `focus()` method. Validation is up to your application. A deleted media item stays in the value, flagged, until the user removes it.
+
+The [Choosing and displaying media](../../guides/choosing-media/) guide covers the form, displaying the selection and setting up one folder per customer.
 
 ### Loading placeholders
 
@@ -283,7 +305,7 @@ curl -X POST \
 
 ### Theme and languages
 
-- `@surge-media/vue/style.css`, the client's theme (`@surge-media/client/style.css`) reused as is, is optional: without it, sizes, aspect ratios and screen reader texts stay correct. It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes. Dark mode follows the system preference unless an ancestor has `.light` or `[data-theme="light"]`, and always applies when an ancestor has `.dark` or `[data-theme="dark"]`. Everything lives in the `surge-media` CSS layer, so your styles always win.
+- `@surge-media/vue/style.css`, the client's theme (`@surge-media/client/style.css`) reused as is, is optional: without it, sizes, aspect ratios and screen reader texts stay correct. It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes. Dark mode follows the system preference unless an ancestor has `.light` or `[data-theme="light"]`, and always applies when an ancestor has `.dark` or `[data-theme="dark"]`. Everything lives in the `surge-media` CSS layer, so your styles always win. With Tailwind CSS 4, [declare the order of the layers](../../guides/choosing-media/#theme-and-tailwind-css), otherwise its reset wins too.
 - French (default) and English are built in. Pass `locale` (a string or a ref) and override or add texts with `messages: { en: { video: { download: 'Download' } } }`.
 - The components target WCAG 2.2 AA: native elements, keyboard access, no autoplay, contrast checked in both themes.
 

@@ -55,6 +55,13 @@ export default defineComponentDoc({
       control: { kind: 'number', min: 1, max: 100 },
       description: { fr: 'Nombre de médias au plus, avec selection="multiple" ; un choix de trop est refusé et expliqué.', en: 'Maximum number of media items, with selection="multiple"; one too many is refused, with the reason.' },
     },
+    selectionBar: {
+      type: 'boolean',
+      default: true,
+      group: 'advanced',
+      control: { kind: 'switch' },
+      description: { fr: 'Barre du choix, sous la liste ; à couper si votre page montre déjà le choix.', en: 'Selection bar, under the list; turn it off if your page already shows the selection.' },
+    },
     preview: {
       type: 'boolean',
       default: false,

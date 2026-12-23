@@ -27,6 +27,10 @@ Vue 3 components for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), th
   media items (`v-model`: ids), with a publishable key or a delegated token. It only shows what the credential allows: to
   limit a user to a folder, issue the token with `folderId`. `SmFolderBreadcrumb`, `SmFolderActions`, `useFolders()` and
   `useMediaSelection()` for your own interface.
+- **`SmMediaPicker`** and **`SmMediaField`** (SurgeMedia 0.5.0 or later): the media browser in a window (or in the page with
+  `inline`), with an upload tab when the token has `media:upload`, and a form field with the selected media, ordering,
+  removal and hidden inputs (`name`). The value is an id, or a list of ids with `multiple`. Guide: [Choosing and displaying
+  media](https://mahmoud-nb.github.io/surge-media/guides/choosing-media/).
 - **`SmUploader`**: uploads images, videos and audio with delegated tokens (`media:upload`). Native file input, drag and drop, paste, checks
   against the token's rules before sending, progress, cancel, retry, poster captured from videos, title and
   alternative text entered before the upload (`details`); `useUploadQueue()` and `useUploadRules()` for your own UI.
@@ -64,12 +68,16 @@ app.use(createSurgeMedia({
 <SmAudio :media="episode" />
 <SmGallery :media="photos" label="Project photos" />
 <SmMediaBrowser v-model="selected" selection="multiple" :max="5" />
+<SmMediaField v-model="photos" name="photos" label="Photos" multiple :max="5" />
 <SmUploader :kinds="['image']" details @uploaded="onUploaded" />
 ```
 
 While an image loads, the components show its average color behind it (SurgeMedia 0.3.0 or later), removed once it
 has loaded: `placeholder="thumbhash"` shows a blurred preview instead (4 to 6 KiB more HTML per image),
 `placeholder="none"` nothing. Set it for the whole app with `createSurgeMedia({ defaults: { placeholder: 'thumbhash' } })`.
+
+With Tailwind CSS 4, declare the order of the layers first (`@layer theme, base, surge-media, components, utilities;` at
+the top of your stylesheet, loaded before the theme): its reset would otherwise override the theme.
 
 With server-side rendering, create the plugin for each request: delegated tokens belong to one user. Issue upload
 tokens on your server with `createDelegatedToken()` from `@surge-media/client/server` (add `@surge-media/client`,

@@ -43,7 +43,8 @@ and upload files.
   server with `sendBeacon`. Nothing leaves until the project accepts the signal; no cookie, no browser storage, and
   nothing measured when the browser sends Global Privacy Control.
 - **Optional theme** `@surge-media/client/style.css`: `--sm-*` tokens (light and dark, WCAG 2.2 AA contrast) and the
-  styles of the stable `sm-*` classes, in a CSS layer your own styles always override.
+  styles of the stable `sm-*` classes, in a CSS layer your own styles always override. With Tailwind CSS 4, declare
+  `@layer theme, base, surge-media, components, utilities;` before importing Tailwind, and load the theme after it.
 - No runtime dependency, ESM only, tree-shakable.
 
 ```sh

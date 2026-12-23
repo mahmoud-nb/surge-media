@@ -8,7 +8,7 @@ import { computed, ref, toRef } from 'vue'
 import CatalogStatus from '../data/CatalogStatus.vue'
 import { type CatalogEntry, useMediaCatalog } from '../data/catalog'
 import { usePresetNames } from '../data/presets'
-import { type ComponentDoc, findScenario, REAL_SCENARIO } from '../docs/schema'
+import { type ComponentDoc, findScenario, REAL_SCENARIO, triggerOf } from '../docs/schema'
 import { useI18n } from '../i18n'
 import type { RenderRequest } from '../preview/bridge'
 import CodePanel from './CodePanel.vue'
@@ -67,7 +67,7 @@ const request = computed<RenderRequest>(() => ({
   props: { ...changed.value, ...activeScenario.value?.props },
   media: media.value,
   items: props.doc.media?.prop === 'list' ? catalog.state.value.items : [],
-  trigger: props.doc.trigger?.[preview.value.locale] ?? null,
+  trigger: triggerOf(props.doc, changed.value)?.[preview.value.locale] ?? null,
   mediaProp: props.doc.media?.prop ?? null,
   scenario: scenarioId.value,
   events: Object.keys(props.doc.events),

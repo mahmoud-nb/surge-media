@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Component, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createSurgeMedia, SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmMediaBrowser, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
+import { createSurgeMedia, SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmMediaBrowser, SmMediaField, SmMediaPicker, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
 import { audioMedia, imageMedia, privateImage, project, videoMedia } from '../../client/tests/fixtures'
 
 /**
@@ -190,6 +190,17 @@ describe('rendu serveur', () => {
     expect(ready.replace(/[\u00A0\u202F]/g, ' ')).toContain('Images: PNG, 2 kB at most.')
     expect(ready).toMatch(/aria-describedby="[^"]+"/)
     expect(await render(SmUploader, {})).toContain('L&#39;envoi de fichiers n&#39;est pas disponible.')
+  })
+
+  it('SmMediaPicker et SmMediaField : fenêtre fermée, champs masqués déjà là, aucun média demandé', async () => {
+    const options = { baseUrl: 'https://media.example.com', projectId: 'p1', getToken: async () => { throw new Error('no token on the server') } }
+    const html = await render(SmMediaField, { label: 'Photos', name: 'photos', multiple: true, modelValue: ['m2', 'm1'], required: true }, options)
+    expect(html).toContain('<input type="hidden" name="photos" value="m2">')
+    expect(html.indexOf('value="m2"')).toBeLessThan(html.indexOf('value="m1"'))
+    expect(html).toContain('(obligatoire)')
+    expect(html).toContain('Chargement du média…')
+    expect(html).not.toContain('sm-browser__toolbar')
+    expect(await render(SmMediaPicker, { inline: true }, options)).toContain('sm-browser__toolbar')
   })
 
   it('SmMediaBrowser : structure rendue, médias lus ensuite par le navigateur', async () => {
