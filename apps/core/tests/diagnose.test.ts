@@ -209,8 +209,13 @@ describe('traces', () => {
     const refused = await collectTracing(value, true)
     expect(refused).toMatchObject({ endpoint: 'http://…', accepted: false, httpStatus: 401 })
     await new Promise(resolve => (server.closeAllConnections(), server.close(resolve)))
+    // Port libéré, jamais contacté : sur celui du serveur, `fetch` reprendrait une connexion gardée, au code d'erreur variable selon le système.
+    const unused = createServer()
+    await new Promise<void>(resolve => unused.listen(0, '127.0.0.1', resolve))
+    env.OTEL_EXPORTER_OTLP_ENDPOINT = `http://127.0.0.1:${(unused.address() as AddressInfo).port}`
+    await new Promise(resolve => unused.close(resolve))
     const unreachable = await collectTracing(value, false)
-    expect(unreachable).toMatchObject({ accepted: false, httpStatus: null, error: expect.stringMatching(/^ECONN/) })
+    expect(unreachable).toMatchObject({ accepted: false, httpStatus: null, error: 'ECONNREFUSED' })
     expect(JSON.stringify([accepted, refused, unreachable])).not.toContain('jeton-secret')
 
     expect(codes(sampleReport({ tracing: refused }))).toEqual(['tracingRefused'])
