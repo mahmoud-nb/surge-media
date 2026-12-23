@@ -104,7 +104,7 @@ export async function jobCounts(): Promise<JobCounts> {
 
 /**
  * Vidéos jamais traitées (`processingState` null : envoyées avant D3 ou traitement inactif à l'envoi),
- * hors corbeille : nombre et durée totale connue (s), pour « Traiter les vidéos existantes ».
+ * hors corbeille : nombre et durée totale connue (s), pour « Traiter les médias existants ».
  */
 export async function backfillCandidates(): Promise<{ count: number, totalDuration: number }> {
   const prisma = await usePrisma()

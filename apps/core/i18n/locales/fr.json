@@ -207,7 +207,7 @@
         "archived": "aucun archivé | {count} archivé | {count} archivés",
         "variants": "Dérivés en cache",
         "variantsSize": "{size} générés à la demande",
-        "videoFiles": "Fichiers vidéo produits",
+        "videoFiles": "Fichiers produits par le traitement",
         "renditions": "aucune version compatible | {count} version compatible | {count} versions compatibles",
         "streams": "aucune vidéo en streaming | {count} vidéo en streaming adaptatif | {count} vidéos en streaming adaptatif",
         "users": "Comptes",
@@ -309,7 +309,7 @@
         "opsAlert": {
           "since": "Depuis le {date}",
           "link": "Ouvrir la supervision",
-          "subscribe": "Personne n'est prévenu quand cette installation rencontre un problème : disque presque plein, stockage injoignable, vidéos à l'arrêt…",
+          "subscribe": "Personne n'est prévenu quand cette installation rencontre un problème : disque presque plein, stockage injoignable, traitement à l'arrêt…",
           "subscribeLink": "Recevoir les alertes par e-mail"
         }
       },
@@ -641,7 +641,7 @@
       "count": "Aucun média | {count} média | {count} médias",
       "servedSize": "{size} de fichiers d'origine",
       "gridLabel": "Médias",
-      "empty": "Aucun média pour le moment : téléversez vos premières images ou vidéos ci-dessus.",
+      "empty": "Aucun média pour le moment : téléversez vos premiers fichiers ci-dessus.",
       "emptyReadOnly": "Aucun média pour le moment.",
       "emptyLibraryReadOnly": "La bibliothèque est vide : seul un administrateur peut y ajouter des médias.",
       "emptyFiltered": "Aucun média ne correspond à ces filtres.",
@@ -906,13 +906,15 @@
     "audio": {
       "fallback": "Votre navigateur ne peut pas lire ce son.",
       "unplayable": "Ce son ne peut pas être lu ici : son format n'a pas pu être analysé.",
+      "codecUnknown": "Inconnu : fichier non analysé",
       "preparationValues": {
         "none": "Non préparé",
         "unchanged": "Aucune modification nécessaire",
         "kept": "Impossible sans risque : métadonnées conservées",
         "metadata": "Métadonnées descriptives retirées (titre, artiste, album et chapitres gardés)",
         "poster": "Pochette du fichier reprise comme image d'affiche",
-        "faststart": "Index placé en tête du fichier"
+        "faststart": "Index placé en tête du fichier",
+        "converted": "Original gardé tel quel (format converti)"
       },
       "notices": {
         "variable": {
@@ -921,13 +923,16 @@
           "webm": "Format WebM ({codec}) : Safari peut ne pas lire ce son, sur Mac comme sur iPhone et iPad. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC).",
           "alac": "Codec ALAC : seul Safari le lit ; Chrome, Edge et Firefox ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3, en M4A (AAC) ou en FLAC.",
           "wav": "WAV en {codec} : seul le WAV en PCM entier est lu par tous les navigateurs, celui-ci peut ne pas l'être. Pour une lecture partout, envoyez-le en PCM 16 ou 24 bits, en FLAC ou en MP3.",
-          "other": "Codec {codec} : certains navigateurs ou appareils ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC)."
+          "other": "Codec {codec} : certains navigateurs ou appareils ne liront pas ce son. Pour une lecture partout, envoyez-le en MP3 ou en M4A (AAC).",
+          "enable": "Une fois le traitement activé sur le serveur, une version AAC, lue partout, pourra aussi être préparée.",
+          "process": "Le serveur peut aussi préparer une version AAC, lue partout : voir « Traitement »."
         },
         "metadataKept": {
           "title": "Métadonnées conservées",
           "text": "La préparation n'a pas pu retirer sans risque les métadonnées de ce fichier (Ogg chaîné, MP4 fragmenté ou structure inhabituelle) : il est servi avec ses balises d'origine (logiciel, commentaires…) et son éventuelle pochette. Retirez-les avant l'envoi si elles ne doivent pas être publiées.",
           "unprepared": "Ce son a été envoyé alors que la préparation était désactivée : il garde ses métadonnées d'origine (balises, logiciel, commentaires) et son éventuelle pochette.",
-          "unpreparedCanPrepare": "Ce son a été envoyé alors que la préparation était désactivée : il garde ses métadonnées d'origine (balises, logiciel, commentaires) et son éventuelle pochette. « Préparer le son » les retire."
+          "unpreparedCanPrepare": "Ce son a été envoyé alors que la préparation était désactivée : il garde ses métadonnées d'origine (balises, logiciel, commentaires) et son éventuelle pochette. « Préparer le son » les retire.",
+          "converted": "L'original garde ses balises (titre, artiste, commentaires, logiciel…) et son éventuelle pochette, et peut être téléchargé à son adresse. La version AAC n'en contient aucune. Retirez-les avant l'envoi si elles ne doivent pas être publiées."
         },
         "transcript": {
           "title": "Pas de transcription",
@@ -936,6 +941,18 @@
         "estimated": {
           "title": "Durée estimée",
           "text": "Le fichier n'indique pas sa durée exacte (MP3 sans en-tête de durée, enregistrement fait dans un navigateur) : elle a été estimée. Le lecteur peut afficher une durée un peu différente."
+        },
+        "compatPending": {
+          "title": "Version compatible en préparation",
+          "text": "Codec {codec} : certains navigateurs ou appareils ne liront pas l'original. Une version AAC, lue partout, est en préparation : le lecteur la proposera dès qu'elle sera prête."
+        },
+        "converting": {
+          "title": "Format converti après l'envoi",
+          "text": "Ce format n'est pas lu par les navigateurs : le son pourra être écouté une fois converti en AAC. En attendant, l'original est proposé en téléchargement."
+        },
+        "convertFailed": {
+          "title": "Format non lisible",
+          "text": "Ce format n'est pas lu par les navigateurs et sa conversion a échoué (voir « Traitement ») : l'original peut seulement être téléchargé."
         }
       },
       "cover": {
@@ -974,6 +991,10 @@
         "empty": "Cette piste ne contient aucune réplique.",
         "seek": "Écouter à partir de {time} :",
         "speaker": "{name} :"
+      },
+      "placeholder": {
+        "pending": "Ce son pourra être écouté ici dès que sa version compatible sera prête.",
+        "unplayable": "Ce son ne peut pas être lu par les navigateurs : son format n'a pas de version compatible."
       }
     },
     "links": {
@@ -990,7 +1011,7 @@
       "generate": "Générer un lien temporaire",
       "temporaryUrl": "Lien temporaire",
       "expires": "Valable jusqu'au {date}.",
-      "outdated": "La vidéo a été mise à jour par le traitement : créez un nouveau lien temporaire."
+      "outdated": "Le média a été mis à jour par le traitement : créez un nouveau lien temporaire."
     },
     "replace": {
       "title": "Remplacer le fichier",
@@ -1270,7 +1291,7 @@
         "label": "Le libellé ne doit pas contenir de caractères de contrôle.",
         "invalid": "Ce fichier n'est pas un fichier de sous-titres valide (WebVTT ou SRT).",
         "invalidLine": "Fichier de sous-titres invalide à la ligne {line} : vérifiez les temps et le format (WebVTT ou SRT).",
-        "limit": "Cette vidéo a déjà {max} pistes : supprimez-en une pour en ajouter une autre.",
+        "limit": "Ce média a déjà {max} pistes : supprimez-en une pour en ajouter une autre.",
         "tooLarge": "Le fichier dépasse 1 Mo.",
         "fields": "Vérifiez le type, la langue et le libellé de la piste."
       }
@@ -1279,12 +1300,12 @@
       "states": {
         "PENDING": "Traitement en attente",
         "PROCESSING": "Traitement en cours",
-        "READY": "Traitée",
+        "READY": "Traitement terminé",
         "FAILED": "Échec du traitement"
       },
       "title": "Traitement",
       "never": "Cette vidéo n'a jamais été traitée (envoyée avant l'activation du traitement des vidéos, ou pendant qu'il était inactif). Le traitement vérifie le fichier, retire les pistes de données de l'appareil, extrait une image d'affiche s'il en manque une et prépare une version compatible et le streaming adaptatif quand ils sont utiles.",
-      "queued": "La vidéo est dans la file d'attente : le traitement commencera dès qu'un processus sera disponible.",
+      "queued": "En file d'attente : le traitement commencera dès qu'un processus sera disponible.",
       "retryScheduled": "Un nouvel essai est prévu après un échec passager.",
       "interrupted": "Traitement interrompu : le média est dans la corbeille. Il reprendra si le média est restauré.",
       "currentStep": "Étape en cours : {step}",
@@ -1344,25 +1365,33 @@
       "run": "Traiter la vidéo",
       "rerun": "Relancer le traitement",
       "rerunReadyHint": "Recrée les versions compatibles avec les réglages actuels du serveur ; l'original n'est pas modifié.",
-      "rerunNoRenditionHint": "Aucune version compatible n'a été produite pour cette vidéo. Relancer le traitement applique les réglages actuels du serveur ; l'original n'est pas modifié.",
+      "rerunNoRenditionHint": "Aucune version compatible n'a été produite pour ce média. Relancer le traitement applique les réglages actuels du serveur ; l'original n'est pas modifié.",
       "requesting": "Demande en cours…",
-      "requested": "Traitement demandé : la vidéo est dans la file d'attente.",
+      "requested": "Traitement demandé : le média est dans la file d'attente.",
       "requestErrors": {
-        "PROCESSING_DISABLED": "Le traitement des vidéos n'est pas actif sur ce serveur : réessayez plus tard ou contactez l'administrateur.",
+        "PROCESSING_DISABLED": "Le traitement n'est pas actif sur ce serveur : réessayez plus tard ou contactez l'administrateur.",
         "VERSION_CONFLICT": "Le fichier vient d'être remplacé : la fiche a été rechargée. Vérifiez l'état du traitement avant de le relancer.",
         "IN_TRASH": "Ce média est dans la corbeille : restaurez-le avant de le traiter.",
-        "KIND_MISMATCH": "Seules les vidéos peuvent être traitées."
+        "KIND_MISMATCH": "Ce média n'a pas besoin de traitement, ou son type n'est pas pris en charge."
       },
       "inactive": {
-        "pending": "Le traitement des vidéos n'est pas actif sur ce serveur : la tâche attendra qu'il le soit.",
-        "rerun": "Le traitement des vidéos n'est pas actif sur ce serveur : il ne peut pas être relancé pour l'instant."
+        "pending": "Le traitement n'est pas actif sur ce serveur : la tâche attendra qu'il le soit.",
+        "rerun": "Le traitement n'est pas actif sur ce serveur : il ne peut pas être relancé pour l'instant."
       },
       "announcements": {
-        "started": "Traitement de la vidéo commencé.",
-        "finished": "Traitement de la vidéo terminé.",
-        "failed": "Échec du traitement de la vidéo.",
-        "retry": "Échec passager du traitement de la vidéo : un nouvel essai aura lieu automatiquement.",
-        "requeued": "Traitement de la vidéo interrompu sur le serveur, sans échec : il reprendra automatiquement."
+        "started": "Traitement commencé.",
+        "finished": "Traitement terminé.",
+        "failed": "Échec du traitement.",
+        "retry": "Échec passager du traitement : un nouvel essai aura lieu automatiquement.",
+        "requeued": "Traitement interrompu sur le serveur, sans échec : il reprendra automatiquement."
+      },
+      "audio": {
+        "never": "Ce son n'a jamais été traité (envoyé avant l'activation du traitement, ou pendant qu'il était inactif). Le traitement prépare une version AAC, légère et lue par tous les navigateurs ; l'original n'est pas modifié.",
+        "run": "Traiter le son",
+        "coverStep": "Reprise de la pochette",
+        "tooLong": "Le son dépasse la durée maximale de traitement ({duration}) : aucune version compatible n'a été produite.",
+        "coverFailed": "La pochette du fichier n'a pas pu être reprise : choisissez une image dans « Pochette ».",
+        "renditions": "Version préparée par le serveur, proposée en premier par le lecteur. L'original reste inchangé."
       }
     },
     "card": {
@@ -2008,7 +2037,7 @@
         "visibility_changed": "Visibilité d'un média modifiée",
         "moved": "Média déplacé",
         "deleted": "Média supprimé définitivement",
-        "processing_backfill": "Traitement des vidéos existantes lancé"
+        "processing_backfill": "Traitement des médias existants lancé"
       },
       "user": {
         "created": "Compte créé",
@@ -2066,8 +2095,8 @@
       "deviceTrusted": "Pendant {days} jour | Pendant {days} jours",
       "deviceForgotten": "Cet appareil",
       "devicesRevoked": "Aucun appareil | Un appareil | {count} appareils",
-      "processingBackfill": "Aucune vidéo ajoutée à la file | Une vidéo ajoutée à la file | {count} vidéos ajoutées à la file",
-      "processingBackfillPartial": "Interrompu par une erreur : les vidéos restantes n'ont pas été ajoutées",
+      "processingBackfill": "Aucun média ajouté à la file | Un média ajouté à la file | {count} médias ajoutés à la file",
+      "processingBackfillPartial": "Interrompu par une erreur : les médias restants n'ont pas été ajoutés",
       "mfaPolicy": "Double authentification : {from} → {to}",
       "license": "{plan} · n° {id}",
       "licenseClock": "Repère : {from} → {to}",
@@ -2318,7 +2347,7 @@
       },
       "target": {
         "title": "Fichiers servis",
-        "description": "Original, préréglage, transformation libre, rendu vidéo, affiche, piste ou streaming."
+        "description": "Original, préréglage, transformation libre, rendu vidéo ou audio, affiche, piste ou streaming."
       },
       "preset": {
         "title": "Préréglages",
@@ -2358,7 +2387,7 @@
         "original": "Original",
         "preset": "Préréglage",
         "transform": "Transformation libre",
-        "rendition": "Rendu vidéo",
+        "rendition": "Rendu vidéo ou audio",
         "poster": "Affiche",
         "track": "Piste de texte",
         "stream": "Streaming HLS"
@@ -2396,7 +2425,7 @@
         "1": "Les requêtes reçues par ce serveur sur les adresses /m/. Un CDN ou un cache placé devant en répond une partie sans les transmettre : elles n'apparaissent pas ici.",
         "2": "Une réponse 304 (« non modifié ») signale un fichier déjà dans le cache du navigateur : comptée à part, sans octet envoyé.",
         "3": "Les octets sont ceux réellement transmis ; une vidéo lue en plusieurs plages compte une seule requête.",
-        "4": "La bande passante évitée compare chaque dérivé d'image et rendu vidéo envoyé en entier à la taille de l'original.",
+        "4": "La bande passante évitée compare chaque dérivé d'image et rendu vidéo ou audio envoyé en entier à la taille de l'original.",
         "5": "Les robots déclarés sont comptés à part ; les aperçus de l'administration ne sont jamais comptés.",
         "6": "Aucun cookie, aucune adresse IP ni User-Agent conservés : seulement des totaux par heure, par jour puis par mois.",
         "7": "Les vues et lectures viennent des composants {'@'}surge-media/* quand l'application active leur option analytics : une vue est un média visible à moitié au moins pendant 1 s, une fois par adresse et par demi-heure. Elles restent justes derrière un CDN, à la différence des requêtes."
@@ -2454,12 +2483,12 @@
       "description": "Transformations libres des médias de la bibliothèque, préréglages communs à tous les projets et limites du serveur."
     },
     "videoProcessing": {
-      "title": "Traitement des vidéos",
-      "description": "Conversion des vidéos par ffmpeg après l'envoi : version lisible par tous les navigateurs, affiche, retrait des pistes de données de l'appareil (positions GPS), formats convertis (MKV, AVI…). Réglé par les variables d'environnement du serveur : section en lecture seule, sauf la mise en file des vidéos existantes.",
-      "loadError": "Impossible de charger l'état du traitement des vidéos.",
+      "title": "Traitement des vidéos et des sons",
+      "description": "Conversion par ffmpeg après l'envoi : versions lues par tous les navigateurs, affiche, retrait des pistes de données de l'appareil (positions GPS), formats convertis (MKV, AVI, AIFF, WMA…). Réglée par les variables d'environnement du serveur : section en lecture seule, sauf la mise en file des médias existants.",
+      "loadError": "Impossible de charger l'état du traitement.",
       "refresh": "Actualiser l'état",
       "loadedAt": "État lu à {time}",
-      "refreshed": "État du traitement des vidéos actualisé ({time}).",
+      "refreshed": "État du traitement actualisé ({time}).",
       "status": {
         "title": "État",
         "label": "Traitement",
@@ -2471,38 +2500,38 @@
           "noWorker": "Inactif"
         },
         "text": {
-          "active": "Les vidéos sont traitées après l'envoi et les formats convertis (MKV, AVI…) sont acceptés.",
-          "off": "Aucune vidéo n'est traitée : elles sont servies telles qu'envoyées, et seules les vidéos MP4, WebM et MOV sont acceptées.",
-          "halted": "ffmpeg est devenu inutilisable sur ce serveur : le traitement est suspendu et une nouvelle détection a lieu chaque minute. Les tâches déjà créées attendent dans la file ; les nouvelles vidéos ne sont pas mises en file et les formats convertis sont refusés.",
-          "noFfmpeg": "ffmpeg n'est pas utilisable sur ce serveur (voir « ffmpeg ») : les nouvelles vidéos ne sont pas mises en file et les formats convertis sont refusés. Corrigez le problème, puis redémarrez le serveur.",
-          "noWorker": "Aucun processus de travail en état de traiter ne s'est signalé depuis 5 minutes : les nouvelles vidéos ne sont pas mises en file et les formats convertis sont refusés."
+          "active": "Les vidéos, et les sons qui en ont besoin, sont traités après l'envoi ; les formats convertis (MKV, AVI, AIFF, WMA…) sont acceptés.",
+          "off": "Aucun traitement : vidéos et sons sont servis tels qu'envoyés, et les formats à convertir (MKV, AVI, AIFF, WMA…) sont refusés.",
+          "halted": "ffmpeg est devenu inutilisable sur ce serveur : le traitement est suspendu et une nouvelle détection a lieu chaque minute. Les tâches déjà créées attendent dans la file ; les nouveaux envois ne sont pas mis en file et les formats convertis sont refusés.",
+          "noFfmpeg": "ffmpeg n'est pas utilisable sur ce serveur (voir « ffmpeg ») : les nouveaux envois ne sont pas mis en file et les formats convertis sont refusés. Corrigez le problème, puis redémarrez le serveur.",
+          "noWorker": "Aucun processus de travail en état de traiter ne s'est signalé depuis 5 minutes : les nouveaux envois ne sont pas mis en file et les formats convertis sont refusés."
         },
         "mode": "Mode",
-        "modesLabel": "Modes possibles (variable NUXT_VIDEO_PROCESSING)",
+        "modesLabel": "Modes possibles (variable NUXT_VIDEO_PROCESSING, pour les vidéos et les sons)",
         "current": "mode actuel"
       },
       "modes": {
         "line": "{label} ({value}) : {description}",
         "off": {
           "label": "Désactivé",
-          "description": "aucun traitement ; les vidéos sont servies telles qu'envoyées (MP4, WebM et MOV seulement)."
+          "description": "aucun traitement ; les médias sont servis tels qu'envoyés (formats lus par les navigateurs seulement)."
         },
         "embedded": {
           "label": "Intégré",
-          "description": "ce serveur web traite lui-même les vidéos, ffmpeg en priorité basse ; pour une seule machine."
+          "description": "ce serveur web traite lui-même les médias, ffmpeg en priorité basse ; pour une seule machine."
         },
         "external": {
           "label": "Séparé",
-          "description": "des processus de travail lancés à part (« surge-media worker ») traitent les vidéos ; ce serveur ne fait que créer les tâches."
+          "description": "des processus de travail lancés à part (« surge-media worker ») traitent les médias ; ce serveur ne fait que créer les tâches."
         }
       },
       "enable": {
-        "title": "Activer le traitement des vidéos",
-        "text": "Installez ffmpeg 6 ou plus récent (avec les encodeurs libx264 et aac) sur le serveur, ajoutez NUXT_VIDEO_PROCESSING=embedded à son environnement (ou external, avec des processus de travail lancés par « surge-media worker ») et redémarrez-le. Les autres variables (NUXT_VIDEO_…) sont décrites dans la documentation d'installation."
+        "title": "Activer le traitement",
+        "text": "Installez ffmpeg 6 ou plus récent (avec les encodeurs libx264 et aac) sur le serveur, ajoutez NUXT_VIDEO_PROCESSING=embedded à son environnement (ou external, avec des processus de travail lancés par « surge-media worker ») et redémarrez-le. Les autres variables (NUXT_VIDEO_… et NUXT_AUDIO_RENDITION) sont décrites dans la documentation d'installation."
       },
       "ffmpeg": {
         "title": "ffmpeg",
-        "notShownOff": "Non détecté : le traitement des vidéos est désactivé.",
+        "notShownOff": "Non détecté : le traitement est désactivé.",
         "notShownExternal": "Ce serveur ne lance jamais ffmpeg en mode external : la version utilisée par chaque processus de travail figure dans la liste des processus.",
         "version": "Version",
         "unknownVersion": "Inconnue",
@@ -2528,9 +2557,9 @@
       },
       "encoding": {
         "title": "Réglages d'encodage",
-        "description": "Variables NUXT_VIDEO_… de ce serveur ; une modification demande un redémarrage.",
+        "description": "Variables NUXT_VIDEO_… et NUXT_AUDIO_RENDITION de ce serveur ; une modification demande un redémarrage.",
         "externalNote": "En mode external, chaque processus de travail applique ses propres variables : les valeurs ci-dessous sont celles de ce serveur web.",
-        "rendition": "Version compatible H.264",
+        "rendition": "Version H.264 des vidéos",
         "renditionModes": {
           "auto": "Seulement quand elle sert : codec peu compatible, format converti, plus de 1080p, débit élevé, HDR ou vidéo entrelacée.",
           "always": "Pour chaque vidéo.",
@@ -2552,7 +2581,13 @@
           "always": "Pour chaque vidéo.",
           "off": "Désactivé."
         },
-        "hlsLadder": "Définitions du streaming"
+        "hlsLadder": "Définitions du streaming",
+        "audioRendition": "Version AAC des sons",
+        "audioRenditionModes": {
+          "auto": "Seulement quand elle sert : lecture variable selon les navigateurs, format converti, ou WAV et FLAC de plus de 320 kbit/s.",
+          "always": "Pour chaque son.",
+          "never": "Jamais, sauf pour les formats convertis."
+        }
       },
       "workers": {
         "title": "Processus de travail",
@@ -2569,8 +2604,8 @@
         "identifier": "Identifiant : {id}",
         "unknownHost": "Machine inconnue",
         "empty": {
-          "off": "Aucun processus de travail : le traitement des vidéos est désactivé.",
-          "embedded": "Aucun processus de travail séparé : ce serveur traite lui-même les vidéos (mode embedded).",
+          "off": "Aucun processus de travail : le traitement est désactivé.",
+          "embedded": "Aucun processus de travail séparé : ce serveur traite lui-même les médias (mode embedded).",
           "external": "Aucun processus de travail ne s'est signalé depuis un jour. Lancez « surge-media worker » sur une machine qui partage la base de données et le stockage de ce serveur."
         }
       },
@@ -2584,8 +2619,8 @@
         "cancelled": "Annulées"
       },
       "backfill": {
-        "title": "Traiter les vidéos existantes",
-        "description": "Crée une tâche pour chaque vidéo jamais traitée (envoyée avant l'activation du traitement, ou pendant qu'il était inactif), hors corbeille ; elles passent après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier : leur fichier est remplacé par une copie sans cette piste (nouvelle version, les anciennes adresses redirigent) et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 » (indisponible pour l'instant). Quand le streaming adaptatif est actif, elle crée aussi une tâche pour chaque vidéo déjà traitée qui n'a pas encore son streaming alors que la règle actuelle en prévoit un : seul le streaming est alors produit.",
+        "title": "Traiter les médias existants",
+        "description": "Crée une tâche pour chaque vidéo jamais traitée (envoyée avant l'activation du traitement, ou pendant qu'il était inactif), hors corbeille ; elles passent après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier : leur fichier est remplacé par une copie sans cette piste (nouvelle version, les anciennes adresses redirigent) et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 » (indisponible pour l'instant). Quand le streaming adaptatif est actif, elle crée aussi une tâche pour chaque vidéo déjà traitée qui n'a pas encore son streaming alors que la règle actuelle en prévoit un : seul le streaming est alors produit. Les sons déjà envoyés auxquels une version AAC serait utile sont ajoutés aussi ; leur fichier n'est pas modifié.",
         "count": "Aucune vidéo à traiter. | Une vidéo jamais traitée, hors corbeille. | {count} vidéos jamais traitées, hors corbeille.",
         "streamingCount": "Aucune vidéo déjà traitée à compléter par le streaming adaptatif. | Une vidéo déjà traitée à compléter par le streaming adaptatif. | {count} vidéos déjà traitées à compléter par le streaming adaptatif.",
         "totalDuration": "Durée totale : {duration}.",
@@ -2597,23 +2632,27 @@
         },
         "estimateNoteStreaming": "Le streaming adaptatif demande environ 2,3 fois le calcul d'une version H.264.",
         "estimateShort": "Temps de traitement estimé : moins d'une minute.",
-        "button": "Traiter les vidéos existantes",
-        "disabledInactive": "Disponible quand le traitement des vidéos est actif.",
-        "disabledEmpty": "Rien à traiter : toutes les vidéos ont déjà été traitées ou sont en file.",
+        "button": "Traiter les médias existants",
+        "disabledInactive": "Disponible quand le traitement est actif.",
+        "disabledEmpty": "Rien à traiter : tous les médias ont déjà été traités, sont en file ou n'en ont pas besoin.",
         "dialog": {
-          "title": "Traiter les vidéos existantes ?",
+          "title": "Traiter les médias existants ?",
           "description": "Aucune vidéo à mettre en file. | Une tâche sera créée pour la vidéo jamais traitée, après les nouveaux envois. Si elle contient une piste de données de l'appareil (positions GPS), elle passe en premier, son fichier est remplacé par une copie sans cette piste et, d'ici là, son adresse publique et ses liens temporaires répondent « 503 ». | Une tâche sera créée pour chacune des {count} vidéos jamais traitées, après les nouveaux envois. Celles qui contiennent une piste de données de l'appareil (positions GPS) passent en premier, leur fichier est remplacé par une copie sans cette piste et, d'ici là, leur adresse publique et leurs liens temporaires répondent « 503 ».",
           "streaming": "Une vidéo déjà traitée recevra aussi son streaming adaptatif (ses autres fichiers ne sont pas refaits). | {count} vidéos déjà traitées recevront aussi leur streaming adaptatif (leurs autres fichiers ne sont pas refaits).",
           "streamingOnly": "Aucune vidéo à mettre en file. | Une tâche sera créée pour la vidéo déjà traitée qui n'a pas encore son streaming adaptatif ; seul le streaming sera produit, après les nouveaux envois. | Une tâche sera créée pour chacune des {count} vidéos déjà traitées qui n'ont pas encore leur streaming adaptatif ; seul le streaming sera produit, après les nouveaux envois.",
           "estimate": "Temps estimé : jusqu'à environ {duration} (estimation grossière).",
           "estimateShort": "Temps estimé : moins d'une minute (estimation grossière).",
           "submit": "Ajouter à la file",
-          "submitting": "Ajout à la file en cours…"
+          "submitting": "Ajout à la file en cours…",
+          "audio": "Un son déjà envoyé recevra aussi sa version AAC. | {count} sons déjà envoyés recevront aussi leur version AAC.",
+          "audioOnly": "Aucun son à mettre en file. | Une tâche sera créée pour le son déjà envoyé auquel une version AAC serait utile, après les nouveaux envois. Son fichier n'est pas modifié. | Une tâche sera créée pour chacun des {count} sons déjà envoyés auxquels une version AAC serait utile, après les nouveaux envois. Leurs fichiers ne sont pas modifiés."
         },
-        "done": "Aucune vidéo ajoutée à la file : toutes ont été traitées ou mises en file entre-temps. | Une vidéo ajoutée à la file. | {count} vidéos ajoutées à la file.",
+        "done": "Aucun média ajouté à la file : tous ont été traités ou mis en file entre-temps. | Un média ajouté à la file. | {count} médias ajoutés à la file.",
         "errors": {
-          "PROCESSING_DISABLED": "Le traitement des vidéos n'est pas actif : aucune tâche n'a été créée. Fermez cette fenêtre pour voir son état."
-        }
+          "PROCESSING_DISABLED": "Le traitement n'est pas actif : aucune tâche n'a été créée. Fermez cette fenêtre pour voir son état."
+        },
+        "audioCount": "Aucun son à convertir en AAC. | Un son à convertir en AAC, hors corbeille. | {count} sons à convertir en AAC, hors corbeille.",
+        "estimateNoteAudio": "Un son se convertit vite : environ une seconde par minute de son."
       }
     },
     "security": {
@@ -2722,7 +2761,7 @@
         "never": "Aucun pour l'instant",
         "counts": "Opérations depuis le démarrage",
         "countsValue": "{sent} envoyées, {dropped} abandonnées",
-        "hint": "Les erreurs 5xx, les requêtes de plus de {slow} ms, les tâches vidéo et les webhooks sont toujours gardés. Pour la diffusion, la durée n'est mesurée que sur les requêtes tirées au sort."
+        "hint": "Les erreurs 5xx, les requêtes de plus de {slow} ms, les tâches de traitement et les webhooks sont toujours gardés. Pour la diffusion, la durée n'est mesurée que sur les requêtes tirées au sort."
       },
       "logs": {
         "title": "Journaux",
@@ -3345,7 +3384,7 @@
       "title": "Alertes d'exploitation",
       "statusOn": "Activées",
       "statusOff": "Désactivées",
-      "description": "Un e-mail à {email} quand cette installation rencontre un problème : disque presque plein, stockage injoignable, vidéos à l'arrêt, erreurs du serveur, licence à renouveler. Un second quand il est réglé.",
+      "description": "Un e-mail à {email} quand cette installation rencontre un problème : disque presque plein, stockage injoignable, traitement des vidéos et des sons à l'arrêt, erreurs du serveur, licence à renouveler. Un second quand il est réglé.",
       "first": "Un problème qui dure est rappelé chaque jour, la licence chaque semaine.",
       "language": {
         "fr": "Messages envoyés en français.",
@@ -3665,12 +3704,12 @@
         "description": "Supprimé définitivement ou déplacé vers un autre projet."
       },
       "mediaProcessingCompleted": {
-        "label": "Traitement vidéo terminé",
-        "description": "Variantes et streaming prêts."
+        "label": "Traitement terminé",
+        "description": "Vidéo ou son : versions compatibles, affiche et streaming prêts."
       },
       "mediaProcessingFailed": {
-        "label": "Traitement vidéo en échec",
-        "description": "Le traitement s'est arrêté sur une erreur."
+        "label": "Traitement en échec",
+        "description": "Le traitement d'une vidéo ou d'un son s'est arrêté sur une erreur."
       },
       "webhookTest": {
         "label": "Test",
@@ -3691,7 +3730,7 @@
       "groups": {
         "changes": "Envois et modifications",
         "trash": "Corbeille et suppression",
-        "processing": "Traitement vidéo"
+        "processing": "Traitement des vidéos et des sons"
       }
     },
     "service": {
@@ -3891,14 +3930,14 @@
         "advice": "Pour un trafic soutenu ou plusieurs processus, passez à PostgreSQL ou MySQL."
       },
       "video_stuck": {
-        "title": "Traitement des vidéos à l'arrêt",
+        "title": "Traitement des vidéos et des sons à l'arrêt",
         "text": "Tâches en attente : {queued}, la première depuis le {since}. Aucune n'est en cours.",
         "advice": "Vérifiez que le processus de travail tourne et que ffmpeg fonctionne."
       },
       "video_failures": {
-        "title": "Traitements vidéo en échec",
+        "title": "Traitements de vidéos ou de sons en échec",
         "text": "{failed} échecs définitifs sur la dernière heure.",
-        "advice": "Le motif est affiché sur la fiche de chaque vidéo et écrit dans le journal du serveur."
+        "advice": "Le motif est affiché sur la fiche de chaque média et écrit dans le journal du serveur."
       },
       "webhooks_backlog": {
         "title": "Livraisons de webhooks en retard",

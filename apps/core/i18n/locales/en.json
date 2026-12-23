@@ -207,7 +207,7 @@
         "archived": "none archived | {count} archived | {count} archived",
         "variants": "Cached variants",
         "variantsSize": "{size} generated on demand",
-        "videoFiles": "Produced video files",
+        "videoFiles": "Files produced by processing",
         "renditions": "no compatible version | {count} compatible version | {count} compatible versions",
         "streams": "no streamed video | {count} video with adaptive streaming | {count} videos with adaptive streaming",
         "users": "Accounts",
@@ -309,7 +309,7 @@
         "opsAlert": {
           "since": "Since {date}",
           "link": "Open monitoring",
-          "subscribe": "Nobody is notified when this installation runs into a problem: disk almost full, storage unreachable, videos stuck…",
+          "subscribe": "Nobody is notified when this installation runs into a problem: disk almost full, storage unreachable, processing stopped…",
           "subscribeLink": "Receive alerts by email"
         }
       },
@@ -641,7 +641,7 @@
       "count": "No media | {count} media item | {count} media items",
       "servedSize": "{size} of original files",
       "gridLabel": "Media",
-      "empty": "No media yet: upload your first images or videos above.",
+      "empty": "No media yet: upload your first files above.",
       "emptyReadOnly": "No media yet.",
       "emptyLibraryReadOnly": "The library is empty: only an administrator can add media to it.",
       "emptyFiltered": "No media match these filters.",
@@ -869,7 +869,7 @@
         },
         "convertFailed": {
           "title": "Format not playable",
-          "text": "Browsers cannot play this format and its conversion failed (see “Video processing”): the original can only be downloaded."
+          "text": "Browsers cannot play this format and its conversion failed (see “Processing”): the original can only be downloaded."
         },
         "dataTracks": {
           "title": "Device data track",
@@ -906,13 +906,15 @@
     "audio": {
       "fallback": "Your browser cannot play this audio.",
       "unplayable": "This audio cannot be played here: its format could not be analyzed.",
+      "codecUnknown": "Unknown: file not analyzed",
       "preparationValues": {
         "none": "Not prepared",
         "unchanged": "No change needed",
         "kept": "Not possible safely: metadata kept",
         "metadata": "Descriptive metadata removed (title, artist, album and chapters kept)",
         "poster": "Embedded cover art reused as the poster image",
-        "faststart": "Index moved to the start of the file"
+        "faststart": "Index moved to the start of the file",
+        "converted": "Original kept as uploaded (converted format)"
       },
       "notices": {
         "variable": {
@@ -921,13 +923,16 @@
           "webm": "WebM format ({codec}): Safari may not play this audio, on Mac as well as on iPhone and iPad. To play everywhere, upload it as MP3 or M4A (AAC).",
           "alac": "ALAC codec: only Safari plays it; Chrome, Edge and Firefox will not play this audio. To play everywhere, upload it as MP3, M4A (AAC) or FLAC.",
           "wav": "WAV in {codec}: only integer PCM WAV plays in every browser, and this file may not. To play everywhere, upload it as 16- or 24-bit PCM, FLAC or MP3.",
-          "other": "{codec} codec: some browsers or devices will not play this audio. To play everywhere, upload it as MP3 or M4A (AAC)."
+          "other": "{codec} codec: some browsers or devices will not play this audio. To play everywhere, upload it as MP3 or M4A (AAC).",
+          "enable": "Once processing is enabled on the server, an AAC version that plays everywhere can also be prepared.",
+          "process": "The server can also prepare an AAC version that plays everywhere: see “Processing”."
         },
         "metadataKept": {
           "title": "Metadata kept",
           "text": "Preparation could not safely remove this file's metadata (chained Ogg, fragmented MP4 or unusual structure): it is served with its original tags (software, comments…) and any cover art. Remove them before uploading if they must not be published.",
           "unprepared": "This audio was uploaded while preparation was turned off: it keeps its original metadata (tags, software, comments) and any cover art.",
-          "unpreparedCanPrepare": "This audio was uploaded while preparation was turned off: it keeps its original metadata (tags, software, comments) and any cover art. “Prepare the audio” removes them."
+          "unpreparedCanPrepare": "This audio was uploaded while preparation was turned off: it keeps its original metadata (tags, software, comments) and any cover art. “Prepare the audio” removes them.",
+          "converted": "The original keeps its tags (title, artist, comments, software…) and any cover art, and can be downloaded at its address. The AAC version contains none of them. Remove them before uploading if they must not be published."
         },
         "transcript": {
           "title": "No transcript",
@@ -936,6 +941,18 @@
         "estimated": {
           "title": "Estimated duration",
           "text": "The file does not state its exact duration (MP3 without a duration header, recording made in a browser): it was estimated. The player may show a slightly different duration."
+        },
+        "compatPending": {
+          "title": "Compatible version in preparation",
+          "text": "{codec} codec: some browsers or devices will not play the original. An AAC version, which plays everywhere, is being prepared: the player will offer it as soon as it is ready."
+        },
+        "converting": {
+          "title": "Format converted after upload",
+          "text": "Browsers cannot play this format: the audio will play once converted to AAC. Until then, the original is offered for download."
+        },
+        "convertFailed": {
+          "title": "Format not playable",
+          "text": "Browsers cannot play this format and its conversion failed (see “Processing”): the original can only be downloaded."
         }
       },
       "cover": {
@@ -974,6 +991,10 @@
         "empty": "This track contains no cues.",
         "seek": "Play from {time}:",
         "speaker": "{name}:"
+      },
+      "placeholder": {
+        "pending": "This audio will play here as soon as its compatible version is ready.",
+        "unplayable": "Browsers cannot play this audio: its format has no compatible version."
       }
     },
     "links": {
@@ -990,7 +1011,7 @@
       "generate": "Generate a temporary link",
       "temporaryUrl": "Temporary link",
       "expires": "Valid until {date}.",
-      "outdated": "The video was updated by processing: create a new temporary link."
+      "outdated": "The media item was updated by processing: create a new temporary link."
     },
     "replace": {
       "title": "Replace the file",
@@ -1270,7 +1291,7 @@
         "label": "The label must not contain control characters.",
         "invalid": "This file is not a valid subtitle file (WebVTT or SRT).",
         "invalidLine": "Invalid subtitle file at line {line}: check the timings and the format (WebVTT or SRT).",
-        "limit": "This video already has {max} tracks: delete one to add another.",
+        "limit": "This media item already has {max} tracks: delete one to add another.",
         "tooLarge": "The file exceeds 1 MB.",
         "fields": "Check the kind, language and label of the track."
       }
@@ -1282,9 +1303,9 @@
         "READY": "Processed",
         "FAILED": "Processing failed"
       },
-      "title": "Video processing",
+      "title": "Processing",
       "never": "This video has never been processed (uploaded before video processing was enabled, or while it was inactive). Processing checks the file, removes device data tracks, extracts a poster image if one is missing and prepares a compatible version and adaptive streaming when useful.",
-      "queued": "The video is in the queue: processing will start as soon as the server can take it.",
+      "queued": "In the queue: processing will start as soon as the server can take it.",
       "retryScheduled": "Another attempt is scheduled after a temporary failure.",
       "interrupted": "Processing interrupted: the media item is in the trash. It will resume if the media item is restored.",
       "currentStep": "Current step: {step}",
@@ -1344,25 +1365,33 @@
       "run": "Process the video",
       "rerun": "Run processing again",
       "rerunReadyHint": "Regenerates the compatible versions with the server's current settings; the original is not modified.",
-      "rerunNoRenditionHint": "No compatible version was produced for this video. Running processing again applies the server's current settings; the original is not modified.",
+      "rerunNoRenditionHint": "No compatible version was produced for this media item. Running processing again applies the server's current settings; the original is not modified.",
       "requesting": "Requesting…",
-      "requested": "Processing requested: the video is in the queue.",
+      "requested": "Processing requested: the media item is in the queue.",
       "requestErrors": {
-        "PROCESSING_DISABLED": "Video processing is not active on this server: try again later or contact the administrator.",
+        "PROCESSING_DISABLED": "Processing is not active on this server: try again later or contact the administrator.",
         "VERSION_CONFLICT": "The file has just been replaced: the page was reloaded. Check the processing status before running it again.",
         "IN_TRASH": "This media item is in the trash: restore it before processing it.",
-        "KIND_MISMATCH": "Only videos can be processed."
+        "KIND_MISMATCH": "This media item needs no processing, or its type is not supported."
       },
       "inactive": {
-        "pending": "Video processing is not active on this server: the task will wait until it is.",
-        "rerun": "Video processing is not active on this server: it cannot be run again for now."
+        "pending": "Processing is not active on this server: the task will wait until it is.",
+        "rerun": "Processing is not active on this server: it cannot be run again for now."
       },
       "announcements": {
-        "started": "Video processing started.",
-        "finished": "Video processing finished.",
-        "failed": "Video processing failed.",
-        "retry": "Video processing failed temporarily: it will be retried automatically.",
-        "requeued": "Video processing was interrupted on the server, without failing: it will resume automatically."
+        "started": "Processing started.",
+        "finished": "Processing finished.",
+        "failed": "Processing failed.",
+        "retry": "Processing failed temporarily: it will be retried automatically.",
+        "requeued": "Processing was interrupted on the server, without failing: it will resume automatically."
+      },
+      "audio": {
+        "never": "This audio has never been processed (uploaded before processing was enabled, or while it was inactive). Processing prepares an AAC version, lightweight and playable in every browser; the original is not modified.",
+        "run": "Process the audio",
+        "coverStep": "Extracting the cover art",
+        "tooLong": "The audio exceeds the maximum processing duration ({duration}): no compatible version was produced.",
+        "coverFailed": "The file's cover art could not be extracted: choose an image under “Cover art”.",
+        "renditions": "Version prepared by the server, offered first by the player. The original stays unchanged."
       }
     },
     "card": {
@@ -2008,7 +2037,7 @@
         "visibility_changed": "Media visibility changed",
         "moved": "Media moved",
         "deleted": "Media permanently deleted",
-        "processing_backfill": "Processing of existing videos started"
+        "processing_backfill": "Processing of existing media started"
       },
       "user": {
         "created": "Account created",
@@ -2066,8 +2095,8 @@
       "deviceTrusted": "For {days} day | For {days} days",
       "deviceForgotten": "This device",
       "devicesRevoked": "No device | One device | {count} devices",
-      "processingBackfill": "No video queued | One video queued | {count} videos queued",
-      "processingBackfillPartial": "Stopped by an error: the remaining videos were not queued",
+      "processingBackfill": "No media item queued | One media item queued | {count} media items queued",
+      "processingBackfillPartial": "Stopped by an error: the remaining media were not queued",
       "mfaPolicy": "Two-factor authentication: {from} → {to}",
       "license": "{plan} · no. {id}",
       "licenseClock": "Marker: {from} → {to}",
@@ -2318,7 +2347,7 @@
       },
       "target": {
         "title": "Files served",
-        "description": "Original, preset, free transformation, video rendition, poster, track or streaming."
+        "description": "Original, preset, free transformation, video or audio rendition, poster, track or streaming."
       },
       "preset": {
         "title": "Presets",
@@ -2358,7 +2387,7 @@
         "original": "Original",
         "preset": "Preset",
         "transform": "Free transformation",
-        "rendition": "Video rendition",
+        "rendition": "Video or audio rendition",
         "poster": "Poster",
         "track": "Text track",
         "stream": "HLS streaming"
@@ -2396,7 +2425,7 @@
         "1": "Requests received by this server on /m/ addresses. A CDN or cache in front answers some of them without passing them on: those do not show here.",
         "2": "A 304 (“not modified”) response means the file was already in the browser cache: counted separately, with no bytes sent.",
         "3": "Bytes are those actually transferred; a video played in several ranges counts as one request.",
-        "4": "Bandwidth saved compares each image derived file and video rendition sent in full with the size of the original.",
+        "4": "Bandwidth saved compares each image derived file and video or audio rendition sent in full with the size of the original.",
         "5": "Declared robots are counted separately; administration previews are never counted.",
         "6": "No cookies, no IP address or User-Agent kept: only totals by hour, by day, then by month.",
         "7": "Views and playbacks come from the {'@'}surge-media/* components when the application turns on their analytics option: a view is a media item at least half visible for 1 s, once per address and half hour. They stay accurate behind a CDN, unlike requests."
@@ -2454,12 +2483,12 @@
       "description": "Free transformations of library media, presets shared by every project and server limits."
     },
     "videoProcessing": {
-      "title": "Video processing",
-      "description": "Videos converted by ffmpeg after upload: a version every browser can play, a poster, removal of device data tracks (GPS positions), converted formats (MKV, AVI…). Configured through the server's environment variables: this section is read-only, except for queueing existing videos.",
-      "loadError": "Could not load the video processing status.",
+      "title": "Video and audio processing",
+      "description": "Conversion by ffmpeg after upload: versions every browser can play, a poster, removal of device data tracks (GPS positions), converted formats (MKV, AVI, AIFF, WMA…). Configured through the server's environment variables: this section is read-only, except for queueing existing media.",
+      "loadError": "Could not load the processing status.",
       "refresh": "Refresh status",
       "loadedAt": "Status read at {time}",
-      "refreshed": "Video processing status refreshed ({time}).",
+      "refreshed": "Processing status refreshed ({time}).",
       "status": {
         "title": "Status",
         "label": "Processing",
@@ -2471,38 +2500,38 @@
           "noWorker": "Inactive"
         },
         "text": {
-          "active": "Videos are processed after upload and converted formats (MKV, AVI…) are accepted.",
-          "off": "No video is processed: videos are served as uploaded, and only MP4, WebM and MOV videos are accepted.",
-          "halted": "ffmpeg became unusable on this server: processing is suspended and detection runs again every minute. Jobs already created wait in the queue; new videos are not queued and converted formats are refused.",
-          "noFfmpeg": "ffmpeg is not usable on this server (see “ffmpeg”): new videos are not queued and converted formats are refused. Fix the problem, then restart the server.",
-          "noWorker": "No worker able to process videos has reported in the last 5 minutes: new videos are not queued and converted formats are refused."
+          "active": "Videos, and the audio files that need it, are processed after upload; converted formats (MKV, AVI, AIFF, WMA…) are accepted.",
+          "off": "No processing: videos and audio files are served as uploaded, and formats that need converting (MKV, AVI, AIFF, WMA…) are refused.",
+          "halted": "ffmpeg became unusable on this server: processing is suspended and detection runs again every minute. Jobs already created wait in the queue; new uploads are not queued and converted formats are refused.",
+          "noFfmpeg": "ffmpeg is not usable on this server (see “ffmpeg”): new uploads are not queued and converted formats are refused. Fix the problem, then restart the server.",
+          "noWorker": "No worker able to process media has reported in the last 5 minutes: new uploads are not queued and converted formats are refused."
         },
         "mode": "Mode",
-        "modesLabel": "Available modes (NUXT_VIDEO_PROCESSING variable)",
+        "modesLabel": "Available modes (NUXT_VIDEO_PROCESSING variable, for videos and audio)",
         "current": "current mode"
       },
       "modes": {
         "line": "{label} ({value}): {description}",
         "off": {
           "label": "Disabled",
-          "description": "no processing; videos are served as uploaded (MP4, WebM and MOV only)."
+          "description": "no processing; media are served as uploaded (formats browsers can play only)."
         },
         "embedded": {
           "label": "Embedded",
-          "description": "this web server processes videos itself, with ffmpeg at low priority; for a single machine."
+          "description": "this web server processes media itself, with ffmpeg at low priority; for a single machine."
         },
         "external": {
           "label": "Separate",
-          "description": "workers started separately (“surge-media worker”) process videos; this server only creates the jobs."
+          "description": "workers started separately (“surge-media worker”) process media; this server only creates the jobs."
         }
       },
       "enable": {
-        "title": "Enable video processing",
-        "text": "Install ffmpeg 6 or later (with the libx264 and aac encoders) on the server, add NUXT_VIDEO_PROCESSING=embedded to its environment (or external, then start workers with “surge-media worker”), and restart it. The other variables (NUXT_VIDEO_…) are described in the installation guide."
+        "title": "Enable processing",
+        "text": "Install ffmpeg 6 or later (with the libx264 and aac encoders) on the server, add NUXT_VIDEO_PROCESSING=embedded to its environment (or external, then start workers with “surge-media worker”), and restart it. The other variables (NUXT_VIDEO_… and NUXT_AUDIO_RENDITION) are described in the installation guide."
       },
       "ffmpeg": {
         "title": "ffmpeg",
-        "notShownOff": "Not detected: video processing is disabled.",
+        "notShownOff": "Not detected: processing is disabled.",
         "notShownExternal": "This server never runs ffmpeg in external mode: the version used by each worker is shown in their list.",
         "version": "Version",
         "unknownVersion": "Unknown",
@@ -2528,9 +2557,9 @@
       },
       "encoding": {
         "title": "Encoding settings",
-        "description": "This server's NUXT_VIDEO_… variables; changing them requires a restart.",
+        "description": "This server's NUXT_VIDEO_… and NUXT_AUDIO_RENDITION variables; changing them requires a restart.",
         "externalNote": "In external mode, each worker applies its own variables: the values below are this web server's.",
-        "rendition": "Compatible H.264 version",
+        "rendition": "H.264 version of videos",
         "renditionModes": {
           "auto": "Only when useful: poorly supported codec, converted format, above 1080p, high bitrate, HDR or interlaced video.",
           "always": "For every video.",
@@ -2552,7 +2581,13 @@
           "always": "For every video.",
           "off": "Disabled."
         },
-        "hlsLadder": "Streaming renditions"
+        "hlsLadder": "Streaming renditions",
+        "audioRendition": "AAC version of audio files",
+        "audioRenditionModes": {
+          "auto": "Only when useful: playback that varies across browsers, converted format, or WAV and FLAC above 320 kbit/s.",
+          "always": "For every audio file.",
+          "never": "Never, except for converted formats."
+        }
       },
       "workers": {
         "title": "Workers",
@@ -2569,8 +2604,8 @@
         "identifier": "Identifier: {id}",
         "unknownHost": "Unknown machine",
         "empty": {
-          "off": "No workers: video processing is disabled.",
-          "embedded": "No separate workers: this server processes videos itself (embedded mode).",
+          "off": "No workers: processing is disabled.",
+          "embedded": "No separate workers: this server processes media itself (embedded mode).",
           "external": "No worker has reported within the last day. Start “surge-media worker” on a machine that shares this server's database and storage."
         }
       },
@@ -2584,8 +2619,8 @@
         "cancelled": "Canceled"
       },
       "backfill": {
-        "title": "Process existing videos",
-        "description": "Creates a job for every video never processed (uploaded before processing was enabled, or while it was inactive), excluding the trash; they are handled after new uploads. Those that contain a device data track (GPS positions) go first: their file is replaced by a copy without that track (new version, old addresses redirect) and, until then, their public address and temporary links answer “503” (unavailable for now). When adaptive streaming is active, it also creates a job for every video already processed that does not have its streaming yet while the current rule calls for it: only the streaming is then produced.",
+        "title": "Process existing media",
+        "description": "Creates a job for every video never processed (uploaded before processing was enabled, or while it was inactive), excluding the trash; they are handled after new uploads. Those that contain a device data track (GPS positions) go first: their file is replaced by a copy without that track (new version, old addresses redirect) and, until then, their public address and temporary links answer “503” (unavailable for now). When adaptive streaming is active, it also creates a job for every video already processed that does not have its streaming yet while the current rule calls for it: only the streaming is then produced. Audio files already uploaded that would benefit from an AAC version are added too; their file is not modified.",
         "count": "No video to process. | One video never processed, excluding the trash. | {count} videos never processed, excluding the trash.",
         "streamingCount": "No processed video to complete with adaptive streaming. | One processed video to complete with adaptive streaming. | {count} processed videos to complete with adaptive streaming.",
         "totalDuration": "Total duration: {duration}.",
@@ -2597,23 +2632,27 @@
         },
         "estimateNoteStreaming": "Adaptive streaming takes about 2.3 times the computing of an H.264 version.",
         "estimateShort": "Estimated processing time: less than a minute.",
-        "button": "Process existing videos",
-        "disabledInactive": "Available when video processing is active.",
-        "disabledEmpty": "Nothing to process: every video has already been processed or is queued.",
+        "button": "Process existing media",
+        "disabledInactive": "Available when processing is active.",
+        "disabledEmpty": "Nothing to process: every media item has already been processed, is queued or does not need it.",
         "dialog": {
-          "title": "Process existing videos?",
+          "title": "Process existing media?",
           "description": "No video to queue. | A job will be created for the video never processed, after new uploads. If it contains a device data track (GPS positions), it goes first, its file is replaced by a copy without that track and, until then, its public address and temporary links answer “503”. | A job will be created for each of the {count} videos never processed, after new uploads. Those that contain a device data track (GPS positions) go first, their file is replaced by a copy without that track and, until then, their public address and temporary links answer “503”.",
           "streaming": "One processed video will also get its adaptive streaming (its other files are not redone). | {count} processed videos will also get their adaptive streaming (their other files are not redone).",
           "streamingOnly": "No video to queue. | A job will be created for the processed video that does not have its adaptive streaming yet; only the streaming will be produced, after new uploads. | A job will be created for each of the {count} processed videos that do not have their adaptive streaming yet; only the streaming will be produced, after new uploads.",
           "estimate": "Estimated time: up to about {duration} (rough estimate).",
           "estimateShort": "Estimated time: less than a minute (rough estimate).",
           "submit": "Add to the queue",
-          "submitting": "Adding to the queue…"
+          "submitting": "Adding to the queue…",
+          "audio": "One audio file already uploaded will also get its AAC version. | {count} audio files already uploaded will also get their AAC version.",
+          "audioOnly": "No audio file to queue. | A job will be created for the audio file already uploaded that would benefit from an AAC version, after new uploads. Its file is not modified. | A job will be created for each of the {count} audio files already uploaded that would benefit from an AAC version, after new uploads. Their files are not modified."
         },
-        "done": "No video queued: all of them were processed or queued in the meantime. | One video added to the queue. | {count} videos added to the queue.",
+        "done": "No media item queued: all of them were processed or queued in the meantime. | One media item added to the queue. | {count} media items added to the queue.",
         "errors": {
-          "PROCESSING_DISABLED": "Video processing is not active: no job was created. Close this dialog to see its status."
-        }
+          "PROCESSING_DISABLED": "Processing is not active: no job was created. Close this dialog to see its status."
+        },
+        "audioCount": "No audio file to convert to AAC. | One audio file to convert to AAC, excluding the trash. | {count} audio files to convert to AAC, excluding the trash.",
+        "estimateNoteAudio": "Audio converts quickly: about one second per minute of audio."
       }
     },
     "security": {
@@ -2722,7 +2761,7 @@
         "never": "None yet",
         "counts": "Spans since startup",
         "countsValue": "{sent} sent, {dropped} dropped",
-        "hint": "5xx errors, requests longer than {slow} ms, video jobs and webhooks are always kept. For delivery, duration is only measured on sampled requests."
+        "hint": "5xx errors, requests longer than {slow} ms, processing jobs and webhooks are always kept. For delivery, duration is only measured on sampled requests."
       },
       "logs": {
         "title": "Logs",
@@ -3345,7 +3384,7 @@
       "title": "Operations alerts",
       "statusOn": "On",
       "statusOff": "Off",
-      "description": "An email to {email} when this installation runs into a problem: disk almost full, storage unreachable, videos stuck, server errors, license to renew. A second one once it is solved.",
+      "description": "An email to {email} when this installation runs into a problem: disk almost full, storage unreachable, video and audio processing stopped, server errors, license to renew. A second one once it is solved.",
       "first": "A problem that lasts is repeated every day, the license every week.",
       "language": {
         "fr": "Messages sent in French.",
@@ -3665,12 +3704,12 @@
         "description": "Deleted for good or moved to another project."
       },
       "mediaProcessingCompleted": {
-        "label": "Video processing completed",
-        "description": "Variants and streaming are ready."
+        "label": "Processing completed",
+        "description": "Video or audio: compatible versions, poster and streaming are ready."
       },
       "mediaProcessingFailed": {
-        "label": "Video processing failed",
-        "description": "Processing stopped on an error."
+        "label": "Processing failed",
+        "description": "The processing of a video or audio file stopped on an error."
       },
       "webhookTest": {
         "label": "Test",
@@ -3691,7 +3730,7 @@
       "groups": {
         "changes": "Uploads and changes",
         "trash": "Trash and deletion",
-        "processing": "Video processing"
+        "processing": "Video and audio processing"
       }
     },
     "service": {
@@ -3891,14 +3930,14 @@
         "advice": "For sustained traffic or several processes, move to PostgreSQL or MySQL."
       },
       "video_stuck": {
-        "title": "Video processing stopped",
+        "title": "Video and audio processing stopped",
         "text": "Jobs waiting: {queued}, the first one since {since}. None is running.",
         "advice": "Check that the worker process is running and that ffmpeg works."
       },
       "video_failures": {
-        "title": "Video processing failures",
+        "title": "Video or audio processing failures",
         "text": "{failed} final failures over the last hour.",
-        "advice": "The reason is shown on the page of each video and written to the server log."
+        "advice": "The reason is shown on the page of each media item and written to the server log."
       },
       "webhooks_backlog": {
         "title": "Webhook deliveries running late",

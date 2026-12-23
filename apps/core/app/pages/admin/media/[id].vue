@@ -54,7 +54,7 @@ const audio = computed(() => (isAudio.value ? audioMetadata(media.value?.metadat
 /** Vidéo ou son : lecteur, fond neutre, durée, affiche (la pochette d'un son), pistes de texte. */
 const isTimed = computed(() => isVideo.value || isAudio.value)
 /** Tâche en attente ou en cours (avancement suivi, « Optimiser » masqué, avertissements adaptés). */
-const processingRunning = computed(() => isVideo.value && processingInProgress(media.value?.processingState))
+const processingRunning = computed(() => isTimed.value && processingInProgress(media.value?.processingState))
 /**
  * Tâche qui avance vraiment : en attente ou en cours, hors corbeille (la mise à la corbeille annule la
  * tâche et garde l'état ; la section « Traitement » la dit interrompue). Textes « en préparation ».
@@ -74,6 +74,12 @@ const h264Expected = computed(() => {
   if (!processingLive.value || !config?.active || config.rendition === 'never') return false
   return duration === null || duration <= config.maxDuration
 })
+
+// Rendu AAC d'un son (.claude/architecture-audio-a2.md § 10) : présent (lu partout, quel que soit l'original), utile
+// d'après les réglages du serveur, ou attendu de la tâche en cours.
+const hasAac = computed(() => media.value?.renditions.some(rendition => rendition.name === 'aac') ?? false)
+const aacUseful = computed(() => audioRenditionUseful(audio.value, rules.value?.videoProcessing.audioRendition ?? 'auto'))
+const aacExpected = computed(() => processingLive.value && processingEnabled.value && aacUseful.value)
 
 const player = useTemplateRef<HTMLMediaElement>('player')
 /**
@@ -133,12 +139,14 @@ const sourcesKey = computed(() => sourcesSignature(playerSources.value))
 const playable = computed(() => playerSources.value.length > 0)
 /**
  * Section « Traitement » : état connu, rendus, ou première fois proposée (traitement actif, droit d'écrire,
- * hors corbeille). Vidéo jamais traitée sans rien à proposer : pas de section.
+ * hors corbeille). Vidéo jamais traitée sans rien à proposer, ou son qui n'a pas besoin d'un rendu (MP3…) : pas de
+ * section.
  */
 const showProcessing = computed(() => {
   const value = media.value
-  if (!isVideo.value || !value) return false
-  return value.processingState !== null || value.renditions.length > 0 || value.streaming !== null || (processingEnabled.value && canWrite.value && !inTrash.value)
+  if (!isTimed.value || !value) return false
+  if (value.processingState !== null || value.renditions.length > 0 || value.streaming !== null) return true
+  return processingEnabled.value && canWrite.value && !inTrash.value && (isVideo.value || aacUseful.value)
 })
 /** MP4/MOV : seuls formats préparés (index en tête, métadonnées d'origine retirées). */
 const preparable = computed(() => video.value?.container === 'mp4' || video.value?.container === 'mov')
@@ -147,6 +155,8 @@ const preparation = computed<readonly string[]>(() => rules.value?.videoPreparat
 /** État de la préparation : jamais examinée, rien à faire (ou impossible, pour un son), ou opérations faites. */
 const preparationLabel = computed(() => {
   if (audio.value) {
+    // Format converti : l'original est gardé tel quel, seule sa version AAC est lue.
+    if (audio.value.playback === 'none') return t('media.audio.preparationValues.converted')
     const done = audio.value.prepared
     if (done === null) return t('media.audio.preparationValues.none')
     if (done.length === 0) return audio.value.metadataKept ? t('media.audio.preparationValues.kept') : t('media.audio.preparationValues.unchanged')
@@ -252,8 +262,20 @@ function variableReason(meta: AudioMetadata): 'ogg' | 'webm' | 'alac' | 'wav' | 
 }
 
 /**
- * Points d'attention d'un son (§ 11) : compatibilité, métadonnées laissées dans le fichier (préparation
- * impossible, ou désactivée à l'envoi), transcription absente (WCAG 1.2.1), durée estimée.
+ * Suite de l'avertissement « lecture variable » : la version AAC qui réglerait le problème, à demander ici (section
+ * « Traitement »), ou possible une fois le traitement activé. Rien si les réglages du serveur n'en produisent pas.
+ */
+const variableRemedy = computed(() => {
+  const config = rules.value?.videoProcessing
+  if (!config || !aacUseful.value || inTrash.value) return ''
+  if (!processingEnabled.value) return t('media.audio.notices.variable.enable')
+  return canWrite.value ? t('media.audio.notices.variable.process') : ''
+})
+
+/**
+ * Points d'attention d'un son (§ 11) : compatibilité (et version AAC en préparation), format converti, métadonnées
+ * laissées dans le fichier (préparation impossible, ou désactivée à l'envoi), transcription absente (WCAG 1.2.1),
+ * durée estimée.
  */
 const audioNotices = computed(() => {
   const meta = audio.value
@@ -261,12 +283,20 @@ const audioNotices = computed(() => {
   if (!meta || !value) return []
   const notices: MediaNotice[] = []
   const add = (key: string, variant: MediaNotice['variant'], title: string, text: string) => notices.push({ key, variant, title, text })
-  if (meta.playback === 'variable') {
-    add('variable', 'warning', t('media.audio.notices.variable.title'), t(`media.audio.notices.variable.${variableReason(meta)}`, { codec: codecLabel(meta.audioCodec) }))
+  const codec = codecLabel(meta.audioCodec)
+  // Format converti (AIFF, WMA…) : jamais lu tel quel, seulement par son rendu AAC.
+  if (meta.playback === 'none' && !hasAac.value) {
+    if (value.processingState === 'FAILED') add('convertFailed', 'warning', t('media.audio.notices.convertFailed.title'), t('media.audio.notices.convertFailed.text'))
+    else add('converting', 'info', t('media.audio.notices.converting.title'), t('media.audio.notices.converting.text'))
+  }
+  // Lecture selon le navigateur : sans objet dès que le rendu AAC existe.
+  if (meta.playback === 'variable' && !hasAac.value) {
+    if (aacExpected.value) add('compatPending', 'info', t('media.audio.notices.compatPending.title'), t('media.audio.notices.compatPending.text', { codec }))
+    else add('variable', 'warning', t('media.audio.notices.variable.title'), [t(`media.audio.notices.variable.${variableReason(meta)}`, { codec }), variableRemedy.value].filter(Boolean).join(' '))
   }
   // Métadonnées publiées avec le fichier : avertissement pour un son public, information sinon.
   const exposed = value.visibility === 'PUBLIC' && !inTrash.value ? 'warning' : 'info'
-  if (meta.metadataKept) add('metadataKept', exposed, t('media.audio.notices.metadataKept.title'), t('media.audio.notices.metadataKept.text'))
+  if (meta.metadataKept) add('metadataKept', exposed, t('media.audio.notices.metadataKept.title'), meta.playback === 'none' ? t('media.audio.notices.metadataKept.converted') : t('media.audio.notices.metadataKept.text'))
   else if (meta.prepared === null && (meta.hasTags || meta.hasPicture)) {
     add('unprepared', exposed, t('media.audio.notices.metadataKept.title'), canPrepare.value ? t('media.audio.notices.metadataKept.unpreparedCanPrepare') : t('media.audio.notices.metadataKept.unprepared'))
   }
@@ -275,6 +305,12 @@ const audioNotices = computed(() => {
   }
   if (value.duration !== null && meta.durationEstimated) add('estimated', 'info', t('media.audio.notices.estimated.title'), t('media.audio.notices.estimated.text'))
   return notices
+})
+
+/** À la place du lecteur : version AAC en préparation, format converti sans rendu, ou fichier non analysé. */
+const audioUnplayable = computed(() => {
+  if (aacExpected.value) return t('media.audio.placeholder.pending')
+  return audio.value?.playback === 'none' ? t('media.audio.placeholder.unplayable') : t('media.audio.unplayable')
 })
 
 const notices = computed(() => (isAudio.value ? audioNotices.value : videoNotices.value))
@@ -322,11 +358,12 @@ const canDelete = computed(() => scopes.value.includes('media:delete'))
 /**
  * « Optimiser » : vidéo MP4/MOV jamais examinée (envoyée avant D2), préparation activée sur le serveur.
  * Masqué pendant un traitement : le nouveau fichier annulerait la tâche en cours.
- * « Préparer le son » (A1-3) : son jamais examiné (préparation désactivée à l'envoi), préparation active depuis.
+ * « Préparer le son » (A1-3) : son jamais examiné (préparation désactivée à l'envoi), préparation active depuis ;
+ * masqué lui aussi pendant un traitement.
  */
 const canPrepare = computed(() => {
   if (!canWrite.value || inTrash.value) return false
-  if (audio.value) return Boolean(rules.value?.audioPreparation) && audio.value.prepared === null
+  if (audio.value) return Boolean(rules.value?.audioPreparation) && audio.value.prepared === null && !processingRunning.value
   return preparable.value && preparation.value.length > 0 && video.value?.prepared === null && !processingRunning.value
 })
 const spaceLabel = computed(() => (project.value ? t('space.project', { name: project.value.name }) : t('space.library')))
@@ -635,7 +672,7 @@ async function prepareMedia() {
   }
 }
 
-// ─── Traitement (vidéos, phase D3) ───────────────────────────────────────────
+// ─── Traitement (vidéos, phase D3 ; sons, audio A2) ───────────────────────────────────────────
 
 /**
  * Nouvel état du traitement (suivi toutes les 5 s, ou réponse de « Relancer ») : reporté dans la fiche
@@ -726,7 +763,7 @@ const trashBanner = useTemplateRef<HTMLElement>('trashBanner')
 async function onProcessingStale() {
   await refresh()
   link.value = null
-  // Vidéo jamais traitée mise à la corbeille ailleurs : la section « Traitement » disparaît avec son
+  // Média jamais traité mis à la corbeille ailleurs : la section « Traitement » disparaît avec son
   // message, qui avait le focus ; il va à la bannière de la corbeille, qui l'explique.
   await nextTick()
   if (!showProcessing.value && inTrash.value && document.activeElement === document.body) trashBanner.value?.focus()
@@ -1047,7 +1084,7 @@ const pageFlash = flash.consume()
               </audio>
               <div v-else class="grid justify-items-center gap-2 text-center sm:justify-items-start sm:text-left">
                 <p class="text-sm text-foreground">
-                  {{ t('media.audio.unplayable') }}
+                  {{ audioUnplayable }}
                 </p>
                 <a :href="media.url" class="inline-flex min-h-6 items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline underline-offset-4">
                   <Download class="size-4" aria-hidden="true" />
@@ -1089,6 +1126,7 @@ const pageFlash = flash.consume()
           <AdminVideoProcessingPanel
             v-if="showProcessing"
             :media-id="media.id"
+            :kind="isAudio ? 'AUDIO' : 'VIDEO'"
             :state="media.processingState"
             :processing="media.processing"
             :renditions="media.renditions"
@@ -1268,7 +1306,7 @@ const pageFlash = flash.consume()
                     {{ t('media.detail.codec') }}
                   </dt>
                   <dd class="font-medium text-foreground">
-                    {{ codecLabel(audio.audioCodec) }}
+                    {{ audio.audioCodec ? codecLabel(audio.audioCodec) : t('media.audio.codecUnknown') }}
                   </dd>
                 </div>
                 <div v-if="sampleRateLabel" class="grid gap-0.5">

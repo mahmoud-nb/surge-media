@@ -23,7 +23,7 @@ groups:
         for: 30m
         labels: { severity: warning }
         annotations:
-          summary: "Tâches vidéo en attente sans tâche en cours / Video jobs waiting with none running ({{ $labels.instance }})"
+          summary: "Tâches de traitement en attente sans tâche en cours / Processing jobs waiting with none running ({{ $labels.instance }})"
 
       - alert: SurgeMediaEventLoopBlocked
         expr: nodejs_eventloop_delay_seconds{quantile="0.99"} > 0.2

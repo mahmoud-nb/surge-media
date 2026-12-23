@@ -3,7 +3,7 @@ import { displayedAttempt, failureDetailParts, type ProcessingPage, processingNe
 import type { ProcessingSnapshot } from '../app/composables/useProcessingPoll'
 
 /**
- * Règles d'affichage du traitement dans la fiche d'une vidéo (phase D3, § 37) : annonces, rechargement
+ * Règles d'affichage du traitement dans la fiche d'une vidéo ou d'un son (phase D3, § 37 ; audio A2) : annonces, rechargement
  * de la fiche par le suivi, essai affiché, langue du détail technique d'un échec.
  */
 
@@ -52,7 +52,7 @@ describe('processingTransition', () => {
 
 describe('processingNeedsReload', () => {
   function page(overrides: Partial<ProcessingPage> = {}): ProcessingPage {
-    return { version: 2, processingState: 'PROCESSING', processing: { status: 'RUNNING', step: 'probe', createdAt: JOB_A }, renditions: [], ...overrides }
+    return { kind: 'VIDEO', version: 2, processingState: 'PROCESSING', processing: { status: 'RUNNING', step: 'probe', createdAt: JOB_A }, renditions: [], ...overrides }
   }
   function snapshot(job: Partial<NonNullable<ProcessingSnapshot['processing']>> | null, overrides: Partial<ProcessingSnapshot> = {}): ProcessingSnapshot {
     return {
@@ -107,6 +107,13 @@ describe('processingNeedsReload', () => {
     expect(processingNeedsReload({ ...transcoding, renditions: [{ name: 'h264' }] }, snapshot({ step: 'av1' }))).toBe(false)
     expect(processingNeedsReload(page({ processing: { status: 'RUNNING', step: 'av1', createdAt: JOB_A } }), snapshot({ step: 'poster' }))).toBe(false)
     expect(processingNeedsReload(transcoding, snapshot({ step: 'poster', createdAt: JOB_B }))).toBe(false)
+  })
+
+  it('son : un seul rechargement, à la fin de la tâche', () => {
+    const audio = page({ kind: 'AUDIO' })
+    for (const step of ['audio', 'poster', 'verify'] as const) expect(processingNeedsReload(audio, snapshot({ step }))).toBe(false)
+    expect(processingNeedsReload(audio, snapshot({ status: 'DONE' }, { processingState: 'READY' }))).toBe(true)
+    expect(processingNeedsReload(audio, snapshot({ status: 'FAILED' }, { processingState: 'FAILED' }))).toBe(true)
   })
 })
 
