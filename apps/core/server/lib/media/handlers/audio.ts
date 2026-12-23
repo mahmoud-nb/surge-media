@@ -5,6 +5,7 @@ import { mediaError } from '../errors'
 import { preparedStream } from '../video/prepare'
 import { withFileSource } from '../video/source'
 import { MediaTypeChange, type MediaTypeHandler } from './types'
+import { log } from '../../log'
 
 /**
  * Sons (.claude/architecture-audio.md, A1) : MP3, M4A, Ogg (Opus, Vorbis, FLAC), WebM, WAV et FLAC, sans
@@ -21,7 +22,7 @@ let preparation: AudioPreparationOptions | undefined
 
 /** Préparation activée (NUXT_MEDIA_AUDIO_PREPARE), lue une fois. */
 export function useAudioPreparation(): AudioPreparationOptions {
-  preparation ??= parseAudioPreparation(useRuntimeConfig().media.audioPrepare, message => console.warn(message))
+  preparation ??= parseAudioPreparation(useRuntimeConfig().media.audioPrepare, log.warn)
   return preparation
 }
 
@@ -66,7 +67,7 @@ export const audioHandler: MediaTypeHandler = {
       }
     }
     if (outcome.status === 'skipped' && !EXPECTED_SKIPS.has(outcome.reason)) {
-      console.warn(`[surge-media] Son gardé tel qu'envoyé (préparation impossible : ${outcome.reason}).`)
+      log.warn('media.audio.kept', { reason: outcome.reason })
     }
     const kept = outcome.status === 'skipped' && Boolean(original?.hasTags || original?.hasPicture)
     return { inspected: { ...inspected, metadata: { ...inspected.metadata, prepared: [], metadataKept: kept } }, file: null }

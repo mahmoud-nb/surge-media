@@ -1,5 +1,6 @@
 import { backfillPlaceholders, countMissingPlaceholders } from '../lib/media/placeholder-backfill'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Au démarrage, calcule en tâche de fond les aperçus de chargement (ThumbHash et couleur) des médias qui n'en
@@ -13,8 +14,8 @@ export default defineNitroPlugin(() => {
   void (async () => {
     const missing = await countMissingPlaceholders()
     if (missing === 0) return
-    console.info(`[surge-media] Aperçus de chargement : ${missing} média(s) à reprendre en tâche de fond.`)
+    log.info('media.placeholders.pending', { count: missing })
     const { done, failed } = await backfillPlaceholders()
-    console.info(`[surge-media] Aperçus de chargement : ${done} calculé(s)${failed ? `, ${failed} en échec (repris au prochain démarrage)` : ''}.`)
-  })().catch(error => console.error('[surge-media] Reprise des aperçus de chargement impossible :', error))
+    log.info(failed ? 'media.placeholders.incomplete' : 'media.placeholders.done', { count: done, failed })
+  })().catch(error => log.error('media.placeholders.failed', {}, error))
 })

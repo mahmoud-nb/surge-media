@@ -11,6 +11,7 @@ import { mediaError } from './errors'
 import { trackKey } from './keys'
 import { parseTextTrack, type ParsedTextTrack, TextTrackError } from './text-track'
 import type { DeliverableObject } from './variants'
+import { log } from '../log'
 
 /**
  * Pistes de texte des vidéos (phase D2, architecture § 20) et des sons (A1-2, DA8 : pas de description audio) : fichier WebVTT normalisé
@@ -242,7 +243,7 @@ export async function copyTextTracks(source: Pick<Media, 'id'>, copyId: string):
       })
     }
     catch (error) {
-      console.error(`[surge-media] Piste ${track.id} non copiée vers le média ${copyId} :`, error)
+      log.error('media.copy.track_failed', { trackId: track.id, copyId }, error)
       await storage.delete(storageKey).catch(() => {})
     }
   }

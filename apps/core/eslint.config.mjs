@@ -22,6 +22,12 @@ export default withNuxt(
     },
   },
   {
+    // Journaux du serveur : `log` (server/lib/log), jamais `console` (code stable, langue, format JSON, nettoyage).
+    files: ['server/**/*.ts', 'shared/**/*.ts'],
+    ignores: ['server/lib/log/**'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     files: ['tests/**'],
     rules: {
       // Restauration de process.env après un test.

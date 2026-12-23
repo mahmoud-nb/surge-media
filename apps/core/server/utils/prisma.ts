@@ -5,6 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { readDatabaseEnv, sqliteFilePath, type DatabaseProvider } from '#shared/database'
 import type { PrismaClient } from '../generated/prisma/client'
 import { useDatabasePressureMonitor } from '../lib/database/pressure'
+import { log } from '../lib/log'
 
 /**
  * SQLite : attente maximale d'un verrou d'écriture tenu par un autre processus (ms). Explicite depuis la
@@ -53,7 +54,8 @@ function createAdapter(provider: DatabaseProvider, url: string) {
 async function createClient(): Promise<PrismaClient> {
   const { provider, url } = readDatabaseEnv()
   const { PrismaClient: Client } = await CLIENT_MODULES[provider]() as { PrismaClient: PrismaClientClass }
-  const client = new Client({ adapter: createAdapter(provider, url) })
+  // Erreurs sans le code source voisin ; les valeurs de la requête sont retirées à l'écriture (shared/log.ts).
+  const client = new Client({ adapter: createAdapter(provider, url), errorFormat: 'minimal' })
   if (provider !== 'sqlite') return client
   await enableWal(client)
   return withPressureMonitor(client)
@@ -99,10 +101,10 @@ async function enableWal(client: PrismaClient): Promise<void> {
     // réseau, fichier en lecture seule) — d'où la vérification du résultat.
     const rows = await client.$queryRawUnsafe<{ journal_mode?: unknown }[]>('PRAGMA journal_mode = WAL')
     const mode = String(rows[0]?.journal_mode ?? '').toLowerCase()
-    if (mode !== 'wal') console.warn(`[surge-media] SQLite : mode WAL refusé (mode « ${mode || 'inconnu'} » conservé) : les lectures attendront les écritures. Base sur un disque local requise.`)
+    if (mode !== 'wal') log.warn('database.sqlite.wal_refused', { mode: mode || '?' })
   }
   catch (error) {
-    console.warn('[surge-media] SQLite : mode WAL non activé (base occupée ?), le mode par défaut reste utilisé.', error)
+    log.warn('database.sqlite.wal_failed', {}, error)
   }
 }
 

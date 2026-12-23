@@ -1,6 +1,7 @@
 import { useFfmpegCapabilities } from './ffmpeg'
 import { countJobs, type JobCounts, readWorkerPresence, type WorkerPresence } from './jobs'
 import { useVideoProcessingSettings } from './settings'
+import { log } from '../log'
 
 /**
  * État du traitement des vidéos vu par un processus (phase D3) : le traitement est-il **actif** (formats
@@ -56,7 +57,7 @@ export async function videoProcessingActive(): Promise<boolean> {
   activePending = computeActive()
     .then(value => remember(value, ACTIVE_CACHE_MS))
     .catch((error: unknown) => {
-      console.error('[surge-media] État du traitement des vidéos illisible :', error)
+      log.error('video.status.failed', {}, error)
       return remember(false, ACTIVE_ERROR_CACHE_MS)
     })
     .finally(() => {

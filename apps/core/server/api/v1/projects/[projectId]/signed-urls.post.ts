@@ -66,7 +66,7 @@ export default defineApiHandler(async (event, principal) => {
       items.push(await issueSignedUrl(item, request, options))
     }
     catch (error) {
-      const problem = toProblem(error)
+      const problem = toProblem(error, event.context.requestId)
       if (!(API_SIGNED_URL_ITEM_ERRORS as readonly string[]).includes(problem.code)) throw error
       items.push({ error: { code: problem.code, ...(problem.options.detail ? { detail: problem.options.detail } : {}) } })
     }

@@ -13,6 +13,7 @@ import { mediaError } from './errors'
 import { demoUploadGuard } from '../demo/quota'
 import { largestSize, type UploadRules } from './limits'
 import { detectMimeType, SNIFF_HEADER_BYTES } from './sniff'
+import { log } from '../log'
 
 /** Envoi abandonné si aucune donnée n'arrive pendant ce délai (connexion perdue sans fermeture). */
 export const UPLOAD_IDLE_TIMEOUT_MS = 60_000
@@ -50,7 +51,7 @@ async function temporaryDirectory(): Promise<{ directory: string, cleanup: () =>
   // Ne fait jamais échouer la requête : un fichier temporaire resté en place (verrou passager
   // sous Windows) est seulement signalé ; le système nettoie son dossier temporaire.
   const cleanup = () => rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    .catch((error: unknown) => console.warn(`[surge-media] Fichier temporaire non supprimé (${directory}) :`, error))
+    .catch((error: unknown) => log.warn('upload.temp.failed', { directory }, error))
   return { directory, cleanup }
 }
 

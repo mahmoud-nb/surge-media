@@ -2,6 +2,7 @@ import { mediaSearchColumns } from '#shared/utils/search'
 import { bumpRevision } from '../lib/cache/revisions'
 import type { Space } from '../utils/access'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Au démarrage, remplit les colonnes de recherche normalisées des médias qui n'en ont pas encore
@@ -39,7 +40,7 @@ export default defineNitroPlugin(() => {
   if (isWorkerRole()) return
   void backfill()
     .then((count) => {
-      if (count > 0) console.info(`[surge-media] Recherche : ${count} média(s) indexé(s).`)
+      if (count > 0) log.info('search.index.done', { count })
     })
-    .catch(error => console.error('[surge-media] Indexation de la recherche impossible :', error))
+    .catch(error => log.error('search.index.failed', {}, error))
 })

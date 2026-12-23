@@ -1,4 +1,5 @@
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Rappels au démarrage sur le compte d'amorçage (voir authenticateBootstrapAdmin). Pas dans un processus
@@ -12,10 +13,10 @@ export default defineNitroPlugin(async () => {
   try {
     const users = await (await usePrisma()).user.count()
     if (users === 0 && !(bootstrapAdmin.email && bootstrapAdmin.password)) {
-      console.warn('[surge-media] Aucun utilisateur : définissez NUXT_BOOTSTRAP_ADMIN_EMAIL et NUXT_BOOTSTRAP_ADMIN_PASSWORD pour la première connexion.')
+      log.warn('account.none')
     }
     else if (users > 0 && credentialsSet) {
-      console.warn('[surge-media] Un compte existe déjà : supprimez NUXT_BOOTSTRAP_ADMIN_EMAIL et NUXT_BOOTSTRAP_ADMIN_PASSWORD de l\'environnement.')
+      log.warn('account.bootstrap.leftover')
     }
   }
   catch {

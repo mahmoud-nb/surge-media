@@ -7,6 +7,7 @@ import { createAnalyticsCalendar } from './calendar'
 import { mediaSpace } from './collector'
 import { monthRange, readSpaceTotals, readStatsSeries, readTopMedia, resolveStatsScope, type StatsScope } from './read'
 import { useAnalyticsSettings } from './settings'
+import { log, withoutStack } from '../log'
 
 /**
  * Rapport mensuel des statistiques par e-mail (architecture-analytics, AN-4), sur abonnement de chaque compte (page
@@ -107,7 +108,7 @@ export async function sendDueStatsReports(now = Date.now()): Promise<ReportRun> 
     catch (error) {
       run.failed++
       const giveUp = failures + 1 >= REPORT_MAX_ATTEMPTS
-      console.error(`[surge-media] Rapport mensuel non envoyé (compte ${userId})${giveUp ? `, abandon après ${REPORT_MAX_ATTEMPTS} essais` : ', nouvel essai dans une heure'} :`, error instanceof Error ? error.message : error)
+      log.error(giveUp ? 'mail.stats_report.failed' : 'mail.stats_report.retry', { userId, attempts: failures + 1 }, withoutStack(error))
       await prisma.statsReportSubscription.updateMany({
         where: { userId, lastMonth: month },
         data: giveUp ? { failures: 0 } : { lastMonth, failures: failures + 1 },

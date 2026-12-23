@@ -2,6 +2,7 @@ import { type FileHandle, open } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { COUNTRY_UNKNOWN } from '#shared/utils/analytics'
 import { type CountryDatabase, openCountryDatabase } from './mmdb'
+import type { LogFunction } from '../log'
 
 /**
  * Pays des requêtes (architecture-analytics § 4.1 et AN21) : base MMDB **locale** fournie par l'exploitant
@@ -33,7 +34,7 @@ export interface GeoipReader {
   status: () => GeoipStatus
 }
 
-export function createGeoipReader(path: string, warn: (message: string) => void = () => {}): GeoipReader {
+export function createGeoipReader(path: string, warn: LogFunction = () => {}): GeoipReader {
   const file = path.trim() ? resolve(path.trim()) : null
   let database: CountryDatabase | null = null
   let state: GeoipState = file ? 'missing' : 'off'
@@ -42,16 +43,17 @@ export function createGeoipReader(path: string, warn: (message: string) => void 
   let problem = ''
 
   /** Une seule alerte par problème : la vérification revient chaque minute. */
-  function report(message: string) {
-    if (message !== problem) warn(message)
-    problem = message
+  function report(event: 'stats.geoip.missing' | 'stats.geoip.missing_kept' | 'stats.geoip.unreadable' | 'stats.geoip.unreadable_kept', reason = '') {
+    const next = `${event} ${reason}`
+    if (next !== problem) warn(event, { file, reason })
+    problem = next
   }
 
   /** Fichier en cours de remplacement ou retiré : la base déjà chargée reste en service. */
   function absent() {
     if (!database) state = 'missing'
     seen = ''
-    report(`NUXT_ANALYTICS_GEOIP_DB : fichier introuvable (${file})${database ? ', la base déjà chargée reste utilisée' : ', pays non comptés'}.`)
+    report(database ? 'stats.geoip.missing_kept' : 'stats.geoip.missing')
   }
 
   return {
@@ -79,7 +81,7 @@ export function createGeoipReader(path: string, warn: (message: string) => void 
       catch (error) {
         if (!handle && ABSENT.has((error as NodeJS.ErrnoException).code ?? '')) return absent()
         if (!database) state = 'invalid'
-        report(`NUXT_ANALYTICS_GEOIP_DB : base illisible (${(error as Error).message})${database ? ', la précédente reste utilisée' : ', pays non comptés'}.`)
+        report(database ? 'stats.geoip.unreadable_kept' : 'stats.geoip.unreadable', (error as Error).message)
       }
       finally {
         await handle?.close().catch(() => {})

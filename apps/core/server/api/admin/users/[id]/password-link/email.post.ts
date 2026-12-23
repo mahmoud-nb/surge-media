@@ -1,6 +1,7 @@
 import { emailPasswordLinkSchema } from '#shared/schemas/users'
 import { passwordLinkMail } from '../../../../../lib/mail/password-link'
 import { mailEnabled, sendMail } from '../../../../../lib/mail/transport'
+import { log, withoutStack } from '../../../../../lib/log'
 
 // Envois par compte destinataire : un lien se renvoie au besoin, sans permettre d'inonder une boîte.
 const sends = createRateLimiter({ max: 5, windowMs: 60 * 60_000 })
@@ -47,7 +48,7 @@ export default defineEventHandler(async (event) => {
     await sendMail(event, message)
   }
   catch (error) {
-    console.error(`[surge-media] Envoi d'e-mail impossible (${target.email}) :`, error instanceof Error ? error.message : error)
+    log.error('mail.password_link.failed', { userId: target.id }, withoutStack(error))
     throw createError({ statusCode: 502, statusMessage: 'MAIL_FAILED', data: { code: 'MAIL_FAILED' } })
   }
 
