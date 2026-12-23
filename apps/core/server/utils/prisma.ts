@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { PrismaMariaDb } from '@prisma/adapter-mariadb'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { readDatabaseEnv, sqliteFilePath, type DatabaseProvider } from '#shared/database'
+import { mysqlConnectionUrl, readDatabaseEnv, sqliteFilePath, type DatabaseProvider } from '#shared/database'
 import type { PrismaClient } from '../generated/prisma/client'
 import { useDatabasePressureMonitor } from '../lib/database/pressure'
 
@@ -46,7 +46,7 @@ function createAdapter(provider: DatabaseProvider, url: string) {
     case 'postgresql':
       return new PrismaPg({ connectionString: url })
     case 'mysql':
-      return new PrismaMariaDb(url)
+      return new PrismaMariaDb(mysqlConnectionUrl(url))
   }
 }
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { DatabaseProvider } from '../../shared/database'
+import { mysqlConnectionUrl, type DatabaseProvider } from '../../shared/database'
 
 /**
  * Accès direct et minimal à la base pour les commandes d'administration de la CLI (`user mfa-reset`) :
@@ -122,7 +122,7 @@ export async function openSqlClient(options: { provider: DatabaseProvider, url: 
     rollback: () => Promise<void>
     end: () => Promise<void>
   }> }>(options.packageDir, options.serverEntry, 'mariadb')
-  const connection = await mariadb.createConnection(options.url.replace(/^mysql:/, 'mariadb:'))
+  const connection = await mariadb.createConnection(mysqlConnectionUrl(options.url).replace(/^mysql:/, 'mariadb:'))
   return {
     provider: 'mysql',
     quote: name => `\`${name}\``,
