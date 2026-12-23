@@ -33,17 +33,30 @@ function listExample(context: CodeContext): string {
   ].join('\n')
 }
 
+/** Choix de l'utilisateur (`doc.model`) : une variable du bon type, ou rien si le composant ne laisse pas choisir. */
+function modelOf({ doc, props }: CodeContext): { name: string, declaration: string } | null {
+  const { model } = doc
+  const initial = model?.initial[String(props[model.prop])]
+  if (!model || initial === undefined) return null
+  return { name: model.name, declaration: `const ${model.name} = ref<${initial === null ? 'string | null>(null)' : 'string[]>([])'}` }
+}
+
 /** Composant qui reçoit un média (`useMedia`), ou aucun. */
 function singleExample(context: CodeContext): string {
   const { doc } = context
   const props = Object.entries(context.props).map(([name, value]) => vueAttribute(name, value))
+  const model = modelOf(context)
+  if (model) props.unshift(`v-model="${model.name}"`)
   const script = doc.media
     ? [
         `import { ${doc.name}, useMedia } from '${doc.package}'`,
         '',
         `const { media } = useMedia(${jsString(context.mediaId ?? MEDIA_PLACEHOLDER)})`,
       ]
-    : [`import { ${doc.name} } from '${doc.package}'`]
+    : [
+        `import { ${doc.name} } from '${doc.package}'`,
+        ...(model ? ['import { ref } from \'vue\'', '', `// ${context.t('code.comments.selection')}`, model.declaration] : []),
+      ]
   const binding = doc.media?.prop === 'processing' ? ':processing="media.processing"' : ':media="media"'
   const attributes = doc.media ? ['v-if="media"', binding, ...props] : props
   return [

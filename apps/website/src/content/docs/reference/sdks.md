@@ -101,6 +101,8 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmThumbnail` | Square thumbnail cropped around the focal point; for a video or a sound, the poster or cover (otherwise an icon), a badge and the duration; processing badge. Options: `size`, `fluid` to fill the width of a grid, `fit` (`cover` by default, `contain` to show the whole image). |
 | `SmGallery` | Even grid of thumbnails with a lightbox, from your media or a list read page by page (see [Gallery](#gallery)). |
 | `SmLightbox` | Full-screen lightbox, one media item at a time: image fitted to the screen, video or audio. Buttons, arrow keys, swiping, Escape key. `SmGallery` already uses it. |
+| `SmMediaBrowser` | Media browser: folders, search, filters, grid or list, and selection of one or several media items (see [Media browser](#media-browser)). |
+| `SmFolderBreadcrumb`, `SmFolderActions` | Path of the folder shown, and creating, renaming, moving and deleting folders. `SmMediaBrowser` already uses them. |
 | `SmProcessingStatus` | Processing status of a video or a sound, with a progress bar and polite announcements for screen readers. |
 | `SmUploader` | Uploads images, videos and audio with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
 
@@ -140,6 +142,38 @@ The lightbox loads one media item at a time and prepares the neighboring images,
 ```
 
 For a grid of your own, `useMediaList({ query, pageSize })` gives the same reactive list: `items`, `total`, `hasMore`, `loadMore()`, `setFilters()`, `error` and `retry()`. A complete example with server rendering is in [`apps/examples/nuxt`](https://github.com/mahmoud-nb/surge-media/tree/main/apps/examples/nuxt).
+
+### Media browser
+
+Since version 0.5.0, `SmMediaBrowser` lets people browse the media of a project and pick some:
+
+```vue
+<script setup lang="ts">
+import { SmMediaBrowser } from '@surge-media/vue'
+import { ref } from 'vue'
+
+// Selected ids, in selection order
+const selected = ref<string[]>([])
+</script>
+
+<template>
+  <SmMediaBrowser v-model="selected" selection="multiple" :max="5" preview />
+</template>
+```
+
+- **`selection`** is `none` (default), `single` (`v-model` is an id or `null`) or `multiple` (a list of ids). With `max`, one item too many is refused, with the reason. The `change` event gives the selected media.
+- **`query`** imposes filters that users can only narrow; `query.folder` is the starting folder. `v-model:filters` gives the user's own filters, which you can keep in the page address, for example.
+- **`controls`** picks the controls to show among `search`, `kind`, `visibility`, `tags`, `sort` and `layout`. The search covers the folder shown and its subfolders; the other filters, only the folder shown.
+- `preview` adds an “Enlarge” button. `folderActions` adds folder management, if the token has the `media:write` scope. Deleting a folder moves its content to the parent folder: no media are deleted.
+- The `item`, `toolbar` and `empty` slots replace the content of a media item, add to the top bar and replace the message of an empty list.
+
+The component only shows what the credential allows: with a publishable key, the project's public listing, without folders; with a delegated token, folders and private media too.
+
+:::caution[Limit the token, not only the display]
+`query.folder` only changes what is shown. A `media:read` token reads every media item of the project, private ones included. If each customer of your application has a folder, issue the token with `folderId`: the server then limits it to that folder and its subfolders.
+:::
+
+Picking is not viewing: media browsed here do not count in the view statistics. For an interface of your own, `useFolders()` gives the folder tree and its actions, and `useMediaSelection({ multiple, max, ids })` the selection.
 
 ### Loading placeholders
 
@@ -358,6 +392,7 @@ import {
   SmGallery,
   SmImage,
   SmMedia,
+  SmMediaBrowser,
   SmPicture,
   SmThumbnail,
   SmUploader,
@@ -381,7 +416,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // Available in every page and component, without imports.
   const components = {
     SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
-    SmGallery, SmUploader,
+    SmGallery, SmMediaBrowser, SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)

@@ -5,7 +5,7 @@ import { config, configured } from '../config'
  * Clients du playground (PG3) : la clé publique pour l'affichage des médias publics (le cas d'un site ordinaire,
  * sans serveur), les jetons délégués du serveur de jetons pour les médias privés et l'envoi.
  */
-export type TokenPurpose = 'read' | 'upload'
+export type TokenPurpose = 'read' | 'upload' | 'manage'
 export type CredentialChoice = 'publishable' | 'delegated' | 'auto'
 
 /**

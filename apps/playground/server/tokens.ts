@@ -16,13 +16,16 @@ import { createRateLimiter, type RateLimiter, type RateRule } from './rate-limit
  * serveur de production (`server/index.ts`, derrière Caddy) : architecture-playground.md, § 5.3 (PG5).
  *
  * - `{ "purpose": "read" }` (par défaut) : `project:read` + `media:read` (médias privés, URL signées) ;
- *   `{ "purpose": "upload" }` : `UPLOAD_SCOPES`, nombre de fichiers et taille plafonnés, dossier imposé.
+ *   `{ "purpose": "upload" }` : `UPLOAD_SCOPES`, nombre de fichiers et taille plafonnés, dossier imposé ;
+ *   `{ "purpose": "manage" }` : lecture et `media:write` (actions sur les dossiers), en mode local seulement.
  * - Jetons de 15 minutes liés à l'origine du playground ; la requête doit venir de cette origine.
  * - Débit par adresse IP (en mémoire, effacé au redémarrage) quand des limites sont données.
  * - La clé secrète n'est lue qu'ici : elle n'atteint jamais le navigateur ni les réponses.
  */
 
-export type TokenPurpose = 'read' | 'upload'
+export type TokenPurpose = 'read' | 'upload' | 'manage'
+/** Objets servis au public, avec leur débit ; `manage` n'en fait jamais partie. */
+type PublicPurpose = Exclude<TokenPurpose, 'manage'>
 
 export interface TokenServerConfig {
   baseUrl: string
@@ -37,13 +40,22 @@ export interface TokenServerConfig {
   /** Taille maximale d'un fichier envoyé, en octets (les plafonds du core s'appliquent en plus). */
   uploadMaxSize: number
   /** Débit par adresse IP et par objet ; `null` : pas de limite (mode local). */
-  rateLimits: Record<TokenPurpose, RateRule> | null
+  rateLimits: Record<PublicPurpose, RateRule> | null
+  /** Accepter `manage` (mode local) ; faux par défaut. */
+  manage?: boolean
 }
 
 /** Débit du playground public : 30 jetons de lecture par 10 minutes, 5 jetons d'envoi par heure. */
-export const PUBLIC_RATE_LIMITS: Record<TokenPurpose, RateRule> = {
+export const PUBLIC_RATE_LIMITS: Record<PublicPurpose, RateRule> = {
   read: { limit: 30, windowMs: 10 * 60_000 },
   upload: { limit: 5, windowMs: 60 * 60_000 },
+}
+
+/** Portées de chaque objet : jamais plus que ce que demandent les composants. */
+const SCOPES: Record<TokenPurpose, CreateDelegatedTokenOptions['scopes']> = {
+  read: DISPLAY_SCOPES,
+  upload: UPLOAD_SCOPES,
+  manage: [...DISPLAY_SCOPES, 'media:write'],
 }
 
 export const TOKEN_LIFETIME_SECONDS = 900
@@ -59,7 +71,7 @@ export const REQUIRED_VARIABLES = ['SURGE_BASE_URL', 'SURGE_PROJECT_ID', 'SURGE_
  */
 export function readTokenConfig(
   env: Record<string, string | undefined>,
-  options: { rateLimits: Record<TokenPurpose, RateRule> | null, uploadMaxFiles?: number },
+  options: { rateLimits: Record<PublicPurpose, RateRule> | null, uploadMaxFiles?: number, manage?: boolean },
 ): { config: TokenServerConfig | null, missing: string[] } {
   const missing = REQUIRED_VARIABLES.filter(name => !env[name]?.trim())
   if (missing.length > 0) return { config: null, missing }
@@ -75,6 +87,7 @@ export function readTokenConfig(
       uploadMaxFiles: options.uploadMaxFiles ?? 5,
       uploadMaxSize: 50 * MIB,
       rateLimits: options.rateLimits,
+      manage: options.manage === true,
     },
     missing: [],
   }
@@ -141,7 +154,7 @@ function parsePurpose(body: string): TokenPurpose | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const purpose = (value as Record<string, unknown>).purpose
   if (purpose === undefined || purpose === 'read') return 'read'
-  return purpose === 'upload' ? 'upload' : null
+  return purpose === 'upload' || purpose === 'manage' ? purpose : null
 }
 
 function json(status: number, value: unknown, headers: Record<string, string> = {}): TokenResponse {
@@ -156,7 +169,7 @@ function json(status: number, value: unknown, headers: Record<string, string> = 
 export function createTokenHandler(config: TokenServerConfig | null, options: TokenHandlerOptions = {}) {
   const issue = options.issue ?? createDelegatedToken
   const now = options.now ?? Date.now
-  const limiters: Record<TokenPurpose, RateLimiter> | null = config?.rateLimits
+  const limiters: Record<PublicPurpose, RateLimiter> | null = config?.rateLimits
     ? {
         read: createRateLimiter(config.rateLimits.read, now),
         upload: createRateLimiter(config.rateLimits.upload, now),
@@ -168,9 +181,9 @@ export function createTokenHandler(config: TokenServerConfig | null, options: To
     if (!config) return json(503, { error: 'NOT_CONFIGURED', missing: options.missing ?? [] })
     if (!request.origin || normalizeOrigin(request.origin) !== config.origin) return json(403, { error: 'ORIGIN_NOT_ALLOWED' })
     const purpose = parsePurpose(request.body)
-    if (!purpose) return json(400, { error: 'INVALID_PURPOSE' })
+    if (!purpose || (purpose === 'manage' && !config.manage)) return json(400, { error: 'INVALID_PURPOSE' })
 
-    const verdict = limiters?.[purpose].take(request.address)
+    const verdict = purpose === 'manage' ? null : limiters?.[purpose].take(request.address)
     if (verdict && !verdict.allowed) {
       return json(429, { error: 'RATE_LIMITED', retryAfter: verdict.retryAfter }, { 'retry-after': String(verdict.retryAfter) })
     }
@@ -180,7 +193,7 @@ export function createTokenHandler(config: TokenServerConfig | null, options: To
         baseUrl: config.baseUrl,
         projectId: config.projectId,
         secretKey: config.secretKey,
-        scopes: purpose === 'upload' ? UPLOAD_SCOPES : DISPLAY_SCOPES,
+        scopes: SCOPES[purpose],
         expiresIn: TOKEN_LIFETIME_SECONDS,
         subject: 'playground',
         origin: config.origin,

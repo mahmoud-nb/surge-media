@@ -85,6 +85,16 @@ describe('createTokenHandler', () => {
     }))
   })
 
+  it('n\'accorde l\'écriture des dossiers qu\'en mode local', async () => {
+    const issue = vi.fn().mockResolvedValue(TOKEN)
+    const manage = request({ body: '{"purpose":"manage"}' })
+    expect((await createTokenHandler(config(), { issue })(manage)).status).toBe(400)
+    expect(issue).not.toHaveBeenCalled()
+    const local = readTokenConfig(ENV, { rateLimits: null, manage: true }).config
+    expect((await createTokenHandler(local, { issue })(manage)).status).toBe(201)
+    expect(issue.mock.calls[0]![0].scopes).toEqual(['project:read', 'media:read', 'media:write'])
+  })
+
   it('refuse les autres méthodes, origines et objets', async () => {
     const issue = vi.fn().mockResolvedValue(TOKEN)
     const handle = createTokenHandler(config(), { issue })

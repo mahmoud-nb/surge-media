@@ -11,6 +11,8 @@ export { ANALYTICS_BATCH_SIZE, ANALYTICS_FLUSH_MS, createSurgeAnalytics, DISABLE
 export type { AnalyticsEnvironment, AnalyticsOptions, SignalEvent, SignalEventType, SurgeAnalytics } from './analytics'
 export { buildFolderTree, flattenFolders, FOLDER_MAX_DEPTH, folderDescendants, folderMoveTargets, folderPath, folderPathLabel } from './browse/folders'
 export type { FolderRow, FolderTree } from './browse/folders'
+export { createFolderList } from './browse/folder-list'
+export type { FolderListState, FolderListStatus, FolderListStore } from './browse/folder-list'
 export { createMediaList, mergeMediaFilters } from './browse/media-list'
 export type { MediaListFilters, MediaListOptions, MediaListState, MediaListStatus, MediaListStore } from './browse/media-list'
 export { createMediaSelection } from './browse/selection'
@@ -74,6 +76,22 @@ export {
   transcriptTracks,
 } from './ui/audio'
 export type { TranscriptBinding, TranscriptCallbacks, TranscriptCue } from './ui/audio'
+export {
+  browserAccess,
+  browserFolder,
+  browserKinds,
+  browserListFilters,
+  browserRoot,
+  browserTags,
+  DEFAULT_BROWSER_CONTROLS,
+  gridColumns,
+  gridKeyTarget,
+  hasActiveFilters,
+  mediaDetails,
+  PLAIN_LIST_STYLE,
+  PUBLIC_BROWSER_ACCESS,
+} from './ui/browser'
+export type { BrowserAccess, BrowserControl, BrowserLayout, BrowserSelection } from './ui/browser'
 export { DEV_MODE } from './ui/dev'
 export { lockScroll, openModal } from './ui/dialog'
 export type { ScrollRoot } from './ui/dialog'

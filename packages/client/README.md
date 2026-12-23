@@ -21,8 +21,8 @@ and upload files.
 - **Browse and select** (several kinds at once, and tokens limited to a folder, need SurgeMedia 0.5.0 or later):
   `client.folders` and folder tree helpers (`buildFolderTree()`, `folderPath()`, `folderMoveTargets()`),
   `createMediaList()` (paginated list with imposed and user filters, debounced search, retry) and
-  `createMediaSelection()` (ordered selection with a maximum, never drops an id by itself). Both are framework-free
-  stores: `state` and `subscribe()`.
+  `createMediaSelection()` (ordered selection with a maximum, never drops an id by itself) and `createFolderList()`
+  (folder tree with create, rename, move and remove). All three are framework-free stores: `state` and `subscribe()`.
 - **Server entry** `@surge-media/client/server`: `createDelegatedToken()` issues delegated tokens with your secret
   key (`DISPLAY_SCOPES`, `UPLOAD_SCOPES`), and `verifyWebhook()` checks the signature of a webhook and returns the
   typed event (SurgeMedia 0.3.0 or later). It refuses to run in a browser and the main entry never imports it.

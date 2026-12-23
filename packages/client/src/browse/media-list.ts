@@ -53,7 +53,10 @@ export interface MediaListStore {
   loadMore: () => Promise<void>
   /** Refait la demande qui a échoué. */
   retry: () => Promise<void>
-  /** Change des filtres de l'utilisateur (`undefined` en retire un) et relit la liste ; un texte seul attend la fin de la frappe. */
+  /**
+   * Change des filtres de l'utilisateur (`undefined` en retire un) et relit la liste. Un texte attend la fin de la frappe,
+   * seul ou avec le dossier où chercher.
+   */
   setFilters: (changes: MediaListFilters) => void
   /** Remplace tous les filtres de l'utilisateur. */
   resetFilters: (filters?: MediaListFilters) => void
@@ -76,6 +79,9 @@ export interface MediaListStore {
 function asKinds(kind: MediaListQuery['kind']): readonly MediaKind[] {
   return kind === undefined ? [] : typeof kind === 'string' ? [kind] : kind
 }
+
+/** Filtres qui accompagnent la frappe d'une recherche : le texte, et où le chercher. */
+const SEARCH_FILTERS: readonly (keyof MediaListFilters)[] = ['q', 'folder', 'recursive']
 
 /** Restreint une liste imposée à celle demandée ; sans élément commun, la liste imposée reste entière. */
 function narrow<T>(imposed: readonly T[], wanted: readonly T[]): T[] {
@@ -224,7 +230,8 @@ export function createMediaList(options: MediaListOptions): MediaListStore {
       const changed = (Object.keys(changes) as (keyof MediaListFilters)[]).filter(key => JSON.stringify(filters[key]) !== JSON.stringify(state.filters[key]))
       if (changed.length === 0) return
       // Un champ de recherche vidé rend la liste aussitôt ; un autre filtre part sans attendre.
-      changeFilters(filters, changed.length === 1 && changed[0] === 'q' && Boolean(filters.q?.trim()))
+      const typing = changed.includes('q') && changed.every(key => SEARCH_FILTERS.includes(key))
+      changeFilters(filters, typing && Boolean(filters.q?.trim()))
     },
     resetFilters: (filters = {}) => changeFilters({ ...filters }, false),
     setQuery(next) {
