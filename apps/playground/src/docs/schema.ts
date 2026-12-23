@@ -84,9 +84,10 @@ export interface SlotDoc {
 
 /**
  * Identifiant qu'un vrai site utiliserait pour ce cas (PG3) ; l'aperçu et le code s'en servent : clé publique pour
- * l'affichage public, jetons délégués de lecture (médias privés) ou d'envoi.
+ * l'affichage public, jetons délégués de lecture (médias privés) ou d'envoi. `manage` : jetons de lecture, avec les
+ * actions sur les dossiers en mode local seulement (la démo protège son contenu).
  */
-export type DocCredential = 'publishable' | 'delegated' | 'upload'
+export type DocCredential = 'publishable' | 'delegated' | 'upload' | 'manage'
 
 /** Média de l'atelier : genre proposé par le sélecteur et prop qui le reçoit. */
 export interface DocMedia {
@@ -111,6 +112,8 @@ export interface ComponentDoc {
   credential: DocCredential
   /** Props toujours données, montrées dans le code : sans elles, le composant n'a rien à afficher (`SmGallery`). */
   base?: Readonly<Record<string, unknown>>
+  /** `v-model` montré dans le code : variable, et sa valeur de départ selon la valeur de `prop` (sinon : pas de `v-model`). */
+  model?: { name: string, prop: string, initial: Readonly<Record<string, null | readonly []>> }
   /** Fenêtre fermée au départ : texte du bouton qui met la prop `open` à vrai, dans l'aperçu et dans le code. */
   trigger?: Localized
   summary: Localized

@@ -5,6 +5,7 @@ import {
   SmImage,
   SmLightbox,
   SmMedia,
+  SmMediaBrowser,
   SmPicture,
   SmProcessingStatus,
   SmThumbnail,
@@ -28,6 +29,7 @@ const COMPONENTS: Readonly<Record<string, Component>> = {
   SmImage,
   SmLightbox,
   SmMedia,
+  SmMediaBrowser: SmMediaBrowser as Component,
   SmPicture,
   SmProcessingStatus,
   SmThumbnail,
@@ -56,7 +58,8 @@ function listenerName(event: string): string {
 
 function credentialOptions(request: RenderRequest) {
   if (request.credential === 'publishable' && config.publishableKey) return { publishableKey: config.publishableKey }
-  return { getToken: () => fetchToken(request.credential === 'upload' ? 'upload' : 'read') }
+  const purpose = request.credential === 'upload' ? 'upload' : request.credential === 'manage' && config.mode === 'local' ? 'manage' : 'read'
+  return { getToken: () => fetchToken(purpose) }
 }
 
 export function mount(element: HTMLElement, request: RenderRequest, hooks: AdapterHooks): MountedPreview {

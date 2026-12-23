@@ -157,6 +157,20 @@ describe('code généré', () => {
     }
   })
 
+  it('SmMediaBrowser : `v-model` du bon type, portée d\'écriture seulement avec les actions sur les dossiers', () => {
+    const vue = ready.find(target => target.id === 'vue')!
+    const code = (props: Record<string, unknown>) => {
+      const { main, setup } = vue.generate!(context(DOCS['sm-media-browser']!, props))!
+      return { main: main.code, server: setup.at(-1)!.code }
+    }
+    expect(code({}).main).toContain('<SmMediaBrowser />')
+    expect(code({}).main).not.toContain('ref')
+    expect(code({ selection: 'single' }).main).toContain('const selected = ref<string | null>(null)')
+    expect(code({ selection: 'multiple' }).main).toContain('v-model="selected"')
+    expect(code({}).server).toContain('scopes: DISPLAY_SCOPES,\n    // folderId')
+    expect(code({ folderActions: true }).server).toContain('scopes: [...DISPLAY_SCOPES, \'media:write\'],')
+  })
+
   it('montre React et Svelte sans code', () => {
     expect(CODE_TARGETS.filter(target => target.status === 'soon').map(target => [target.id, target.generate])).toEqual([['react', undefined], ['svelte', undefined]])
   })

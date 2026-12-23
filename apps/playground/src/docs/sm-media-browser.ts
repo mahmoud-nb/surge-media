@@ -1,0 +1,128 @@
+import { defineComponentDoc } from './schema'
+
+export default defineComponentDoc({
+  name: 'SmMediaBrowser',
+  slug: 'sm-media-browser',
+  package: '@surge-media/vue',
+  media: null,
+  credential: 'manage',
+  model: { name: 'selected', initial: { single: null, multiple: [] }, prop: 'selection' },
+  summary: {
+    fr: 'Navigateur de médias : dossiers, recherche, filtres, grille ou liste, et choix d\'un ou plusieurs médias. N\'affiche que ce que le jeton permet.',
+    en: 'Media browser: folders, search, filters, grid or list, and selection of one or several media items. It only shows what the token allows.',
+  },
+  props: {
+    query: {
+      type: 'MediaListFilters',
+      group: 'media',
+      control: { kind: 'mediaQuery' },
+      description: {
+        fr: 'Filtres imposés : l\'utilisateur ne peut que les restreindre ; folder est le dossier de départ. Un simple affichage : pour limiter vraiment l\'accès, émettez le jeton avec folderId.',
+        en: 'Imposed filters: users can only narrow them; folder is the starting folder. This only affects what is shown: to really limit access, issue the token with folderId.',
+      },
+    },
+    controls: {
+      type: '(\'search\' | \'kind\' | \'visibility\' | \'tags\' | \'sort\' | \'layout\')[]',
+      default: ['search', 'kind', 'sort', 'layout'],
+      group: 'advanced',
+      control: { kind: 'choices', options: ['search', 'kind', 'visibility', 'tags', 'sort', 'layout'] },
+      description: { fr: 'Réglages montrés au-dessus de la liste. Avec tags, les étiquettes sont aussi écrites sous les vignettes.', en: 'Controls shown above the list. With tags, the tags are also written under the thumbnails.' },
+    },
+    folders: {
+      type: 'boolean',
+      default: true,
+      group: 'media',
+      control: { kind: 'switch' },
+      description: { fr: 'Parcours des dossiers, avec un jeton délégué. Une clé publique ne les voit jamais.', en: 'Folder browsing, with a delegated token. A publishable key never sees folders.' },
+    },
+    folderActions: {
+      type: 'boolean',
+      default: false,
+      group: 'advanced',
+      control: { kind: 'switch' },
+      description: { fr: 'Créer, renommer, déplacer et supprimer des dossiers, si le jeton a media:write. Aucun média n\'est supprimé.', en: 'Create, rename, move and delete folders, if the token has media:write. No media are deleted.' },
+    },
+    selection: {
+      type: '\'none\' | \'single\' | \'multiple\'',
+      default: 'none',
+      group: 'media',
+      control: { kind: 'select', options: ['none', 'single', 'multiple'] },
+      description: { fr: 'Choix de médias : aucun, un seul ou plusieurs.', en: 'Media selection: none, one or several.' },
+    },
+    max: {
+      type: 'number',
+      group: 'media',
+      control: { kind: 'number', min: 1, max: 100 },
+      description: { fr: 'Nombre de médias au plus, avec selection="multiple" ; un choix de trop est refusé et expliqué.', en: 'Maximum number of media items, with selection="multiple"; one too many is refused, with the reason.' },
+    },
+    preview: {
+      type: 'boolean',
+      default: false,
+      group: 'advanced',
+      control: { kind: 'switch' },
+      description: { fr: '« Voir en grand » : ouvre la visionneuse, sans changer le choix.', en: '“Enlarge”: opens the lightbox without changing the selection.' },
+    },
+    pageSize: {
+      type: 'number',
+      default: 24,
+      group: 'media',
+      control: { kind: 'number', min: 1, max: 100 },
+      description: { fr: 'Médias par page.', en: 'Media per page.' },
+    },
+    size: {
+      type: 'number',
+      default: 160,
+      group: 'framing',
+      control: { kind: 'number', min: 96, max: 480 },
+      description: { fr: 'Largeur minimale d\'une colonne de la grille, en pixels CSS.', en: 'Minimum width of a grid column, in CSS pixels.' },
+    },
+    label: {
+      type: 'string',
+      group: 'accessibility',
+      control: { kind: 'text', maxLength: 200 },
+      description: { fr: 'Nom de la liste, pour les lecteurs d\'écran.', en: 'Name of the list, for screen readers.' },
+    },
+    modelValue: {
+      type: 'string | string[] | null',
+      default: null,
+      group: 'media',
+      control: false,
+      description: {
+        fr: 'Choix (v-model) : un identifiant ou null avec selection="single", la liste des identifiants dans l\'ordre du choix avec "multiple".',
+        en: 'Selection (v-model): an id or null with selection="single", the list of ids in selection order with "multiple".',
+      },
+    },
+    filters: {
+      type: 'MediaListFilters',
+      default: {},
+      group: 'advanced',
+      control: false,
+      description: { fr: 'Filtres de l\'utilisateur, dossier compris (v-model:filters) : à garder dans l\'adresse de la page, par exemple.', en: 'User filters, folder included (v-model:filters): keep them in the page address, for example.' },
+    },
+    layout: {
+      type: '\'grid\' | \'list\'',
+      default: 'grid',
+      group: 'framing',
+      control: { kind: 'select', options: ['grid', 'list'] },
+      description: { fr: 'Grille ou liste (v-model:layout).', en: 'Grid or list (v-model:layout).' },
+    },
+  },
+  events: {
+    'change': { payload: 'Media[]', description: { fr: 'Choix modifié par l\'utilisateur : les médias choisis, dans l\'ordre.', en: 'Selection changed by the user: the selected media, in order.' } },
+    'open': { payload: '(media: Media, index: number)', description: { fr: 'Média activé, ou montré en grand.', en: 'Media item activated, or enlarged.' } },
+    'error': { payload: 'SurgeApiError', description: { fr: 'Lecture des médias, des dossiers ou des étiquettes refusée.', en: 'Reading media, folders or tags was refused.' } },
+    'update:modelValue': { payload: 'string | string[] | null', description: { fr: 'Nouvelle valeur du choix.', en: 'New selection value.' } },
+    'update:filters': { payload: 'MediaListFilters', description: { fr: 'Recherche, filtre ou dossier modifié.', en: 'Search, filter or folder changed.' } },
+    'update:layout': { payload: '\'grid\' | \'list\'', description: { fr: 'Affichage changé.', en: 'Layout changed.' } },
+  },
+  slots: {
+    item: { props: '{ media: Media, selected: boolean }', description: { fr: 'Contenu d\'un média de la liste ; le contrôle et son nom restent ceux du composant.', en: 'Content of a media item in the list; the control and its name remain those of the component.' } },
+    toolbar: { props: '—', description: { fr: 'Ajouts à côté des dossiers, par exemple un bouton d\'envoi.', en: 'Additions next to the folders, such as an upload button.' } },
+    empty: { props: '{ reason: \'empty\' | \'emptyFolder\' | \'noResults\', clear: () => void }', description: { fr: 'Remplace le message d\'une liste vide.', en: 'Replaces the message of an empty list.' } },
+  },
+  examples: [
+    { id: 'multiple', title: { fr: 'Choisir jusqu\'à cinq médias', en: 'Pick up to five media items' }, props: { selection: 'multiple', max: 5, preview: true } },
+    { id: 'single', title: { fr: 'Choisir une image, en liste', en: 'Pick one image, as a list' }, props: { query: { kind: 'image' }, selection: 'single', layout: 'list' } },
+    { id: 'tags', title: { fr: 'Filtrer par étiquettes et visibilité', en: 'Filter by tags and visibility' }, props: { controls: ['search', 'visibility', 'tags', 'sort'] } },
+  ],
+})

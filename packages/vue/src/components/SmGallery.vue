@@ -9,15 +9,15 @@ import {
   errorMessage,
   GALLERY_BUTTON_STYLE,
   galleryListStyle,
-  LIGHTBOX_LOAD_AHEAD,
   type Media,
   mediaAlt,
   type MediaListFilters,
   type ThumbnailFit,
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
-import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
+import { computed, getCurrentInstance, ref } from 'vue'
 import { useMediaList } from '../composables/list'
+import { useLightbox, useNextPage } from '../composables/paging'
 import { useSurgeMedia } from '../context'
 import SmLightbox from './SmLightbox.vue'
 import SmThumbnail from './SmThumbnail.vue'
@@ -65,12 +65,9 @@ const list = useMediaList({ query: () => props.query, pageSize: props.pageSize, 
 const items = computed<readonly Media[]>(() => props.media ?? list.items.value)
 const total = computed(() => (listed.value ? list.total.value ?? undefined : undefined))
 const unavailable = computed(() => listed.value && !client)
-/** Demande lancée par le bouton du bas, qui reste alors en place pour garder le focus. */
-const pending = ref(false)
 /** Rien à montrer pour l'instant : la liste se charge, ou l'application n'a pas encore donné ses médias. */
 const loading = computed(() => props.media === undefined && !unavailable.value && (!listed.value || ['idle', 'loading'].includes(list.status.value)))
 const error = computed(() => (listed.value && list.error.value ? errorMessage(list.error.value.code, locale.value) : null))
-const busy = computed(() => pending.value || list.status.value === 'loading-more')
 const showMore = computed(() => listed.value && list.hasMore.value && items.value.length > 0)
 
 // ─── Page suivante ───
@@ -88,40 +85,23 @@ function tile(index: number): HTMLElement | null {
   return item?.querySelector<HTMLElement>('.sm-gallery__open') ?? item ?? null
 }
 
-/** Demande la page suivante, puis place le focus sur le premier nouveau média, sans faire défiler la page. */
-async function showNext() {
-  if (busy.value) return
-  const first = items.value.length
-  pending.value = true
-  await (list.status.value === 'error' ? list.retry() : list.loadMore())
-  pending.value = false
-  await nextTick()
-  if (items.value.length <= first) return
-  tile(first)?.focus({ preventScroll: true })
+const { pending, busy, showNext } = useNextPage(list, tile, () => {
   announcement.value = countText()
-}
+})
 
 // ─── Visionneuse ───
-const opened = ref(false)
-const index = ref(0)
+const { opened, index, view } = useLightbox({
+  items,
+  loadMore: () => {
+    if (showMore.value) void list.loadMore()
+  },
+  focusItem: position => tile(position)?.focus(),
+})
 
 function onOpen(media: Media, position: number) {
-  index.value = position
-  if (props.lightbox) opened.value = true
+  if (props.lightbox) view(position)
   emit('open', media, position)
 }
-
-// Près de la fin des médias chargés : la suite arrive pendant qu'on regarde.
-watch([opened, index], ([shown, position]) => {
-  if (shown && showMore.value && position >= items.value.length - LIGHTBOX_LOAD_AHEAD) void list.loadMore()
-})
-
-// Fermeture : le focus va à la vignette du dernier média vu, qui n'est pas toujours celle qui a ouvert la fenêtre.
-watch(opened, async (shown) => {
-  if (shown) return
-  await nextTick()
-  tile(index.value)?.focus()
-})
 </script>
 
 <template>

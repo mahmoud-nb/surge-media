@@ -22,8 +22,8 @@ function packageVersion(path: string): string {
 }
 
 /** `POST /api/token` en développement : même code que le serveur de production, sans limite de débit. */
-function delegatedTokens(env: Record<string, string>): Plugin {
-  const { config, missing } = readTokenConfig(env, { rateLimits: null, uploadMaxFiles: 20 })
+function delegatedTokens(env: Record<string, string>, local: boolean): Plugin {
+  const { config, missing } = readTokenConfig(env, { rateLimits: null, uploadMaxFiles: 20, manage: local })
   const middleware = nodeTokenMiddleware(config, { missing })
   return {
     name: 'surge-media-delegated-tokens',
@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => {
   const demo = mode === 'demo'
   const resetInterval = Number(env.PLAYGROUND_DEMO_RESET_INTERVAL ?? (demo ? 120 : 0))
   return {
-    plugins: [vue(), tailwindcss(), delegatedTokens({ PLAYGROUND_ORIGIN: 'http://localhost:5173', ...env }), publicSite(env.PLAYGROUND_SITE_URL ?? '')],
+    plugins: [vue(), tailwindcss(), delegatedTokens({ PLAYGROUND_ORIGIN: 'http://localhost:5173', ...env }, !demo), publicSite(env.PLAYGROUND_SITE_URL ?? '')],
     define: {
       __PLAYGROUND__: JSON.stringify({
         mode: demo ? 'demo' : 'local',

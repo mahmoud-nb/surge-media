@@ -133,7 +133,7 @@ export const fr = {
       videos: 'Lecteur natif, affiche, sous-titres, streaming adaptatif HLS.',
       audio: 'Pochette et transcription synchronisée, cliquable ligne par ligne.',
       media: 'Un composant pour tout genre, vignettes et état du traitement.',
-      browse: 'Galerie de vignettes et visionneuse plein écran, au clavier comme au doigt.',
+      browse: 'Galerie, visionneuse plein écran et navigateur de médias, au clavier comme au doigt.',
       upload: 'Glisser-déposer, contrôles avant envoi, progression, affiche capturée.',
       urlBuilder: 'Les URL de transformation, réglage par réglage, avec le poids obtenu.',
     },
@@ -168,7 +168,7 @@ export const fr = {
     },
     browse: {
       title: 'Parcourir et sélectionner',
-      description: 'SmGallery et SmLightbox : galerie de vignettes et visionneuse plein écran, pour les images, les vidéos et les sons.',
+      description: 'SmGallery, SmLightbox et SmMediaBrowser : galerie de vignettes, visionneuse plein écran et navigateur de médias avec dossiers, recherche et choix.',
     },
     upload: {
       title: 'Envoi',
@@ -227,6 +227,8 @@ export const fr = {
     analytics: 'Statistiques',
     analyticsHint: 'Option analytics : vues et lectures envoyées au serveur (onglet Signal de l\'inspecteur).',
     noMedia: 'Choisissez un média pour afficher le composant.',
+    browserNotice: 'L\'aperçu lit ce projet, dossiers et médias privés compris, avec des jetons délégués de lecture et de gestion des dossiers. Activez folderActions pour créer, renommer, déplacer ou supprimer des dossiers : ces changements sont réels.',
+    browserDemoNotice: 'L\'aperçu lit la démo avec des jetons délégués de lecture. Les actions sur les dossiers (folderActions) n\'y sont pas montrées : la démo protège son contenu. Essayez-les avec votre propre instance.',
     uploadNotice: 'Les fichiers envoyés arrivent dans le projet de cette instance ; le journal des événements montre la réponse de l\'API.',
     uploadDemoNotice: 'Démo publique : les fichiers envoyés sont bien reçus (progression, contrôles, réponse de l\'API dans le journal des événements) mais la démo ne les sert qu\'à ses propres sessions, et les supprime à la prochaine remise à zéro. N\'envoyez aucune donnée personnelle.',
   },
@@ -476,6 +478,8 @@ export const fr = {
     unavailable: 'Pas encore d\'exemple pour ce composant avec cette cible.',
     comments: {
       listMedia: 'Avec un rendu serveur, lisez plutôt les médias côté serveur et donnez-les à la prop media',
+      selection: 'Identifiants choisis, à enregistrer dans votre application',
+      tokenFolder: 'Un dossier par client : sans cette limite, le jeton lit tout le projet',
       loadMedia: 'Le média, puis la politique, les formats et les préréglages du projet',
       theme: 'thème facultatif',
       auth: 'votre propre authentification',
