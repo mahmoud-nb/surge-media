@@ -2,6 +2,7 @@ import type { WebhookDisabledReason } from '#shared/utils/webhooks'
 import { EMAIL_LOCALES, type EmailLocale } from '#shared/utils/users'
 import { mailEnabled, sendMail } from '../mail/transport'
 import { webhookDisabledMail } from '../mail/webhook-disabled'
+import { log, withoutStack } from '../log'
 
 /**
  * Après une désactivation automatique (.claude/architecture-webhooks.md § 7.4) : entrée du journal d'audit (auteur
@@ -27,7 +28,7 @@ export async function onWebhookDisabled(endpointId: string, reason: WebhookDisab
           ...(endpoint.createdById ? [{ id: endpoint.createdById }] : []),
         ],
       },
-      select: { email: true, locale: true },
+      select: { id: true, email: true, locale: true },
     })
     const site = String(useRuntimeConfig().siteUrl || '').replace(/\/+$/, '')
     const link = site ? `${site}/admin/projects/${endpoint.projectId}/webhooks/${endpoint.id}` : undefined
@@ -37,11 +38,11 @@ export async function onWebhookDisabled(endpointId: string, reason: WebhookDisab
         await sendMail(undefined, webhookDisabledMail({ locale, to: user.email, reason, url: endpoint.url, project: endpoint.project.name, date: at, site, link }))
       }
       catch (error) {
-        console.error(`[surge-media] Envoi d'e-mail impossible (${user.email}, webhook désactivé) :`, error instanceof Error ? error.message : error)
+        log.error('mail.webhook_disabled.failed', { userId: user.id, endpointId }, withoutStack(error))
       }
     }
   }
   catch (error) {
-    console.error(`[surge-media] Webhooks : suites de la désactivation de ${endpointId} non faites.`, error)
+    log.error('webhook.disabled.failed', { endpointId }, error)
   }
 }

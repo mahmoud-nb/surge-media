@@ -75,15 +75,16 @@ describe('configuration de la démo', () => {
     expect(parseDemoAccounts(json)).toEqual({
       accounts: [{ email: 'admin@demo.example', password: 'démo admin 2026' }, { email: 'editor@demo.example', password: 'démo éditeur' }],
       problem: null,
+      ignored: 0,
     })
     expect(parseDemoAccounts([{ email: 'a@b.example', password: 'x' }]).accounts).toHaveLength(1)
-    expect(parseDemoAccounts('')).toEqual({ accounts: [], problem: null })
-    expect(parseDemoAccounts(undefined)).toEqual({ accounts: [], problem: null })
+    expect(parseDemoAccounts('')).toEqual({ accounts: [], problem: null, ignored: 0 })
+    expect(parseDemoAccounts(undefined)).toEqual({ accounts: [], problem: null, ignored: 0 })
   })
 
   it('comptes : JSON illisible, autre chose qu\'un tableau, entrées invalides ou au-delà de 4', () => {
-    expect(parseDemoAccounts('[{').problem).toBe('JSON illisible')
-    expect(parseDemoAccounts('{"email":"a@b.example"}').problem).toBe('un tableau JSON est attendu')
+    expect(parseDemoAccounts('[{').problem).toBe('unreadable')
+    expect(parseDemoAccounts('{"email":"a@b.example"}').problem).toBe('not_array')
     const mixed = parseDemoAccounts([
       { email: 'sans-arobase', password: 'x' },
       { email: 'a@b.example' },
@@ -92,7 +93,7 @@ describe('configuration de la démo', () => {
       ...Array.from({ length: 5 }, (_, i) => ({ email: `u${i}@b.example`, password: 'x' })),
     ])
     expect(mixed.accounts.map(account => account.email)).toEqual(['u0@b.example', 'u1@b.example', 'u2@b.example', 'u3@b.example'])
-    expect(mixed.problem).toBe('5 entrée(s) ignorée(s)')
+    expect(mixed).toMatchObject({ problem: 'ignored', ignored: 5 })
   })
 
   it('liens du bandeau : https, http et mailto seulement', () => {

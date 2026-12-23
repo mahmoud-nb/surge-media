@@ -5,6 +5,7 @@ import { useMediaStorage } from '../storage'
 import { computePlaceholder, mediaPlaceholder, savePlaceholder } from './placeholder'
 import { useMediaProcessing } from './processing'
 import { hasDerivedFiles, previewRequest, resolveDeliverable } from './variants'
+import { log } from '../log'
 
 /**
  * Reprise des aperçus de chargement (.claude/architecture-integrations.md § 7.2, IN15) : médias antérieurs à la
@@ -77,7 +78,7 @@ export async function backfillPlaceholders(options: { pauseMs?: number } = {}): 
       }
       catch (error) {
         result.failed++
-        console.error(`[surge-media] Aperçu de chargement du média ${media.id} non repris :`, error)
+        log.error('media.placeholder.failed', { mediaId: media.id }, error)
       }
       if (pauseMs > 0) await sleep(pauseMs)
     }

@@ -17,6 +17,7 @@ import {
 import { sendWebhook, type WebhookAttemptResult } from './send'
 import { secretKeyMaterial, useWebhookSettings } from './settings'
 import { signWebhook } from './signature'
+import { log } from '../log'
 
 /**
  * Boucle de livraison des webhooks (.claude/architecture-webhooks.md § 7.1, WH11, WH12) : tourne dans chaque processus
@@ -90,7 +91,7 @@ export async function processDelivery(lease: DeliveryLease, options: DeliveryOpt
     })
   }
   catch (error) {
-    if (!(error instanceof SecretBoxError)) console.error(`[surge-media] Webhooks : envoi de la livraison ${lease.id} impossible.`, error)
+    if (!(error instanceof SecretBoxError)) log.error('webhook.delivery.send_failed', { deliveryId: lease.id }, error)
     result = failure(error instanceof SecretBoxError ? 'secret' : 'connection')
   }
   const now = new Date()
@@ -203,7 +204,7 @@ export function startWebhookDispatcher(): Dispatcher {
         claimed = leases.length
         for (const lease of leases) {
           const done = processDelivery(lease)
-            .then(() => undefined, (error: unknown) => console.error(`[surge-media] Webhooks : livraison ${lease.id} en erreur.`, error))
+            .then(() => undefined, (error: unknown) => log.error('webhook.delivery.failed', { deliveryId: lease.id }, error))
             .finally(() => {
               inFlight.delete(lease.id)
               schedule(0)
@@ -213,7 +214,7 @@ export function startWebhookDispatcher(): Dispatcher {
       }
     }
     catch (error) {
-      console.error('[surge-media] Webhooks : lecture de la file impossible.', error)
+      log.error('webhook.queue.failed', {}, error)
     }
     finally {
       running = false

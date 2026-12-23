@@ -3,6 +3,7 @@ import { type ApiUploadConstraints, type DelegatedTokenClaims, delegatedTokenCla
 import { DELEGATED_TOKEN_MAX_LENGTH, DELEGATED_TOKEN_PREFIX } from '#shared/utils/api'
 import type { DelegatedTokenScope, TokenScope } from '#shared/utils/permissions'
 import { acceptedSigningSecrets, currentSigningSecret, keyId } from '../media/signing'
+import { log } from '../log'
 
 /**
  * Jetons délégués (architecture § 4.5) : `sm_dt_<charge>.<signature>`, émis par une clé secrète ou
@@ -178,7 +179,7 @@ export async function releaseDelegatedUpload(grant: DelegatedGrant): Promise<voi
     await prisma.delegatedTokenUsage.updateMany({ where: { jti: grant.jti, uploads: { gt: 0 } }, data: { uploads: { decrement: 1 } } })
   }
   catch (error) {
-    console.error('[surge-media] Compteur d\'envois d\'un jeton délégué non libéré :', error)
+    log.error('delegated_token.quota.failed', {}, error)
   }
 }
 

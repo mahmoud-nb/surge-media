@@ -132,6 +132,22 @@ describe('masquage', () => {
     expect(lines[5]).toBe('version 1.2.3 at 17:09:56')
     expect(redactions).toBeGreaterThanOrEqual(10)
   })
+
+  it('journal au format JSON : caviardé, chaque ligne reste lisible par une machine', () => {
+    const entry = {
+      time: '2026-12-23T09:14:02.113Z',
+      event: 'console',
+      msg: 'GET "/m/a?exp=1793041280&sig=deadbeef" jane.doe@example.com',
+      error: { stack: 'Error: x\n    at C:\\app\\index.mjs\nfrom 203.0.113.42' },
+    }
+    const { lines } = redactLines([JSON.stringify(entry), `surge-media-1  | ${JSON.stringify({ msg: 'mot de passe pa"ss\\word', durationMs: 12 })}`, '{"time": "2026-12-23",  "n": 1}', '{ ceci n\'est pas du JSON jane.doe@example.com }'], [{ name: 'NUXT_SMTP_PASSWORD', value: 'pa"ss\\word' }])
+    // Valeur connue échappée dans le JSON, préfixe du conteneur ; ligne sans rien à retirer inchangée ; faux JSON.
+    expect(lines.slice(1)).toEqual(['surge-media-1  | {"msg":"mot de passe [NUXT_SMTP_PASSWORD]","durationMs":12}', '{"time": "2026-12-23",  "n": 1}', '{ ceci n\'est pas du JSON [e-mail] }'])
+    const parsed = JSON.parse(lines[0]!) as typeof entry
+    expect(parsed).toMatchObject({ time: entry.time, event: 'console' })
+    expect(parsed.error.stack).toContain('at C:\\app\\index.mjs')
+    for (const leaked of ['deadbeef', 'jane.doe', '203.0.113.42']) expect(lines[0]).not.toContain(leaked)
+  })
 })
 
 function sampleReport(overrides: Partial<DiagnoseReport> = {}): Omit<DiagnoseReport, 'findings'> {

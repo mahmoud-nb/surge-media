@@ -10,6 +10,7 @@ import { mailEnabled, sendMail } from '../lib/mail/transport'
 import { generateRecoveryCodes, hashRecoveryCode, normalizeRecoveryCode } from '../lib/mfa/recovery-codes'
 import { MFA_KEY_MIN_LENGTH, MfaSecretError, openMfaSecret, sealMfaSecret } from '../lib/mfa/secret-box'
 import { base32Decode, base32Encode, verifyTotp } from '../lib/mfa/totp'
+import { log, withoutStack } from '../lib/log'
 
 /**
  * Double authentification (TOTP) de l'administration — architecture : .claude/architecture-mfa.md.
@@ -186,7 +187,7 @@ export async function verifyUserTotp(event: H3Event, user: User, input: string):
   }
   catch (error) {
     if (!(error instanceof MfaSecretError)) throw error
-    console.error(`[surge-media] Double authentification : secret de ${user.email} illisible (${error.reason}). Vérifiez NUXT_MFA_ENCRYPTION_KEY ; en dernier recours : surge-media user mfa-reset.`)
+    log.error('account.mfa.unreadable', { userId: user.id, reason: error.reason })
     throw mfaError(409, 'MFA_UNAVAILABLE')
   }
   const step = verifyTotp(secret, code, { nowMs: Date.now(), lastStep: user.mfaLastStep })
@@ -338,6 +339,6 @@ export async function notifyMfaChange(event: H3Event, user: User, kind: MfaNotic
     await sendMail(event, mfaNoticeMail({ locale, kind, to: user.email, date: new Date(), site, ...extra }))
   }
   catch (error) {
-    console.error(`[surge-media] Envoi d'e-mail impossible (${user.email}, double authentification) :`, error instanceof Error ? error.message : error)
+    log.error('mail.mfa_notice.failed', { userId: user.id }, withoutStack(error))
   }
 }

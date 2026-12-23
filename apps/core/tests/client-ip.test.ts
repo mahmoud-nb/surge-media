@@ -36,7 +36,7 @@ describe('trustedProxies', () => {
 
   it('liste : adresses, plages CIDR et mots-clés ; entrées invalides signalées et ignorées', () => {
     const warnings: string[] = []
-    const trusted = trustedProxies('loopback, 203.0.113.10, 198.51.100.0/24, 2001:db8::/32, nimporte, 10.0.0.0/33', message => warnings.push(message))!
+    const trusted = trustedProxies('loopback, 203.0.113.10, 198.51.100.0/24, 2001:db8::/32, nimporte, 10.0.0.0/33', (event, ...[fields]) => warnings.push(`${event} ${String(fields?.value)}`))!
     expect(trusted('127.0.0.1')).toBe(true)
     expect(trusted('203.0.113.10')).toBe(true)
     expect(trusted('203.0.113.11')).toBe(false)
@@ -44,7 +44,7 @@ describe('trustedProxies', () => {
     expect(trusted('2001:db8:5::1')).toBe(true)
     expect(trusted('10.0.0.1')).toBe(false)
     expect(warnings).toHaveLength(2)
-    expect(warnings[0]).toContain('nimporte')
+    expect(warnings).toEqual(['config.address.invalid nimporte', 'config.address.invalid 10.0.0.0/33'])
   })
 
   it('aucune entrée valide : null (ne pas faire confiance en cas de doute)', () => {

@@ -3,6 +3,7 @@ import { parseVideoPreparation, type PreparationOptions, preparedStream, prepare
 import { convertedContainerFor, convertedVideoMetadata, probeVideoFile, VideoProbeError } from '../video/probe'
 import { withFileSource } from '../video/source'
 import { MediaTypeChange, type MediaTypeHandler } from './types'
+import { log } from '../../log'
 
 /**
  * Vidéos (phase D) : pas de transformation ni d'aperçu (pas de `transform`). L'analyse ne lit que les
@@ -22,7 +23,7 @@ let preparation: PreparationOptions | undefined
 
 /** Préparation activée (NUXT_MEDIA_VIDEO_PREPARE), lue une fois. */
 export function useVideoPreparation(): PreparationOptions {
-  preparation ??= parseVideoPreparation(useRuntimeConfig().media.videoPrepare, message => console.warn(message))
+  preparation ??= parseVideoPreparation(useRuntimeConfig().media.videoPrepare, log.warn)
   return preparation
 }
 
@@ -72,7 +73,7 @@ export const videoHandler: MediaTypeHandler = {
       }
     }
     if (outcome.status === 'skipped' && !EXPECTED_SKIPS.has(outcome.reason)) {
-      console.warn(`[surge-media] Vidéo gardée telle qu'envoyée (préparation impossible : ${outcome.reason}).`)
+      log.warn('media.video.kept', { reason: outcome.reason })
     }
     // Examinée : rien à faire (déjà prête, WebM, MP4 fragmenté) ou préparation impossible.
     return { inspected: { ...inspected, metadata: { ...inspected.metadata, prepared: [] } }, file: null }

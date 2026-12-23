@@ -1,5 +1,6 @@
-import { listenErrorMessage } from '../lib/listen-error'
+import { listenFailure } from '../lib/listen-error'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Échec de l'écoute (port déjà utilisé, interdit, hôte invalide). Le serveur de Nitro (preset node-server)
@@ -14,9 +15,9 @@ export default defineNitroPlugin(() => {
   if (import.meta.dev) return
   const worker = isWorkerRole()
   process.prependListener('uncaughtException', (error) => {
-    const message = listenErrorMessage(error, worker)
-    if (!message) return
-    console.error(message)
+    const failure = listenFailure(error, worker)
+    if (!failure) return
+    log.error(failure.event, failure.fields)
     process.exit(1)
   })
 })

@@ -13,6 +13,7 @@ import {
   type VideoProcessingMode,
   type X264Preset,
 } from '#shared/utils/video-processing'
+import { log, type LogFunction } from '../log'
 
 /**
  * Réglages du traitement des vidéos (phase D3, architecture § 38). `resolveVideoProcessingSettings`
@@ -68,29 +69,29 @@ export interface VideoProcessingRaw {
 
 const MIB = 1024 * 1024
 
-function choice<T extends string>(value: unknown, allowed: readonly T[], fallback: T, name: string, warn: (message: string) => void): T {
+function choice<T extends string>(value: unknown, allowed: readonly T[], fallback: T, name: string, warn: LogFunction): T {
   if (value === undefined || value === null || value === '') return fallback
   const normalized = String(value).trim().toLowerCase()
   if ((allowed as readonly string[]).includes(normalized)) return normalized as T
-  warn(`${name} : valeur « ${String(value)} » inconnue (${allowed.join(', ')}), « ${fallback} » utilisé.`)
+  warn('config.value.unknown', { name, value: String(value), allowed: allowed.join(', '), fallback })
   return fallback
 }
 
-function integer(value: unknown, fallback: number, min: number, max: number, name: string, warn: (message: string) => void): number {
+function integer(value: unknown, fallback: number, min: number, max: number, name: string, warn: LogFunction): number {
   if (value === undefined || value === null || value === '') return fallback
   const number = typeof value === 'number' ? value : Number(String(value).trim())
   if (Number.isInteger(number) && number >= min && number <= max) return number
-  warn(`${name} : valeur « ${String(value)} » invalide (entier de ${min} à ${max}), ${fallback} utilisé.`)
+  warn('config.integer.invalid', { name, value: String(value), min, max, fallback })
   return fallback
 }
 
-function flag(value: unknown, fallback: boolean, name: string, warn: (message: string) => void): boolean {
+function flag(value: unknown, fallback: boolean, name: string, warn: LogFunction): boolean {
   if (value === undefined || value === null || value === '') return fallback
   if (typeof value === 'boolean') return value
   const normalized = String(value).trim().toLowerCase()
   if (['on', 'true', '1', 'yes'].includes(normalized)) return true
   if (['off', 'false', '0', 'no'].includes(normalized)) return false
-  warn(`${name} : valeur « ${String(value)} » invalide (on ou off), « ${fallback ? 'on' : 'off'} » utilisé.`)
+  warn('config.flag.invalid', { name, value: String(value), fallback: fallback ? 'on' : 'off' })
   return fallback
 }
 
@@ -103,13 +104,13 @@ function path(value: unknown, fallback: string): string {
  * parmi HLS_LADDER_SIDES, triés du plus grand au plus petit, sans doublon. destr donne un nombre pour une
  * seule valeur (`720`). Valeur inconnue ou liste vide : échelle complète, avec un avertissement.
  */
-function ladder(value: unknown, warn: (message: string) => void): number[] {
+function ladder(value: unknown, warn: LogFunction): number[] {
   const fallback = [...HLS_LADDER_SIDES]
   if (value === undefined || value === null || value === '') return fallback
   const parts = String(value).split(',').map(part => part.trim()).filter(Boolean)
   const sides = parts.map(Number)
   if (parts.length === 0 || sides.some(side => !HLS_LADDER_SIDES.includes(side))) {
-    warn(`NUXT_VIDEO_HLS_LADDER : valeur « ${String(value)} » invalide (parmi ${HLS_LADDER_SIDES.join(', ')}), « ${fallback.join(',')} » utilisé.`)
+    warn('config.value.unknown', { name: 'NUXT_VIDEO_HLS_LADDER', value: String(value), allowed: HLS_LADDER_SIDES.join(', '), fallback: fallback.join(',') })
     return fallback
   }
   return [...new Set(sides)].sort((a, b) => b - a)
@@ -118,7 +119,7 @@ function ladder(value: unknown, warn: (message: string) => void): number[] {
 export function resolveVideoProcessingSettings(
   raw: VideoProcessingRaw,
   cpus: number,
-  warn: (message: string) => void = () => {},
+  warn: LogFunction = () => {},
 ): VideoProcessingSettings {
   const video = raw.video ?? {}
   const threads = integer(video.threads, 0, 0, 64, 'NUXT_VIDEO_THREADS', warn)
@@ -148,7 +149,7 @@ let cached: VideoProcessingSettings | undefined
 export function useVideoProcessingSettings(): VideoProcessingSettings {
   if (!cached) {
     const config = useRuntimeConfig() as unknown as VideoProcessingRaw
-    cached = resolveVideoProcessingSettings(config, availableParallelism(), message => console.warn(`[surge-media] ${message}`))
+    cached = resolveVideoProcessingSettings(config, availableParallelism(), log.warn)
   }
   return cached
 }
