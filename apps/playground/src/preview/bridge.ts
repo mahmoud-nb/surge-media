@@ -18,8 +18,12 @@ export interface RenderRequest {
   props: Record<string, unknown>
   /** Média choisi, scénario appliqué. */
   media: Media | null
-  /** Prop qui reçoit le média (`processing` : son état de traitement) ; null : aucune (`SmUploader`). */
-  mediaProp: 'media' | 'processing' | null
+  /** Tous les médias de l'atelier (`mediaProp: 'list'`). */
+  items: Media[]
+  /** Prop qui reçoit le média (`processing` : son état de traitement ; `list` : tous) ; null : aucune (`SmUploader`). */
+  mediaProp: 'media' | 'processing' | 'list' | null
+  /** Texte du bouton qui met la prop `open` à vrai (fenêtre fermée au départ) ; null : pas de bouton. */
+  trigger: string | null
   /** Scénario simulé (`real` : données réelles) : un autre scénario remonte le composant. */
   scenario: string
   /** Événements du composant à relayer (journal de l'inspecteur). */
@@ -62,7 +66,10 @@ export type PreviewMessage
     // HTML du composant, déjà indenté par l'iframe (formatNodes) : le parent ne le relit pas.
     | { channel: typeof CHANNEL, type: 'rendered', html: string }
     | { channel: typeof CHANNEL, type: 'resources', items: PreviewResource[] }
-    | { channel: typeof CHANNEL, type: 'size', height: number }
+    // `overlay` : une fenêtre du composant est ouverte ; elle remplit le cadre, qui doit être visible.
+    | { channel: typeof CHANNEL, type: 'size', height: number, overlay: boolean }
+    // Bouton de l'aperçu (`trigger`) : la prop change comme depuis le panneau, sans événement du composant.
+    | { channel: typeof CHANNEL, type: 'set', name: string, value: unknown }
     | { channel: typeof CHANNEL, type: 'signal', batch: SignalBatch, at: number }
     | { channel: typeof CHANNEL, type: 'signal-status', status: SignalStatus }
 

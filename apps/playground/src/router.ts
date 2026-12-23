@@ -26,6 +26,7 @@ const pages: RouteRecordRaw[] = [
   { path: 'videos/:component(sm-video)?', name: 'videos', component: workbench, props: { page: 'videos' }, meta: { title: 'pages.videos.title', description: 'pages.videos.description', defaultComponent: 'sm-video' } },
   { path: 'audio/:component(sm-audio)?', name: 'audio', component: workbench, props: { page: 'audio' }, meta: { title: 'pages.audio.title', description: 'pages.audio.description', defaultComponent: 'sm-audio' } },
   { path: 'media/:component(sm-media|sm-thumbnail|sm-processing-status)?', name: 'media', component: workbench, props: { page: 'media' }, meta: { title: 'pages.media.title', description: 'pages.media.description', defaultComponent: 'sm-media' } },
+  { path: 'browse/:component(sm-gallery|sm-lightbox)?', name: 'browse', component: workbench, props: { page: 'browse' }, meta: { title: 'pages.browse.title', description: 'pages.browse.description', defaultComponent: 'sm-gallery' } },
   { path: 'upload/:component(sm-uploader)?', name: 'upload', component: workbench, props: { page: 'upload' }, meta: { title: 'pages.upload.title', description: 'pages.upload.description', defaultComponent: 'sm-uploader' } },
   { path: 'recipes/private', name: 'private', component: () => import('./pages/PrivatePage.vue'), meta: { title: 'pages.private.title', description: 'pages.private.description' } },
   { path: 'recipes/publishable-key', name: 'publishable-key', component: () => import('./pages/PublicPage.vue'), meta: { title: 'pages.publishableKey.title', description: 'pages.publishableKey.description' } },

@@ -19,6 +19,10 @@ Vue 3 components for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), th
   synchronized transcript built from the sound's text tracks (current line highlighted, click a line to move playback
   to it, choice of track, `.vtt` download). While the server converts a format browsers cannot play (AIFF, WMA…,
   SurgeMedia 0.5.0 or later), it shows the processing status, then the player as soon as the AAC version is ready.
+- **`SmGallery`** and **`SmLightbox`**: even grid of thumbnails and full-screen lightbox (images, videos and audio, one at a
+  time) with buttons, arrow keys and swiping, focus returned to the last item viewed. Give it media read by your server
+  (`media`: server-rendered, no key in the page) or let it read a list page by page (`query`); `useMediaList()` for your
+  own grid.
 - **`SmUploader`**: uploads images, videos and audio with delegated tokens (`media:upload`). Native file input, drag and drop, paste, checks
   against the token's rules before sending, progress, cancel, retry, poster captured from videos, title and
   alternative text entered before the upload (`details`); `useUploadQueue()` and `useUploadRules()` for your own UI.
@@ -54,6 +58,7 @@ app.use(createSurgeMedia({
 <SmPicture :media="media" :sources="[{ media: '(max-width: 640px)', aspect: 1 }]" />
 <SmVideo :media="video" />
 <SmAudio :media="episode" />
+<SmGallery :media="photos" label="Project photos" />
 <SmUploader :kinds="['image']" details @uploaded="onUploaded" />
 ```
 

@@ -66,7 +66,7 @@ function resetAll() {
       {{ status }}
     </p>
     <div class="space-y-6 p-4">
-      <fieldset v-if="props.doc.media" class="space-y-3">
+      <fieldset v-if="props.doc.media && props.doc.media.prop !== 'list'" class="space-y-3">
         <legend class="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {{ t('props.groups.media') }}
         </legend>
@@ -105,6 +105,7 @@ function resetAll() {
           :prop="prop"
           :value="props.values[name]"
           :presets="props.presets"
+          :base="props.doc.base?.[name]"
           @update="value => emit('set', name, value)"
           @reset="emit('reset', name)"
         />

@@ -33,6 +33,8 @@ export type PropControl
     | { kind: 'transform' }
   /** Lignes `sources` d'un `<picture>` : media query + rapport. */
     | { kind: 'artSources' }
+  /** Filtres d'une liste de médias, réduits ici au genre : `{ kind: 'image' }`, ou `{}` pour tous. */
+    | { kind: 'mediaQuery' }
 
 export interface PropDoc {
   /** Type TypeScript affiché dans la référence. */
@@ -90,8 +92,11 @@ export type DocCredential = 'publishable' | 'delegated' | 'upload'
 export interface DocMedia {
   /** `any` : tous les genres (`SmMedia`, `SmThumbnail`). */
   kind: MediaKind | 'any'
-  /** `media` : l'objet entier ; `processing` : son état de traitement (`SmProcessingStatus`). */
-  prop: 'media' | 'processing'
+  /**
+   * `media` : l'objet entier ; `processing` : son état de traitement (`SmProcessingStatus`) ; `list` : tous les médias
+   * de l'atelier, sans sélecteur (`SmLightbox`).
+   */
+  prop: 'media' | 'processing' | 'list'
   /** Visibilité des médias proposés ; par défaut, les médias publics (clé publique) ou tous (jetons délégués). */
   visibility?: MediaVisibility
 }
@@ -104,6 +109,10 @@ export interface ComponentDoc {
   /** Média fourni par l'atelier ; null : le composant n'en reçoit pas (`SmUploader`). */
   media: DocMedia | null
   credential: DocCredential
+  /** Props toujours données, montrées dans le code : sans elles, le composant n'a rien à afficher (`SmGallery`). */
+  base?: Readonly<Record<string, unknown>>
+  /** Fenêtre fermée au départ : texte du bouton qui met la prop `open` à vrai, dans l'aperçu et dans le code. */
+  trigger?: Localized
   summary: Localized
   props: Readonly<Record<string, PropDoc>>
   events: Readonly<Record<string, EventDoc>>

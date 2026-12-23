@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Vignette carrée d'un média (galeries, sélecteurs) : image recadrée sur son point d'intérêt, affiche d'une
+ * Vignette carrée d'un média (galeries, sélecteurs) : image recadrée sur son point d'intérêt (ou entière), affiche d'une
  * vidéo ou pochette d'un son (avec une pastille : lecture, ondes), sinon icône du genre ; durée d'une vidéo ou
  * d'un son (visible, et en toutes lettres pour les lecteurs d'écran) ; état du traitement (en attente, en cours,
  * échec). Toute la logique est dans le client (`thumbnailSource`, `kindIcon`, `thumbnailBadge`, styles en ligne).
@@ -16,6 +16,7 @@ import {
   processingVisible,
   resolvePlaceholderMode,
   thumbnailBadge,
+  type ThumbnailFit,
   thumbnailFrameStyle,
   thumbnailIconSizes,
   thumbnailImageStyle,
@@ -31,8 +32,12 @@ import SmProcessingStatus from './SmProcessingStatus.vue'
 
 const props = withDefaults(defineProps<{
   media: Media
-  /** Côté de la vignette, en pixels CSS. */
+  /** Côté de la vignette, en pixels CSS (avec `fluid` : sa largeur minimale). */
   size?: number
+  /** Toute la largeur du conteneur, par exemple une case de grille, au lieu d'une taille fixe. */
+  fluid?: boolean
+  /** Image recadrée pour remplir la vignette (`cover`) ou montrée entière (`contain`). */
+  fit?: ThumbnailFit
   /** Texte alternatif (sinon celui du média ; vide si le contexte nomme déjà le média). */
   alt?: string
   loading?: 'lazy' | 'eager'
@@ -40,6 +45,7 @@ const props = withDefaults(defineProps<{
   placeholder?: PlaceholderMode
 }>(), {
   size: 160,
+  fit: 'cover',
   alt: undefined,
   loading: 'lazy',
   placeholder: undefined,
@@ -54,9 +60,9 @@ const frameElement = ref<HTMLElement | null>(null)
 useViewSignal(() => props.media.id, frameElement)
 
 const hasImage = computed(() => Boolean(props.media.urlTemplate) && !failed.value)
-const set = computed(() => thumbnailSource(props.media, props.size, display.value))
-const frame = computed<CSSProperties>(() => thumbnailFrameStyle(props.size))
-const imageStyle = computed<CSSProperties>(() => thumbnailImageStyle(props.media))
+const set = computed(() => thumbnailSource(props.media, props.size, display.value, { fit: props.fit, fluid: props.fluid, lazy: props.loading === 'lazy' }))
+const frame = computed<CSSProperties>(() => thumbnailFrameStyle(props.size, props.fluid))
+const imageStyle = computed<CSSProperties>(() => thumbnailImageStyle(props.media, props.fit))
 const iconSizes = computed(() => thumbnailIconSizes(props.size))
 const icon = computed(() => ICON_COMPONENTS[kindIcon(props.media.kind)])
 const kindLabel = computed(() => t(kindLabelKey(props.media.kind)))
@@ -84,6 +90,7 @@ const placeholder = usePlaceholder(
       class="sm-thumbnail__image"
       :src="set.src"
       :srcset="set.srcset"
+      :sizes="set.srcset ? set.sizes : undefined"
       :width="props.size"
       :height="props.size"
       :alt="alt"

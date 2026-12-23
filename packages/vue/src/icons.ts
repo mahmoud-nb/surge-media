@@ -32,5 +32,7 @@ export const IconTriangleAlert = ICON_COMPONENTS['triangle-alert']
 export const IconDownload = ICON_COMPONENTS.download
 export const IconUpload = ICON_COMPONENTS.upload
 export const IconX = ICON_COMPONENTS.x
+export const IconChevronLeft = ICON_COMPONENTS['chevron-left']
+export const IconChevronRight = ICON_COMPONENTS['chevron-right']
 export const IconRotateCcw = ICON_COMPONENTS['rotate-ccw']
 export const IconTrash = ICON_COMPONENTS.trash

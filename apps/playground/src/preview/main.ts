@@ -19,6 +19,9 @@ const hooks: AdapterHooks = {
   onEvent(name, payload) {
     send(parentWindow, { type: 'event', name, payload: summarizePayload(payload), at: Date.now() })
   },
+  onSet(name, value) {
+    send(parentWindow, { type: 'set', name, value })
+  },
   onSignalStatus(status) {
     send(parentWindow, { type: 'signal-status', status })
   },
@@ -118,10 +121,16 @@ root.addEventListener('load', scheduleReport, true)
 root.addEventListener('error', scheduleReport, true)
 new MutationObserver(scheduleReport).observe(root, { subtree: true, childList: true, attributes: true })
 
+/** Hauteur du cadre pendant qu'une fenêtre du composant est ouverte : elle en prend toute la place. */
+const OVERLAY_HEIGHT = 600
+
 // Hauteur du contenu (pas celle de la fenêtre, pour pouvoir rétrécir) : le cadre suit.
-new ResizeObserver(() => {
-  send(parentWindow, { type: 'size', height: Math.ceil(document.body.getBoundingClientRect().height) })
-}).observe(document.body)
+function sendSize() {
+  const overlay = root.querySelector('dialog[open]') !== null
+  send(parentWindow, { type: 'size', height: overlay ? OVERLAY_HEIGHT : Math.ceil(document.body.getBoundingClientRect().height), overlay })
+}
+new ResizeObserver(sendSize).observe(document.body)
+new MutationObserver(sendSize).observe(root, { subtree: true, childList: true, attributeFilter: ['open'] })
 
 // Largeur de l'iframe changée : le navigateur peut choisir un autre fichier du srcset.
 window.addEventListener('resize', scheduleReport)

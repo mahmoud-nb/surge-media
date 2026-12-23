@@ -34,6 +34,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'nav.items.videos', icon: Film, route: 'videos' },
       { label: 'nav.items.audio', icon: AudioLines, route: 'audio' },
       { label: 'nav.items.media', icon: Shapes, route: 'media' },
+      { label: 'nav.items.browse', icon: LayoutGrid, route: 'browse' },
       { label: 'nav.items.upload', icon: Upload, route: 'upload' },
     ],
   },
@@ -58,7 +59,6 @@ export const NAVIGATION: NavSection[] = [
     id: 'soon',
     label: 'nav.sections.soon',
     items: [
-      { label: 'nav.items.browse', icon: LayoutGrid },
       { label: 'nav.items.edit', icon: Crop },
     ],
   },

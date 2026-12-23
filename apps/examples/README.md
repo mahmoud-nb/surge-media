@@ -1,8 +1,9 @@
 # Framework integration examples
 
 Private example apps for the framework integrations of `@surge-media/client`
-(`@surge-media/client/nuxt-image`, `@surge-media/client/next`, `@surge-media/client/astro`). They are used to check
-server rendering, hydration and the generated URLs against a local SurgeMedia core. They are never published.
+(`@surge-media/client/nuxt-image`, `@surge-media/client/next`, `@surge-media/client/astro`) and for the Vue
+components in Nuxt (`@surge-media/vue`). They are used to check server rendering, hydration and the generated URLs
+against a local SurgeMedia core. They are never published.
 
 | App | Framework | Port |
 | --- | --- | --- |
@@ -19,7 +20,8 @@ server rendering, hydration and the generated URLs against a local SurgeMedia co
 3. `pnpm --filter @surge-media/example-nuxt dev` (or `example-next`, `example-astro`).
 
 Each app shows the same cases: a responsive image (`sizes`), a fixed size with densities, a crop on the focal point,
-a multi-format `<picture>` where the framework has one, and a detail page reached by client-side navigation.
+a multi-format `<picture>` where the framework has one, and a detail page reached by client-side navigation. The Nuxt
+app also has a `/gallery` page: `SmGallery` rendered by the server, with no API key in the page.
 
 CI builds all three apps against the built libraries without a core (job "Exemples (build)"): with no
 `SURGE_PROJECT_ID` they render no media, so the build only checks that the pages compile (and, for Next.js, that

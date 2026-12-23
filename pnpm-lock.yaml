@@ -386,6 +386,9 @@ importers:
       '@surge-media/client':
         specifier: workspace:*
         version: link:../../../packages/client
+      '@surge-media/vue':
+        specifier: workspace:*
+        version: link:../../../packages/vue
       nuxt:
         specifier: ^4.7.1
         version: 4.7.1(aa9231a993361542bc1cab368b357451)

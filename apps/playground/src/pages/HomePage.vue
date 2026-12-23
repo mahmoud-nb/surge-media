@@ -3,7 +3,7 @@
  * Accueil (§ 3.1) : titre, trois cartes vivantes tirées de la démo (image recadrée sur son point d'intérêt, vidéo
  * d'ambiance, lecteur audio), installation en une ligne (npm / pnpm / yarn), puis les pages par genre et les outils.
  */
-import { ArrowRight, AudioLines, BookOpen, Film, Image, Link2, Package, Shapes, Upload } from '@lucide/vue'
+import { ArrowRight, AudioLines, BookOpen, Film, Image, LayoutGrid, Link2, Package, Shapes, Upload } from '@lucide/vue'
 import { SmAudio, SmImage, SmVideo } from '@surge-media/vue'
 import { computed } from 'vue'
 import { REPOSITORY_URL, websiteUrl } from '../config'
@@ -31,6 +31,7 @@ const CARDS = [
   { route: 'videos', icon: Film, title: 'nav.items.videos', text: 'home.cards.videos' },
   { route: 'audio', icon: AudioLines, title: 'nav.items.audio', text: 'home.cards.audio' },
   { route: 'media', icon: Shapes, title: 'nav.items.media', text: 'home.cards.media' },
+  { route: 'browse', icon: LayoutGrid, title: 'nav.items.browse', text: 'home.cards.browse' },
   { route: 'upload', icon: Upload, title: 'nav.items.upload', text: 'home.cards.upload' },
   { route: 'url-builder', icon: Link2, title: 'nav.items.urlBuilder', text: 'home.cards.urlBuilder' },
 ] as const

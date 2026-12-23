@@ -133,6 +133,7 @@ export const fr = {
       videos: 'Lecteur natif, affiche, sous-titres, streaming adaptatif HLS.',
       audio: 'Pochette et transcription synchronisée, cliquable ligne par ligne.',
       media: 'Un composant pour tout genre, vignettes et état du traitement.',
+      browse: 'Galerie de vignettes et visionneuse plein écran, au clavier comme au doigt.',
       upload: 'Glisser-déposer, contrôles avant envoi, progression, affiche capturée.',
       urlBuilder: 'Les URL de transformation, réglage par réglage, avec le poids obtenu.',
     },
@@ -164,6 +165,10 @@ export const fr = {
     media: {
       title: 'Tous genres',
       description: 'SmMedia, SmThumbnail et SmProcessingStatus : le bon composant pour chaque genre, vignettes et état du traitement.',
+    },
+    browse: {
+      title: 'Parcourir et sélectionner',
+      description: 'SmGallery et SmLightbox : galerie de vignettes et visionneuse plein écran, pour les images, les vidéos et les sons.',
     },
     upload: {
       title: 'Envoi',
@@ -421,6 +426,7 @@ export const fr = {
     resetProp: 'Réinitialiser {name}',
     modified: 'modifiée',
     defaultOption: 'Par défaut',
+    allKinds: 'Tous les genres',
     defaultValue: 'Par défaut : {value}',
     invalid: 'Valeur non valide : elle est ignorée.',
     numberListHint: 'Nombres entiers séparés par des virgules.',
@@ -469,6 +475,7 @@ export const fr = {
     soonLink: 'Suivre les versions sur GitHub',
     unavailable: 'Pas encore d\'exemple pour ce composant avec cette cible.',
     comments: {
+      listMedia: 'Avec un rendu serveur, lisez plutôt les médias côté serveur et donnez-les à la prop media',
       loadMedia: 'Le média, puis la politique, les formats et les préréglages du projet',
       theme: 'thème facultatif',
       auth: 'votre propre authentification',
