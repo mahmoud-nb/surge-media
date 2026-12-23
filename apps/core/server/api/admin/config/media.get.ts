@@ -10,10 +10,12 @@ import { videoProcessingActive } from '../../../lib/video-processing/status'
  * `maxUploadSizes` : limite par genre ; `maxUploadSize` : la plus grande (compatibilité).
  * `videoPreparation` : opérations faites sur les MP4/MOV à l'envoi (NUXT_MEDIA_VIDEO_PREPARE).
  * `audioPreparation` : retrait des métadonnées des sons à l'envoi, pochette reprise (NUXT_MEDIA_AUDIO_PREPARE).
- * `acceptedTypes` : types acceptés en ce moment (vidéos : MKV, AVI… en plus quand le traitement est actif).
+ * `acceptedTypes` : types acceptés en ce moment (vidéos MKV, AVI… et sons AIFF, WMA… en plus quand le traitement
+ * est actif).
  * `videoProcessing` (phase D3) : mode, traitement actif, extensions des formats convertis après l'envoi
- * (texte d'aide de l'envoi ; acceptées seulement quand `active`), production du rendu H.264
- * (NUXT_VIDEO_RENDITION) et durée maximale traitée (s) : la fiche n'annonce une version compatible « en
+ * (`convertedTypes` : vidéos, `convertedAudioTypes` : sons ; texte d'aide de l'envoi, acceptées seulement quand
+ * `active`), production du rendu H.264 (NUXT_VIDEO_RENDITION) et du rendu AAC (NUXT_AUDIO_RENDITION), durée
+ * maximale d'une vidéo traitée (s) : la fiche n'annonce une version compatible « en
  * préparation » que si la tâche doit la produire.
  */
 export default defineEventHandler(async (event) => {
@@ -21,7 +23,11 @@ export default defineEventHandler(async (event) => {
   const maxUploadSizes = useUploadSizes()
   const active = await videoProcessingActive()
   const acceptedTypes = active
-    ? { ...ACCEPTED_MEDIA_TYPES, VIDEO: { ...ACCEPTED_MEDIA_TYPES.VIDEO, ...CONVERTED_VIDEO_TYPES } }
+    ? {
+        ...ACCEPTED_MEDIA_TYPES,
+        VIDEO: { ...ACCEPTED_MEDIA_TYPES.VIDEO, ...CONVERTED_VIDEO_TYPES },
+        AUDIO: { ...ACCEPTED_MEDIA_TYPES.AUDIO, ...CONVERTED_AUDIO_TYPES },
+      }
     : ACCEPTED_MEDIA_TYPES
   const settings = useVideoProcessingSettings()
   return {
@@ -35,7 +41,9 @@ export default defineEventHandler(async (event) => {
       mode: settings.mode,
       active,
       convertedTypes: [...new Set(Object.values(CONVERTED_VIDEO_TYPES))],
+      convertedAudioTypes: Object.values(CONVERTED_AUDIO_TYPES),
       rendition: settings.rendition,
+      audioRendition: settings.audioRendition,
       maxDuration: settings.maxDuration,
     },
   }

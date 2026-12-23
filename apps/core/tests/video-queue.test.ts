@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  AUDIO_PRIORITY,
   BACKFILL_PRIORITY,
+  IMPORT_PRIORITY,
   JOB_LEASE_MS,
   type ProcessingStateValue,
   WORKER_PRESENCE_PREFIX,
@@ -275,12 +277,23 @@ async function queued(fields: Partial<Media> = {}, priority = 0, runAfter = now)
 
 describe('file des vidéos : règles pures', () => {
   it('priorité : une piste de métadonnées (diffusion retenue) passe devant, même pour les vidéos existantes', () => {
-    expect(jobPriority({ dataTracks: [] })).toBe(0)
-    expect(jobPriority(null)).toBe(0)
-    expect(jobPriority({ dataTracks: ['mebx'] })).toBe(HELD_PRIORITY)
-    expect(jobPriority({ dataTracks: ['gpmd'] }, BACKFILL_PRIORITY)).toBe(HELD_PRIORITY)
-    expect(jobPriority({}, BACKFILL_PRIORITY)).toBe(BACKFILL_PRIORITY)
-    expect(jobPriority({ dataTracks: ['gpmd'] }, 50)).toBe(50)
+    expect(jobPriority('VIDEO', { dataTracks: [] })).toBe(0)
+    expect(jobPriority('VIDEO', null)).toBe(0)
+    expect(jobPriority('VIDEO', { dataTracks: ['mebx'] })).toBe(HELD_PRIORITY)
+    expect(jobPriority('VIDEO', { dataTracks: ['gpmd'] }, BACKFILL_PRIORITY)).toBe(HELD_PRIORITY)
+    expect(jobPriority('VIDEO', {}, BACKFILL_PRIORITY)).toBe(BACKFILL_PRIORITY)
+    expect(jobPriority('VIDEO', { dataTracks: ['gpmd'] }, 50)).toBe(50)
+  })
+
+  it('priorité d\'un son (DA26) : devant les vidéos de même origine, derrière une diffusion retenue', () => {
+    expect(jobPriority('AUDIO', { container: 'ogg' })).toBe(AUDIO_PRIORITY)
+    expect(AUDIO_PRIORITY).toBeGreaterThan(0)
+    expect(AUDIO_PRIORITY).toBeLessThan(HELD_PRIORITY)
+    expect(jobPriority('AUDIO', null, IMPORT_PRIORITY)).toBe(IMPORT_PRIORITY + 1)
+    expect(jobPriority('AUDIO', null, BACKFILL_PRIORITY)).toBe(BACKFILL_PRIORITY + 1)
+    // Un import de sons ne passe jamais devant un envoi courant, ni un ancien son devant un import.
+    expect(jobPriority('AUDIO', null, IMPORT_PRIORITY)).toBeLessThan(0)
+    expect(jobPriority('AUDIO', null, BACKFILL_PRIORITY)).toBeLessThan(IMPORT_PRIORITY)
   })
 
   it('suite d\'un échec : 30 s, 5 min, puis échec définitif ; erreur déterministe : échec aussitôt', () => {
@@ -1105,7 +1118,7 @@ describe('identité des processus', () => {
 })
 
 describe('pipeline : suite donnée aux erreurs', async () => {
-  const { classifyFailure, durationTolerance } = await import('../server/lib/video-processing/pipeline')
+  const { classifyFailure, durationTolerance } = await import('../server/lib/video-processing/job-tools')
   const { VideoToolError } = await import('../server/lib/video-processing/run')
   const { VideoProbeError } = await import('../server/lib/media/video/probe')
 
@@ -1181,6 +1194,9 @@ describe('envois par l\'API v1 : types acceptés en ce moment', () => {
   it('formats convertis seulement quand le traitement est actif ; restriction d\'un jeton appliquée à la liste du moment', async () => {
     expect(await acceptedFor(false)).not.toContain('video/x-matroska')
     expect(await acceptedFor(true)).toContain('video/x-matroska')
+    expect(await acceptedFor(false)).not.toContain('audio/aiff')
+    expect(await acceptedFor(true, ['audio/aiff', 'audio/mpeg'])).toEqual(['audio/mpeg', 'audio/aiff'])
+    expect(await acceptedFor(false, ['audio/aiff', 'audio/mpeg'])).toEqual(['audio/mpeg'])
     expect(await acceptedFor(true, ['video/x-matroska', 'image/png'])).toEqual(['image/png', 'video/x-matroska'])
     expect(await acceptedFor(false, ['video/x-matroska', 'image/png'])).toEqual(['image/png'])
   })

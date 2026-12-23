@@ -1,4 +1,4 @@
-import { audioMetadata, audioSourceType } from '#shared/utils/audio'
+import { audioMetadata, audioSourceType, isConvertedAudioContainer } from '#shared/utils/audio'
 import { videoMetadata, videoSourceType } from '#shared/utils/video'
 import { isRenditionName, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
 import type { Media, MediaJob, MediaRendition, MediaStream, Prisma } from '../../generated/prisma/client'
@@ -15,8 +15,9 @@ import type { Media, MediaJob, MediaRendition, MediaStream, Prisma } from '../..
  *   - aucun rendu → l'original seul s'il est lisible (`playback` ≠ `none`), `type` avec ses codecs ;
  *   - un rendu AV1 sans rendu H.264 (cas anormal : rendu H.264 perdu) garde l'original en dernier recours
  *     s'il est lisible, pour les navigateurs sans AV1 ;
- *   - image, ou format converti (MKV, AVI…) sans rendu → `[]` (l'original n'est proposé qu'en téléchargement) ;
- *   - son (A1, sans rendu) → l'original, `type` avec ses codecs quand ils sont utiles (`audio/ogg; codecs="opus"`).
+ *   - image, ou format converti (MKV, AIFF…) sans rendu → `[]` (l'original n'est proposé qu'en téléchargement) ;
+ *   - son → le rendu AAC s'il existe (lu partout, souvent bien plus léger), puis l'original s'il n'est pas d'un format
+ *     converti, `type` avec ses codecs quand ils sont utiles (`audio/ogg; codecs="opus"`) : architecture-audio-a2.md § 8.
  *
  * Signature : le droit `file` couvre l'original et ses rendus (même vidéo, même public, DD33) ; `link` reçoit
  * donc le même suffixe de signature pour toutes les entrées. Fonction pure, testée.
@@ -72,19 +73,30 @@ export interface ProcessingRelations {
   jobs: MediaJob[]
 }
 
-/** Sources d'un son : l'original s'il a des métadonnées audio (les rendus viendront avec A2). */
-function audioSources(media: SourceMedia, link: (rendition: RenditionName | null) => string): PlaybackSource[] {
-  const metadata = audioMetadata(media.metadata)
-  if (!metadata) return []
-  return [{
-    url: link(null),
-    type: audioSourceType(media.mimeType, metadata.codecs),
+/** Sources d'un son : rendu AAC (audio A2), puis l'original s'il a des métadonnées audio et se lit tel quel. */
+function audioSources(media: SourceMedia, renditions: readonly SourceRendition[], link: (rendition: RenditionName | null) => string): PlaybackSource[] {
+  const sources: PlaybackSource[] = renditions.filter(rendition => rendition.name === 'aac').map(rendition => ({
+    url: link('aac'),
+    type: audioSourceType(rendition.mimeType, rendition.codecs || null),
     width: null,
     height: null,
-    bitrate: metadata.bitrate,
-    size: media.size,
-    rendition: null,
-  }]
+    bitrate: rendition.bitrate,
+    size: rendition.size,
+    rendition: 'aac',
+  }))
+  const metadata = audioMetadata(media.metadata)
+  if (metadata && !isConvertedAudioContainer(metadata.container)) {
+    sources.push({
+      url: link(null),
+      type: audioSourceType(media.mimeType, metadata.codecs),
+      width: null,
+      height: null,
+      bitrate: metadata.bitrate,
+      size: media.size,
+      rendition: null,
+    })
+  }
+  return sources
 }
 
 /** Sources d'un média (voir l'en-tête) ; `link(null)` = adresse de l'original, `link(nom)` = celle d'un rendu. */
@@ -93,7 +105,7 @@ export function playbackSources(
   renditions: readonly SourceRendition[],
   link: (rendition: RenditionName | null) => string,
 ): PlaybackSource[] {
-  if (media.kind === 'AUDIO') return audioSources(media, link)
+  if (media.kind === 'AUDIO') return audioSources(media, renditions, link)
   if (media.kind !== 'VIDEO') return []
   const byName = new Map<RenditionName, SourceRendition>()
   for (const rendition of renditions) {

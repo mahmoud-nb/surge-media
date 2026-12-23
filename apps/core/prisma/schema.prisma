@@ -758,15 +758,16 @@ model MediaJob {
 model MediaRendition {
   id         String   @id @default(cuid())
   mediaId    String
-  /// h264 | av1
+  /// h264 | av1 (vidéos), aac (sons)
   name       String
-  /// mp4 | webm
+  /// mp4 | webm | m4a
   container  String
   mimeType   String
   /// Chaîne RFC 6381 (avc1.640028,mp4a.40.2)
   codecs     String
-  width      Int
-  height     Int
+  /// null pour le rendu d'un son
+  width      Int?
+  height     Int?
   duration   Float
   /// Débit moyen (bit/s)
   bitrate    Int

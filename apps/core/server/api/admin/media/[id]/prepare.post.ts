@@ -1,3 +1,4 @@
+import { CONVERTED_MIME_TYPES } from '#shared/utils/media'
 import { useAudioPreparation } from '../../../../lib/media/handlers/audio'
 import { useVideoPreparation } from '../../../../lib/media/handlers/video'
 import { findMedia, prepareStoredMedia, toMediaDetail } from '../../../../lib/media/service'
@@ -9,12 +10,13 @@ import { findMedia, prepareStoredMedia, toMediaDetail } from '../../../../lib/me
  * retirées, pochette reprise comme affiche s'il n'en a pas, selon NUXT_MEDIA_AUDIO_PREPARE
  * (architecture-audio.md § 7.5). Mêmes droits que le remplacement du fichier (portée media:write). Fichier
  * modifié : nouvelle version (anciennes URL redirigées) ; rien à faire : même version, média marqué comme
- * examiné. 400 si ce n'est ni une vidéo MP4/MOV ni un son, ou si la préparation est désactivée ;
+ * examiné. 400 si ce n'est ni une vidéo MP4/MOV ni un son lu tel quel, ou si la préparation est désactivée ;
  * 409 IN_TRASH, VERSION_CONFLICT.
  */
 export default defineEventHandler(async (event) => {
   const { media } = await requireMediaAccess(event, () => findMedia(getRouterParam(event, 'id') ?? ''), 'media:write')
-  if (media.kind === 'AUDIO') {
+  // Format converti (AIFF, WMA…) : jamais préparé, seul son rendu est lu.
+  if (media.kind === 'AUDIO' && !CONVERTED_MIME_TYPES.includes(media.mimeType)) {
     if (!useAudioPreparation().metadata) {
       throw createError({ statusCode: 400, statusMessage: 'Audio preparation is disabled on this server (NUXT_MEDIA_AUDIO_PREPARE).' })
     }

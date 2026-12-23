@@ -10,10 +10,11 @@ export interface MediaRules {
   maxUploadSizes?: Partial<Record<string, number>>
   acceptedTypes: Partial<Record<string, Record<string, string>>>
   /**
-   * Traitement des vidéos (phase D3) : quand il est actif, `acceptedTypes.VIDEO` comprend déjà les
-   * formats convertis après l'envoi, dont `convertedTypes` donne les extensions (mkv, avi…).
+   * Traitement des vidéos et des sons (phase D3, audio A2) : quand il est actif, `acceptedTypes` comprend déjà les
+   * formats convertis après l'envoi, dont `convertedTypes` (vidéos : mkv, avi…) et `convertedAudioTypes` (sons :
+   * aiff, wma…) donnent les extensions.
    */
-  videoProcessing?: { mode: string, active: boolean, convertedTypes: readonly string[] }
+  videoProcessing?: { mode: string, active: boolean, convertedTypes: readonly string[], convertedAudioTypes?: readonly string[] }
   /** Préparation des sons (A1-2) : métadonnées descriptives et pochette retirées, sauf `NUXT_MEDIA_AUDIO_PREPARE=none`. */
   audioPreparation?: boolean
 }
@@ -39,14 +40,25 @@ const CLIENT_TYPE_ALIASES: Record<string, string> = {
   'audio/vnd.wave': 'audio/wav',
   'audio/x-flac': 'audio/flac',
   'audio/opus': 'audio/ogg',
+  // Sons convertis (audio A2).
+  'audio/x-aiff': 'audio/aiff',
+  'audio/amr-wb': 'audio/amr',
+  'audio/x-aac': 'audio/aac',
+  'audio/aacp': 'audio/aac',
+  'audio/vnd.dlna.adts': 'audio/aac',
+  'audio/matroska': 'audio/x-matroska',
+  'audio/3gpp2': 'audio/3gpp',
 }
 
 /**
- * Extensions reconnues en plus de celles de `convertedTypes` : MPEG-TS des caméscopes AVCHD (le
- * serveur les reconnaît comme video/mp2t, d'après leur contenu).
+ * Extensions reconnues en plus de celles des formats convertis : MPEG-TS des caméscopes AVCHD, variantes d'AIFF,
+ * d'AMR et de 3GP audio (le serveur les reconnaît d'après leur contenu).
  */
 const CONVERTED_EXTENSION_ALIASES: Record<string, readonly string[]> = {
-  ts: ['mts', 'm2ts'],
+  'ts': ['mts', 'm2ts'],
+  'aiff': ['aif', 'aifc'],
+  'amr': ['awb'],
+  '3gp': ['3ga'],
 }
 
 function fileExtension(name: string): string {
@@ -119,12 +131,20 @@ export function useMediaUpload() {
   }
 
   /**
-   * Extensions des formats convertis après l'envoi (« mkv », « avi »… plus « mts », « m2ts »), quand le
-   * traitement des vidéos est actif et que les vidéos sont acceptées ; sinon aucune.
+   * Extensions des formats convertis après l'envoi (« mkv », « aiff »… plus leurs variantes « mts », « aif »), quand
+   * le traitement est actif, pour les genres retenus ; sinon aucune.
    */
   function convertedExtensions(rules: MediaRules, kinds?: readonly string[]): string[] {
-    if (!rules.videoProcessing?.active || !kindsOf(rules, kinds).includes('VIDEO')) return []
-    return [...new Set(rules.videoProcessing.convertedTypes.flatMap(extension => [extension, ...(CONVERTED_EXTENSION_ALIASES[extension] ?? [])]))]
+    const processing = rules.videoProcessing
+    if (!processing?.active) return []
+    const extensions = kindsOf(rules, kinds).flatMap(kind =>
+      kind === 'VIDEO' ? processing.convertedTypes : kind === 'AUDIO' ? processing.convertedAudioTypes ?? [] : [])
+    return [...new Set(extensions.flatMap(extension => [extension, ...(CONVERTED_EXTENSION_ALIASES[extension] ?? [])]))]
+  }
+
+  /** Genres retenus dont un format converti porte cette extension (« 3gp » : vidéo ou son). */
+  function kindsForConvertedExtension(extension: string, rules: MediaRules, kinds?: readonly string[]): string[] {
+    return kindsOf(rules, kinds).filter(kind => convertedExtensions(rules, [kind]).includes(extension))
   }
 
   /**
@@ -161,7 +181,7 @@ export function useMediaUpload() {
     const type = CLIENT_TYPE_ALIASES[file.type] ?? file.type
     const allowed = kindsOf(rules, kinds)
     const matching = type ? kindsForType(type, rules, kinds) : []
-    if (!matching.length && convertedExtensions(rules, kinds).includes(fileExtension(file.name))) matching.push('VIDEO')
+    if (!matching.length) matching.push(...kindsForConvertedExtension(fileExtension(file.name), rules, kinds))
     if (type && !matching.length) return t('media.errors.UNSUPPORTED_TYPE', { types: acceptedExtensions(rules, kinds) })
     // Type inconnu du navigateur, ou MP4 / WebM qui peut être une vidéo ou un son : la plus grande des limites
     // possibles (le serveur appliquera celle du genre reconnu).

@@ -73,6 +73,7 @@ describe('resolveVideoProcessingSettings', () => {
       hls: 'auto',
       hlsMinDuration: 30,
       hlsLadder: [1080, 720, 480, 360],
+      audioRendition: 'auto',
     })
     expect(warnings).toEqual([])
     expect(resolveVideoProcessingSettings({}, 1).threads).toBe(1)

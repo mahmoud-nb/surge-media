@@ -82,7 +82,7 @@ describe('SmUploader', () => {
     expect(input.attributes('aria-describedby')).toBe(help.attributes('id'))
     expect(plain(help.text())).toContain('Images : JPG, PNG, 1 000 o au plus.')
     expect(plain(help.text())).toContain('Vidéos : MP4, 4,9 ko au plus.')
-    expect(plain(help.text())).toContain('Vidéos converties après l\'envoi : MKV.')
+    expect(plain(help.text())).toContain('Formats convertis après l\'envoi : MKV.')
     expect(plain(help.text())).toContain('Envois restants : 5.')
     expect(input.attributes('accept')).toContain('image/png')
     expect(input.attributes('accept')).toContain('.mkv')

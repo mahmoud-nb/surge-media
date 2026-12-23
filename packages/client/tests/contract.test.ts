@@ -31,7 +31,7 @@ import type {
 import { API_ERRORS } from '../../../apps/core/shared/utils/api'
 import type { OperationsAlertCode, OpsEventType } from '../../../apps/core/shared/utils/ops-alerts'
 import type { MediaChangeField, WebhookEventType } from '../../../apps/core/shared/utils/webhooks'
-import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
+import { ACCEPTED_MEDIA_TYPES, CONVERTED_AUDIO_TYPES, CONVERTED_MIME_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
 import type { HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
 import { possibleTypes, UPLOAD_FILE_TYPES } from '../src/upload/file-types'
@@ -125,16 +125,16 @@ describe('types du client = schémas de l\'API', () => {
   })
 
   it('types de fichiers du client = ceux que le serveur sait recevoir (extension, genre, format converti)', () => {
-    const server: Record<string, string> = { ...CONVERTED_VIDEO_TYPES }
+    const server: Record<string, string> = { ...CONVERTED_VIDEO_TYPES, ...CONVERTED_AUDIO_TYPES }
     for (const types of Object.values(ACCEPTED_MEDIA_TYPES)) Object.assign(server, types)
     expect(Object.fromEntries(Object.entries(UPLOAD_FILE_TYPES).map(([type, entry]) => [type, entry.extension]))).toEqual(server)
     for (const [type, entry] of Object.entries(UPLOAD_FILE_TYPES)) {
       expect(entry.kind, type).toBe(mediaKindForMime(type)?.toLowerCase())
-      expect(entry.converted, type).toBe(type in CONVERTED_VIDEO_TYPES)
+      expect(entry.converted, type).toBe(CONVERTED_MIME_TYPES.includes(type))
     }
   })
 
-  it('reclassement après l\'analyse : mêmes types possibles que le serveur (MP4 / WebM sans image, Ogg Theora, FLAC après ID3)', () => {
+  it('reclassement après l\'analyse : mêmes types possibles que le serveur (MP4, WebM, MKV sans image, Ogg Theora, FLAC après ID3)', () => {
     for (const type of Object.keys(UPLOAD_FILE_TYPES)) expect(possibleTypes(type), type).toEqual(possibleMimeTypes(type))
   })
 

@@ -50,6 +50,7 @@ export const fr = {
     },
     errors: {
       NO_VIDEO_TRACK: 'Le fichier ne contient pas d\'image vidéo.',
+      NO_AUDIO_TRACK: 'Le fichier ne contient aucun son lisible.',
       UNREADABLE: 'Le fichier vidéo est illisible.',
       CONVERSION_FAILED: 'La conversion de la vidéo a échoué.',
       TOO_LONG: 'La vidéo dépasse la durée maximale de traitement.',
@@ -79,7 +80,7 @@ export const fr = {
       image: 'Images : {types}, {max} au plus.',
       video: 'Vidéos : {types}, {max} au plus.',
       audio: 'Audio : {types}, {max} au plus.',
-      converted: 'Vidéos converties après l\'envoi : {types}.',
+      converted: 'Formats convertis après l\'envoi : {types}.',
       remaining: 'Envois restants : {count}.',
     },
     unavailable: 'L\'envoi de fichiers n\'est pas disponible.',

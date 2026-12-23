@@ -6,7 +6,7 @@
  *  2. reconnaître sa signature (server/lib/media/sniff.ts) ;
  *  3. écrire son gestionnaire côté serveur (server/lib/media/handlers/) et l'inscrire au registre.
  * Le schéma Prisma prévoit déjà le genre DOCUMENT. Vidéos : phase D (architecture-phase-d.md) ; audio :
- * architecture-audio.md.
+ * architecture-audio.md, puis architecture-audio-a2.md (rendu AAC, formats convertis).
  */
 
 export const MEDIA_KINDS = ['IMAGE', 'VIDEO', 'AUDIO', 'DOCUMENT', 'OTHER'] as const
@@ -62,9 +62,30 @@ export const CONVERTED_VIDEO_TYPES: Readonly<Record<string, string>> = {
   'video/ogg': 'ogv',
   'video/x-ms-wmv': 'wmv',
 }
-export const CONVERTED_MIME_TYPES: readonly string[] = Object.keys(CONVERTED_VIDEO_TYPES)
 
-/** Types acceptés selon que le traitement des vidéos est actif ou non. */
+/**
+ * Sons acceptés **seulement quand le traitement est actif** (.claude/architecture-audio-a2.md, DA17) : type MIME →
+ * extension. Même règle que les vidéos converties : original conservé, lecture par le rendu AAC. MP2, DSD,
+ * Monkey's Audio, WavPack et les fichiers protégés (DRM) restent refusés.
+ */
+export const CONVERTED_AUDIO_TYPES: Readonly<Record<string, string>> = {
+  'audio/aiff': 'aiff',
+  'audio/x-ms-wma': 'wma',
+  'audio/amr': 'amr',
+  'audio/aac': 'aac',
+  'audio/x-caf': 'caf',
+  'audio/x-matroska': 'mka',
+  'audio/3gpp': '3gp',
+}
+
+/** Formats convertis après l'envoi, par genre. */
+export const CONVERTED_MEDIA_TYPES: Partial<Record<MediaKind, Readonly<Record<string, string>>>> = {
+  VIDEO: CONVERTED_VIDEO_TYPES,
+  AUDIO: CONVERTED_AUDIO_TYPES,
+}
+export const CONVERTED_MIME_TYPES: readonly string[] = [...Object.keys(CONVERTED_VIDEO_TYPES), ...Object.keys(CONVERTED_AUDIO_TYPES)]
+
+/** Types acceptés selon que le traitement des vidéos et des sons est actif ou non. */
 export function acceptedMimeTypes(videoProcessingActive: boolean): readonly string[] {
   return videoProcessingActive ? [...ACCEPTED_MIME_TYPES, ...CONVERTED_MIME_TYPES] : ACCEPTED_MIME_TYPES
 }
@@ -103,11 +124,13 @@ export function hasPosterImage(kind: string): boolean {
 
 export function mediaKindForMime(mimeType: string): MediaKind | undefined {
   if (mimeType in CONVERTED_VIDEO_TYPES) return 'VIDEO'
+  if (mimeType in CONVERTED_AUDIO_TYPES) return 'AUDIO'
   return ENABLED_MEDIA_KINDS.find(kind => mimeType in (ACCEPTED_MEDIA_TYPES[kind] ?? {}))
 }
 
 export function extensionForMime(mimeType: string): string | undefined {
   if (mimeType in CONVERTED_VIDEO_TYPES) return CONVERTED_VIDEO_TYPES[mimeType]
+  if (mimeType in CONVERTED_AUDIO_TYPES) return CONVERTED_AUDIO_TYPES[mimeType]
   const kind = mediaKindForMime(mimeType)
   return kind ? ACCEPTED_MEDIA_TYPES[kind]?.[mimeType] : undefined
 }
@@ -116,15 +139,21 @@ export function extensionForMime(mimeType: string): string | undefined {
  * Types qu'un type reconnu d'après les premiers octets peut encore devenir après l'analyse
  * (.claude/architecture-audio.md § 4.1) : un MP4 ou un WebM est une vidéo s'il porte une piste vidéo, sinon un
  * son (et un M4A avec une piste vidéo est une vidéo) ; un Ogg audio dont un flux Theora apparaît plus loin est
- * une vidéo convertie ; un fichier qui commence par une balise ID3 peut être un FLAC. Le gestionnaire du genre
- * tranche (`MediaTypeChange`) ; jamais vers un autre type que ceux-ci.
+ * une vidéo convertie ; un fichier qui commence par une balise ID3 peut être un FLAC ou un AAC brut. Matroska,
+ * 3GP et ASF : la signature ne dit pas s'il y a une image, un fichier sans piste vidéo est un son
+ * (.claude/architecture-audio-a2.md, DA18). Le gestionnaire du genre tranche (`MediaTypeChange`) ; jamais vers un
+ * autre type que ceux-ci.
  */
 const RECLASSIFIABLE_TYPES: Readonly<Record<string, readonly string[]>> = {
   'video/mp4': ['audio/mp4'],
   'audio/mp4': ['video/mp4'],
   'video/webm': ['audio/webm'],
   'audio/ogg': ['video/ogg'],
-  'audio/mpeg': ['audio/flac'],
+  'audio/mpeg': ['audio/flac', 'audio/aac'],
+  'video/x-matroska': ['audio/x-matroska'],
+  'video/3gpp': ['audio/3gpp'],
+  'video/3gpp2': ['audio/3gpp'],
+  'video/x-ms-wmv': ['audio/x-ms-wma'],
 }
 
 /** Le type reconnu, puis ceux qu'il peut devenir après l'analyse (pure). */
@@ -160,7 +189,7 @@ export const MEDIA_ERROR_CODES = [
   'TRACK_NOT_FOUND', // piste de texte inconnue pour cette vidéo (404)
   'TRACK_LIMIT_REACHED', // nombre maximal de pistes de texte atteint pour cette vidéo (409)
   'INVALID_TEXT_TRACK', // fichier de sous-titres illisible (422, data.line, data.detail)
-  'PROCESSING_DISABLED', // traitement des vidéos inactif (aucun mode, ou aucun processus de travail vu) (409)
+  'PROCESSING_DISABLED', // traitement des vidéos et des sons inactif (aucun mode, ou aucun processus de travail vu) (409)
   'PROCESSING_PENDING', // diffusion retenue tant qu'une piste de métadonnées n'est pas retirée (503, Retry-After)
   'SOURCE_REF_EXISTS', // envoi dont la référence d'origine existe déjà dans le projet (409, data.mediaId)
 ] as const

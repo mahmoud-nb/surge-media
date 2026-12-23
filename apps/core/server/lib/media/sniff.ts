@@ -1,5 +1,5 @@
 import { open } from 'node:fs/promises'
-import { id3Header, isAdtsHeader, mpegFrameHeader, sameMpegStream } from './audio/mpeg-frame'
+import { adtsFrameHeader, id3Header, isAdtsHeader, mpegFrameHeader, sameAdtsStream, sameMpegStream } from './audio/mpeg-frame'
 
 /**
  * Détection du type réel d'un fichier d'après ses premiers octets (« signature »), jamais
@@ -11,17 +11,18 @@ import { id3Header, isAdtsHeader, mpegFrameHeader, sameMpegStream } from './audi
  * `detectMimeType` est pure (testée) : elle sert aussi pendant la réception d'un envoi, dès que
  * les premiers octets sont arrivés (refus immédiat d'un type non accepté, limite de taille du genre).
  *
- * Reconnaître un format ne suffit pas à l'accepter : les formats convertis par le traitement des vidéos
- * (MKV, AVI, 3GP, MPEG-TS, OGV, WMV : phase D3, DD32) sont toujours reconnus ici, mais acceptés
+ * Reconnaître un format ne suffit pas à l'accepter : les formats convertis par le traitement (vidéos MKV, AVI,
+ * 3GP, MPEG-TS, OGV, WMV : phase D3, DD32 ; sons AIFF, WMA, AMR, AAC brut, CAF : audio A2, DA17) sont toujours
+ * reconnus ici, mais acceptés
  * seulement quand le traitement est actif (`acceptedMimeTypes`, règles d'envoi de limits.ts). Leur
  * type détecté fixe aussi le format d'entrée imposé à ffmpeg, qui ne devine jamais seul.
  *
- * Un MP4 ou un WebM peut être une vidéo ou un son : le type rendu ici (`video/mp4`, `video/webm` pour les
- * marques courantes) n'est que le premier candidat, le gestionnaire tranche après l'analyse des pistes
- * (`possibleMimeTypes`, .claude/architecture-audio.md § 4.1).
+ * Un MP4, un WebM, un Matroska, un 3GP ou un ASF (WMV, WMA) peut être une vidéo ou un son : le type rendu ici
+ * (`video/…` pour les marques courantes) n'est que le premier candidat, le gestionnaire tranche après l'analyse
+ * des pistes (`possibleMimeTypes`, .claude/architecture-audio.md § 4.1, architecture-audio-a2.md § 4).
  *
  * Ajouter un format = ajouter sa signature ci-dessous et le déclarer dans ACCEPTED_MEDIA_TYPES, ou dans
- * CONVERTED_VIDEO_TYPES pour une vidéo lue seulement par ffmpeg (shared/utils/media.ts).
+ * CONVERTED_VIDEO_TYPES ou CONVERTED_AUDIO_TYPES s'il n'est lu que par ffmpeg (shared/utils/media.ts).
  */
 
 /**
@@ -137,9 +138,9 @@ function oggType(header: Buffer): string | undefined {
 
 /**
  * Balise ID3v2 en tête : MP3 le plus souvent, FLAC parfois (l'ID3 est alors retiré à la préparation). Quand la
- * fin de la balise tient dans les octets examinés, ce qui suit tranche : `fLaC` → FLAC ; flux ADTS (AAC brut)
- * ou trame MPEG des couches I et II → non reconnu. Sinon (grosse pochette dans la balise), le gestionnaire
- * audio cherche les trames et réaffecte un FLAC à `audio/flac`.
+ * fin de la balise tient dans les octets examinés, ce qui suit tranche : `fLaC` → FLAC ; flux ADTS → AAC brut ;
+ * trame MPEG des couches I et II → non reconnu. Sinon (grosse pochette dans la balise), le gestionnaire audio
+ * cherche les trames et réaffecte un FLAC à `audio/flac`, un AAC brut à `audio/aac`.
  */
 function id3Type(header: Buffer): string | undefined {
   const tag = id3Header(header)
@@ -147,12 +148,29 @@ function id3Type(header: Buffer): string | undefined {
   const end = tag.length
   if (end + 4 <= header.length) {
     if (ascii(header, end, 4) === 'fLaC') return 'audio/flac'
+    if (isAdtsAudio(header, end)) return 'audio/aac'
     if (isAdtsHeader(header, end)) return undefined
     const frame = mpegFrameHeader(header, end)
     if (frame && frame.layer !== 3) return undefined
   }
   return 'audio/mpeg'
 }
+
+/**
+ * AAC brut (ADTS) : trame valide à `start`, suivie d'une deuxième du même flux quand elle tient dans les octets
+ * examinés (le gestionnaire en vérifie ensuite quatre). Même méthode que le MP3.
+ */
+function isAdtsAudio(header: Buffer, start = 0): boolean {
+  const first = adtsFrameHeader(header, start)
+  if (!first) return false
+  const next = start + first.length
+  if (next + 7 > header.length) return true
+  const second = adtsFrameHeader(header, next)
+  return second !== null && sameAdtsStream(first, second)
+}
+
+/** AMR à bande étroite et large (RFC 4867, § 5), un seul canal : ligne de texte en tête. */
+const AMR_SIGNATURES = ['#!AMR\n', '#!AMR-WB\n']
 
 /**
  * MP3 sans balise ID3 : trame MPEG de couche III valide au début, suivie d'une deuxième trame du même flux à la
@@ -204,8 +222,14 @@ const SIGNATURES: { mimeType: string | ((header: Buffer) => string | undefined),
   { mimeType: 'audio/wav', matches: h => ascii(h, 0, 4) === 'RIFF' && ascii(h, 8, 4) === 'WAVE' },
   { mimeType: 'audio/flac', matches: h => ascii(h, 0, 4) === 'fLaC' },
   { mimeType: id3Type, matches: h => ascii(h, 0, 3) === 'ID3' },
+  // Sons convertis par le traitement (.claude/architecture-audio-a2.md § 4) : acceptés seulement quand il est actif.
+  { mimeType: 'audio/aiff', matches: h => ascii(h, 0, 4) === 'FORM' && ['AIFF', 'AIFC'].includes(ascii(h, 8, 4)) },
+  { mimeType: 'audio/amr', matches: h => AMR_SIGNATURES.some(signature => ascii(h, 0, signature.length) === signature) },
+  // CAF : version 1 du format, la seule.
+  { mimeType: 'audio/x-caf', matches: h => ascii(h, 0, 4) === 'caff' && h[4] === 0 && h[5] === 1 },
   { mimeType: 'video/mp2t', matches: isTransportStream },
-  // En dernier : heuristique sans signature fixe.
+  // En dernier : heuristiques sans signature fixe.
+  { mimeType: 'audio/aac', matches: h => isAdtsAudio(h) },
   { mimeType: 'audio/mpeg', matches: isMpegAudio },
 ]
 

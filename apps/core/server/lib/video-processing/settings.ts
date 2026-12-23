@@ -16,7 +16,7 @@ import {
 import { log, type LogFunction } from '../log'
 
 /**
- * Réglages du traitement des vidéos (phase D3, architecture § 38). `resolveVideoProcessingSettings`
+ * Réglages du traitement des vidéos (phase D3, architecture § 38) et des sons (audio A2). `resolveVideoProcessingSettings`
  * est pur (testé) : les valeurs viennent de `runtimeConfig` (variables NUXT_*, converties par destr :
  * nombres, booléens, chaînes) ; une valeur invalide reprend la valeur par défaut avec un avertissement,
  * jamais d'arrêt du serveur.
@@ -45,6 +45,8 @@ export interface VideoProcessingSettings {
   hlsMinDuration: number
   /** Définitions du streaming (petits côtés, du plus grand au plus petit, sous-ensemble de HLS_LADDER_SIDES). */
   hlsLadder: number[]
+  /** Rendu AAC des sons (NUXT_AUDIO_RENDITION, .claude/architecture-audio-a2.md § 5). */
+  audioRendition: RenditionMode
 }
 
 export interface VideoProcessingRaw {
@@ -65,6 +67,7 @@ export interface VideoProcessingRaw {
     hlsMinDuration?: unknown
     hlsLadder?: unknown
   }
+  audio?: { rendition?: unknown }
 }
 
 const MIB = 1024 * 1024
@@ -140,6 +143,7 @@ export function resolveVideoProcessingSettings(
     hls: choice(video.hls, HLS_MODES, 'auto', 'NUXT_VIDEO_HLS', warn),
     hlsMinDuration: integer(video.hlsMinDuration, HLS_MIN_DURATION, 0, 86_400, 'NUXT_VIDEO_HLS_MIN_DURATION', warn),
     hlsLadder: ladder(video.hlsLadder, warn),
+    audioRendition: choice(raw.audio?.rendition, RENDITION_MODES, 'auto', 'NUXT_AUDIO_RENDITION', warn),
   }
 }
 

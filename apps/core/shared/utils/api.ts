@@ -116,7 +116,7 @@ export const DELEGATED_SUBJECT_MAX_LENGTH = 128
 /** Contrainte « nombre de fichiers » d'un jeton délégué. */
 export const DELEGATED_MAX_FILES = 1000
 /** Types de fichiers qu'un jeton délégué peut restreindre. */
-export const DELEGATED_MAX_TYPES = 20
+export const DELEGATED_MAX_TYPES = 40
 /** Liens signés demandés avec un jeton délégué : 1 h au plus (jamais de lien long). */
 export const DELEGATED_SIGNED_URL_MAX_TTL = 3600
 
