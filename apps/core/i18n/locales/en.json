@@ -305,6 +305,12 @@
             "stale": "Confirm the use",
             "commercial": "See the declared use"
           }
+        },
+        "opsAlert": {
+          "since": "Since {date}",
+          "link": "Open monitoring",
+          "subscribe": "Nobody is notified when this installation runs into a problem: disk almost full, storage unreachable, videos stuck…",
+          "subscribeLink": "Receive alerts by email"
         }
       },
       "projects": {
@@ -2683,7 +2689,7 @@
     },
     "monitoringSection": {
       "title": "Monitoring",
-      "description": "What this server sends to your monitoring tools. These settings come from environment variables."
+      "description": "Alerts, traces, logs and metrics of this server. These settings come from environment variables."
     },
     "monitoring": {
       "on": "On",
@@ -2741,6 +2747,48 @@
         "title": "Metrics (/metrics)",
         "enabledText": "Prometheus can read the metrics of this server with the NUXT_METRICS_TOKEN token.",
         "disabledText": "NUXT_METRICS_TOKEN is not set: the route answers 404."
+      },
+      "alerts": {
+        "title": "Alerts",
+        "description": "Conditions checked every minute by this server. A stopped server warns nobody: keep an external probe on /api/health.",
+        "mail": {
+          "label": "Email",
+          "subscribers": "No administrator subscribed | {count} administrator subscribed | {count} administrators subscribed",
+          "unavailable": "Email sending not configured (NUXT_SMTP_HOST, NUXT_SMTP_FROM)",
+          "link": "Manage my subscription"
+        },
+        "webhook": {
+          "label": "Operations webhook",
+          "disabledBy": {
+            "unset": "Not configured (NUXT_ALERTS_WEBHOOK_URL)",
+            "demo": "Disabled in demo mode",
+            "url_invalid": "NUXT_ALERTS_WEBHOOK_URL is not an http or https address: nothing is sent.",
+            "secret_missing": "NUXT_ALERTS_WEBHOOK_SECRET is not set: nothing is sent.",
+            "secret_invalid": "NUXT_ALERTS_WEBHOOK_SECRET is not a valid secret (at least 24 bytes, in base64): nothing is sent."
+          }
+        },
+        "openTitle": "Open alerts",
+        "none": "No open alert.",
+        "since": "Since {date}",
+        "silent": "Nobody was notified.",
+        "resolvedTitle": "Last resolved alerts",
+        "period": "From {from} to {to}",
+        "test": {
+          "button": "Send a test message",
+          "hint": "To your email address and to the operations webhook, depending on what is configured.",
+          "title": "Test message",
+          "mail": {
+            "sent": "Email sent to {email}.",
+            "failed": "Email rejected by the SMTP server: the reason is in the server log.",
+            "unavailable": "Email: sending not configured."
+          },
+          "webhook": {
+            "sent": "Webhook: message accepted.",
+            "failed": "Webhook: message rejected (response {status}).",
+            "unreachable": "Webhook: endpoint unreachable.",
+            "unavailable": "Webhook: not configured."
+          }
+        }
       }
     },
     "license": {
@@ -3153,6 +3201,55 @@
       "textAction": "Details are on the Statistics page:",
       "unsubscribe": "You receive this message because your account is subscribed to the monthly report. To unsubscribe, open “My account”.",
       "accountLink": "Open “My account”"
+    },
+    "opsAlerts": {
+      "subject": {
+        "opened": "{app} alert: {title}",
+        "reminder": "{app}, still ongoing: {title}",
+        "resolved": "{app}, resolved: {title}"
+      },
+      "subjectMany": {
+        "opened": "{app}: {count} alerts",
+        "reminder": "{app}: {count} alerts still ongoing",
+        "resolved": "{app}: {count} alerts resolved"
+      },
+      "heading": "Operations alerts",
+      "sections": {
+        "opened": "New",
+        "reminder": "Still ongoing",
+        "resolved": "Resolved"
+      },
+      "dates": {
+        "open": "Since {opened}",
+        "resolved": "From {opened} to {resolved}"
+      },
+      "action": "Open monitoring",
+      "textAction": "Details are in Settings › Monitoring:",
+      "unsubscribe": "You receive this message because your account is subscribed to operations alerts. To unsubscribe, open “My account”.",
+      "message": {
+        "opened": "{title}.",
+        "reminder": "Still ongoing: {title}.",
+        "resolved": "Resolved: {title}."
+      },
+      "test": {
+        "subject": "{app}: test message",
+        "heading": "Test message",
+        "intro": "Operations alerts from {site} can reach you at this address. This message does not report any problem.",
+        "message": "Test message: operations alerts do arrive here."
+      }
+    },
+    "credentialExpiring": {
+      "subject": "{app}: “{name}” expires soon",
+      "subjectMany": "{app}: {count} API credentials expire soon",
+      "heading": "Expiring soon",
+      "intro": "An API credential is about to expire. After that date, applications still using it will be rejected.",
+      "introMany": "API credentials are about to expire. After the date shown, applications still using them will be rejected.",
+      "items": {
+        "secret": "Secret key “{name}”, project “{project}”: {date}",
+        "personal": "Personal token “{name}”: {date}"
+      },
+      "open": "Open",
+      "next": "To avoid an interruption, rotate the key (the old one stays valid until it expires) or create a new token. A credential you no longer use can simply expire."
     }
   },
   "mfa": {
@@ -3241,6 +3338,24 @@
       "unsubscribedDone": "You will no longer receive the monthly report.",
       "languageDone": "Report language saved.",
       "unavailable": "Not available: sending email is not configured on this installation, or its statistics are turned off."
+    },
+    "alerts": {
+      "title": "Operations alerts",
+      "statusOn": "On",
+      "statusOff": "Off",
+      "description": "An email to {email} when this installation runs into a problem: disk almost full, storage unreachable, videos stuck, server errors, license to renew. A second one once it is solved.",
+      "first": "A problem that lasts is repeated every day, the license every week.",
+      "language": {
+        "fr": "Messages sent in French.",
+        "en": "Messages sent in English."
+      },
+      "useLanguage": "Receive them in English",
+      "subscribe": "Subscribe",
+      "unsubscribe": "Unsubscribe",
+      "subscribedDone": "Subscription to alerts saved.",
+      "unsubscribedDone": "You will no longer receive alerts.",
+      "languageDone": "Alert language saved.",
+      "unavailable": "Unavailable: email sending is not configured on this installation."
     }
   },
   "demo": {
@@ -3749,6 +3864,65 @@
     "revokeWarning": {
       "key": "This key was not called in the last 7 days. | This key was called once in the last 7 days: the application using it will receive a 401 error. | This key was called {count} times in the last 7 days: the applications using it will receive a 401 error.",
       "token": "This token was not called in the last 7 days. | This token was called once in the last 7 days: the script using it will receive a 401 error. | This token was called {count} times in the last 7 days: the scripts using it will receive a 401 error."
+    }
+  },
+  "opsAlerts": {
+    "codes": {
+      "disk_low": {
+        "title": "Low disk space",
+        "text": "{free} free out of {total} ({roles}).",
+        "advice": "Free some space or enlarge the volume: once full, it blocks uploads and writes."
+      },
+      "storage_unreachable": {
+        "title": "Media storage unreachable",
+        "text": "Files can no longer be read or written.",
+        "advice": "Check that the volume is mounted or, with S3, the endpoint, the access keys and the network."
+      },
+      "database_unreachable": {
+        "title": "Database unreachable",
+        "text": "The server no longer gets an answer from the database.",
+        "advice": "Check that the database is running and that DATABASE_URL is still valid."
+      },
+      "database_pressure": {
+        "title": "SQLite database under pressure",
+        "text": "Over the last 15 minutes, accesses that timed out: {busy}; slow operations: {slow}; loaded minutes: {loaded}.",
+        "advice": "For sustained traffic or several processes, move to PostgreSQL or MySQL."
+      },
+      "video_stuck": {
+        "title": "Video processing stopped",
+        "text": "Jobs waiting: {queued}, the first one since {since}. None is running.",
+        "advice": "Check that the worker process is running and that ffmpeg works."
+      },
+      "video_failures": {
+        "title": "Video processing failures",
+        "text": "{failed} final failures over the last hour.",
+        "advice": "The reason is shown on the page of each video and written to the server log."
+      },
+      "webhooks_backlog": {
+        "title": "Webhook deliveries running late",
+        "text": "{queued} deliveries waiting.",
+        "advice": "A slow or unreachable endpoint lengthens the queue: open the webhook history of your projects."
+      },
+      "http_errors": {
+        "title": "Server errors",
+        "text": "{errors} 5xx responses out of {requests} in 10 minutes ({share}).",
+        "advice": "The details of each error are in the server log."
+      },
+      "license_expiring": {
+        "title": "Commercial license to renew",
+        "text": "{detail}",
+        "advice": "A new license is installed in Settings › License."
+      }
+    },
+    "roles": {
+      "storage": "media storage",
+      "database": "SQLite database",
+      "temp": "temporary files"
+    },
+    "license_states": {
+      "expiring": "It expires on {date}.",
+      "grace": "It expired on {date}; paid features stay active until {end}.",
+      "expired": "It expired on {date}; paid features are disabled."
     }
   }
 }

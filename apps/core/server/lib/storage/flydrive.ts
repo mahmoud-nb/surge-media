@@ -1,5 +1,6 @@
 import { once } from 'node:events'
 import { ReadStream } from 'node:fs'
+import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import type { Disk } from 'flydrive'
@@ -109,6 +110,8 @@ export function createFlydriveStorage(driver: string, disk: Disk, prefix = '', r
     },
 
     async healthcheck() {
+      // Dossier local disparu ou volume démonté : `exists` répondrait simplement « absent ».
+      if (localRoot) await access(localRoot)
       await disk.exists(full('.healthcheck'))
     },
   }

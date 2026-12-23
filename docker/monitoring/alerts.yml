@@ -1,4 +1,6 @@
 # Règles d'alerte suggérées pour SurgeMedia (setup.md, § 14.1). Seuils à adapter à votre trafic.
+# Le serveur surveille aussi ces conditions lui-même et prévient par e-mail ou webhook (§ 14.5) ; SurgeMediaDown et
+# SurgeMediaEventLoopBlocked n'existent qu'ici : un serveur arrêté ou figé ne prévient personne.
 groups:
   - name: surge-media
     rules:
@@ -43,3 +45,10 @@ groups:
         labels: { severity: info }
         annotations:
           summary: "Licence commerciale échue dans moins de 30 jours / Commercial licence expires in less than 30 days"
+
+      # Conditions que le serveur est seul à voir : disque, stockage, base, échecs vidéo, webhooks en retard.
+      - alert: SurgeMediaOpsAlert
+        expr: max by (code) (surgemedia_alert_active{code=~"disk.low|storage.unreachable|database.unreachable|video.failures|webhooks.backlog"}) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Alerte ouverte par SurgeMedia / Alert opened by SurgeMedia: {{ $labels.code }}"

@@ -1,3 +1,4 @@
+import { DISK_LOW_BYTES, isDiskLow, WEBHOOK_BACKLOG } from '../../../shared/utils/ops-alerts'
 import type { DiagnoseReport, Finding, FindingLevel } from './report'
 import { type ResolvedVariable, variableValue } from './variables'
 
@@ -6,13 +7,8 @@ import { type ResolvedVariable, variableValue } from './variables'
  * fonction pure, testée. Ordre : erreurs, avertissements, informations (ordre de découverte dans chaque gravité).
  */
 
-/** En deçà, l'espace libre d'un dossier de l'installation est signalé. */
-export const LOW_DISK_BYTES = 1024 ** 3
-/** nuxt-auth-utils refuse un secret de session plus court. */
 /** Longueur minimale de NUXT_APP_SECRET exigée par Nuxt 4.6 (deriveSecret). */
 export const APP_SECRET_MIN_LENGTH = 32
-/** Livraisons de webhooks en attente au-delà desquelles le diagnostic le signale (étude des webhooks § 13). */
-export const WEBHOOK_QUEUE_WARNING = 10_000
 const DAY_MS = 86_400_000
 
 const ORDER: Record<FindingLevel, number> = { error: 0, warning: 1, info: 2 }
@@ -28,8 +24,9 @@ export function computeFindings(report: Omit<DiagnoseReport, 'findings'>, variab
   if (Number.isFinite(major) && major < report.system.nodeRequired) {
     add('error', 'nodeVersion', { version: report.system.node, required: report.system.nodeRequired })
   }
+  // Mêmes seuils que l'alerte `disk.low` du serveur (shared/utils/ops-alerts.ts).
   for (const disk of report.system.disks) {
-    if (disk.free !== null && disk.free < LOW_DISK_BYTES) add('warning', 'lowDiskSpace', { role: disk.role, path: disk.path, free: disk.free })
+    if (disk.free !== null && isDiskLow({ free: disk.free, total: disk.total ?? DISK_LOW_BYTES })) add('warning', 'lowDiskSpace', { role: disk.role, path: disk.path, free: disk.free })
   }
 
   // ─── Configuration ────────────────────────────────────────────────────────
@@ -66,7 +63,7 @@ export function computeFindings(report: Omit<DiagnoseReport, 'findings'>, variab
   if (webhooks && webhooks.endpoints > 0) {
     if (!value('NUXT_MFA_ENCRYPTION_KEY')) add('error', 'webhookKeyMissing', { count: webhooks.endpoints })
     if (webhooks.disabled > 0) add('warning', 'webhooksDisabled', { count: webhooks.disabled })
-    if (webhooks.queued > WEBHOOK_QUEUE_WARNING) add('warning', 'webhooksBacklog', { count: webhooks.queued })
+    if (webhooks.queued > WEBHOOK_BACKLOG) add('warning', 'webhooksBacklog', { count: webhooks.queued })
     if (['off', 'false', '0', 'no'].includes((value('NUXT_WEBHOOKS_DISPATCH') ?? '').trim().toLowerCase())) add('info', 'webhooksDispatchOff')
   }
 
@@ -110,6 +107,12 @@ export function computeFindings(report: Omit<DiagnoseReport, 'findings'>, variab
   else if (tracing.accepted === false) {
     add('warning', tracing.httpStatus === null ? 'tracingUnreachable' : 'tracingRefused', { url: tracing.endpoint ?? '', reason: tracing.error ?? `HTTP ${String(tracing.httpStatus)}` })
   }
+
+  // ─── Alertes d'exploitation ───────────────────────────────────────────────
+  const { alerts } = report
+  if (alerts.open?.length) add('warning', 'alertsOpen', { codes: alerts.open.join(', ') })
+  if (alerts.disabledBy === 'url_invalid' || alerts.disabledBy === 'secret_missing' || alerts.disabledBy === 'secret_invalid') add('warning', `alerts_${alerts.disabledBy}`)
+  else if (alerts.disabledBy === 'unset' && alerts.subscribers === 0 && !report.demo) add('info', 'alertsNobody')
 
   // ─── Licence ──────────────────────────────────────────────────────────────
   if (report.license.ok) {

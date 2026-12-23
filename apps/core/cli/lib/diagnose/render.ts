@@ -178,6 +178,15 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
     ])
   }
 
+  // ─── Alertes d'exploitation ───────────────────────────────────────────────
+  const { alerts } = report
+  heading('diagnose.section.alerts')
+  table([
+    [t('diagnose.alerts.webhook'), alerts.webhook && !alerts.disabledBy ? code(alerts.webhook) : t(`diagnose.alerts.off.${alerts.disabledBy ?? 'unset'}`)],
+    [t('diagnose.alerts.subscribers'), alerts.subscribers === null ? '—' : number(alerts.subscribers)],
+    [t('diagnose.alerts.open'), alerts.open?.length ? alerts.open.join(', ') : alerts.open ? t('diagnose.alerts.none') : '—'],
+  ])
+
   // ─── Licence ──────────────────────────────────────────────────────────────
   heading('diagnose.section.license')
   if (!report.license.ok) lines.push(t('diagnose.license.unreadable', { error: report.license.error }))
