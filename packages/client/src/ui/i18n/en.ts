@@ -69,6 +69,22 @@ export const en: ComponentMessages = {
   media: {
     download: 'Download “{name}”',
   },
+  gallery: {
+    loading: 'Loading media…',
+    empty: 'No media to show.',
+    unavailable: 'Media cannot be shown here.',
+    retry: 'Try again',
+    more: 'Show more media',
+    count: 'Media shown: {shown}.',
+    countOf: 'Media shown: {shown} of {total}.',
+  },
+  lightbox: {
+    close: 'Close',
+    previous: 'Previous media item',
+    next: 'Next media item',
+    position: '{index} of {total}',
+    announce: '{index} of {total}: {name}',
+  },
   upload: {
     choose: 'Choose files',
     chooseOne: 'Choose a file',

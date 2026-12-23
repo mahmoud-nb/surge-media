@@ -72,6 +72,22 @@ export const fr = {
   media: {
     download: 'Télécharger « {name} »',
   },
+  gallery: {
+    loading: 'Chargement des médias…',
+    empty: 'Aucun média à afficher.',
+    unavailable: 'Les médias ne peuvent pas être affichés ici.',
+    retry: 'Réessayer',
+    more: 'Afficher plus de médias',
+    count: 'Médias affichés : {shown}.',
+    countOf: 'Médias affichés : {shown} sur {total}.',
+  },
+  lightbox: {
+    close: 'Fermer',
+    previous: 'Média précédent',
+    next: 'Média suivant',
+    position: '{index} sur {total}',
+    announce: '{index} sur {total} : {name}',
+  },
   upload: {
     choose: 'Choisir des fichiers',
     chooseOne: 'Choisir un fichier',

@@ -132,6 +132,7 @@ export const en: Messages = {
       videos: 'Native player, poster, captions, HLS adaptive streaming.',
       audio: 'Cover and synchronized transcript, clickable line by line.',
       media: 'One component for any kind, thumbnails and processing status.',
+      browse: 'Thumbnail gallery and full-screen lightbox, by keyboard or by touch.',
       upload: 'Drag and drop, checks before sending, progress, captured poster.',
       urlBuilder: 'Transformation URLs, setting by setting, with the resulting weight.',
     },
@@ -163,6 +164,10 @@ export const en: Messages = {
     media: {
       title: 'All kinds',
       description: 'SmMedia, SmThumbnail and SmProcessingStatus: the right component for each kind, thumbnails and processing status.',
+    },
+    browse: {
+      title: 'Browse and pick',
+      description: 'SmGallery and SmLightbox: thumbnail gallery and full-screen lightbox, for images, videos and audio.',
     },
     upload: {
       title: 'Upload',
@@ -420,6 +425,7 @@ export const en: Messages = {
     resetProp: 'Reset {name}',
     modified: 'changed',
     defaultOption: 'Default',
+    allKinds: 'All kinds',
     defaultValue: 'Default: {value}',
     invalid: 'Invalid value: it is ignored.',
     numberListHint: 'Whole numbers separated by commas.',
@@ -468,6 +474,7 @@ export const en: Messages = {
     soonLink: 'Follow releases on GitHub',
     unavailable: 'No example yet for this component with this target.',
     comments: {
+      listMedia: 'With server rendering, read the media on the server instead and pass them to the media prop',
       loadMedia: 'The media item, then the project’s policy, formats and presets',
       theme: 'optional theme',
       auth: 'your own authentication',

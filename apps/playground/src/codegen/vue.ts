@@ -1,12 +1,40 @@
 import { analyticsLines, connectionLines, tokenServerBlock } from './connection'
-import { jsString, vueAttribute, vueTag } from './format'
+import { jsLiteral, jsString, vueAttribute, vueTag } from './format'
 import { type CodeBlock, type CodeContext, type CodeTarget, type GeneratedCode, MEDIA_PLACEHOLDER } from './types'
 
 /**
  * Cible Vue (PG9) : un composant `<script setup>` qui lit le média avec `useMedia()` (s'il en faut un) et rend le
  * composant avec les props modifiées seulement (PG10) ; la configuration montre le plugin (`createSurgeMedia`).
  */
-function generate(context: CodeContext): GeneratedCode {
+/** `v-model` de la fiche (événements `update:…`) : une variable chacun, avec la valeur de l'aperçu ou celle par défaut. */
+function modelNames(context: CodeContext): string[] {
+  return Object.keys(context.doc.events).filter(name => name.startsWith('update:')).map(name => name.slice('update:'.length))
+}
+
+/** Composant qui reçoit une liste de médias et s'ouvre par un bouton de l'application (`SmLightbox`). */
+function listExample(context: CodeContext): string {
+  const { doc } = context
+  const models = modelNames(context)
+  const props = Object.entries(context.props).filter(([name]) => !models.includes(name)).map(([name, value]) => vueAttribute(name, value))
+  return [
+    '<script setup lang="ts">',
+    `import { ${doc.name}, useMediaList } from '${doc.package}'`,
+    'import { ref } from \'vue\'',
+    '',
+    `// ${context.t('code.comments.listMedia')}`,
+    'const { items } = useMediaList({ query: { sort: \'oldest\' }, pageSize: 50 })',
+    ...models.map(name => `const ${name} = ref(${jsLiteral(context.props[name] ?? doc.props[name]?.default)})`),
+    '</script>',
+    '',
+    '<template>',
+    ...(doc.trigger ? [`  <button type="button" @click="open = true">${doc.trigger[context.locale]}</button>`] : []),
+    vueTag(doc.name, [...models.map(name => `v-model:${name}="${name}"`), ':media="items"', ...props]),
+    '</template>',
+  ].join('\n')
+}
+
+/** Composant qui reçoit un média (`useMedia`), ou aucun. */
+function singleExample(context: CodeContext): string {
   const { doc } = context
   const props = Object.entries(context.props).map(([name, value]) => vueAttribute(name, value))
   const script = doc.media
@@ -18,7 +46,7 @@ function generate(context: CodeContext): GeneratedCode {
     : [`import { ${doc.name} } from '${doc.package}'`]
   const binding = doc.media?.prop === 'processing' ? ':processing="media.processing"' : ':media="media"'
   const attributes = doc.media ? ['v-if="media"', binding, ...props] : props
-  const code = [
+  return [
     '<script setup lang="ts">',
     ...script,
     '</script>',
@@ -27,6 +55,11 @@ function generate(context: CodeContext): GeneratedCode {
     attributes.length > 0 ? vueTag(doc.name, attributes) : `  <${doc.name} />`,
     '</template>',
   ].join('\n')
+}
+
+function generate(context: CodeContext): GeneratedCode {
+  const { doc } = context
+  const code = doc.media?.prop === 'list' ? listExample(context) : singleExample(context)
   const plugin = [
     `import { createSurgeMedia } from '${doc.package}'`,
     `import '${doc.package}/style.css' // ${context.t('code.comments.theme')}`,

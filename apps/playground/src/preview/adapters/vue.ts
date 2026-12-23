@@ -1,7 +1,9 @@
 import {
   createSurgeMedia,
   SmAudio,
+  SmGallery,
   SmImage,
+  SmLightbox,
   SmMedia,
   SmPicture,
   SmProcessingStatus,
@@ -22,7 +24,9 @@ import type { RenderRequest, SignalStatus } from '../bridge'
  */
 const COMPONENTS: Readonly<Record<string, Component>> = {
   SmAudio,
+  SmGallery,
   SmImage,
+  SmLightbox,
   SmMedia,
   SmPicture,
   SmProcessingStatus,
@@ -33,6 +37,8 @@ const COMPONENTS: Readonly<Record<string, Component>> = {
 
 export interface AdapterHooks {
   onEvent: (name: string, payload: unknown) => void
+  /** Prop changée depuis l'aperçu (bouton `trigger`). */
+  onSet: (name: string, value: unknown) => void
   /** État du signal des composants une fois le projet lu (option `analytics` activée). */
   onSignalStatus: (status: SignalStatus) => void
 }
@@ -59,13 +65,15 @@ export function mount(element: HTMLElement, request: RenderRequest, hooks: Adapt
   const app = createApp({
     name: 'PlaygroundPreview',
     render() {
-      const { component, props, media, mediaProp, scenario, events } = current.value
+      const { component, props, media, items, mediaProp, scenario, events, trigger } = current.value
       const target = COMPONENTS[component]
-      if (!target || (mediaProp && !media)) return null
-      const listeners = Object.fromEntries(events.map(name => [listenerName(name), (payload: unknown) => hooks.onEvent(name, payload)]))
-      const input = mediaProp === 'media' ? { media } : mediaProp === 'processing' ? { processing: media?.processing ?? null } : {}
-      // Une clé par média et scénario : changer de média repart du premier état (dérivé, puis repli).
-      return h(target, { key: `${component}:${media?.id ?? ''}:${media?.version ?? ''}:${scenario}`, ...props, ...input, ...listeners })
+      if (!target || (mediaProp && mediaProp !== 'list' && !media)) return null
+      const listeners = Object.fromEntries(events.map(name => [listenerName(name), (...payload: unknown[]) => hooks.onEvent(name, payload.length > 1 ? payload : payload[0])]))
+      const input = mediaProp === 'list' ? { media: items } : mediaProp === 'media' ? { media } : mediaProp === 'processing' ? { processing: media?.processing ?? null } : {}
+      // Une clé par média et scénario : changer de média repart du premier état (dérivé, puis repli). Taille de page :
+      // lue une seule fois par la liste.
+      const node = h(target, { key: [component, media?.id, media?.version, scenario, props.pageSize].join(':'), ...props, ...input, ...listeners })
+      return trigger ? [h('button', { type: 'button', class: 'preview-trigger', onClick: () => hooks.onSet('open', true) }, trigger), node] : node
     },
   })
   const plugin = createSurgeMedia(configured

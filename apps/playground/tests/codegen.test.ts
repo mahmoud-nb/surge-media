@@ -19,9 +19,10 @@ import { changedProps, type PropValues } from '../src/docs/values'
  */
 const settings = client.displaySettings(client.projectSettings(null), client.knownPresets(null))
 
-function context(doc: ComponentDoc, props: PropValues, locale = 'en'): CodeContext {
+function context(doc: ComponentDoc, props: PropValues, locale: 'fr' | 'en' = 'en'): CodeContext {
   return {
     doc,
+    locale,
     props: changedProps(doc, props),
     mediaId: imageMedia.id,
     connection: { baseUrl: 'https://demo.usesurgemedia.com', projectId: 'cmplayground01', publishableKey: 'sm_pk_demo' },

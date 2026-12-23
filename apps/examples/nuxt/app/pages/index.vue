@@ -8,6 +8,11 @@ const first = computed(() => items.value[0])
 <template>
   <main>
     <h1>SurgeMedia × Nuxt Image</h1>
+    <p>
+      <NuxtLink to="/gallery">
+        Gallery (@surge-media/vue)
+      </NuxtLink>
+    </p>
     <p v-if="!first">
       No public image in the test project: check `.env.local` and the project listing.
     </p>

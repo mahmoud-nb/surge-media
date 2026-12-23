@@ -1,6 +1,6 @@
 import type { ComponentDoc } from '../docs/schema'
 import type { PropValues } from '../docs/values'
-import type { MessageKey } from '../i18n'
+import type { Locale, MessageKey } from '../i18n'
 
 /** Langages colorés par Shiki (chargés à la demande). */
 export type CodeLanguage = 'ts' | 'tsx' | 'vue' | 'astro' | 'html' | 'bash' | 'json' | 'css'
@@ -33,6 +33,8 @@ export interface CodeContext {
     /** Clé publique (publique de toute façon) ; jamais de clé secrète dans le code généré. */
     publishableKey: string
   }
+  /** Langue de l'interface (textes de la fiche repris dans le code). */
+  locale: Locale
   /** Textes des commentaires, dans la langue de l'interface. */
   t: (key: MessageKey) => string
 }

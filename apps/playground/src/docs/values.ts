@@ -7,6 +7,8 @@ import type { ComponentDoc, PropControl, PropDoc } from './schema'
  */
 export type PropValues = Record<string, unknown>
 
+/** Genres d'une liste de médias (contrôle `mediaQuery`). */
+export const QUERY_KINDS = ['image', 'video', 'audio'] as const
 const TRANSFORM_ROTATIONS = [0, 90, 180, 270] as const
 const TRANSFORM_FLIPS = ['h', 'v', 'hv'] as const
 const ART_FITS = ['cover', 'contain', 'inside'] as const
@@ -60,6 +62,14 @@ function validArtSources(value: unknown): Record<string, unknown>[] | undefined 
   return rows
 }
 
+function validMediaQuery(value: unknown): Record<string, unknown> | undefined {
+  if (!isPlainObject(value)) return undefined
+  const { kind, ...others } = value
+  if (Object.keys(others).length > 0) return undefined
+  if (kind === undefined) return {}
+  return QUERY_KINDS.includes(kind as 'image') ? { kind } : undefined
+}
+
 /** Valeur acceptée par le contrôle, ou undefined (valeur refusée, ou vide = valeur par défaut). */
 export function validValue(control: PropControl, value: unknown): unknown {
   switch (control.kind) {
@@ -94,6 +104,8 @@ export function validValue(control: PropControl, value: unknown): unknown {
       return validTransform(value)
     case 'artSources':
       return validArtSources(value)
+    case 'mediaQuery':
+      return validMediaQuery(value)
   }
 }
 
@@ -118,17 +130,21 @@ export function isDefaultValue(prop: PropDoc, value: unknown): boolean {
 }
 
 /**
- * Props modifiées seulement, validées et dans l'ordre de la fiche : ce que montrent le code généré et l'adresse.
+ * Props modifiées seulement, validées et dans l'ordre de la fiche, avec les props toujours données (`base`) : ce que
+ * montre le code généré.
  */
 export function changedProps(doc: ComponentDoc, values: PropValues): PropValues {
   const result: PropValues = {}
   for (const [name, prop] of Object.entries(doc.props)) {
-    if (prop.control === false || !(name in values)) continue
-    const value = validValue(prop.control, values[name])
+    if (prop.control === false) continue
+    const value = validValue(prop.control, values[name]) ?? doc.base?.[name]
     if (value !== undefined && !isDefaultValue(prop, value)) result[name] = value
   }
   return result
 }
+
+/** Tous les genres, dans l'adresse. */
+const ALL_KINDS = 'all'
 
 /** Texte d'une valeur dans l'adresse. */
 export function toQueryValue(control: PropControl, value: unknown): string {
@@ -142,6 +158,8 @@ export function toQueryValue(control: PropControl, value: unknown): string {
     case 'transform':
     case 'artSources':
       return JSON.stringify(value)
+    case 'mediaQuery':
+      return (value as { kind?: string }).kind ?? ALL_KINDS
     default:
       return String(value)
   }
@@ -168,6 +186,8 @@ export function fromQueryValue(control: PropControl, raw: string): unknown {
       catch {
         return undefined
       }
+    case 'mediaQuery':
+      return validValue(control, raw === ALL_KINDS ? {} : { kind: raw })
     default:
       return validValue(control, raw)
   }

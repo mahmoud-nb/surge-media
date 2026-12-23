@@ -98,11 +98,48 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmVideo` | The browser's native player with the server's playback `sources`, a sized poster, text tracks, `lazy` loading. No autoplay: `ambient` loops a muted video with a pause button. While the server is preparing a video, it shows its status and a link to the original. Adaptive streaming (HLS) when the server produced one: native in Safari, iOS, Android, Chrome and Edge, hls.js loaded on demand elsewhere (`streaming`: `auto`, `native`, `hlsjs` or `off`). |
 | `SmAudio` | The browser's native player with the server's sources and the cover beside it. Never autoplays or loops. Synchronized transcript below the player, built from the `captions` and `subtitles` tracks: each line is a button that moves playback to its start, the current line is highlighted, a choice of track when there are several, and a link to download the `.vtt` file. While the server converts a format browsers cannot play (AIFF, WMA…), it shows the processing status, then the player as soon as the AAC version is ready. Options: `transcript`, `cover`, `preload` (`metadata` by default), `watch`. |
 | `SmMedia` | Picks `SmImage`, `SmVideo` or `SmAudio` from the media kind. |
-| `SmThumbnail` | Square thumbnail cropped around the focal point; for a video or a sound, the poster or cover (otherwise an icon), a badge and the duration; processing badge. |
+| `SmThumbnail` | Square thumbnail cropped around the focal point; for a video or a sound, the poster or cover (otherwise an icon), a badge and the duration; processing badge. Options: `size`, `fluid` to fill the width of a grid, `fit` (`cover` by default, `contain` to show the whole image). |
+| `SmGallery` | Even grid of thumbnails with a lightbox, from your media or a list read page by page (see [Gallery](#gallery)). |
+| `SmLightbox` | Full-screen lightbox, one media item at a time: image fitted to the screen, video or audio. Buttons, arrow keys, swiping, Escape key. `SmGallery` already uses it. |
 | `SmProcessingStatus` | Processing status of a video or a sound, with a progress bar and polite announcements for screen readers. |
 | `SmUploader` | Uploads images, videos and audio with delegated tokens: native file input, drag and drop, paste, checks before sending, progress, cancel, retry, poster capture (see [Upload files](#upload-files)). |
 
 The components follow the project's transformation policy: with **presets only**, they build their `srcset` from presets; with **signed only**, from presets too, unless the media is private (its URLs are already signed). If a derivative fails to load, the image falls back to the original file, then to its alternative text.
+
+### Gallery
+
+Since version 0.5.0, `SmGallery` shows a grid of thumbnails that open in a lightbox:
+
+```vue
+<script setup lang="ts">
+import type { Media } from '@surge-media/client'
+import { SmGallery } from '@surge-media/vue'
+
+defineProps<{ photos: Media[] }>()
+</script>
+
+<template>
+  <!-- Media read by your server: in the HTML, with no key -->
+  <SmGallery :media="photos" label="Project photos" captions />
+
+  <!-- Or a list read by the browser, page by page -->
+  <SmGallery :query="{ kind: 'image', tags: ['portfolio'] }" :page-size="12" />
+</template>
+```
+
+- **`media`** (recommended): media read by your server. The page arrives complete, with no key in it and no public listing to turn on.
+- **`query`**: the filters of a list read in the browser (`kind`, `folder`, `tags`, `sort`…), with a “Show more media” button and `pageSize` media per page. With a publishable key, the project's public listing must be on; a delegated token brings its own permissions.
+- `size` is the minimum width of a column (240 px by default): columns grow to fill the row. `fit="contain"` shows whole images, `captions` writes the title under each thumbnail, `label` names the list for screen readers.
+- `:lightbox="false"` opens nothing: listen to `@open="(media, index) => …"` to open a page of your own.
+- The `empty` slot replaces the text shown when there is no media.
+
+The lightbox loads one media item at a time and prepares the neighboring images, unless the visitor is saving data. The arrow keys move from one item to the next, except inside a player, where they move playback. When it closes, focus returns to the thumbnail of the last item viewed. You can also use it on its own:
+
+```vue
+<SmLightbox v-model:open="open" v-model:index="index" :media="photos" />
+```
+
+For a grid of your own, `useMediaList({ query, pageSize })` gives the same reactive list: `items`, `total`, `hasMore`, `loadMore()`, `setFilters()`, `error` and `retry()`. A complete example with server rendering is in [`apps/examples/nuxt`](https://github.com/mahmoud-nb/surge-media/tree/main/apps/examples/nuxt).
 
 ### Loading placeholders
 
@@ -318,6 +355,7 @@ Set these variables (`NUXT_PUBLIC_SURGE_MEDIA_BASE_URL`: your instance address, 
 import {
   createSurgeMedia,
   SmAudio,
+  SmGallery,
   SmImage,
   SmMedia,
   SmPicture,
@@ -343,7 +381,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // Available in every page and component, without imports.
   const components = {
     SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
-    SmUploader,
+    SmGallery, SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)

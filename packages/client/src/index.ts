@@ -75,6 +75,26 @@ export {
 } from './ui/audio'
 export type { TranscriptBinding, TranscriptCallbacks, TranscriptCue } from './ui/audio'
 export { DEV_MODE } from './ui/dev'
+export { lockScroll, openModal } from './ui/dialog'
+export type { ScrollRoot } from './ui/dialog'
+export {
+  clampIndex,
+  GALLERY_BUTTON_STYLE,
+  galleryListStyle,
+  LIGHTBOX_LAYOUT_STYLE,
+  LIGHTBOX_LOAD_AHEAD,
+  LIGHTBOX_STAGE_STYLE,
+  LIGHTBOX_STYLE,
+  lightboxFrameStyle,
+  lightboxKeyStep,
+  lightboxSizes,
+  mediaAlt,
+  mediaName,
+  preloadLightboxImage,
+  SWIPE_DISTANCE,
+  swipeStep,
+  watchSwipe,
+} from './ui/gallery'
 export { COMPONENT_MESSAGES, createTranslate } from './ui/i18n'
 export type { ComponentMessages, DeepPartial, Translate } from './ui/i18n'
 export { ICON_SIZE, ICONS, iconSvgAttributes } from './ui/icons'
@@ -115,6 +135,7 @@ export {
   thumbnailImageStyle,
   thumbnailSource,
 } from './ui/thumbnail'
+export type { ThumbnailFit, ThumbnailOptions } from './ui/thumbnail'
 export {
   awaitingUploads,
   canCancelUpload,

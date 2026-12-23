@@ -35,7 +35,7 @@ function storedTarget(): TargetId {
   return 'vue'
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const titleId = useId()
 const active = ref<TargetId>(storedTarget())
 const status = ref('')
@@ -61,6 +61,7 @@ const generated = computed(() => {
     mediaId: props.mediaId,
     analytics: props.analytics,
     connection: { baseUrl: config.baseUrl, projectId: config.projectId, publishableKey: config.publishableKey },
+    locale: locale.value,
     t,
   }
   return Object.fromEntries(CODE_TARGETS.map(target => [target.id, target.generate?.(context) ?? null])) as Record<TargetId, GeneratedCode | null>

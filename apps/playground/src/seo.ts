@@ -22,6 +22,8 @@ export const INDEXED_PATHS = [
   'media',
   'media/sm-thumbnail',
   'media/sm-processing-status',
+  'browse',
+  'browse/sm-lightbox',
   'upload',
   'recipes/private',
   'recipes/publishable-key',

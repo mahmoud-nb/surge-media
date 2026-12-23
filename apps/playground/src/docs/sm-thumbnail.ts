@@ -26,6 +26,23 @@ export default defineComponentDoc({
       control: { kind: 'number', min: 32, max: 640 },
       description: { fr: 'Côté de la vignette, en pixels CSS.', en: 'Thumbnail side, in CSS pixels.' },
     },
+    fluid: {
+      type: 'boolean',
+      default: false,
+      group: 'framing',
+      control: { kind: 'switch' },
+      description: {
+        fr: 'Remplit la largeur de son conteneur, comme dans une grille ; size reste la largeur prévue, pour choisir le fichier.',
+        en: 'Fills the width of its container, as in a grid; size stays the expected width, used to pick the file.',
+      },
+    },
+    fit: {
+      type: '\'cover\' | \'contain\'',
+      default: 'cover',
+      group: 'framing',
+      control: { kind: 'select', options: ['cover', 'contain'] },
+      description: { fr: 'Image recadrée en carré autour de son point d\'intérêt (cover) ou montrée entière (contain).', en: 'Image cropped to a square around its focal point (cover) or shown whole (contain).' },
+    },
     alt: {
       type: 'string',
       group: 'accessibility',
@@ -48,6 +65,7 @@ export default defineComponentDoc({
   examples: [
     { id: 'small', title: { fr: 'Petite vignette', en: 'Small thumbnail' }, props: { size: 64 } },
     { id: 'large', title: { fr: 'Grande vignette', en: 'Large thumbnail' }, props: { size: 320, loading: 'eager' } },
+    { id: 'whole', title: { fr: 'Image entière', en: 'Whole image' }, props: { size: 240, fit: 'contain' } },
   ],
   scenarios: [DERIVED_MISSING, ALL_MISSING, NO_POSTER],
 })
