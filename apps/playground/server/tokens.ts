@@ -17,7 +17,7 @@ import { createRateLimiter, type RateLimiter, type RateRule } from './rate-limit
  *
  * - `{ "purpose": "read" }` (par défaut) : `project:read` + `media:read` (médias privés, URL signées) ;
  *   `{ "purpose": "upload" }` : `UPLOAD_SCOPES`, nombre de fichiers et taille plafonnés, dossier imposé ;
- *   `{ "purpose": "manage" }` : lecture et `media:write` (actions sur les dossiers), en mode local seulement.
+ *   `{ "purpose": "manage" }` : lecture, envoi et `media:write` (actions sur les dossiers), en mode local seulement.
  * - Jetons de 15 minutes liés à l'origine du playground ; la requête doit venir de cette origine.
  * - Débit par adresse IP (en mémoire, effacé au redémarrage) quand des limites sont données.
  * - La clé secrète n'est lue qu'ici : elle n'atteint jamais le navigateur ni les réponses.
@@ -55,7 +55,7 @@ export const PUBLIC_RATE_LIMITS: Record<PublicPurpose, RateRule> = {
 const SCOPES: Record<TokenPurpose, CreateDelegatedTokenOptions['scopes']> = {
   read: DISPLAY_SCOPES,
   upload: UPLOAD_SCOPES,
-  manage: [...DISPLAY_SCOPES, 'media:write'],
+  manage: [...UPLOAD_SCOPES, 'media:write'],
 }
 
 export const TOKEN_LIFETIME_SECONDS = 900
@@ -197,7 +197,7 @@ export function createTokenHandler(config: TokenServerConfig | null, options: To
         expiresIn: TOKEN_LIFETIME_SECONDS,
         subject: 'playground',
         origin: config.origin,
-        ...(purpose === 'upload'
+        ...(purpose !== 'read'
           ? { upload: { maxFiles: config.uploadMaxFiles, maxSize: config.uploadMaxSize, ...(config.uploadFolderId ? { folderId: config.uploadFolderId } : {}) } }
           : {}),
       })

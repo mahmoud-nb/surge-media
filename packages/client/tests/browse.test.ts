@@ -461,6 +461,15 @@ describe('sélection', () => {
     expect(selection.state.entries).toEqual([])
   })
 
+  it('valeur donnée avec ses médias : rien à relire, doublons retirés', () => {
+    const { selection, getMany } = choose({ multiple: true })
+    selection.set([media('m2'), media('m1'), 'm2'])
+    expect(status(selection.state)).toEqual([['m2', 'ready'], ['m1', 'ready']])
+    selection.set(['m1', 'm2'])
+    expect(status(selection.state)).toEqual([['m1', 'ready'], ['m2', 'ready']])
+    expect(getMany).not.toHaveBeenCalled()
+  })
+
   it('valeur de l\'application : médias relus en une demande, introuvable gardé et signalé', async () => {
     const { selection, getMany } = choose({ multiple: true, max: 2, ids: ['m1', 'gone', 'm2', 'm1'] }, () => [media('m2'), media('m1')])
     expect(status(selection.state)).toEqual([['m1', 'loading'], ['gone', 'loading'], ['m2', 'loading']])

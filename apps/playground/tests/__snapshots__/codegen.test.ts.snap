@@ -136,6 +136,10 @@ exports[`code généré > reste stable (instantanés par cible) > client SmMedia
 
 exports[`code généré > reste stable (instantanés par cible) > client SmMediaBrowser 1`] = `null`;
 
+exports[`code généré > reste stable (instantanés par cible) > client SmMediaField 1`] = `null`;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmMediaPicker 1`] = `null`;
+
 exports[`code généré > reste stable (instantanés par cible) > client SmPicture 1`] = `
 {
   "main": {
@@ -540,6 +544,146 @@ app.post('/api/surge-media/token', async (req, res) => {
     projectId: process.env.SURGE_MEDIA_PROJECT!,
     secretKey: process.env.SURGE_MEDIA_SECRET_KEY!, // fr:code.comments.secret
     scopes: DISPLAY_SCOPES,
+    // folderId: user.folderId, // fr:code.comments.tokenFolder
+    subject: String(user.id),
+    origin: req.get('origin'),
+  }))
+})",
+      "file": "server.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmMediaField 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmMediaField } from '@surge-media/vue'
+import { ref } from 'vue'
+
+// fr:code.comments.selection
+const selected = ref<string[]>([])
+</script>
+
+<template>
+  <SmMediaField
+    v-model="selected"
+    multiple
+    :max="8"
+    :accept="['image']"
+    label="Photos"
+    name="photos"
+  />
+</template>",
+    "file": "SmMediaFieldExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  getToken: () =>
+    fetch('/api/surge-media/token', { method: 'POST' }).then(response => response.json()),
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+    {
+      "code": "import express from 'express'
+import { createDelegatedToken, UPLOAD_SCOPES } from '@surge-media/client/server'
+
+const app = express()
+
+app.post('/api/surge-media/token', async (req, res) => {
+  const user = req.user // fr:code.comments.auth
+  if (!user) return res.sendStatus(401)
+  res.json(await createDelegatedToken({
+    baseUrl: process.env.SURGE_MEDIA_URL!,
+    projectId: process.env.SURGE_MEDIA_PROJECT!,
+    secretKey: process.env.SURGE_MEDIA_SECRET_KEY!, // fr:code.comments.secret
+    scopes: UPLOAD_SCOPES,
+    // folderId: user.folderId, // fr:code.comments.tokenFolder
+    subject: String(user.id),
+    origin: req.get('origin'),
+  }))
+})",
+      "file": "server.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmMediaPicker 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmMediaPicker } from '@surge-media/vue'
+import { ref } from 'vue'
+
+// fr:code.comments.selection
+const selected = ref<string[]>([])
+const open = ref(false)
+</script>
+
+<template>
+  <button type="button" @click="open = true">Choisir des médias</button>
+  <SmMediaPicker
+    v-model="selected"
+    v-model:open="open"
+    multiple
+    :max="5"
+    :accept="['image']"
+    preview
+  />
+</template>",
+    "file": "SmMediaPickerExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  getToken: () =>
+    fetch('/api/surge-media/token', { method: 'POST' }).then(response => response.json()),
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+    {
+      "code": "import express from 'express'
+import { createDelegatedToken, UPLOAD_SCOPES } from '@surge-media/client/server'
+
+const app = express()
+
+app.post('/api/surge-media/token', async (req, res) => {
+  const user = req.user // fr:code.comments.auth
+  if (!user) return res.sendStatus(401)
+  res.json(await createDelegatedToken({
+    baseUrl: process.env.SURGE_MEDIA_URL!,
+    projectId: process.env.SURGE_MEDIA_PROJECT!,
+    secretKey: process.env.SURGE_MEDIA_SECRET_KEY!, // fr:code.comments.secret
+    scopes: UPLOAD_SCOPES,
     // folderId: user.folderId, // fr:code.comments.tokenFolder
     subject: String(user.id),
     origin: req.get('origin'),

@@ -1,13 +1,14 @@
 import { createSurgeMedia } from '@surge-media/vue'
 import { createApp } from 'vue'
-import '@surge-media/vue/style.css'
 import App from './App.vue'
 import { config, configured } from './config'
 import { fetchToken } from './data/clients'
 import { locale } from './i18n'
 import { installTheme } from './preferences'
 import { createPlaygroundRouter } from './router'
+// L'ordre des couches CSS est fixé par la première feuille lue.
 import './styles/main.css'
+import '@surge-media/vue/style.css'
 
 /**
  * Playground (architecture-playground.md). Le plugin des composants de l'interface (accueil, recettes) lit les médias

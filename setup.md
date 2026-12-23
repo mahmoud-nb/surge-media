@@ -1111,6 +1111,9 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Delivery statistics: `NUXT_ANALYTICS_TIMEZONE` set to your time zone, retention chosen, and the privacy
       policy of the sites that display your media updated (§ 7.13).
 - [ ] A retention policy for the audit log: there is no automatic purge yet.
+- [ ] Applications with several customers: one folder per customer, and delegated tokens issued with `folderId`. Without
+      it, a `media:read` token reads every media item of the project, private ones included
+      ([guide](https://mahmoud-nb.github.io/surge-media/guides/choosing-media/#one-folder-per-customer)).
 - [ ] Users invited with the minimum role they need; API secret keys only on your servers.
 - [ ] System clock synchronized (NTP): two-factor codes, signed links and the commercial license depend on it.
 - [ ] Use of the instance declared, and a commercial license installed if a Business Source License exclusion
@@ -1592,6 +1595,7 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | "The email could not be sent" (502 `MAIL_FAILED`) | SMTP unreachable, credentials refused, wrong port or TLS: details in the server log |
 | API: 403 `SECRET_IN_BROWSER` | Secret key or personal token used from a browser: call through your server, or use a publishable key |
 | API: 403 `ORIGIN_NOT_ALLOWED` | Add the site's exact origin (scheme, host, port) to the project's allowed origins |
+| Media picker of your application: no **Upload** tab, or no folders | The delegated token lacks the `media:upload` scope; a publishable key never gives folders or uploads |
 | API: 429 for every request from one machine | More than 30 refused credentials in a minute from that address: fix the credential and wait |
 
 Other questions: the [FAQ](https://mahmoud-nb.github.io/surge-media/faq/) or the

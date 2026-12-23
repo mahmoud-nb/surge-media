@@ -55,6 +55,7 @@ export const en: Messages = {
       media: 'All kinds',
       upload: 'Upload',
       private: 'Private media',
+      productForm: 'Product form',
       publishableKey: 'Publishable key only',
       fallbacks: 'Fallbacks and errors',
       focalPoint: 'Focal point and cropping',
@@ -132,7 +133,7 @@ export const en: Messages = {
       videos: 'Native player, poster, captions, HLS adaptive streaming.',
       audio: 'Cover and synchronized transcript, clickable line by line.',
       media: 'One component for any kind, thumbnails and processing status.',
-      browse: 'Gallery, full-screen lightbox and media browser, by keyboard or by touch.',
+      browse: 'Gallery, lightbox, media browser and form field, by keyboard or by touch.',
       upload: 'Drag and drop, checks before sending, progress, captured poster.',
       urlBuilder: 'Transformation URLs, setting by setting, with the resulting weight.',
     },
@@ -167,7 +168,7 @@ export const en: Messages = {
     },
     browse: {
       title: 'Browse and pick',
-      description: 'SmGallery, SmLightbox and SmMediaBrowser: thumbnail gallery, full-screen lightbox and media browser with folders, search and selection.',
+      description: 'Gallery, full-screen lightbox, media browser with folders and search, picker and form field.',
     },
     upload: {
       title: 'Upload',
@@ -176,6 +177,10 @@ export const en: Messages = {
     private: {
       title: 'Private media',
       description: 'Private images served through signed URLs, renewed by the client.',
+    },
+    productForm: {
+      title: 'Product form',
+      description: 'SmMediaField in an ordinary form: a main image, photos to put in order, and validation by the application.',
     },
     publishableKey: {
       title: 'Publishable key only',
@@ -228,6 +233,8 @@ export const en: Messages = {
     noMedia: 'Pick a media item to show the component.',
     browserNotice: 'The preview reads this project, folders and private media included, with delegated tokens that can read media and manage folders. Turn on folderActions to create, rename, move or delete folders: these changes are real.',
     browserDemoNotice: 'The preview reads the demo with read-only delegated tokens. Folder actions (folderActions) are not shown there: the demo protects its content. Try them on your own instance.',
+    pickerNotice: 'The preview reads this project with delegated tokens, uploads included: a file sent from the “Upload” tab really goes to the project.',
+    pickerDemoNotice: 'The preview reads the demo with read-only delegated tokens: neither the “Upload” tab nor the folder actions are shown. Try them on your own instance.',
     uploadNotice: 'Uploaded files go to this instance’s project; the event log shows the API response.',
     uploadDemoNotice: 'Public demo: uploaded files are received (progress, checks, API response in the event log), but the demo only serves them to its own sessions and deletes them at the next reset. Don’t upload any personal data.',
   },
@@ -275,6 +282,26 @@ export const en: Messages = {
       renew: 'The client asks your server for a new token before they expire: images stay on screen.',
       secret: 'Your server issues tokens with the secret key, which never leaves the server.',
     },
+  },
+  productForm: {
+    points: {
+      value: 'The value of the field is the media id, to save with the product; never a URL, which may expire.',
+      form: 'Hidden inputs follow the name attributes: the form also works without any JavaScript on your side.',
+      validation: 'Validation is up to the application: it writes the message in error, then calls focus().',
+    },
+    form: 'The form',
+    name: 'Product name',
+    nameError: 'Give the product a name.',
+    cover: 'Main image',
+    coverHelp: 'It represents the product in lists.',
+    coverError: 'Choose a main image.',
+    photos: 'Other photos and videos',
+    photosHelp: 'Five at most, in display order.',
+    submit: 'Save product',
+    result: 'Data your server receives',
+    resultHint: 'Nothing is sent here: this is the form data, as your server would receive it.',
+    invalid: 'The product was not saved: correct the highlighted fields.',
+    code: 'The code',
   },
   publishableKey: {
     points: {

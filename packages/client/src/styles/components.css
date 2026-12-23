@@ -470,8 +470,9 @@
     color: var(--sm-color-danger);
   }
 
-  .sm-button[aria-disabled='true'] {
-    cursor: progress;
+  .sm-button[aria-disabled='true'],
+  .sm-button:disabled {
+    cursor: default;
     opacity: 0.6;
   }
 
@@ -509,6 +510,8 @@
 
   .sm-dialog {
     box-sizing: border-box;
+    /* Centrée même si la feuille de l’application remet toutes les marges à zéro (Tailwind). */
+    margin: auto;
     width: min(28rem, calc(100vw - 2rem));
     padding: 1.25rem;
     border: 1px solid var(--sm-color-border);
@@ -898,6 +901,144 @@
     color: var(--sm-color-danger);
   }
 
+  /* Sélecteur : fenêtre en lignes, seule la liste défile. */
+  .sm-picker {
+    gap: 0.75rem;
+    color: var(--sm-color-fg);
+    font-family: var(--sm-font);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .sm-picker--inline {
+    display: grid;
+  }
+
+  .sm-picker.sm-dialog {
+    flex-direction: column;
+    width: min(64rem, 100vw - 1rem);
+    height: min(48rem, 100dvh - 1rem);
+    max-width: none;
+    max-height: none;
+    padding: 1rem;
+  }
+
+  .sm-picker.sm-dialog[open] {
+    display: flex;
+  }
+
+  .sm-picker.sm-dialog > .sm-picker__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem;
+    overflow: auto;
+  }
+
+  .sm-picker__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .sm-picker__upload {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .sm-picker__message {
+    margin: 0;
+    color: var(--sm-color-danger);
+  }
+
+  .sm-picker__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* Fenêtre basse ou très agrandie : tout défile, sinon il ne resterait rien pour la liste. */
+  @media (max-height: 30rem) {
+    .sm-picker.sm-dialog > .sm-picker__body {
+      flex: none;
+      overflow: visible;
+    }
+  }
+
+  .sm-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--sm-color-border);
+  }
+
+  .sm-tabs__tab {
+    min-height: 2.5rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--sm-color-muted-fg);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .sm-tabs__tab[aria-selected='true'] {
+    border-bottom-color: var(--sm-color-primary);
+    color: var(--sm-color-fg);
+  }
+
+  /* Champ de formulaire */
+  .sm-media-field {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+    color: var(--sm-color-fg);
+    font-family: var(--sm-font);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .sm-media-field > p {
+    margin: 0;
+  }
+
+  .sm-media-field__label {
+    font-weight: 500;
+  }
+
+  .sm-media-field__label .sm-field__hint {
+    font-weight: 400;
+  }
+
+  .sm-media-field__list {
+    justify-self: stretch;
+  }
+
+  .sm-media-field__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid var(--sm-color-border);
+    border-radius: var(--sm-radius);
+  }
+
+  .sm-media-field__text {
+    display: grid;
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .sm-media-field__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
   /* Envoi */
   .sm-uploader {
     display: grid;
@@ -1117,6 +1258,7 @@
   .sm-browser__folder:focus-visible,
   .sm-browser__enlarge:focus-visible,
   .sm-browser__end:focus-visible,
+  .sm-tabs__tab:focus-visible,
   .sm-uploader__input:focus-visible + .sm-uploader__button,
   .sm-uploader__button:focus-visible,
   .sm-uploader__action:focus-visible,

@@ -52,7 +52,7 @@ Inline styles are objects with camelCase properties, which Vue and React accept 
 
 ### The theme
 
-`@surge-media/client/style.css` is the optional theme of the official packages (`@surge-media/vue/style.css` reuses it as is). Import it once in the application and put the same stable classes on your elements: `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-audio`, `sm-audio__cue`, `sm-status`, `sm-thumbnail`, `sm-uploader`… It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes, with contrast checked against WCAG 2.2 AA. Everything lives in the `surge-media` CSS layer, so your styles always win.
+`@surge-media/client/style.css` is the optional theme of the official packages (`@surge-media/vue/style.css` reuses it as is). Import it once in the application and put the same stable classes on your elements: `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-audio`, `sm-audio__cue`, `sm-status`, `sm-thumbnail`, `sm-uploader`… It defines `--sm-*` tokens (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) for light and dark modes, with contrast checked against WCAG 2.2 AA. Everything lives in the `surge-media` CSS layer, so your styles always win. With Tailwind CSS 4, [declare the order of the layers](../../guides/choosing-media/#theme-and-tailwind-css).
 
 ## How an integration is organized
 

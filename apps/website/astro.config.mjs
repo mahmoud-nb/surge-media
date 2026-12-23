@@ -68,6 +68,7 @@ export default defineConfig({
           label: 'Guides',
           translations: { fr: 'Guides' },
           items: [
+            { slug: 'guides/choosing-media' },
             { slug: 'guides/environments' },
             { slug: 'guides/migrating' },
             { slug: 'guides/security' },

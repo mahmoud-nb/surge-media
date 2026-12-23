@@ -6,6 +6,8 @@ import { config, configured } from '../config'
  * sans serveur), les jetons délégués du serveur de jetons pour les médias privés et l'envoi.
  */
 export type TokenPurpose = 'read' | 'upload' | 'manage'
+/** Navigateur, sélecteur et champ : envoi et actions sur les dossiers en local ; lecture seule en ligne. */
+export const browsePurpose: TokenPurpose = config.mode === 'local' ? 'manage' : 'read'
 export type CredentialChoice = 'publishable' | 'delegated' | 'auto'
 
 /**

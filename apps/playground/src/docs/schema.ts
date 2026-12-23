@@ -85,9 +85,9 @@ export interface SlotDoc {
 /**
  * Identifiant qu'un vrai site utiliserait pour ce cas (PG3) ; l'aperçu et le code s'en servent : clé publique pour
  * l'affichage public, jetons délégués de lecture (médias privés) ou d'envoi. `manage` : jetons de lecture, avec les
- * actions sur les dossiers en mode local seulement (la démo protège son contenu).
+ * actions sur les dossiers en mode local seulement (la démo protège son contenu) ; `pick` : pareil, avec l'envoi.
  */
-export type DocCredential = 'publishable' | 'delegated' | 'upload' | 'manage'
+export type DocCredential = 'publishable' | 'delegated' | 'upload' | 'manage' | 'pick'
 
 /** Média de l'atelier : genre proposé par le sélecteur et prop qui le reçoit. */
 export interface DocMedia {
@@ -124,6 +124,11 @@ export interface ComponentDoc {
   scenarios?: readonly ScenarioDoc[]
   /** Scénario montré au départ (`SmProcessingStatus` : une vidéo en cours de traitement). */
   defaultScenario?: string
+}
+
+/** Bouton d'ouverture à montrer : aucun quand le composant est posé dans la page (`inline`). */
+export function triggerOf(doc: Pick<ComponentDoc, 'trigger'>, props: Readonly<Record<string, unknown>>): Localized | null {
+  return doc.trigger && props.inline !== true ? doc.trigger : null
 }
 
 /** Aide au typage des fiches (aucune transformation). */

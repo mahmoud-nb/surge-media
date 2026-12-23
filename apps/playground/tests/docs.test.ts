@@ -1,5 +1,5 @@
 import type { Media } from '@surge-media/client'
-import { SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmMediaBrowser, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '@surge-media/vue'
+import { SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmMediaBrowser, SmMediaField, SmMediaPicker, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '@surge-media/vue'
 import { describe, expect, it } from 'vitest'
 import type { Component } from 'vue'
 import { DOCS, PAGE_COMPONENTS } from '../src/docs'
@@ -26,6 +26,8 @@ const COMPONENTS: [Component, ComponentDoc][] = [
   [SmGallery, DOCS['sm-gallery']!],
   [SmLightbox, DOCS['sm-lightbox']!],
   [SmMediaBrowser as Component, DOCS['sm-media-browser']!],
+  [SmMediaPicker as Component, DOCS['sm-media-picker']!],
+  [SmMediaField as Component, DOCS['sm-media-field']!],
   [SmUploader, DOCS['sm-uploader']!],
 ]
 

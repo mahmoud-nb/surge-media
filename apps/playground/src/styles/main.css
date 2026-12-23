@@ -1,3 +1,5 @@
+/* Thème des composants SurgeMedia : après la remise à zéro de Tailwind (`base`), avant ses classes utilitaires. */
+@layer theme, base, surge-media, components, utilities;
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 

@@ -97,17 +97,19 @@ export const LIGHTBOX_STAGE_STYLE = {
 
 /** Largeur d'un son agrandi, dont la transcription reste lisible. */
 const AUDIO_WIDTH = '40rem'
+/** Grille : une image, élément en ligne, laisserait sinon sous elle la place des jambages, donc une barre de défilement. */
+const FRAME = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' } as const
 
 /**
  * Cadre d'un média agrandi : le plus grand possible dans la zone, sans dépasser sa taille réelle ni changer ses
  * proportions (une petite image n'est pas agrandie). Dimensions inconnues : toute la largeur.
  */
 export function lightboxFrameStyle(media: Pick<Media, 'kind' | 'width' | 'height' | 'poster'>) {
-  if (media.kind === 'audio') return { width: `min(100cqw, ${AUDIO_WIDTH})` }
+  if (media.kind === 'audio') return { ...FRAME, width: `min(100cqw, ${AUDIO_WIDTH})` }
   const { width, height } = media.width && media.height ? { width: media.width, height: media.height } : media.poster ?? { width: 0, height: 0 }
-  if (!width || !height) return { width: '100cqw' }
+  if (!width || !height) return { ...FRAME, width: '100cqw' }
   // Un peu moins que la hauteur : les tailles des fichiers sont arrondies au pixel, une barre de défilement paraîtrait.
-  return { width: `min(100cqw, ${width}px, ${round((99.5 * width) / height)}cqh)` }
+  return { ...FRAME, width: `min(100cqw, ${width}px, ${round((99.5 * width) / height)}cqh)` }
 }
 
 function round(value: number): number {
