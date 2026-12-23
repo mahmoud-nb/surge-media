@@ -67,6 +67,7 @@ model User {
   passwordTokens       PasswordToken[] @relation("PasswordTokenUser")
   issuedPasswordTokens PasswordToken[] @relation("PasswordTokenCreatedBy")
   statsReport          StatsReportSubscription?
+  opsAlerts            OpsAlertSubscription?
   trustedDevices       TrustedDevice[]
   mfaRecoveryCodes     MfaRecoveryCode[]
   createdWebhooks      WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
@@ -932,6 +933,42 @@ model StatsReportSubscription {
   lastMonth Int
   /// Échecs d'envoi consécutifs du mois en cours
   failures  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Alerte d'exploitation (architecture-supervision § 5, SV-3) : une ligne par épisode, ouverte par le premier
+/// processus qui constate le problème, close quand plus aucun ne le voit
+model OpsAlert {
+  id         String    @id @default(cuid())
+  /// Condition (disk.low, storage.unreachable… : shared/utils/ops-alerts.ts)
+  code       String
+  /// Tant que l'alerte est ouverte : code, suivi de l'identifiant visé pour une clé ou un jeton ; null ensuite.
+  /// Unique : de plusieurs instances, une seule ouvre
+  openKey    String?   @unique
+  /// Mesures du dernier constat (octets, nombres, dates) ; jamais de chemin ni d'adresse
+  data       Json?
+  openedAt   DateTime
+  /// Dernier constat, tous processus confondus
+  seenAt     DateTime
+  /// Dernier message (ouverture, rappel) ; avancé avant l'envoi : une seule instance envoie
+  notifiedAt DateTime?
+  resolvedAt DateTime?
+  /// Message de résolution, réclamé de la même façon
+  closedAt   DateTime?
+  /// Échecs d'envoi consécutifs du message en cours
+  failures   Int       @default(0)
+
+  @@index([resolvedAt])
+}
+
+/// Abonnement d'un administrateur aux alertes d'exploitation par e-mail (architecture-supervision § 5.3)
+model OpsAlertSubscription {
+  userId    String   @id
+  /// Langue des messages (fr, en) : celle de l'interface au moment de l'abonnement
+  locale    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

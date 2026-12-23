@@ -15,6 +15,7 @@ import {
   type LicenseUsageDeclaration,
 } from '../../../shared/utils/license'
 import { WORKER_PRESENCE_PREFIX, WORKER_SEEN_WINDOW_MS } from '../../../shared/utils/video-processing'
+import { resolveOpsWebhook } from '../../../server/lib/alerts/webhook'
 import { LICENSE_PUBLIC_KEYS } from '../../../server/lib/license/keys'
 import { licenseDetails, licensePeriod, verifyLicense } from '../../../server/lib/license/token'
 import { displayedUrl, resolveTracingSettings } from '../../../server/lib/tracing/settings'
@@ -26,6 +27,7 @@ import { openSqlClient, type SqlClient } from '../sql-client'
 import { computeFindings } from './findings'
 import { anonymizeHost, maskConnectionUrl, redactLines, type KnownValue } from './redact'
 import {
+  type AlertsInfo,
   REPORT_FORMAT,
   type DatabaseInfo,
   type DiagnoseReport,
@@ -211,7 +213,10 @@ interface DatabaseResult {
   info: Section<DatabaseInfo>
   settings: Map<string, { value: unknown, updatedAt: unknown }>
   jobs: Pick<LogsInfo, 'jobs' | 'failedLastDay' | 'failed'>
+  alerts: Pick<AlertsInfo, 'subscribers' | 'open'>
 }
+
+const NO_ALERTS: DatabaseResult['alerts'] = { subscribers: null, open: null }
 
 function migrationDirs(packageDir: string, provider: DatabaseProvider): string[] | null {
   const dir = join(packageDir, 'prisma', 'migrations', provider)
@@ -307,6 +312,19 @@ async function readCounts(db: SqlClient): Promise<NonNullable<DatabaseInfo['coun
   }
 }
 
+/** Alertes ouvertes et administrateurs abonnés ; null sans la migration `ops_alerts`. */
+async function readAlerts(db: SqlClient): Promise<DatabaseResult['alerts']> {
+  const q = db.quote
+  try {
+    const open = await db.query<{ code: string }>(`SELECT ${q('code')} FROM ${q('OpsAlert')} WHERE ${q('resolvedAt')} IS NULL AND ${q('code')} <> 'credentials.expiring' ORDER BY ${q('openedAt')}`)
+    const subscribers = await db.query<{ n: unknown }>(`SELECT COUNT(*) AS ${q('n')} FROM ${q('OpsAlertSubscription')} s JOIN ${q('User')} u ON u.${q('id')} = s.${q('userId')} WHERE u.${q('role')} = 'ADMIN' AND u.${q('isActive')} = TRUE`)
+    return { open: open.map(row => String(row.code)), subscribers: toNumber(subscribers[0]?.n) }
+  }
+  catch {
+    return NO_ALERTS
+  }
+}
+
 async function readJobs(db: SqlClient, now: Date): Promise<DatabaseResult['jobs']> {
   const q = db.quote
   const statuses = await db.query<{ status: string, n: unknown }>(`SELECT ${q('status')} AS ${q('status')}, COUNT(*) AS ${q('n')} FROM ${q('MediaJob')} GROUP BY ${q('status')}`)
@@ -334,7 +352,7 @@ async function collectDatabase(ctx: CliContext, provider: DatabaseProvider, url:
     db = await openSqlClient({ provider, url, packageDir: ctx.packageDir, instanceDir: ctx.instanceDir, serverEntry: SERVER_ENTRY })
   }
   catch (error) {
-    return { info: { ok: false, error: message(error) }, settings: new Map(), jobs: empty }
+    return { info: { ok: false, error: message(error) }, settings: new Map(), jobs: empty, alerts: NO_ALERTS }
   }
   try {
     const started = performance.now()
@@ -389,10 +407,11 @@ async function collectDatabase(ctx: CliContext, provider: DatabaseProvider, url:
       },
       settings,
       jobs,
+      alerts: await readAlerts(db),
     }
   }
   catch (error) {
-    return { info: { ok: false, error: message(error) }, settings: new Map(), jobs: empty }
+    return { info: { ok: false, error: message(error) }, settings: new Map(), jobs: empty, alerts: NO_ALERTS }
   }
   finally {
     await db.close().catch(() => undefined)
@@ -576,7 +595,7 @@ export async function collectReport(ctx: CliContext, options: DiagnoseOptions, n
   const url = rawUrl ?? (provider === 'sqlite' ? DEFAULT_SQLITE_URL : '')
   const database: DatabaseResult = url
     ? await collectDatabase(ctx, provider, url, options.anonymize, now)
-    : { info: { ok: false, error: 'DATABASE_URL is not set' }, settings: new Map(), jobs: { jobs: null, failedLastDay: null, failed: [] } }
+    : { info: { ok: false, error: 'DATABASE_URL is not set' }, settings: new Map(), jobs: { jobs: null, failedLastDay: null, failed: [] }, alerts: NO_ALERTS }
 
   // Stockage
   const driver = value('NUXT_MEDIA_STORAGE_DRIVER') ?? 'local'
@@ -627,6 +646,8 @@ export async function collectReport(ctx: CliContext, options: DiagnoseOptions, n
   }
 
   const tracing = await collectTracing(value, options.anonymize)
+  const { origin, disabledBy } = resolveOpsWebhook({ webhookUrl: value('NUXT_ALERTS_WEBHOOK_URL'), webhookSecret: value('NUXT_ALERTS_WEBHOOK_SECRET') }, value('NUXT_DEMO_MODE') === 'true')
+  const alerts: AlertsInfo = { webhook: origin && options.anonymize ? anonymizeHost(origin) : origin, disabledBy, ...database.alerts }
   const license = collectLicense(value('NUXT_LICENSE_KEY'), database.settings, database.info.ok, options.anonymize, now)
   const server = options.server === false
     ? null
@@ -663,6 +684,7 @@ export async function collectReport(ctx: CliContext, options: DiagnoseOptions, n
     processing,
     mail,
     tracing,
+    alerts,
     license,
     server,
     logs,

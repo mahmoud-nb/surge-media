@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Réglages › Supervision (.claude/architecture-supervision.md § 4.8), lecture seule : état de l'envoi des traces
- * OpenTelemetry par ce serveur (adresse sans jeton, dernier envoi, opérations abandonnées), journaux et `/metrics`.
+ * Réglages › Supervision (.claude/architecture-supervision.md § 4.8, § 5.4), lecture seule : alertes d'exploitation
+ * (OpsAlerts.vue), état de l'envoi des traces OpenTelemetry par ce serveur (adresse sans jeton, dernier envoi,
+ * opérations abandonnées), journaux et `/metrics`.
  * Tout se règle par des variables d'environnement.
  */
 import { FileText, Gauge, Waypoints } from '@lucide/vue'
@@ -31,6 +32,8 @@ const failure = computed(() => {
   </UiAlert>
 
   <div v-else-if="data && tracing" class="grid max-w-3xl gap-6">
+    <AdminOpsAlerts :alerts="data.alerts" />
+
     <section :aria-labelledby="ids.traces" class="grid gap-4 rounded-xl border border-border bg-surface p-5">
       <div class="flex flex-wrap items-center gap-3">
         <h3 :id="ids.traces" class="flex items-center gap-2 text-lg font-semibold text-foreground">

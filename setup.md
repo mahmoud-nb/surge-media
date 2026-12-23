@@ -167,7 +167,8 @@ When the database is not reachable yet (database container still starting), migr
   `DATABASE_URL`, `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET`, `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET`,
   `NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID`, `NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY`, `NUXT_SMTP_PASSWORD`,
   `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`,
-  `OTEL_EXPORTER_OTLP_HEADERS`. Example: `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
+  `OTEL_EXPORTER_OTLP_HEADERS`, `NUXT_ALERTS_WEBHOOK_SECRET`. Example:
+  `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
 - Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running video job is
   handed back to the queue cleanly.
 
@@ -749,6 +750,22 @@ These standard variables are honoured too: `OTEL_EXPORTER_OTLP_TIMEOUT` (ms, 10,
 and `OTEL_SDK_DISABLED`. SurgeMedia only sends OTLP over HTTP in JSON: with another `OTEL_EXPORTER_OTLP_PROTOCOL`, it
 logs a warning and sends JSON anyway.
 
+### 7.17 Operations alerts
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_ALERTS_WEBHOOK_URL` | empty | Address that receives the alerts of this installation (§ 14.5), `https://` or `http://`, internal networks included |
+| `NUXT_ALERTS_WEBHOOK_SECRET` | empty | **Secret** that signs these messages. Required: without it, nothing is sent to the webhook |
+
+Generate the secret with:
+
+```bash
+node -e "console.log('whsec_' + require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+Alerts by email need no variable of their own: each administrator subscribes in **My account**, once SMTP is configured
+(§ 7.8).
+
 ## 8. Database
 
 | Provider | `DATABASE_URL` example | Use it for |
@@ -1123,13 +1140,18 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
 
 - It reveals neither host nor version and can serve as the health probe for Docker (built in), Kubernetes or a load
   balancer. `videoProcessing` never changes the status (`null` values in `off` mode).
+- It answers within 5 seconds: a database or storage that accepts the connection but stays silent counts as an error.
+  Give your probe a timeout of at least 5 seconds.
 - Logs go to the standard output and standard error: `docker logs`, `journalctl`, or your log collector, as text or
   JSON, in French or English (§ 14.2).
-- **Settings › Monitoring** shows, for the web server that answers, whether traces are sent and when, how many were
-  dropped, the log settings and whether `/metrics` is open.
+- The server checks itself every minute and warns administrators by email or webhook: disk almost full, storage
+  unreachable, videos stuck, server errors… (§ 14.5). **A stopped server warns nobody**: keep an external probe on
+  `/api/health`.
+- **Settings › Monitoring** shows open and recently resolved alerts and who is notified, then, for the web server that
+  answers, whether traces are sent and when, how many were dropped, the log settings and whether `/metrics` is open.
 - The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
   pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
-  problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server,
+  problems (**Settings › Video processing**), open operations alerts (§ 14.5). Project owners and developers also see webhooks disabled by the server,
   trashed media still requested and, past 100 refusals over yesterday and today, expired signed links still requested.
 - The **Statistics** page shows what the server delivers: requests, `304` responses, bytes sent, bandwidth saved,
   streaming plays, refusals by code, robots (§ 7.13). The **API keys** tab of each project and the **Personal tokens**
@@ -1146,7 +1168,8 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
 With `NUXT_METRICS_TOKEN` set (§ 7.14), `GET /metrics` answers in the Prometheus text format, without any extra
 dependency. A missing or wrong token gets `401`; the route is never cached and never counted in the statistics.
 Prometheus adds the `instance` label: scrape **each process** (web servers and video workers, `WORKER_PORT`) as its own
-target, since every process counts its own requests.
+target, since every process counts its own requests. When the database is unreachable, the answer takes about 4 seconds
+and leaves out what is read from it (video jobs, stored bytes, license); `surgemedia_alert_active` is still there.
 
 | Metric | Type | Content |
 | --- | --- | --- |
@@ -1161,6 +1184,7 @@ target, since every process counts its own requests.
 | `surgemedia_media_stored_bytes` | gauge | Bytes stored: originals, derived files and renditions (read every 5 min) |
 | `surgemedia_database_pressure_level` | gauge | SQLite pressure: 0 none, 1 information, 2 warning |
 | `surgemedia_license_days_remaining` | gauge | Days before the commercial license expires, when one is installed |
+| `surgemedia_alert_active{code}` | gauge | Operations alerts open at the last check, by condition (§ 14.5); web servers only |
 | `surgemedia_analytics_flush_seconds` | gauge | Duration of the last statistics write of the process |
 | `nodejs_eventloop_delay_seconds{quantile}` | summary | Event loop delay since the previous scrape (0.5, 0.99, max): a blocked process, often a busy SQLite database, shows here first |
 | `surgemedia_tracing_exported_total`, `surgemedia_tracing_dropped_total` | counter | Trace spans accepted by the collector, and dropped, when traces are on (§ 14.3) |
@@ -1171,8 +1195,8 @@ The repository provides examples in [`docker/monitoring/`](docker/monitoring/):
 - `prometheus.yml`: a scrape job that reads the token from a file (`credentials_file`), never from the configuration
   itself. Put the token in that file with mode `0600`, readable by Prometheus only.
 - `alerts.yml`: suggested rules: instance down for 5 minutes, more than 2 % of `5xx` responses, video queue stuck
-  for 30 minutes, event loop delay above 200 ms, SQLite under pressure, commercial license expiring within 30 days.
-  Adjust the thresholds to your traffic.
+  for 30 minutes, event loop delay above 200 ms, SQLite under pressure, commercial license expiring within 30 days, and
+  any other operations alert opened by the server (§ 14.5). Adjust the thresholds to your traffic.
 - `grafana-dashboard.json`: a dashboard to import in Grafana (**Dashboards › New › Import**), with an `instance`
   variable: requests and errors by area, response time, bandwidth sent and saved, queues, event loop, memory, storage,
   SQLite pressure, license.
@@ -1212,6 +1236,7 @@ Events are grouped by prefix:
 | `media.*`, `storage.*`, `upload.*`, `delivery.*` | `delivery.file.missing`, `storage.delete.failed` |
 | `video.*` | `video.runner.disabled`, `video.job.retry`, `video.job.failed` |
 | `webhook.*`, `demo.*` | `webhook.queue.failed`, `demo.reset.started` |
+| `ops.*` | `ops.alert.opened`, `ops.alert.resolved` (§ 14.5), `ops.webhook.failed` |
 | `tracing.*` | `tracing.started`, `tracing.endpoint.missing`, `tracing.spans.dropped` |
 | `console`, `process.warning` | Lines written by the framework, a library or Node.js |
 
@@ -1324,6 +1349,85 @@ SurgeMedia, enter `{service_name="surge-media"}`.
 - With an existing Grafana, copy `grafana-datasources.yaml` into its `provisioning/datasources/` directory and adapt
   the addresses.
 
+### 14.5 Operations alerts
+
+Every minute, each web server checks the conditions below and warns the people in charge when one appears, then when
+it is over. Nothing to install or to turn on, except who receives the messages.
+
+| Code | Opens when |
+| --- | --- |
+| `disk.low` | A volume the server writes to (local storage, SQLite database, temporary files) has less than 1 GB free, or less than 5 % of its size (20 GB at most) |
+| `storage.unreachable` | The media storage has not answered for 3 checks in a row |
+| `database.unreachable` | The database has not answered for 3 checks in a row |
+| `database.pressure` | The SQLite database is under pressure (§ 13) |
+| `video.stuck` | Video jobs have been waiting for 30 minutes and none is running |
+| `video.failures` | At least 5 video jobs failed for good in the last hour |
+| `webhooks.backlog` | More than 10,000 project webhook deliveries are waiting |
+| `http.errors` | At least 2 % of the responses of a server are `5xx` over 10 minutes, and at least 20 of them |
+| `license.expiring` | The commercial license expires within 30 days, or has expired |
+
+The thresholds are fixed. For your own rules, use the metrics (§ 14.1). An alert closes after two healthy checks in a
+row; a value close to its threshold neither opens nor closes it.
+
+**Who receives them**
+
+- **By email**: administrators subscribe in **My account › Operations alerts**, in the language of the interface at that
+  moment. SMTP must be configured (§ 7.8). Alerts found by the same check are grouped in one message.
+- **By webhook**: set `NUXT_ALERTS_WEBHOOK_URL` and `NUXT_ALERTS_WEBHOOK_SECRET` (§ 7.17). One message per alert.
+- **On screen**: the dashboard and **Settings › Monitoring**, where **Send a test message** tries both channels.
+- **In the logs**: `ops.alert.opened` and `ops.alert.resolved`, with the condition in `alert`. To alert from your log
+  tool: `| json | event="ops.alert.opened"` in Loki, `@event:ops.alert.opened` in Datadog, `event : "ops.alert.opened"`
+  in Kibana.
+
+You get one message when an alert opens, a reminder every day while it lasts (every week for the license) and one when
+it is resolved. A failed delivery is tried again at the next checks, 5 times in all. With several web servers on the same
+database, only one of them sends each message.
+
+**API keys and personal tokens** follow another path. When a secret key or a personal token is about to expire, the
+owners of the project or the holder of the token get an email 7 days before, then the day before. No subscription is
+needed, only SMTP. Credentials created for 7 days or less are left out.
+
+**Webhook format.** Messages are signed like project webhooks (§ 7.12), following
+[Standard Webhooks](https://www.standardwebhooks.com/): the same code checks both, for example `verifyWebhook()` from
+`@surge-media/client/server`.
+
+```json
+{
+  "type": "ops.alert.opened",
+  "timestamp": "2026-12-23T08:00:00.000Z",
+  "data": {
+    "alert": {
+      "id": "cmx…",
+      "code": "disk.low",
+      "openedAt": "2026-12-23T08:00:00.000Z",
+      "resolvedAt": null,
+      "details": { "roles": ["storage", "database"], "free": 2147483648, "total": 107374182400 }
+    },
+    "reminder": false,
+    "site": "https://media.example.com",
+    "message": { "en": "Low disk space. 2 GB free out of 100 GB (media storage and SQLite database).", "fr": "…" }
+  }
+}
+```
+
+| `type` | Sent |
+| --- | --- |
+| `ops.alert.opened` | When an alert opens, then at each reminder (`reminder` is `true`) |
+| `ops.alert.resolved` | When it is over |
+| `ops.alert.test` | From **Send a test message**; `data` holds `site` and `message` only |
+
+`webhook-id` is the same for every attempt of a message: use it to ignore duplicates. Slack, Discord and similar tools
+expect their own format: put a relay in between (n8n, Make, or a few lines of code) that passes `message` on.
+
+**Limits**
+
+- The checks run inside the server. When it is stopped, frozen or cut off from the network, no message leaves: an
+  external probe on `/api/health` is still needed, from another machine.
+- When the database is unreachable, the server warns the last subscribers it knows of. Each web server cut off from the
+  database sends its own message, since they can no longer agree on who sends it. A server that starts without a database
+  knows no subscriber: only the webhook works then.
+- Messages never hold paths, addresses, file names or secrets.
+
 ## 15. Backup and restore
 
 Back up together:
@@ -1396,9 +1500,9 @@ With Docker: `docker compose exec surge-media node node_modules/@surge-media/cor
 
 The report starts with a list of **findings** (errors, warnings, information: missing or too short secrets, pending
 migrations, unreachable database, unknown variables that are probably typos, missing ffmpeg, low disk space, license
-or declared use, a server probe in error…), then describes the system, the configuration, the database, the storage,
-media processing, email, the license, the running server (its `/api/health` probe, queried locally) and the latest
-failed video jobs.
+or declared use, a server probe in error, open alerts…), then describes the system, the configuration, the database, the
+storage, media processing, email, alerts, the license, the running server (its `/api/health` probe, queried locally)
+and the latest failed video jobs.
 
 It is built to be sent as is: **no secret** (only their length), **no personal data** (no email address, account,
 project or media name, IP address: only counts) and no content. Host names (public URL, database, S3, SMTP) are shown

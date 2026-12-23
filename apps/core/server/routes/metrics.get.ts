@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { analyticsFlushStatus } from '../lib/analytics/service'
+import { withDeadline } from '../lib/deadline'
 import { bearerMatches, formatMetrics } from '../lib/metrics/format'
-import { collectMetrics, metricsToken, useMetrics } from '../lib/metrics/registry'
+import { collectMetrics, metricsToken, SCRAPE_DATABASE_TIMEOUT_MS, useMetrics } from '../lib/metrics/registry'
 import { SURGE_MEDIA_VERSION } from '../utils/version'
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
     setResponseHeader(event, 'WWW-Authenticate', 'Bearer realm="metrics"')
     throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
   }
-  const license = await licenseStatus(event).catch(() => null)
+  const license = await withDeadline(() => licenseStatus(event), SCRAPE_DATABASE_TIMEOUT_MS).catch(() => null)
   const families = await collectMetrics({ version: SURGE_MEDIA_VERSION, licenseExpiresAt: license?.license?.expiresAt ?? null, flushMs: analyticsFlushStatus().report?.durationMs ?? null, now: Date.now() })
   setResponseHeader(event, 'Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
   return formatMetrics(families)

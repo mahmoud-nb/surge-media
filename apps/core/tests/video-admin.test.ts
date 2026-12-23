@@ -251,10 +251,11 @@ interface FakePrisma {
   media: { aggregate: ReturnType<typeof vi.fn>, findMany: ReturnType<typeof vi.fn> }
 }
 
-function fakePrisma(overrides: { database?: boolean, jobs?: () => Promise<number> } = {}): FakePrisma {
+function fakePrisma(overrides: { database?: boolean | 'frozen', jobs?: () => Promise<number> } = {}): FakePrisma {
   return {
     $queryRaw: async () => {
       if (overrides.database === false) throw new Error('connexion refusée')
+      if (overrides.database === 'frozen') await new Promise(() => {})
       return [{ 1: 1 }]
     },
     mediaJob: { count: vi.fn(overrides.jobs ?? (async ({ where }: { where: { status: string } }) => (where.status === 'QUEUED' ? 4 : 1))) },
@@ -321,6 +322,26 @@ describe('GET /api/health : videoProcessing', () => {
     expect(status).toBe(503)
     expect(body.videoProcessing).toEqual({ mode: 'external', workers: null, queued: null })
     expect(prisma.mediaJob.count).not.toHaveBeenCalled()
+  })
+
+  it('base qui accepte la connexion sans répondre : 503 en moins de 5 s, délai des sondes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      let answer: Awaited<ReturnType<typeof callRoute>> | undefined
+      let elapsed = 0
+      void callRoute('health', { video: { processing: 'external' } }, fakePrisma({ database: 'frozen' })).then((value) => { answer = value })
+      await vi.waitUntil(() => vi.getTimerCount() > 0, { timeout: 5000 })
+      while (!answer && elapsed < 10_000) {
+        await vi.advanceTimersByTimeAsync(500)
+        await new Promise(resolve => setImmediate(resolve))
+        elapsed += 500
+      }
+      expect(answer).toMatchObject({ status: 503, body: { status: 'error', checks: { database: 'error', storage: 'ok', imageProcessing: 'ok' } } })
+      expect(elapsed).toBeLessThan(5000)
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 })
 

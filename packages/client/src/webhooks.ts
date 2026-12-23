@@ -89,6 +89,54 @@ export type SurgeWebhookEvent
 
 export type SurgeWebhookEventType = SurgeWebhookEvent['type']
 
+// ─── Webhook d'exploitation ──────────────────────────────────────────────────
+
+/** Conditions surveillées par le serveur (`data.alert.code`) ; d'autres valeurs pourront s'ajouter. */
+export type OpsAlertCode
+  = | 'disk.low'
+    | 'storage.unreachable'
+    | 'database.unreachable'
+    | 'database.pressure'
+    | 'video.stuck'
+    | 'video.failures'
+    | 'webhooks.backlog'
+    | 'http.errors'
+    | 'license.expiring'
+
+interface OpsMessageData {
+  /** Origine de l'installation (`NUXT_SITE_URL`) ; null si elle n'est pas définie. */
+  site: string | null
+  /** Phrase prête à recopier dans une messagerie. */
+  message: { en: string, fr: string }
+}
+
+interface OpsAlertEventData extends OpsMessageData {
+  alert: {
+    /** Identifiant de l'alerte, le même à l'ouverture, aux rappels et à la résolution. */
+    id: string
+    code: OpsAlertCode
+    openedAt: string
+    resolvedAt: string | null
+    /** Mesures du dernier constat (octets, nombres, dates), propres à chaque condition. */
+    details: Record<string, string | number | null | readonly string[]>
+  }
+  /** Rappel d'une alerte encore ouverte, déjà signalée. */
+  reminder: boolean
+}
+
+/** Alerte ouverte, ou rappelée (`data.reminder`). */
+export type OpsAlertOpenedEvent = WebhookMessage<'ops.alert.opened', OpsAlertEventData>
+/** Alerte résolue. */
+export type OpsAlertResolvedEvent = WebhookMessage<'ops.alert.resolved', OpsAlertEventData>
+/** Message d'essai (Réglages › Supervision). */
+export type OpsAlertTestEvent = WebhookMessage<'ops.alert.test', OpsMessageData>
+
+/**
+ * Message du webhook d'exploitation (`NUXT_ALERTS_WEBHOOK_URL`), distinct des webhooks de projet :
+ * `verifyWebhook<SurgeOpsEvent>({ body, headers, secret })`. Ignorez un `type` inconnu.
+ */
+export type SurgeOpsEvent = OpsAlertOpenedEvent | OpsAlertResolvedEvent | OpsAlertTestEvent
+
 // ─── Vérification ────────────────────────────────────────────────────────────
 
 /** Raison d'un refus : en-têtes absents, horodatage hors de la fenêtre, signature fausse, corps illisible. */
@@ -166,8 +214,10 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
  * (comparaison à temps constant de WebCrypto) avec chaque secret. Lève `WebhookVerificationError` (`code`) si le message
  * est refusé, `TypeError` si le secret est mal formé. Le format est celui de Standard Webhooks : ses bibliothèques
  * officielles vérifient aussi ces messages.
+ *
+ * Le type renvoyé est celui des webhooks de projet ; pour le webhook d'exploitation, `verifyWebhook<SurgeOpsEvent>(…)`.
  */
-export async function verifyWebhook(options: VerifyWebhookOptions): Promise<SurgeWebhookEvent> {
+export async function verifyWebhook<T extends SurgeWebhookEvent | SurgeOpsEvent = SurgeWebhookEvent>(options: VerifyWebhookOptions): Promise<T> {
   if (inBrowser()) throw new TypeError('verifyWebhook must run on your server: never send a webhook secret to a browser.')
   const secrets = typeof options.secret === 'string' ? [options.secret] : [...options.secret]
   if (secrets.length === 0 || secrets.some(secret => !secret)) throw new TypeError('verifyWebhook: secret is required.')
@@ -216,5 +266,5 @@ export async function verifyWebhook(options: VerifyWebhookOptions): Promise<Surg
   if (!message || typeof message !== 'object' || typeof message.type !== 'string' || typeof message.timestamp !== 'string' || !message.data || typeof message.data !== 'object') {
     throw new WebhookVerificationError('payload', 'The webhook body is not a { type, timestamp, data } message.')
   }
-  return message as SurgeWebhookEvent
+  return message as T
 }

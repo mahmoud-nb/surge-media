@@ -70,5 +70,7 @@ describe('points d\'attention', () => {
     const pressure = { at: now.toISOString(), busy: 0, slow: 0, loadedMinutes: 0, peakRequests: 400, peakWrites: 0, peakShare: 0.1 }
     expect(attentionSeverity({ kind: 'database', level: 'info', ...pressure })).toBe('info')
     expect(attentionSeverity({ kind: 'database', level: 'warning', ...pressure, busy: 2 })).toBe('warning')
+    expect(attentionSeverity({ kind: 'opsAlert', code: 'disk.low', data: {}, openedAt: now.toISOString() })).toBe('warning')
+    expect(attentionSeverity({ kind: 'opsSubscribe' })).toBe('info')
   })
 })

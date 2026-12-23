@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateWebhookSecret, signWebhook } from '../../../apps/core/server/lib/webhooks/signature'
 import { verifyWebhook, WebhookVerificationError } from '../src/server'
-import type { SurgeWebhookEvent } from '../src/webhooks'
+import type { SurgeOpsEvent, SurgeWebhookEvent } from '../src/webhooks'
 
 /**
  * `verifyWebhook` (.claude/architecture-webhooks.md § 12) contre la signature du serveur lui-même
@@ -45,6 +45,13 @@ describe('verifyWebhook', () => {
     const event: SurgeWebhookEvent = await verifyWebhook({ body, headers, secret, now: NOW })
     expect(event.type).toBe('media.processing.completed')
     if (event.type === 'media.processing.completed') expect(event.data.media.id).toBe('m1')
+  })
+
+  it('webhook d\'exploitation : même vérification, événement typé à part', async () => {
+    const body = JSON.stringify({ type: 'ops.alert.opened', timestamp: '2026-12-21T12:00:00.000Z', data: { alert: { id: 'a1', code: 'disk.low', openedAt: '2026-12-21T12:00:00.000Z', resolvedAt: null, details: { free: 1 } }, reminder: false, site: null, message: { en: 'Low disk space.', fr: 'Espace disque faible.' } } })
+    const { secret, headers } = message({ body })
+    const event = await verifyWebhook<SurgeOpsEvent>({ body, headers, secret, now: NOW })
+    expect(event.type === 'ops.alert.opened' && event.data.alert.code).toBe('disk.low')
   })
 
   it('en-têtes en objet (Node, Express : casse quelconque, valeurs en tableau) et corps en octets', async () => {

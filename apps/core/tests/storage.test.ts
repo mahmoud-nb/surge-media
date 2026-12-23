@@ -33,3 +33,13 @@ describe('stockage local : suppression par préfixe', () => {
     expect(await files()).toEqual([])
   })
 })
+
+describe('stockage local : contrôle de santé', () => {
+  it('dossier présent : rien ; dossier disparu ou volume démonté : erreur', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'surge-media-storage-'))
+    const storage = createFlydriveStorage('local', new Disk(new FSDriver({ location: root, visibility: 'private' })), 'media/', undefined, root)
+    await expect(storage.healthcheck()).resolves.toBeUndefined()
+    await rm(root, { recursive: true, force: true })
+    await expect(storage.healthcheck()).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})
