@@ -244,7 +244,7 @@
     },
     {
       "id": 6,
-      "title": "Video jobs",
+      "title": "Processing jobs",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",

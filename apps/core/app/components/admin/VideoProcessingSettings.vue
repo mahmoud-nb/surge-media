@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * Traitement des vidéos (phase D3, § 37) pour la page « Réglages » : état en lecture seule — mode,
+ * Traitement des vidéos (phase D3, § 37) et des sons (audio A2) pour la page « Réglages » : état en lecture seule — mode,
  * traitement actif ou non, ffmpeg détecté, réglages d'encodage, processus de travail, tâches par statut —
- * et « Traiter les vidéos existantes » (confirmation avec le nombre de vidéos et une estimation du temps ; phase
- * D4 : aussi les vidéos prêtes à compléter par le streaming adaptatif).
- * Tout se règle par les variables d'environnement du serveur (NUXT_VIDEO_*) : rien n'est modifiable ici,
+ * et « Traiter les médias existants » (confirmation avec les nombres de médias et une estimation du temps : vidéos
+ * jamais traitées, vidéos prêtes à compléter par le streaming adaptatif, sons auxquels un rendu AAC sert).
+ * Tout se règle par les variables d'environnement du serveur (NUXT_VIDEO_*, NUXT_AUDIO_RENDITION) : rien n'est modifiable ici,
  * et aucune valeur sensible n'est affichée (l'API ne renvoie ni chemins des binaires ni limite mémoire).
  * Pas de rafraîchissement automatique (aucun contenu qui bouge seul, WCAG 2.2.2) : bouton « Actualiser ».
  */
@@ -109,10 +109,10 @@ function relativeTime(date: string | Date): string {
 
 const JOB_COUNTS = ['queued', 'running', 'done', 'failed', 'cancelled'] as const
 
-// ─── Traiter les vidéos existantes ───────────────────────────────────────────
+// ─── Traiter les médias existants ────────────────────────────────────────────
 
 /**
- * Estimation grossière du temps de traitement des vidéos existantes (s), d'après les mesures du § 29.2
+ * Estimation grossière du temps de traitement des médias existants (s), d'après les mesures du § 29.2
  * de l'architecture (H.264 1080p `veryfast` : 1,7 s de processeur par seconde de vidéo, ≈ 0,5 × la durée
  * sur 4 cœurs) :
  *
@@ -129,7 +129,8 @@ const JOB_COUNTS = ['queued', 'running', 'done', 'failed', 'cancelled'] as const
  *          processus de travail actifs (external, 1 au moins).
  *
  * Majorant en mode `auto` (les vidéos déjà compatibles ne sont pas réencodées) ; suppose assez de cœurs
- * pour tous les fils. Durées inconnues comptées pour 0.
+ * pour tous les fils. Durées inconnues comptées pour 0. Un son compte à part (`AUDIO_COST`) : son encodage n'occupe
+ * qu'un fil, quel que soit NUXT_VIDEO_THREADS.
  */
 const PRESET_COST: Readonly<Record<string, number>> = {
   ultrafast: 0.4,
@@ -144,7 +145,9 @@ const PRESET_COST: Readonly<Record<string, number>> = {
 }
 const H264_COST = 2
 const AV1_COST = 3
-const OVERHEAD_PER_VIDEO = 1
+/** Rendu AAC (mesuré, architecture-audio-a2.md) : 8,4 s de calcul pour 10 minutes de son, mesure du volume comprise. */
+const AUDIO_COST = 0.014
+const OVERHEAD_PER_MEDIA = 1
 /**
  * Streaming adaptatif (phase D4) : l'échelle de quatre définitions coûte ≈ 2,3 × le rendu H.264 seul (mesuré,
  * architecture-streaming.md § 3.1) ; quand le streaming est produit, le rendu H.264 en est tiré par copie (aucun
@@ -163,9 +166,9 @@ function estimateSeconds(state: ProcessingState): number {
   const h264 = settings.rendition === 'never' ? 0 : H264_COST * preset
   const ladder = settings.hls === 'off' ? 0 : H264_COST * preset * HLS_FACTOR
   const cost = Math.max(h264, ladder) + (av1 ? AV1_COST : 0)
-  const { streaming } = backfill
-  const work = backfill.totalDuration * cost + streaming.totalDuration * ladder
-  return (backfill.count + streaming.count) * OVERHEAD_PER_VIDEO + work / (Math.max(1, settings.threads) * parallel)
+  const { streaming, audio } = backfill
+  const work = (backfill.totalDuration * cost + streaming.totalDuration * ladder) / Math.max(1, settings.threads) + audio.totalDuration * AUDIO_COST
+  return (backfill.count + streaming.count + audio.count) * OVERHEAD_PER_MEDIA + work / parallel
 }
 
 /**
@@ -188,15 +191,17 @@ function totalDurationText(seconds: number): string | null {
 const backfill = computed(() => {
   const state = data.value
   if (!state) return null
-  const { count, streaming } = state.backfill
-  const total = count + streaming.count
+  const { count, streaming, audio } = state.backfill
+  const total = count + streaming.count + audio.count
   return {
     count,
     /** Vidéos prêtes sans streaming que la règle actuelle couvre (phase D4). */
     streamingCount: streaming.count,
+    /** Sons jamais traités auxquels un rendu AAC sert (audio A2). */
+    audioCount: audio.count,
     total,
-    totalDuration: totalDurationText(state.backfill.totalDuration + streaming.totalDuration),
-    /** Estimation (vidéos à traiter seulement) ; `duration` null : moins d'une minute. */
+    totalDuration: totalDurationText(state.backfill.totalDuration + streaming.totalDuration + audio.totalDuration),
+    /** Estimation (médias à traiter seulement) ; `duration` null : moins d'une minute. */
     estimate: total > 0 ? { duration: roughDuration(estimateSeconds(state)) } : null,
     /** Raison pour laquelle le bouton est désactivé, ou null. */
     disabledReason: demo.value
@@ -205,6 +210,14 @@ const backfill = computed(() => {
           ? t('settings.videoProcessing.backfill.disabledInactive')
           : total === 0 ? t('settings.videoProcessing.backfill.disabledEmpty') : null,
   }
+})
+
+/** Phrase d'ouverture de la confirmation : le premier genre à mettre en file, les autres suivent dans le dialogue. */
+const confirmDescription = computed(() => {
+  const { count = 0, streamingCount = 0, audioCount = 0 } = backfill.value ?? {}
+  if (count === 0 && streamingCount > 0) return t('settings.videoProcessing.backfill.dialog.streamingOnly', { count: streamingCount }, streamingCount)
+  if (count === 0 && audioCount > 0) return t('settings.videoProcessing.backfill.dialog.audioOnly', { count: audioCount }, audioCount)
+  return t('settings.videoProcessing.backfill.dialog.description', { count }, count)
 })
 
 /** Définitions du streaming (`1080p, 720p…`) et mode, pour la section des réglages d'encodage. */
@@ -478,6 +491,14 @@ async function reload() {
           </div>
           <div class="grid gap-0.5">
             <dt class="text-muted-foreground">
+              {{ t('settings.videoProcessing.encoding.audioRendition') }}
+            </dt>
+            <dd class="text-foreground">
+              {{ t(`settings.videoProcessing.encoding.audioRenditionModes.${data.settings.audioRendition}`) }}
+            </dd>
+          </div>
+          <div class="grid gap-0.5">
+            <dt class="text-muted-foreground">
               {{ t('settings.videoProcessing.encoding.concurrency') }}
             </dt>
             <dd class="font-medium text-foreground">
@@ -568,7 +589,7 @@ async function reload() {
       </section>
     </div>
 
-    <!-- Traiter les vidéos existantes -->
+    <!-- Traiter les médias existants -->
     <section v-if="backfill" :aria-labelledby="ids.backfill" class="rounded-xl border border-border bg-surface p-6 shadow-xs">
       <component :is="heading" :id="ids.backfill" tabindex="-1" class="text-lg font-semibold text-foreground">
         {{ t('settings.videoProcessing.backfill.title') }}
@@ -583,6 +604,9 @@ async function reload() {
         <p v-if="data.settings.hls !== 'off'" class="font-medium">
           {{ t('settings.videoProcessing.backfill.streamingCount', { count: backfill.streamingCount }, backfill.streamingCount) }}
         </p>
+        <p class="font-medium">
+          {{ t('settings.videoProcessing.backfill.audioCount', { count: backfill.audioCount }, backfill.audioCount) }}
+        </p>
         <p v-if="backfill.total > 0 && backfill.totalDuration">
           {{ t('settings.videoProcessing.backfill.totalDuration', { duration: backfill.totalDuration }) }}
         </p>
@@ -594,9 +618,14 @@ async function reload() {
           </p>
           <!-- Selon NUXT_VIDEO_RENDITION : vidéos compatibles non réencodées (auto), toutes (always), aucune (never). -->
           <p class="text-muted-foreground">
-            {{ t(`settings.videoProcessing.backfill.estimateNote.${data.settings.rendition}`) }}
-            <template v-if="data.settings.hls !== 'off'">
-              {{ t('settings.videoProcessing.backfill.estimateNoteStreaming') }}
+            <template v-if="backfill.count > 0 || backfill.streamingCount > 0">
+              {{ t(`settings.videoProcessing.backfill.estimateNote.${data.settings.rendition}`) }}
+              <template v-if="data.settings.hls !== 'off'">
+                {{ t('settings.videoProcessing.backfill.estimateNoteStreaming') }}
+              </template>
+            </template>
+            <template v-if="backfill.audioCount > 0">
+              {{ t('settings.videoProcessing.backfill.estimateNoteAudio') }}
             </template>
           </p>
         </template>
@@ -625,14 +654,15 @@ async function reload() {
       v-if="backfill"
       v-model:open="confirmOpen"
       :title="t('settings.videoProcessing.backfill.dialog.title')"
-      :description="backfill.count > 0 || backfill.streamingCount === 0
-        ? t('settings.videoProcessing.backfill.dialog.description', { count: backfill.count }, backfill.count)
-        : t('settings.videoProcessing.backfill.dialog.streamingOnly', { count: backfill.streamingCount }, backfill.streamingCount)"
+      :description="confirmDescription"
       :return-focus="confirmReturnFocus"
     >
       <div class="grid gap-3 text-sm">
         <p v-if="backfill.count > 0 && backfill.streamingCount > 0" class="text-foreground">
           {{ t('settings.videoProcessing.backfill.dialog.streaming', { count: backfill.streamingCount }, backfill.streamingCount) }}
+        </p>
+        <p v-if="backfill.audioCount > 0 && (backfill.count > 0 || backfill.streamingCount > 0)" class="text-foreground">
+          {{ t('settings.videoProcessing.backfill.dialog.audio', { count: backfill.audioCount }, backfill.audioCount) }}
         </p>
         <p v-if="backfill.estimate" class="text-foreground">
           {{ backfill.estimate.duration

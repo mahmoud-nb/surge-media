@@ -75,7 +75,7 @@ const cards = computed<Card[]>(() => {
       detail: t('admin.dashboard.stats.variantsSize', { size: formatBytes(d.variants.size, locale.value) }),
     })
   }
-  // Rendus et streaming des vidéos (phases D3 et D4) : seulement quand le traitement en a produit.
+  // Rendus des vidéos et des sons, streaming (phases D3 et D4, audio A2) : seulement quand le traitement en a produit.
   if (d.videoFiles && (d.videoFiles.renditions.count > 0 || d.videoFiles.streams.count > 0)) {
     list.push({
       key: 'videoFiles',

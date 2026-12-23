@@ -3,8 +3,8 @@
  * Réglages de l'installation (permission settings:manage : ADMIN). Section « Transformations
  * d'images » : politique des transformations libres des médias de la bibliothèque, préréglages
  * globaux (utilisables dans tous les projets) et bornes du serveur (variables d'environnement).
- * Section « Traitement des vidéos » (phase D3) : état en lecture seule (variables NUXT_VIDEO_*),
- * processus de travail, tâches, et « Traiter les vidéos existantes ».
+ * Section « Traitement des vidéos et des sons » (phase D3, audio A2) : état en lecture seule (variables NUXT_VIDEO_*
+ * et NUXT_AUDIO_RENDITION), processus de travail, tâches, et « Traiter les médias existants ».
  * Section « Statistiques » (ancre #analytics) : réglages et effacement des statistiques de diffusion.
  * Section « Licence » (ancre #license, liens du tableau de bord) : licence commerciale et identifiant
  * de l'installation.

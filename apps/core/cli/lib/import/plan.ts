@@ -24,7 +24,7 @@ export interface PlanFile {
   source: string
   size: number
   mimeType: string
-  /** Format vidéo accepté seulement pendant que le traitement des vidéos est actif (MKV, AVI…). */
+  /** Format accepté seulement pendant que le traitement est actif (vidéos MKV, AVI… ; sons AIFF, WMA…). */
   converted: boolean
   /** Au-delà de la limite d'envoi par défaut de son genre : refusé si le serveur ne l'a pas relevée. */
   overDefaultLimit: boolean

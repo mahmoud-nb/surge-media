@@ -5,7 +5,7 @@ import type { MediaListQuery, MediaMetadataInput, MediaServedFilter } from '#sha
 import { ANALYTICS_DORMANT_DAYS, hourKey } from '#shared/utils/analytics'
 import { MEDIA_PAGE_SIZE } from '#shared/schemas/media'
 import { ACCEPTED_MEDIA_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES, extensionForMime, mediaKindForMime, type MediaKind, possibleMimeTypes, POSTER_KINDS } from '#shared/utils/media'
-import { AUDIO_PREPARATIONS, audioMetadata, isConvertedAudioContainer } from '#shared/utils/audio'
+import { AUDIO_PREPARATIONS, audioMetadata, audioRenditionUseful, isConvertedAudioContainer } from '#shared/utils/audio'
 import { mediaSearchColumns, normalizeSearchText } from '#shared/utils/search'
 import { sameFocalPoint } from '#shared/utils/transforms'
 import { isConvertedContainer, type VideoHdrTransfer, type VideoMetadata, videoMetadata, type VideoRewrite, VIDEO_REWRITES } from '#shared/utils/video'
@@ -30,7 +30,7 @@ import { useMediaStorage } from '../storage'
 import { type MediaTagLink, TAG_LINK_INCLUDE } from '../tags/include'
 import { applyMediaTags, carriedTags, type MediaTagsPlan, mediaTagViews, replaceMediaTagLinks, resolveTagSlugGroups, tagGroupsFilterWhere } from '../tags/service'
 import { emitMediaEvents } from '../webhooks/emit'
-import { audioRenditionUseful, probedAudioMetadata, renditionDuration } from '../video-processing/audio-plan'
+import { probedAudioMetadata, renditionDuration } from '../video-processing/audio-plan'
 import type { AudioFileProbe, ProbeResult } from '../video-processing/ffprobe'
 import { HLS_PLAYLIST_TYPE, parseStreamVariants, type StreamVariant, streamingRungs } from '../video-processing/hls'
 import { findHlsStream } from './streaming'
@@ -1547,7 +1547,7 @@ export async function audioBackfillCandidates(): Promise<{ count: number, totalD
 
 /**
  * Vidéos prêtes sans paquet que la règle actuelle du streaming couvre (phase D4, `streamingMissing`) : nombre et
- * durée totale, pour l'estimation de « Traiter les vidéos existantes ». Zéro quand le streaming est désactivé.
+ * durée totale, pour l'estimation de « Traiter les médias existants ». Zéro quand le streaming est désactivé.
  */
 export async function streamingBackfillCandidates(): Promise<{ count: number, totalDuration: number }> {
   const settings = useVideoProcessingSettings()
@@ -1562,7 +1562,7 @@ export async function streamingBackfillCandidates(): Promise<{ count: number, to
 }
 
 /**
- * « Traiter les vidéos existantes » : une tâche de priorité basse (BACKFILL_PRIORITY, après les envois
+ * « Traiter les médias existants » : une tâche de priorité basse (BACKFILL_PRIORITY, après les envois
  * récents) pour chaque vidéo jamais traitée (`processingState` null), hors corbeille, puis (phase D4) pour
  * chaque vidéo **prête sans paquet de streaming** alors que la règle actuelle en prévoit un (`streamingMissing`) :
  * sa tâche ne refait pas les rendus existants (ni l'affiche, ni les réécritures déjà faites), et enfin pour chaque

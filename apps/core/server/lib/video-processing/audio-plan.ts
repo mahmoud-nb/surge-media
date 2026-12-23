@@ -1,15 +1,13 @@
-import { type AudioContainer, type AudioMetadata, isConvertedAudioContainer } from '#shared/utils/audio'
+import { type AudioContainer, type AudioMetadata, audioRenditionUseful, isConvertedAudioContainer } from '#shared/utils/audio'
 import { AUDIO_MAX_DURATION, type JobStep, type RenditionMode, type RenditionName, type VideoJobErrorCode } from '#shared/utils/video-processing'
 import type { AudioFileProbe } from './ffprobe'
 
 /**
- * Décisions du traitement d'un son (.claude/architecture-audio-a2.md § 5) : faut-il un rendu AAC, et que fait la
- * tâche ? Fonctions pures, testées. À la différence d'une vidéo, la première question est réglée **à l'envoi**,
- * avec les métadonnées déjà lues : un son qui n'a besoin de rien n'a ni tâche ni état de traitement (DA20).
+ * Décisions de la tâche d'un son (.claude/architecture-audio-a2.md § 5). Fonctions pures, testées. À la différence
+ * d'une vidéo, « faut-il un rendu ? » est réglé **à l'envoi**, avec les métadonnées déjà lues
+ * (`audioRenditionUseful`, shared/utils/audio.ts) : un son qui n'a besoin de rien n'a ni tâche ni état (DA20).
  */
 
-/** Débit au-delà duquel un son sans perte (WAV, FLAC) mérite un rendu : le maximum d'un MP3. */
-export const LOSSLESS_MAX_BITRATE = 320_000
 /** Débit au plus d'un AAC repris sans réencodage. */
 const COPY_MAX_BITRATE = 320_000
 const COPY_MAX_SAMPLE_RATE = 48_000
@@ -17,21 +15,6 @@ const COPY_MAX_SAMPLE_RATE = 48_000
 const COPY_PROFILES = new Set(['LC', 'HE-AAC', 'HE-AACv2'])
 /** Conteneurs dont la durée annoncée n'est qu'une estimation : calculée par ffmpeg d'après la taille et le débit. */
 const ESTIMATED_DURATION_CONTAINERS = new Set<AudioContainer>(['aac', 'amr'])
-
-/**
- * Le rendu sert-il ? Format converti : toujours, il serait illisible sans lui. Sinon, selon NUXT_AUDIO_RENDITION :
- * `auto` → lecture variable selon le navigateur (Ogg, WebM, ALAC…), ou WAV et FLAC au-dessus de 320 kbit/s. Un MP3
- * ou un M4A en AAC n'en a jamais besoin : le plus lourd d'entre eux est déjà compressé, et un nouvel encodage
- * lui ferait perdre en qualité. Sans métadonnées audio : non.
- */
-export function audioRenditionUseful(metadata: AudioMetadata | null, mode: RenditionMode): boolean {
-  if (!metadata) return false
-  if (isConvertedAudioContainer(metadata.container)) return true
-  if (mode !== 'auto') return mode === 'always'
-  if (metadata.playback !== 'broad') return true
-  const lossless = metadata.audioCodec === 'lpcm' || metadata.audioCodec === 'flac'
-  return lossless && (metadata.bitrate === null || metadata.bitrate > LOSSLESS_MAX_BITRATE)
-}
 
 /**
  * Métadonnées d'un son converti après son analyse par ffprobe : codec, fréquence, canaux, débit, et présence de

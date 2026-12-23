@@ -79,7 +79,7 @@ export function useAuditFormat() {
         return t('audit.details.change', { from: t(`media.visibility.${text(data.from)}.label`), to: t(`media.visibility.${text(data.to)}.label`) })
       case 'media.moved':
         return t('audit.details.change', { from: spaceName(data.from), to: spaceName(data.to) })
-      // Traiter les vidéos existantes (phase D3) : `partial` = boucle interrompue par une erreur, les
+      // Traiter les médias existants (phase D3) : `partial` = boucle interrompue par une erreur, les
       // tâches déjà créées restant en file.
       case 'media.processing_backfill': {
         const count = Number(data.count ?? 0)

@@ -664,6 +664,22 @@ describe('import plan', () => {
     expect((await scanDirectory(root, { foldersFromPath: false })).files.every(file => file.folder === '')).toBe(true)
   })
 
+  it('formats convertis par le serveur, vidéos et sons, comptés à part', async () => {
+    const root = join(TMP, 'plan-sons')
+    mkdirSync(root)
+    const size = Buffer.from([0, 0, 0, 200])
+    writeFileSync(join(root, 'a.aiff'), Buffer.concat([Buffer.from('FORM'), size, Buffer.from('AIFF'), Buffer.alloc(200)]))
+    writeFileSync(join(root, 'b.amr'), Buffer.concat([Buffer.from('#!AMR\n'), Buffer.alloc(64)]))
+    writeFileSync(join(root, 'c.flac'), Buffer.concat([Buffer.from('fLaC'), Buffer.alloc(64)]))
+    const { files, rejected } = await scanDirectory(root, { foldersFromPath: false })
+    expect(rejected).toEqual([])
+    expect(files.map(file => [file.source, file.mimeType, file.converted])).toEqual([
+      ['a.aiff', 'audio/aiff', true],
+      ['b.amr', 'audio/amr', true],
+      ['c.flac', 'audio/flac', false],
+    ])
+  })
+
   it('dossier proposé seulement s\'il est valable ; durée estimée', () => {
     expect(validFolderPath('blog/2024')).toBe(true)
     expect(validFolderPath(Array.from({ length: 9 }, (_, index) => `n${index}`).join('/'))).toBe(false)
