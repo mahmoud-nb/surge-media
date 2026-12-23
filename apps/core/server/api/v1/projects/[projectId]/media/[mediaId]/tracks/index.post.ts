@@ -47,8 +47,8 @@ defineRouteMeta({
  * `label`, `default` : nouvelle piste de texte (portée media:write ; débit des envois). → 201 TextTrack.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   if (textTrackKindsFor(media.kind).length === 0) throw apiProblem('KIND_MISMATCH', 'Only videos and audio files have text tracks.')
   requireUploadAllowance(event, principal)

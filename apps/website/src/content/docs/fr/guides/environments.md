@@ -35,7 +35,7 @@ SURGE_MEDIA_SECRET_KEY=sm_sk_…        # clé de développement, en lecture seu
 ## Bonnes pratiques
 
 - **Ne donnez aux clés hors production que ce dont elles ont besoin.** Une clé secrète de développement limitée à `media:read` ne peut pas modifier les contenus de production.
-- **Isolez les tests destructifs** dans un projet « bac à sable » séparé, ou dans un dossier dédié où arrivent les envois de test (un jeton délégué peut imposer le dossier).
+- **Isolez les tests destructifs** dans un projet « bac à sable » séparé, ou dans un dossier dédié où arrivent les envois de test (un jeton délégué peut imposer le dossier, ou y être limité).
 - **Faites tourner les clés environnement par environnement.** La rotation de la clé de préproduction n’affecte jamais la production ; la période de chevauchement permet de redéployer sans interruption.
 - **Des URL sûres d’une version à l’autre.** Remplacer un fichier crée une nouvelle version du média et de nouvelles URL : les environnements qui référencent encore l’ancienne version continuent de fonctionner jusqu’à leur actualisation.
 

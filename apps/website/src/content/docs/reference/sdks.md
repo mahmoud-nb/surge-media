@@ -190,13 +190,15 @@ app.post('/api/surge-media/token', async (req, res) => {
     scopes: UPLOAD_SCOPES, // project:read, media:read, media:upload
     subject: String(user.id),
     origin: 'https://www.example.com',
+    // One folder per customer: folderId limits reads and uploads to that folder
+    // folderId: user.mediaFolderId,
     // Optional: types, visibility, folderId
     upload: { maxFiles: 10, maxSize: 50 * 1024 * 1024 },
   }))
 })
 ```
 
-The plugin then gets its tokens from this route: `getToken: () => fetch('/api/surge-media/token', { method: 'POST' }).then(r => r.json())`. `@surge-media/client/server` refuses to run in a browser; the main entry never imports it. `maxFiles` counts per token: a renewed token starts again from zero, so keep any per-user quota in your application.
+The plugin then gets its tokens from this route: `getToken: () => fetch('/api/surge-media/token', { method: 'POST' }).then(r => r.json())`. With `media:read`, a token reads every media item of the project, private ones included: if your customers must not see each other's files, [limit it to a folder](../../guides/security/#limit-a-token-to-a-folder). `@surge-media/client/server` refuses to run in a browser; the main entry never imports it. `maxFiles` counts per token: a renewed token starts again from zero, so keep any per-user quota in your application.
 
 From another language, call the API directly:
 
@@ -249,6 +251,14 @@ It handles ETag revalidation, delegated token renewal and translated errors (`Su
 With `createSurgeClient({ …, analytics: true })`, `client.analytics` measures [views and playbacks](#views-and-playbacks) for your own elements: `observeView(element, mediaId)`, `trackPlayback(videoOrAudio, mediaId)` and `record(event)` each return a function that stops the measure, and `flush()` sends the queue at once.
 
 For uploads, `client.media.upload()` sends a file (with progress in browsers), `client.uploadRules()` reads the rules of the token, `checkFile()` and `acceptAttribute()` apply them, and `createUploadQueue()` is the framework-free queue behind `SmUploader`. On your server, `@surge-media/client/server` issues delegated tokens and verifies [webhooks](../../guides/webhooks/) (`verifyWebhook()`).
+
+To write your own media library or picker (since version 0.5.0):
+
+- `client.folders` lists, creates, renames, moves and deletes folders; `buildFolderTree()`, `folderPath()` and `folderMoveTargets()` derive the tree, the breadcrumb and the possible moves from the list.
+- `createMediaList()` handles a paginated list: filters imposed by your application and filters chosen by the user, search sent when typing stops, next page, error to retry, a media item added or removed without reading everything again.
+- `createMediaSelection()` keeps the chosen media in order, up to a maximum. It never drops an id by itself: a deleted media item is reported as `missing`.
+
+Both publish their state with `subscribe()`. While a subscriber listens, they read signed URLs again before they expire and follow the preparation of videos and sounds. `media.list({ kind: ['image', 'video'] })` asks for several kinds at once; a server older than 0.5.0 answers `400`.
 
 The component logic lives in the client too, shared by every library: the project's display settings (`displaySettings()`), alternative text and image fallback (`resolveAltText()`, `nextImageStage()`), the `<source>` tags of a `<picture>` (`pictureSources()`), poster, messages and retries of a video (`videoPoster()`, `heldVideoDelay()`), the sources, cover and transcript of a sound (`audioSources()`, `audioCoverSource()`, `bindTranscript()`), processing status, upload display, French and English texts (`createTranslate()`), icons (`ICONS`) and inline styles (`cssText()` for frameworks that take text styles). So does the theme: `@surge-media/client/style.css` (`sm-*` classes, `--sm-*` tokens). `@surge-media/vue` only adds rendering and reactivity.
 

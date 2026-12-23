@@ -32,6 +32,12 @@ export interface CreateDelegatedTokenOptions {
   subject?: string
   /** Origine exacte du site autorisé à utiliser le jeton (`https://app.example.com`). */
   origin?: string
+  /**
+   * Limite le jeton à un dossier et à ses sous-dossiers (core 0.5.0) : lecture, recherche, envoi, modification et
+   * fichiers privés. Sans lui, un jeton `media:read` lit **tous** les médias du projet, privés compris : à donner dès
+   * que chaque client de l'application a son dossier. Un core plus ancien refuse ce champ (400), sans émettre de jeton.
+   */
+  folderId?: string
   /** Contraintes d'envoi : nombre de fichiers, taille, types, visibilité et dossier imposés. */
   upload?: UploadConstraints
   fetch?: typeof fetch
@@ -70,6 +76,7 @@ export async function createDelegatedToken(options: CreateDelegatedTokenOptions)
     ...(options.expiresIn === undefined ? {} : { expiresIn: options.expiresIn }),
     ...(options.subject === undefined ? {} : { subject: options.subject }),
     ...(options.origin === undefined ? {} : { origin: options.origin }),
+    ...(options.folderId === undefined ? {} : { folderId: options.folderId }),
     ...(options.upload === undefined ? {} : { upload: options.upload }),
   }
   let response: Response

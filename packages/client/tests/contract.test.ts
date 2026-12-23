@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
 import type {
+  apiFolderSchema,
   apiMediaListSchema,
   apiMediaProcessingSchema,
   apiHlsStreamSchema,
@@ -33,7 +34,7 @@ import type { OperationsAlertCode, OpsEventType } from '../../../apps/core/share
 import type { MediaChangeField, WebhookEventType } from '../../../apps/core/shared/utils/webhooks'
 import { ACCEPTED_MEDIA_TYPES, CONVERTED_AUDIO_TYPES, CONVERTED_MIME_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
-import type { HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
+import type { Folder, HlsStream, Me, Media, MediaList, MediaProcessing, MediaSource, MediaStreaming, Poster, Preset, Project, StreamVariant, Tag, TagRef, TextTrack, UploadRules, UploadTypeRule } from '../src/types'
 import { possibleTypes, UPLOAD_FILE_TYPES } from '../src/upload/file-types'
 import type {
   MediaCreatedEvent,
@@ -86,6 +87,8 @@ describe('types du client = schémas de l\'API', () => {
     expectTypeOf<Preset>().toExtend<Input<typeof apiPresetSchema>>()
     expectTypeOf<keyof Me>().toEqualTypeOf<keyof Input<typeof apiMeSchema>>()
     expectTypeOf<Me>().toExtend<Input<typeof apiMeSchema>>()
+    expectTypeOf<keyof Folder>().toEqualTypeOf<keyof Input<typeof apiFolderSchema>>()
+    expectTypeOf<Folder>().toExtend<Input<typeof apiFolderSchema>>()
     expectTypeOf<keyof MediaList>().toEqualTypeOf<keyof Input<typeof apiMediaListSchema>>()
     expectTypeOf<keyof TagRef>().toEqualTypeOf<keyof Input<typeof apiTagRefSchema>>()
     expectTypeOf<TagRef>().toExtend<Input<typeof apiTagRefSchema>>()

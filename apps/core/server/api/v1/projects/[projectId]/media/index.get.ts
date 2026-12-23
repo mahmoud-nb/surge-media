@@ -58,7 +58,8 @@ defineRouteMeta({
  * et passagères : les autres gardent le 304 sans requête.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project, publicOnly } = await requireApiProject(event, principal, 'media:read')
+  const access = await requireApiProject(event, principal, 'media:read')
+  const { project, publicOnly, reach } = access
   const query = parseApiQuery(event, apiMediaListQuerySchema)
   if (publicOnly && !project.publicListing && !query.ids) {
     throw apiProblem('LISTING_DISABLED', 'This project does not allow listing with a publishable key: request media by ids, or enable public listing.')
@@ -74,7 +75,7 @@ export default defineApiHandler(async (event, principal) => {
   const expires = apiLinkExpiry()
   const revision = await getRevision({ type: 'project', id: project.id })
   // Révision des étiquettes globales : renommer une globale change `tags` des médias sans toucher l'espace.
-  const parts = ['media-list', project.id, revision, await getGlobalTagsRevision(), query, publicOnly ? 'public' : server ? 'server' : 'full', expires, ...(demoWhere ? ['demo-reference'] : [])]
+  const parts = ['media-list', project.id, revision, await getGlobalTagsRevision(), query, publicOnly ? 'public' : server ? 'server' : 'full', expires, ...(demoWhere ? ['demo-reference'] : []), ...(reach ? ['folder', reach.rootId] : [])]
   const etag = weakEtag(parts)
   const ifNoneMatch = getRequestHeader(event, 'if-none-match')
   if (etagMatches(ifNoneMatch, etag)) {
@@ -85,7 +86,7 @@ export default defineApiHandler(async (event, principal) => {
 
   const tagIds = query.tags ? await resolveTagSlugs(project.id, query.tags, API_TAG_VIEWER, true) : []
   const tagWhere = await tagFilterWhere(tagIds, { slugs: query.tags, match: query.tagMatch, untagged: query.untagged }, API_TAG_VIEWER)
-  const page = await listApiMedia(project.id, query, publicOnly, tagWhere, demoWhere)
+  const page = await listApiMedia(access, query, tagWhere, demoWhere)
   // Traitement en attente ou en cours dans la page : son avancement entre dans l'ETag (voir l'en-tête).
   const active = activeProcessingParts(page.items)
   const pageEtag = active ? weakEtag([...parts, active]) : etag

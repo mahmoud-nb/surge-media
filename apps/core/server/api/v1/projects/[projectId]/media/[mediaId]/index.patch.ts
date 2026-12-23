@@ -4,7 +4,7 @@ import { defineApiHandler, readApiBody, requireApiProject } from '../../../../..
 import { apiProblem } from '../../../../../../lib/api/problem'
 import { findApiMedia } from '../../../../../../lib/api/queries'
 import { apiLinkExpiry, mediaEtag, toApiMedia } from '../../../../../../lib/api/serializers'
-import { toMetadataInput } from '../../../../../../lib/api/writes'
+import { toMetadataInput, withinReach } from '../../../../../../lib/api/writes'
 import { updateMediaMetadata } from '../../../../../../lib/media/service'
 import { mediaBaseUrl } from '../../../../../../lib/media/urls'
 import { planMediaTags, resolveTagSlugs } from '../../../../../../lib/tags/service'
@@ -51,16 +51,16 @@ defineRouteMeta({
  * → Media · 400 INVALID_REQUEST · 404 MEDIA_NOT_FOUND / FOLDER_NOT_FOUND · 409 VERSION_CONFLICT.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   const body = await readApiBody(event, apiMediaUpdateSchema)
 
   // Étiquettes vérifiées avant toute écriture : une étiquette refusée ne laisse rien à moitié fait.
   const tagsPlan = body.tags === undefined
     ? null
-    : await planMediaTags(media, await resolveTagSlugs(project.id, body.tags, API_TAG_VIEWER, true), API_TAG_VIEWER)
-  const updated = await updateMediaMetadata(media, toMetadataInput(body), requestActor(event), tagsPlan)
+    : await planMediaTags(media, await resolveTagSlugs(access.project.id, body.tags, API_TAG_VIEWER, true), API_TAG_VIEWER)
+  const updated = await updateMediaMetadata(media, withinReach(toMetadataInput(body), access.reach), requestActor(event), tagsPlan)
   if (updated.visibility !== media.visibility) {
     await recordAudit(event, {
       action: 'media.visibility_changed',
@@ -72,6 +72,6 @@ export default defineApiHandler(async (event, principal) => {
   }
 
   const expires = apiLinkExpiry()
-  setResponseHeader(event, 'ETag', mediaEtag(updated, expires))
+  setResponseHeader(event, 'ETag', mediaEtag(updated, expires, principal))
   return toApiMedia(updated, mediaBaseUrl(event), expires, principal)
 })

@@ -51,11 +51,11 @@ defineRouteMeta({
  */
 export default defineApiHandler(async (event, principal) => {
   // media:upload seul : jeton délégué, pour la première affiche d'une vidéo qu'il vient d'envoyer.
-  const { project, scopes } = await requireApiProject(event, principal, principal.delegated ? ['media:write', 'media:upload'] : 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, principal.delegated ? ['media:write', 'media:upload'] : 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   if (!POSTER_KINDS.includes(media.kind)) throw apiProblem('KIND_MISMATCH', 'Only videos and audio files have a poster image.')
-  if (!scopes.includes('media:write') && !canSetOwnPoster(principal.delegated, media)) {
+  if (!access.scopes.includes('media:write') && !canSetOwnPoster(principal.delegated, media)) {
     throw apiProblem('INSUFFICIENT_SCOPE', 'This credential lacks the media:write scope in this project (media:upload only sets the first poster of a video it uploaded less than an hour ago).')
   }
   requireUploadAllowance(event, principal)
@@ -64,7 +64,7 @@ export default defineApiHandler(async (event, principal) => {
   try {
     const updated = await setMediaPoster(media, upload, media.kind === 'VIDEO' ? posterTimeField(upload.fields.time, media.duration) : null, requestActor(event))
     const expires = apiLinkExpiry()
-    setResponseHeader(event, 'ETag', mediaEtag(updated, expires))
+    setResponseHeader(event, 'ETag', mediaEtag(updated, expires, principal))
     return toApiMedia(updated, mediaBaseUrl(event), expires, principal)
   }
   finally {

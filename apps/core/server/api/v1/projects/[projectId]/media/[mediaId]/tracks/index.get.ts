@@ -25,8 +25,8 @@ defineRouteMeta({
 
 /** GET /api/v1/projects/:projectId/media/:mediaId/tracks — pistes de texte d'une vidéo (portée media:read). */
 export default defineApiHandler(async (event, principal) => {
-  const { project, publicOnly } = await requireApiProject(event, principal, 'media:read')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', publicOnly)
+  const access = await requireApiProject(event, principal, 'media:read')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   const base = mediaBaseUrl(event)
   const expires = apiLinkExpiry()

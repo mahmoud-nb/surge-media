@@ -32,12 +32,12 @@ defineRouteMeta({
  * d'une vidéo (serializers.ts, `mediaEtag`). 404 MEDIA_NOT_FOUND.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project, publicOnly } = await requireApiProject(event, principal, 'media:read')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', publicOnly)
+  const access = await requireApiProject(event, principal, 'media:read')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
 
   const expires = apiLinkExpiry()
-  const etag = mediaEtag(media, expires)
+  const etag = mediaEtag(media, expires, principal)
   setResponseHeader(event, 'ETag', etag)
   if (etagMatches(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)

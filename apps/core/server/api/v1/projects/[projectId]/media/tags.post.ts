@@ -1,6 +1,7 @@
 import { apiMediaTagsBulkSchema } from '#shared/schemas/api'
 import { API_TAG_VIEWER } from '#shared/utils/tags'
 import { defineApiHandler, readApiBody, requireApiProject } from '../../../../../lib/api/context'
+import { findApiMediaByIds } from '../../../../../lib/api/queries'
 import { bulkTagMedia, resolveTagSlugs } from '../../../../../lib/tags/service'
 
 defineRouteMeta({
@@ -28,9 +29,12 @@ defineRouteMeta({
  * → { updated, skipped } · 400 INVALID_REQUEST · 404 TAG_NOT_FOUND (`tags` = slugs inconnus).
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
+  const access = await requireApiProject(event, principal, 'media:write')
+  const { project, reach } = access
   const body = await readApiBody(event, apiMediaTagsBulkSchema)
   const add = await resolveTagSlugs(project.id, body.add, API_TAG_VIEWER, true)
   const remove = await resolveTagSlugs(project.id, body.remove, API_TAG_VIEWER, true)
-  return bulkTagMedia({ type: 'project', id: project.id }, body.ids, add, remove, API_TAG_VIEWER, requestActor(event))
+  // Jeton limité à un dossier : les médias qu'il n'atteint pas sont ignorés, comme ceux d'un autre projet.
+  const ids = reach ? [...(await findApiMediaByIds(access, body.ids)).keys()] : body.ids
+  return bulkTagMedia({ type: 'project', id: project.id }, ids, add, remove, API_TAG_VIEWER, requestActor(event))
 })

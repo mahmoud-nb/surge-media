@@ -15,6 +15,7 @@ import { log } from '../log'
  *     des usages), désigné par `kid` : la rotation du secret (ancien secret accepté) vaut aussi ici ;
  *   - sans état : aucune ligne en base, vérification sans requête. L'émetteur est relu (cache 60 s) :
  *     le révoquer invalide ses jetons délégués. Pas de révocation individuelle (durée courte).
+ *   - `folder` : dossier auquel le jeton est limité, contrôlé partout par reach.ts ;
  *   - contrainte `maxFiles` : compteur `DelegatedTokenUsage` (incrément conditionnel atomique).
  *
  * Les fonctions pures (sans configuration ni base) sont testées dans tests/delegated.test.ts.
@@ -32,6 +33,8 @@ export interface DelegatedGrant {
   scopes: TokenScope[]
   subject: string | null
   origin: string | null
+  /** Dossier auquel le jeton est limité, avec ses sous-dossiers (reach.ts) ; null : tout le projet. */
+  folderId: string | null
   upload: ApiUploadConstraints | null
   issuedAt: Date
   expiresAt: Date
@@ -97,6 +100,7 @@ export function toDelegatedGrant(claims: DelegatedTokenClaims): DelegatedGrant {
     scopes: claims.scopes,
     subject: claims.sub ?? null,
     origin: claims.origin ?? null,
+    folderId: claims.folder ?? null,
     upload: claims.upload ?? null,
     issuedAt: new Date(claims.iat * 1000),
     expiresAt: new Date(claims.exp * 1000),
@@ -111,6 +115,7 @@ export interface DelegatedTokenInput {
   scopes: DelegatedTokenScope[]
   subject?: string
   origin?: string
+  folderId?: string
   upload?: ApiUploadConstraints
   /** Échéance (secondes Unix). */
   expires: number
@@ -127,6 +132,7 @@ export function issueDelegatedToken(input: DelegatedTokenInput, nowSeconds = Mat
     scopes: input.scopes,
     ...(input.subject ? { sub: input.subject } : {}),
     ...(input.origin ? { origin: input.origin } : {}),
+    ...(input.folderId ? { folder: input.folderId } : {}),
     ...(input.upload ? { upload: input.upload } : {}),
     iat: nowSeconds,
     exp: input.expires,

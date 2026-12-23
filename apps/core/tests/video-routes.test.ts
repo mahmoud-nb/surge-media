@@ -215,13 +215,13 @@ describe('GET /api/v1/projects/:projectId/media : revalidation pendant un traite
     page(video())
     const outside = fakeEvent()
     await call(listRoute, outside)
-    expect(vi.mocked(listApiMedia).mock.calls[0]![4]).toBeNull()
+    expect(vi.mocked(listApiMedia).mock.calls[0]![3]).toBeNull()
 
     mocks.demoWhere = { createdAt: { lte: NOW } }
     const demo = fakeEvent({ headers: { 'if-none-match': outside.response.headers.ETag! } })
     await call(listRoute, demo)
     expect(demo.response.status).toBe(200)
-    expect(vi.mocked(listApiMedia).mock.calls[1]![4]).toEqual({ createdAt: { lte: NOW } })
+    expect(vi.mocked(listApiMedia).mock.calls[1]![3]).toEqual({ createdAt: { lte: NOW } })
     expect(demo.response.headers.ETag).not.toBe(outside.response.headers.ETag)
   })
 })

@@ -188,6 +188,6 @@ describe('jetons délégués', () => {
     const token = delegatedToken({ exp: 2_000_000_000 })
     const credential = delegatedCredential(() => ({ token, expiresAt: '2033-05-18T03:33:20.000Z' }))
     expect(await credential.authorization()).toBe(`Bearer ${token}`)
-    expect(credential.identity()).toBe('dt:cmissuer001:cmproject01::media:read project:read')
+    expect(credential.identity()).toBe('dt:cmissuer001:cmproject01:::media:read project:read')
   })
 })

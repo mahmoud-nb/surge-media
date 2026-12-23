@@ -28,8 +28,8 @@ defineRouteMeta({
  * l'administration. → 204 · 404 MEDIA_NOT_FOUND (inexistant ou déjà dans la corbeille).
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:delete')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:delete')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   await trashMedia(media, requestActor(event))
   setResponseStatus(event, 204)

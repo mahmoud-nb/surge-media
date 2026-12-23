@@ -3,7 +3,7 @@ import { API_TAG_VIEWER } from '#shared/utils/tags'
 import { defineApiHandler, requireApiProject } from '../../../../../lib/api/context'
 import { apiProblem, invalidRequest } from '../../../../../lib/api/problem'
 import { apiLinkExpiry, mediaEtag, seesSourceRef, toApiMedia } from '../../../../../lib/api/serializers'
-import { apiMediaLocation, principalProvenance, toMetadataInput, withApiUpload } from '../../../../../lib/api/writes'
+import { apiMediaLocation, principalProvenance, toMetadataInput, withApiUpload, withinReach } from '../../../../../lib/api/writes'
 import { createMedia } from '../../../../../lib/media/service'
 import { mediaBaseUrl } from '../../../../../lib/media/urls'
 import { resolveTagSlugs, resolveTags } from '../../../../../lib/tags/service'
@@ -13,7 +13,7 @@ defineRouteMeta({
     'operationId': 'uploadMedia',
     'tags': ['media'],
     'summary': 'Envoyer un média',
-    'description': 'Un fichier par requête (`multipart/form-data`, champ `file`), type détecté d\'après son contenu : images JPEG, PNG, WebP, AVIF ou GIF (25 Mio par défaut), vidéos MP4, WebM ou QuickTime (512 Mio par défaut) et, seulement pendant que le traitement des vidéos est actif sur le serveur, MKV, AVI, 3GP, MPEG-TS, OGV ou WMV (lues par leur rendu H.264). Type et taille sont contrôlés dès les premiers octets : un fichier refusé n\'est pas reçu en entier. Une vidéo n\'a ni aperçu ni transformation par URL ; selon le réglage du serveur, elle est traitée après l\'envoi (`processing`, rendus dans `sources` : voir « Vidéos »). Visibilité `public` par défaut ; étiquettes facultatives (`tags`, slugs). Jeton délégué : nombre de fichiers, taille, types, visibilité et dossier selon ses contraintes. Import d\'un stock existant : `sourceRef` (ancien chemin, ancienne URL) rend l\'envoi rejouable sans doublon — une référence déjà portée par un média actif du projet répond `SOURCE_REF_EXISTS` avec `mediaId`, sans rien créer. En-tête `Location` : URL du média dans l\'API.',
+    'description': 'Un fichier par requête (`multipart/form-data`, champ `file`), type détecté d\'après son contenu : images JPEG, PNG, WebP, AVIF ou GIF (25 Mio par défaut), vidéos MP4, WebM ou QuickTime (512 Mio par défaut) et, seulement pendant que le traitement des vidéos est actif sur le serveur, MKV, AVI, 3GP, MPEG-TS, OGV ou WMV (lues par leur rendu H.264). Type et taille sont contrôlés dès les premiers octets : un fichier refusé n\'est pas reçu en entier. Une vidéo n\'a ni aperçu ni transformation par URL ; selon le réglage du serveur, elle est traitée après l\'envoi (`processing`, rendus dans `sources` : voir « Vidéos »). Visibilité `public` par défaut ; étiquettes facultatives (`tags`, slugs). Jeton délégué : nombre de fichiers, taille, types, visibilité et dossier selon ses contraintes ; un jeton limité à un dossier y envoie par défaut. Import d\'un stock existant : `sourceRef` (ancien chemin, ancienne URL) rend l\'envoi rejouable sans doublon — une référence déjà portée par un média actif du projet répond `SOURCE_REF_EXISTS` avec `mediaId`, sans rien créer. En-tête `Location` : URL du média dans l\'API.',
     'x-scopes': ['media:upload'],
     'x-credentials': ['secret', 'personal', 'delegated'],
     'x-errors': [
@@ -39,7 +39,7 @@ defineRouteMeta({
     'x-i18n': {
       en: {
         summary: 'Upload a media item',
-        description: 'One file per request (`multipart/form-data`, `file` field), type detected from its contents: JPEG, PNG, WebP, AVIF or GIF images (25 MiB by default), MP4, WebM or QuickTime videos (512 MiB by default) and, only while video processing is active on the server, MKV, AVI, 3GP, MPEG-TS, OGV or WMV (played through their H.264 rendition). Type and size are checked from the first bytes: a rejected file is not received in full. A video has no preview and no transformation by URL; depending on the server setting, it is processed after the upload (`processing`, renditions in `sources`: see “Videos”). Visibility `public` by default; optional tags (`tags`, slugs). Delegated token: number of files, size, types, visibility and folder according to its constraints. Importing an existing stock: `sourceRef` (former path, former URL) makes the upload safe to replay without duplicates — a reference already carried by an active media item of the project answers `SOURCE_REF_EXISTS` with `mediaId`, and creates nothing. `Location` header: URL of the media item in the API.',
+        description: 'One file per request (`multipart/form-data`, `file` field), type detected from its contents: JPEG, PNG, WebP, AVIF or GIF images (25 MiB by default), MP4, WebM or QuickTime videos (512 MiB by default) and, only while video processing is active on the server, MKV, AVI, 3GP, MPEG-TS, OGV or WMV (played through their H.264 rendition). Type and size are checked from the first bytes: a rejected file is not received in full. A video has no preview and no transformation by URL; depending on the server setting, it is processed after the upload (`processing`, renditions in `sources`: see “Videos”). Visibility `public` by default; optional tags (`tags`, slugs). Delegated token: number of files, size, types, visibility and folder according to its constraints; a token limited to a folder uploads to it by default. Importing an existing stock: `sourceRef` (former path, former URL) makes the upload safe to replay without duplicates — a reference already carried by an active media item of the project answers `SOURCE_REF_EXISTS` with `mediaId`, and creates nothing. `Location` header: URL of the media item in the API.',
       },
     },
   },
@@ -60,14 +60,14 @@ defineRouteMeta({
  */
 export default defineApiHandler(async (event, principal) => {
   // Droits vérifiés avant de lire le corps de la requête.
-  const { project } = await requireApiProject(event, principal, 'media:upload')
+  const { project, reach } = await requireApiProject(event, principal, 'media:upload')
   const media = await withApiUpload(event, principal, async (upload, options) => {
     const fields = apiMediaUploadFieldsSchema.safeParse(upload.fields)
     if (!fields.success) throw invalidRequest(fields.error.issues)
     const sourceRef = fields.data.sourceRef ?? null
     // Un navigateur ne pose pas de référence d'origine : il pourrait sonder celles du projet (409).
     if (sourceRef && !seesSourceRef(principal)) throw apiProblem('CREDENTIAL_NOT_ALLOWED', 'sourceRef requires a secret key or a personal token.')
-    const input = toMetadataInput(fields.data, principal.delegated?.upload)
+    const input = withinReach(toMetadataInput(fields.data, principal.delegated?.upload), reach, true)
     const tagIds = fields.data.tags ? await resolveTagSlugs(project.id, fields.data.tags, API_TAG_VIEWER, true) : []
     await resolveTags(project.id, tagIds, API_TAG_VIEWER)
     return createMedia({ type: 'project', id: project.id }, upload, input, { ...principalProvenance(principal), sourceRef }, { ...options, tagIds })
@@ -75,6 +75,6 @@ export default defineApiHandler(async (event, principal) => {
 
   const expires = apiLinkExpiry()
   setResponseStatus(event, 201)
-  setResponseHeaders(event, { Location: apiMediaLocation(event, media)!, ETag: mediaEtag(media, expires) })
+  setResponseHeaders(event, { Location: apiMediaLocation(event, media)!, ETag: mediaEtag(media, expires, principal) })
   return toApiMedia(media, mediaBaseUrl(event), expires, principal)
 })

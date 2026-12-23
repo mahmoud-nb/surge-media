@@ -18,6 +18,11 @@ and upload files.
 - **Uploads**: the token's rules (`uploadRules()`: accepted types, maximum sizes, uploads left), checks before
   sending (`checkFile()`, `acceptAttribute()`), `media.upload()` with progress in browsers, and `createUploadQueue()`,
   a framework-free queue (concurrency, cancel, retry, poster captured from the video during the upload).
+- **Browse and select** (several kinds at once, and tokens limited to a folder, need SurgeMedia 0.5.0 or later):
+  `client.folders` and folder tree helpers (`buildFolderTree()`, `folderPath()`, `folderMoveTargets()`),
+  `createMediaList()` (paginated list with imposed and user filters, debounced search, retry) and
+  `createMediaSelection()` (ordered selection with a maximum, never drops an id by itself). Both are framework-free
+  stores: `state` and `subscribe()`.
 - **Server entry** `@surge-media/client/server`: `createDelegatedToken()` issues delegated tokens with your secret
   key (`DISPLAY_SCOPES`, `UPLOAD_SCOPES`), and `verifyWebhook()` checks the signature of a webhook and returns the
   typed event (SurgeMedia 0.3.0 or later). It refuses to run in a browser and the main entry never imports it.
@@ -70,6 +75,8 @@ const token = await createDelegatedToken({
   secretKey: process.env.SURGE_MEDIA_SECRET_KEY,
   scopes: UPLOAD_SCOPES,
   subject: String(user.id),
+  // One folder per customer: without it, a `media:read` token reads the whole project, private media included
+  folderId: user.mediaFolderId,
   upload: { maxFiles: 10, maxSize: 50 * 1024 * 1024 },
 })
 ```

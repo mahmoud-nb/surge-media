@@ -44,7 +44,7 @@ export default defineApiHandler(async (_event, principal): Promise<ApiMe> => {
         expiresAt: delegated.expiresAt.toISOString(),
         createdAt: delegated.issuedAt.toISOString(),
       },
-      delegated: { subject: delegated.subject, origin: delegated.origin, upload: delegated.upload },
+      delegated: { subject: delegated.subject, origin: delegated.origin, folderId: delegated.folderId, upload: delegated.upload },
       user: null,
       project: project ? { id: project.id, name: project.name, slug: project.slug, archived: project.archived } : null,
       access: null,

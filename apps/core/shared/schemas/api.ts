@@ -77,7 +77,15 @@ const apiSourceRefSchema = z.string().transform((value, ctx) => {
 
 export const apiMediaListQuerySchema = z.object({
   q: z.string().trim().min(1).max(191).optional().meta(doc('Recherche dans le titre, le nom de fichier et le texte alternatif (insensible à la casse et aux accents).', 'Searches the title, file name and alternative text (case and accent insensitive).')),
-  kind: z.enum(API_MEDIA_KINDS).optional(),
+  kind: z
+    .string()
+    .transform(value => [...new Set(value.split(',').map(kind => kind.trim()).filter(Boolean))])
+    .pipe(z.array(z.enum(API_MEDIA_KINDS)).min(1))
+    .optional()
+    .meta(doc(
+      `Genres séparés par des virgules (${API_MEDIA_KINDS.map(kind => `\`${kind}\``).join(', ')}), par exemple \`image,video\` : les médias de l'un de ces genres. Absent : tous les genres.`,
+      `Comma-separated kinds (${API_MEDIA_KINDS.map(kind => `\`${kind}\``).join(', ')}), such as \`image,video\`: media items of any of these kinds. Absent: every kind.`,
+    )),
   visibility: z.enum(API_VISIBILITIES).optional(),
   ids: z
     .string()
@@ -298,6 +306,10 @@ export const apiDelegatedTokenBodySchema = z.strictObject({
     })
     .optional()
     .meta(doc('Origine exacte du site autorisé à utiliser le jeton (parmi les origines autorisées du projet).', 'Exact origin of the site allowed to use the token (one of the allowed origins of the project).')),
+  folderId: z.string().regex(ID_PATTERN).optional().meta(doc(
+    'Dossier du projet auquel le jeton est limité, avec ses sous-dossiers : liste, recherche, lecture, envoi, modification, dossiers et fichiers privés. Pour le jeton, ce dossier est la racine (`folder=root`, `folderId: null`) ; le reste du projet est introuvable. Un média public reste lisible par qui connaît son adresse. Absent : tout le projet, médias privés compris.',
+    'Project folder the token is limited to, with its subfolders: listing, search, reads, uploads, changes, folders and private files. To the token, this folder is the root (`folder=root`, `folderId: null`); the rest of the project cannot be found. A public media item stays readable by anyone who knows its URL. Absent: the whole project, private media included.',
+  )),
   upload: apiUploadConstraintsSchema.optional(),
 }).superRefine((body, ctx) => {
   if (body.upload && !body.scopes.some(scope => scope === 'media:upload' || scope === 'media:write')) {
@@ -318,6 +330,7 @@ export const delegatedTokenClaimsSchema = z.strictObject({
   scopes: z.array(z.enum(DELEGATED_TOKEN_SCOPES)).min(1),
   sub: z.string().max(DELEGATED_SUBJECT_MAX_LENGTH).optional(),
   origin: z.string().max(ORIGIN_MAX_LENGTH).optional(),
+  folder: z.string().regex(ID_PATTERN).optional().meta(doc('Dossier auquel le jeton est limité, avec ses sous-dossiers.', 'Folder the token is limited to, with its subfolders.')),
   upload: apiUploadConstraintsSchema.optional(),
   iat: z.number().int(),
   exp: z.number().int().meta(doc('Échéance (secondes Unix).', 'Expiry (Unix seconds).')),
@@ -711,8 +724,9 @@ export const apiMeSchema = z.object({
   delegated: z.object({
     subject: z.string().nullable(),
     origin: z.string().nullable(),
+    folderId: z.string().nullable().meta(doc('Dossier auquel le jeton est limité, avec ses sous-dossiers ; `null` : tout le projet.', 'Folder the token is limited to, with its subfolders; `null`: the whole project.')),
     upload: apiUploadConstraintsSchema.nullable(),
-  }).nullable().meta(doc('Jeton délégué : sujet final, origine et contraintes d\'envoi.', 'Delegated token: end subject, origin and upload constraints.')),
+  }).nullable().meta(doc('Jeton délégué : sujet final, origine, dossier et contraintes d\'envoi.', 'Delegated token: end subject, origin, folder and upload constraints.')),
   user: z.object({ id: z.string(), name: z.string().nullable() }).nullable().meta(doc('Propriétaire d\'un jeton personnel.', 'Owner of a personal token.')),
   project: projectRef.extend({ archived: z.boolean() }).nullable().meta(doc('Projet d\'une clé.', 'Project of a key.')),
   access: z.object({

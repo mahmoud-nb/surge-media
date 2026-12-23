@@ -114,7 +114,7 @@ describe('recherche par référence (comparaison à l\'identique)', () => {
     vi.stubGlobal('usePrisma', async () => ({ media: { findMany, count: vi.fn() } }))
     const checksum = 'c'.repeat(64)
     const query = apiMediaListQuerySchema.parse({ sourceRef: 'img:1', checksum })
-    const page = await listApiMedia('p1', query, false)
+    const page = await listApiMedia({ project: { id: 'p1' }, publicOnly: false, reach: null }, query)
     expect(page.items.map(item => item.id)).toEqual(['m1'])
     expect(JSON.stringify(findMany.mock.calls[0]![0])).toContain(JSON.stringify({ projectId: 'p1', deletedAt: null, sourceRef: 'img:1', checksum }).slice(1, -1))
   })

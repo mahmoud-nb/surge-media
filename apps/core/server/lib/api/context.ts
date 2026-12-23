@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { TokenScope } from '#shared/utils/permissions'
 import { touchCredential } from '../access/credentials'
 import { browserGuard, type Principal, principalProjectScopes, resolvePrincipal } from '../access/principal'
+import { type FolderReach, principalReach } from '../access/reach'
 import { getProjectState, type ProjectState } from '../projects/state'
 import { apiProblem, invalidRequest, sendProblem } from './problem'
 import { clientRateKey } from '../http/client-ip'
@@ -134,6 +135,8 @@ export interface ApiProjectAccess {
   scopes: TokenScope[]
   /** Clé publique : uniquement les médias publics. */
   publicOnly: boolean
+  /** Jeton délégué limité à un dossier : sa part du projet ; null : tout le projet. */
+  reach: FolderReach | null
 }
 
 /**
@@ -155,7 +158,7 @@ export async function requireApiProject(
   if (project.archived) throw apiProblem('PROJECT_ARCHIVED', 'The project is archived: API credentials are refused until it is restored.')
   const wanted: readonly TokenScope[] = typeof scope === 'string' ? [scope] : scope
   if (!wanted.some(item => scopes.includes(item))) throw apiProblem('INSUFFICIENT_SCOPE', `This credential lacks the ${wanted.join(' or ')} scope in this project.`)
-  return { project, scopes, publicOnly: principal.type === 'publishable' }
+  return { project, scopes, publicOnly: principal.type === 'publishable', reach: await principalReach(principal) }
 }
 
 /** Paramètres d'URL validés (400 INVALID_REQUEST détaillé sinon). */
