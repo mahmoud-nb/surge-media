@@ -90,7 +90,7 @@ function narrow<T>(imposed: readonly T[], wanted: readonly T[]): T[] {
  *   choix » (`any`), l'utilisateur ne peut choisir que parmi elles ;
  * - texte, visibilité, « sans étiquette » : la valeur imposée l'emporte ;
  * - dossier : celui de l'utilisateur, `query.folder` étant le dossier de départ. L'interface ne propose que ses
- *   sous-dossiers ; ce qui limite vraiment l'accès est le dossier du jeton (`createDelegatedToken({ folderId })`) ;
+ *   sous-dossiers ; ce qui limite vraiment l'accès est le dossier du jeton (`folderId` à son émission, côté serveur) ;
  * - tri : celui de l'utilisateur.
  */
 export function mergeMediaFilters(query: MediaListFilters = {}, filters: MediaListFilters = {}): MediaListFilters {
