@@ -1,6 +1,9 @@
 import { readdirSync } from 'node:fs'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
+import { OPS_ALERT_CODES } from '#shared/utils/ops-alerts'
+import { useAlertMonitor } from '../alerts/monitor'
 import { useDatabasePressureMonitor } from '../database/pressure'
+import { withDeadline } from '../deadline'
 import { useMediaProcessing } from '../media/processing'
 import { tracingExport } from '../tracing'
 import { createHistogram, histogramSamples, observe, type Histogram, type MetricFamily, type MetricSample } from './format'
@@ -75,6 +78,8 @@ export function recordVariantGeneration(): void {
 const JOB_STATES = ['QUEUED', 'RUNNING', 'DONE', 'FAILED', 'CANCELLED'] as const
 const JOBS_TTL_MS = 15_000
 const STORED_TTL_MS = 5 * 60_000
+/** Lectures en base d'une collecte : base injoignable, le reste part quand même avant l'abandon de Prometheus (10 s). */
+export const SCRAPE_DATABASE_TIMEOUT_MS = 4000
 
 let jobsCache: { at: number, value: Record<string, number> } | null = null
 let storedCache: { at: number, value: Record<string, number> } | null = null
@@ -151,9 +156,8 @@ export async function collectMetrics(inputs: ScrapeInputs): Promise<MetricFamily
     { labels: { state: 'pending' }, value: processing.pending },
   ])
 
-  const jobs = await readJobs(now).catch(() => null)
+  const [jobs, stored] = await Promise.all([readJobs, readStored].map(read => withDeadline(() => read(now), SCRAPE_DATABASE_TIMEOUT_MS).catch(() => null)))
   if (jobs) add('surgemedia_video_jobs', 'gauge', 'Video processing jobs in the database, by state (cached 15 s).', JOB_STATES.map(status => ({ labels: { state: status.toLowerCase() }, value: jobs[status] ?? 0 })))
-  const stored = await readStored(now).catch(() => null)
   if (stored) add('surgemedia_media_stored_bytes', 'gauge', 'Bytes stored for originals (trash included), image derivatives and video renditions (cached 5 min).', Object.entries(stored).map(([kind, value]) => ({ labels: { kind }, value })))
 
   const pressure = useDatabasePressureMonitor()
@@ -166,6 +170,9 @@ export async function collectMetrics(inputs: ScrapeInputs): Promise<MetricFamily
     add('surgemedia_license_days_remaining', 'gauge', 'Days before the commercial license expires (negative once expired).', [{ value: Math.floor(days * 100) / 100 }])
   }
   if (inputs.flushMs !== null) add('surgemedia_analytics_flush_seconds', 'gauge', 'Duration of the last statistics flush of this process.', [{ value: inputs.flushMs / 1000 }])
+
+  const alerts = useAlertMonitor()?.active()
+  if (alerts) add('surgemedia_alert_active', 'gauge', 'Operations alerts open at the last evaluation (every minute), by condition.', OPS_ALERT_CODES.map(code => ({ labels: { code }, value: alerts[code] })))
 
   const traces = tracingExport()
   if (traces) {

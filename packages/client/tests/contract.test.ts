@@ -29,6 +29,7 @@ import type {
   webhookTestEventSchema,
 } from '../../../apps/core/shared/schemas/webhook-events'
 import { API_ERRORS } from '../../../apps/core/shared/utils/api'
+import type { OperationsAlertCode, OpsEventType } from '../../../apps/core/shared/utils/ops-alerts'
 import type { MediaChangeField, WebhookEventType } from '../../../apps/core/shared/utils/webhooks'
 import { ACCEPTED_MEDIA_TYPES, CONVERTED_VIDEO_TYPES, mediaKindForMime, possibleMimeTypes } from '../../../apps/core/shared/utils/media'
 import { CLIENT_MESSAGES } from '../src/i18n'
@@ -42,6 +43,8 @@ import type {
   MediaRestoredEvent,
   MediaTrashedEvent,
   MediaUpdatedEvent,
+  OpsAlertCode,
+  SurgeOpsEvent,
   SurgeWebhookEventType,
   WebhookActor,
   WebhookDeletedMedia,
@@ -114,6 +117,11 @@ describe('types du client = schémas de l\'API', () => {
     expectTypeOf<keyof MediaProcessingFailedEvent['data']>().toEqualTypeOf<keyof Input<typeof mediaProcessingFailedEventSchema>['data']>()
     expectTypeOf<WebhookTestEvent>().toExtend<Input<typeof webhookTestEventSchema>>()
     expectTypeOf<keyof WebhookTestEvent['data']>().toEqualTypeOf<keyof Input<typeof webhookTestEventSchema>['data']>()
+  })
+
+  it('webhook d\'exploitation : codes et types = ceux du serveur', () => {
+    expectTypeOf<OpsAlertCode>().toEqualTypeOf<OperationsAlertCode>()
+    expectTypeOf<SurgeOpsEvent['type']>().toEqualTypeOf<OpsEventType>()
   })
 
   it('types de fichiers du client = ceux que le serveur sait recevoir (extension, genre, format converti)', () => {

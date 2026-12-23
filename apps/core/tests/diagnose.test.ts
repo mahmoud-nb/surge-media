@@ -167,6 +167,7 @@ function sampleReport(overrides: Partial<DiagnoseReport> = {}): Omit<DiagnoseRep
     processing: { sharp: { version: '0.35.5', vips: '8.18.7', error: null }, ffmpeg: { path: 'ffmpeg', version: '7.1', error: null }, ffprobe: { path: 'ffprobe', version: '7.1', error: null }, videoMode: 'off', workers: 0 },
     mail: { configured: false, host: null, port: '587', secure: false, user: false, password: false, from: false },
     tracing: { enabled: false, disabledBy: 'setting', endpoint: null, accepted: null, httpStatus: null, error: null },
+    alerts: { webhook: null, disabledBy: 'unset', subscribers: 1, open: [] },
     license: { ok: true, data: { source: null, state: 'none', reason: null, id: null, licensee: null, plan: null, features: [], instances: null, startsAt: null, expiresAt: null, supportEndsAt: null, usage: { usage: 'community', declaredAt: '2026-11-06T10:00:00.000Z' } } },
     server: { url: 'http://127.0.0.1:3000/api/health', reachable: true, httpStatus: 200, status: 'ok', checks: { database: 'ok', storage: 'ok', imageProcessing: 'ok' }, videoProcessing: { mode: 'off', workers: null, queued: null }, error: null },
     logs: { jobs: {}, failedLastDay: 0, failed: [], pressure: null, file: null },
@@ -291,6 +292,33 @@ describe('points d\'attention', () => {
     for (const messages of [fr, en] as Record<string, string>[]) {
       for (const code of ['webhookKeyMissing', 'webhooksDisabled', 'webhooksBacklog', 'webhooksDispatchOff']) expect(messages[`diagnose.finding.${code}`]).toBeTruthy()
     }
+  })
+
+  it('alertes d\'exploitation : ouvertes, webhook mal réglé, personne à prévenir', () => {
+    const found = (alerts: Partial<DiagnoseReport['alerts']>, over: Partial<DiagnoseReport> = {}) => computeFindings(sampleReport({ alerts: { webhook: null, disabledBy: 'unset', subscribers: 1, open: [], ...alerts }, ...over }), SECRETS)
+      .map(finding => [finding.level, finding.code])
+    expect(found({ open: ['disk.low', 'http.errors'] })).toEqual([['warning', 'alertsOpen']])
+    expect(found({ subscribers: 0 })).toEqual([['info', 'alertsNobody']])
+    expect(found({ subscribers: 0 }, { demo: true })).toEqual([['info', 'demoMode']])
+    // Webhook valable, ou base sans la migration : rien à dire.
+    expect(found({ webhook: 'https://n8n.example.com', disabledBy: null, subscribers: 0 })).toEqual([])
+    expect(found({ subscribers: null, open: null })).toEqual([])
+    for (const disabledBy of ['url_invalid', 'secret_missing', 'secret_invalid'] as const) {
+      expect(found({ disabledBy, subscribers: 0 })).toEqual([['warning', `alerts_${disabledBy}`]])
+      for (const messages of [fr, en] as Record<string, string>[]) {
+        expect(messages[`diagnose.finding.alerts_${disabledBy}`]).toContain('NUXT_ALERTS_WEBHOOK_')
+        expect(messages[`diagnose.alerts.off.${disabledBy}`]).toBeTruthy()
+      }
+    }
+  })
+
+  it('disque : mêmes seuils que l\'alerte du serveur', () => {
+    const disk = (free: number, total: number | null) => computeFindings(sampleReport({ system: { ...sampleReport().system, disks: [{ role: 'storage', path: '/data', free, total }] } }), SECRETS).map(finding => finding.code)
+    const gib = 1024 ** 3
+    expect(disk(4 * gib, 100 * gib)).toEqual(['lowDiskSpace'])
+    expect(disk(6 * gib, 100 * gib)).toEqual([])
+    expect(disk(gib / 2, null)).toEqual(['lowDiskSpace'])
+    expect(disk(2 * gib, null)).toEqual([])
   })
 
   it('distingue un dossier de stockage à créer d\'un dossier impossible à créer, et liste les réglages S3 manquants', () => {

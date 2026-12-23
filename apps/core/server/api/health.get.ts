@@ -1,17 +1,18 @@
+import { probe, withDeadline } from '../lib/deadline'
 import { useMediaStorage } from '../lib/storage'
 import { useVideoProcessingSettings } from '../lib/video-processing/settings'
 import { listWorkers, videoProcessingActive } from '../lib/video-processing/status'
 
 type CheckStatus = 'ok' | 'error'
 
-async function probe(check: () => unknown): Promise<CheckStatus> {
-  try {
-    await check()
-    return 'ok'
-  }
-  catch {
-    return 'error'
-  }
+/**
+ * Réponse en 5 s au plus, délai du HEALTHCHECK de l'image et de bien des sondes : au-delà, elles ne liraient pas le 503.
+ */
+const CHECK_TIMEOUT_MS = 4000
+const DETAIL_TIMEOUT_MS = 500
+
+async function status(check: () => unknown): Promise<CheckStatus> {
+  return await probe(check, CHECK_TIMEOUT_MS) ? 'ok' : 'error'
 }
 
 /**
@@ -26,11 +27,11 @@ async function videoProcessingHealth(database: CheckStatus) {
   if (mode === 'off' || database !== 'ok') return { mode, workers: null, queued: null }
   try {
     const prisma = await usePrisma()
-    const [workers, queued, local] = await Promise.all([
+    const [workers, queued, local] = await withDeadline(() => Promise.all([
       listWorkers(),
       prisma.mediaJob.count({ where: { status: 'QUEUED' } }),
       mode === 'embedded' && role !== 'worker' ? videoProcessingActive() : false,
-    ])
+    ]), DETAIL_TIMEOUT_MS)
     return { mode, workers: workers.filter(worker => worker.active).length + (local ? 1 : 0), queued }
   }
   catch {
@@ -44,13 +45,14 @@ async function videoProcessingHealth(database: CheckStatus) {
  * une information, hors `checks` : il ne change jamais le statut (traitement inactif ≠ serveur malade).
  */
 export default defineEventHandler(async (event) => {
-  const checks = {
-    database: await probe(async () => (await usePrisma()).$queryRaw`SELECT 1`),
-    storage: await probe(async () => (await useMediaStorage()).healthcheck()),
+  const [database, storage, imageProcessing] = await Promise.all([
+    status(async () => (await usePrisma()).$queryRaw`SELECT 1`),
+    status(async () => (await useMediaStorage()).healthcheck()),
     // Import dynamique : un binaire sharp absent ou incompatible est signalé sans faire tomber la route.
-    imageProcessing: await probe(async () => (await import('sharp')).default.versions.vips),
-  }
-  const healthy = Object.values(checks).every(status => status === 'ok')
+    status(async () => (await import('sharp')).default.versions.vips),
+  ])
+  const checks = { database, storage, imageProcessing }
+  const healthy = Object.values(checks).every(check => check === 'ok')
   const videoProcessing = await videoProcessingHealth(checks.database)
 
   setResponseStatus(event, healthy ? 200 : 503)

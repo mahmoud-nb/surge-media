@@ -3,6 +3,9 @@ import { DASHBOARD_ACTIVITY, DASHBOARD_PROJECTS, EXPIRING_SOON_DAYS, hourlyCount
 import { LICENSE_CLOCK_WARNING_MS, licenseUsageReminder, type LicenseUsageReminder } from '#shared/utils/license'
 import type { MediaKind, Prisma, User } from '../../generated/prisma/client'
 import { readDashboardDelivery } from '../analytics/read'
+import { readSubscribers } from '../alerts/channels'
+import { useOpsWebhook } from '../alerts/settings'
+import { readOperationsAlerts } from '../alerts/store'
 import { listAuditEvents } from '../audit/service'
 import { readDatabasePressure } from '../database/pressure'
 import { mailEnabled } from '../mail/transport'
@@ -176,6 +179,10 @@ export async function dashboardData(event: H3Event, user: User) {
       attention.push({ kind: 'license', state: license.state, expiresAt: license.license?.expiresAt ?? null, graceEndsAt: license.license?.graceEndsAt ?? null })
     }
     if (license.clockBehindMs > LICENSE_CLOCK_WARNING_MS) attention.push({ kind: 'clock', behindMs: license.clockBehindMs })
+    const { open } = await readOperationsAlerts(prisma, 0)
+    for (const { code, data, openedAt } of open) {
+      if (code !== 'database.pressure' && code !== 'license.expiring') attention.push({ kind: 'opsAlert', code, data, openedAt })
+    }
     // Usage déclaré : une information, placée en fin de liste ; jamais en démo (l'instance est celle de l'éditeur).
     if (!useDemo().enabled) usageReminder = licenseUsageReminder(await readLicenseUsage(), license.state, now.getTime())
   }
@@ -231,6 +238,7 @@ export async function dashboardData(event: H3Event, user: User) {
   }
   // En démo, l'e-mail est coupé exprès : rien à signaler.
   if (manageUsers && !mailEnabled(event) && !useDemo().enabled) attention.push({ kind: 'mail' })
+  if (hasPermission(user.role, 'settings:manage') && mailEnabled(event) && !useOpsWebhook().target && (await readSubscribers(prisma)).length === 0) attention.push({ kind: 'opsSubscribe' })
   if (usageReminder) attention.push({ kind: 'licenseUsage', reason: usageReminder })
 
   // ─── Journal ─────────────────────────────────────────────────────────────
