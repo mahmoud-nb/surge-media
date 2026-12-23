@@ -5,6 +5,24 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.5.0](https://github.com/mahmoud-nb/surge-media/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+### Features
+
+* **api:** Limit delegated tokens to a folder and add browsing stores ([#132](https://github.com/mahmoud-nb/surge-media/issues/132)) ([dd43a83](https://github.com/mahmoud-nb/surge-media/commit/dd43a83fb69a7fe36ba86be2ca860ebc554ae333))
+* **core:** Convert audio files to AAC and accept seven more formats ([#128](https://github.com/mahmoud-nb/surge-media/issues/128)) ([d3b7903](https://github.com/mahmoud-nb/surge-media/commit/d3b79031ab0ae7d0e4f7da2458e3f9dab4678f11))
+* **core:** Filter the most served media by type ([#123](https://github.com/mahmoud-nb/surge-media/issues/123)) ([9c69b55](https://github.com/mahmoud-nb/surge-media/commit/9c69b5523d2ae29f2948e6f38d1a8358e6d43ece))
+* **core:** Send OpenTelemetry traces of requests, videos and webhooks ([#125](https://github.com/mahmoud-nb/surge-media/issues/125)) ([8e07396](https://github.com/mahmoud-nb/surge-media/commit/8e0739650c41602016b8bd03e5f08b2b06d28f1b)), references [#124](https://github.com/mahmoud-nb/surge-media/issues/124)
+* **core:** Show audio conversion in the administration and the CLI ([#130](https://github.com/mahmoud-nb/surge-media/issues/130)) ([ff08e42](https://github.com/mahmoud-nb/surge-media/commit/ff08e429bb2f8654a641e60c7a88a96f322e0b13)), references [#128](https://github.com/mahmoud-nb/surge-media/issues/128) [#128](https://github.com/mahmoud-nb/surge-media/issues/128)
+* **core:** Warn administrators of operations problems by e-mail and webhook ([#127](https://github.com/mahmoud-nb/surge-media/issues/127)) ([2845803](https://github.com/mahmoud-nb/surge-media/commit/28458031636020e2353afef09340ab2b11195192)), references [#124](https://github.com/mahmoud-nb/surge-media/issues/124) [#125](https://github.com/mahmoud-nb/surge-media/issues/125)
+* **core:** Write server logs as JSON, in French or English ([#124](https://github.com/mahmoud-nb/surge-media/issues/124)) ([7e6be0a](https://github.com/mahmoud-nb/surge-media/commit/7e6be0aa95da32f65c888045df3f7f8dd52181a1))
+* **vue:** Follow audio conversion in SmAudio and document it ([#131](https://github.com/mahmoud-nb/surge-media/issues/131)) ([97610ad](https://github.com/mahmoud-nb/surge-media/commit/97610ad398610bf5f69d170abb150b0d8463a7a8)), references [#128](https://github.com/mahmoud-nb/surge-media/issues/128) [#130](https://github.com/mahmoud-nb/surge-media/issues/130) [#128](https://github.com/mahmoud-nb/surge-media/issues/128)
+
+### Bug Fixes
+
+* **core:** Accept simultaneous writes on MariaDB 11.6.2 and later ([#129](https://github.com/mahmoud-nb/surge-media/issues/129)) ([ec07973](https://github.com/mahmoud-nb/surge-media/commit/ec079730f4b6ddc2cc5c3eb018e44188156d5f7a))
+* **core:** Make simulated demo statistics realistic for videos ([#122](https://github.com/mahmoud-nb/surge-media/issues/122)) ([09a33d2](https://github.com/mahmoud-nb/surge-media/commit/09a33d2552ffaaa58a518fab15d5b88c0e7269cc))
+
 ## [0.4.0](https://github.com/mahmoud-nb/surge-media/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 ### Features
