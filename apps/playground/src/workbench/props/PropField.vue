@@ -9,7 +9,7 @@ import { SwitchRoot, SwitchThumb } from 'reka-ui'
 import { computed, useId } from 'vue'
 import { jsLiteral } from '../../codegen/format'
 import type { PropControl, PropDoc } from '../../docs/schema'
-import { defaultValue, isDefaultValue, validValue } from '../../docs/values'
+import { defaultValue, isDefaultValue, QUERY_KINDS, validValue } from '../../docs/values'
 import { useI18n } from '../../i18n'
 import ArtSourcesControl from './ArtSourcesControl.vue'
 import TransformControl from './TransformControl.vue'
@@ -20,6 +20,8 @@ const props = defineProps<{
   value: unknown
   /** Préréglages connus du projet (contrôles `preset` et `presets`). */
   presets: readonly string[]
+  /** Valeur toujours donnée par l'atelier (`base` de la fiche), montrée sans saisie. */
+  base?: unknown
 }>()
 const emit = defineEmits<{
   update: [value: unknown]
@@ -45,6 +47,7 @@ const options = computed<readonly string[]>(() => {
   if (current.kind === 'preset' || current.kind === 'presets') return props.presets
   return []
 })
+const queryKind = computed(() => ((valid.value ?? props.base) as { kind?: string } | undefined)?.kind ?? '')
 const suggestions = computed(() => {
   const current = control.value
   return current.kind === 'text' || current.kind === 'numberList' ? current.suggestions ?? [] : []
@@ -130,6 +133,22 @@ const FIELD = 'h-9 w-full rounded-lg border border-input bg-surface px-2.5 text-
         </option>
         <option v-for="option in options" :key="option" :value="option">
           {{ option }}
+        </option>
+      </select>
+
+      <select
+        v-else-if="control.kind === 'mediaQuery'"
+        :id="id"
+        :class="FIELD"
+        :value="queryKind"
+        :aria-describedby="describedby"
+        @change="emit('update', ($event.target as HTMLSelectElement).value ? { kind: ($event.target as HTMLSelectElement).value } : {})"
+      >
+        <option value="">
+          {{ t('props.allKinds') }}
+        </option>
+        <option v-for="kind in QUERY_KINDS" :key="kind" :value="kind">
+          {{ kind }}
         </option>
       </select>
 

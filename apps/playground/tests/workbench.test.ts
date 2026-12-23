@@ -5,7 +5,7 @@ import smImage from '../src/docs/sm-image'
 import smPicture from '../src/docs/sm-picture'
 import smProcessingStatus from '../src/docs/sm-processing-status'
 import smVideo from '../src/docs/sm-video'
-import { changedProps } from '../src/docs/values'
+import { changedProps, type PropValues } from '../src/docs/values'
 import { formatHtml } from '../src/workbench/format-html'
 import { formatLabel } from '../src/workbench/resources'
 import { decodeQuery, encodeQuery, validScenario } from '../src/workbench/url-state'
@@ -17,9 +17,22 @@ describe('état dans l\'adresse (PG11)', () => {
         const props = changedProps(doc, { ...example.props })
         const scenario = validScenario(doc, example.scenario ?? null)
         const query = encodeQuery(doc, { mediaId: 'cmabc123', scenario, props })
-        expect(decodeQuery(doc, query), `${doc.name} ${example.id}`).toEqual({ mediaId: 'cmabc123', scenario, props })
+        const state = decodeQuery(doc, query)
+        // Une prop toujours donnée (`base`) n'est pas dans l'adresse : elle revient avec les props validées.
+        expect({ ...state, props: changedProps(doc, state.props) }, `${doc.name} ${example.id}`).toEqual({ mediaId: 'cmabc123', scenario, props })
       }
     }
+  })
+
+  it('n\'écrit les filtres d\'une galerie que s\'ils ont changé', () => {
+    const doc = DOCS['sm-gallery']!
+    const query = (values: PropValues) => encodeQuery(doc, { mediaId: null, scenario: null, props: changedProps(doc, values) })
+    expect(changedProps(doc, {})).toEqual({ query: { kind: 'image' } })
+    expect(query({})).toEqual({})
+    expect(query({ query: {} })).toEqual({ query: 'all' })
+    expect(decodeQuery(doc, { query: 'all' }).props).toEqual({ query: {} })
+    expect(decodeQuery(doc, { query: 'video' }).props).toEqual({ query: { kind: 'video' } })
+    expect(decodeQuery(doc, { query: 'folder' }).props).toEqual({})
   })
 
   it('garde un scénario connu, sauf celui par défaut', () => {

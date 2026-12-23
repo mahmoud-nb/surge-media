@@ -12,6 +12,14 @@
   color-scheme: dark;
 }
 
+/*
+ * Le cadre prend la hauteur du contenu : jamais de barre verticale. Sinon elle peut rester (contenu moins haut une fois
+ * rétréci par la barre), et une fenêtre plein écran lui garderait sa place.
+ */
+html {
+  overflow-y: hidden;
+}
+
 html,
 body {
   margin: 0;
@@ -38,4 +46,21 @@ body {
 :root.dark[data-background="checker"] body {
   background-color: #0c111b;
   background-image: conic-gradient(#1c2432 25%, transparent 0 50%, #1c2432 0 75%, transparent 0);
+}
+
+/* Bouton de l'application, pour un composant fermé au départ (visionneuse). */
+.preview-trigger {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.preview-trigger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }

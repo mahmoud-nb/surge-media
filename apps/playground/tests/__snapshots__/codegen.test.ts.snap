@@ -62,6 +62,8 @@ document.querySelector('#media')?.append(audio)",
 }
 `;
 
+exports[`code généré > reste stable (instantanés par cible) > client SmGallery 1`] = `null`;
+
 exports[`code généré > reste stable (instantanés par cible) > client SmImage 1`] = `
 {
   "main": {
@@ -127,6 +129,8 @@ document.querySelector('#media')?.append(img)",
   ],
 }
 `;
+
+exports[`code généré > reste stable (instantanés par cible) > client SmLightbox 1`] = `null`;
 
 exports[`code généré > reste stable (instantanés par cible) > client SmMedia 1`] = `null`;
 
@@ -333,6 +337,41 @@ app.use(createSurgeMedia({
 }
 `;
 
+exports[`code généré > reste stable (instantanés par cible) > vue SmGallery 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmGallery } from '@surge-media/vue'
+</script>
+
+<template>
+  <SmGallery :query="{ kind: 'image' }" :page-size="6" captions />
+</template>",
+    "file": "SmGalleryExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
 exports[`code généré > reste stable (instantanés par cible) > vue SmImage 1`] = `
 {
   "main": {
@@ -346,6 +385,48 @@ const { media } = useMedia('cmimage0001')
   <SmImage v-if="media" :media="media" aspect="16/9" sizes="100vw" priority object-fit="cover" />
 </template>",
     "file": "SmImageExample.vue",
+    "language": "vue",
+  },
+  "setup": [
+    {
+      "code": "npm install @surge-media/vue",
+      "file": "npm",
+      "language": "bash",
+    },
+    {
+      "code": "import { createSurgeMedia } from '@surge-media/vue'
+import '@surge-media/vue/style.css' // fr:code.comments.theme
+
+app.use(createSurgeMedia({
+  baseUrl: 'https://demo.usesurgemedia.com',
+  projectId: 'cmplayground01',
+  publishableKey: 'sm_pk_demo',
+}))",
+      "file": "main.ts",
+      "language": "ts",
+    },
+  ],
+}
+`;
+
+exports[`code généré > reste stable (instantanés par cible) > vue SmLightbox 1`] = `
+{
+  "main": {
+    "code": "<script setup lang="ts">
+import { SmLightbox, useMediaList } from '@surge-media/vue'
+import { ref } from 'vue'
+
+// fr:code.comments.listMedia
+const { items } = useMediaList({ query: { sort: 'oldest' }, pageSize: 50 })
+const open = ref(true)
+const index = ref(2)
+</script>
+
+<template>
+  <button type="button" @click="open = true">Ouvrir la visionneuse</button>
+  <SmLightbox v-model:open="open" v-model:index="index" :media="items" />
+</template>",
+    "file": "SmLightboxExample.vue",
     "language": "vue",
   },
   "setup": [

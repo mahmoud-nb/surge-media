@@ -1,7 +1,7 @@
 import type { LocationQuery } from 'vue-router'
 import type { ComponentDoc } from '../docs/schema'
 import { editableProps, REAL_SCENARIO } from '../docs/schema'
-import { fromQueryValue, isDefaultValue, type PropValues, toQueryValue } from '../docs/values'
+import { fromQueryValue, isDefaultValue, type PropValues, sameValue, toQueryValue } from '../docs/values'
 
 /**
  * État de l'atelier dans l'adresse (PG11) : `?media=cm…&scenario=…&aspect=16%2F9&sizes=…`, props modifiées seulement
@@ -52,7 +52,8 @@ export function encodeQuery(doc: ComponentDoc, state: WorkbenchQuery): Record<st
   if (scenario) query.scenario = scenario
   for (const [name, value] of Object.entries(state.props)) {
     const prop = doc.props[name]
-    if (prop && prop.control !== false) query[name] = toQueryValue(prop.control, value)
+    // Une prop toujours donnée (`base`) n'est dans l'adresse que si elle a été changée.
+    if (prop && prop.control !== false && !sameValue(value, doc.base?.[name])) query[name] = toQueryValue(prop.control, value)
   }
   return query
 }

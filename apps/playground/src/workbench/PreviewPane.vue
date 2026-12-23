@@ -6,7 +6,7 @@
  */
 import { Moon, Sun } from '@lucide/vue'
 import { SwitchRoot, SwitchThumb } from 'reka-ui'
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { LOCALES, useI18n } from '../i18n'
 import { accept, type ParentMessage, type PreviewMessage, type PreviewResource, type RenderRequest, send, type SignalBatch, type SignalStatus } from '../preview/bridge'
 import UiSegmented, { type SegmentOption } from '../ui/UiSegmented.vue'
@@ -21,6 +21,7 @@ const props = defineProps<{
 const settings = defineModel<PreviewSettings>('settings', { required: true })
 const emit = defineEmits<{
   event: [name: string, payload: unknown, at: number]
+  set: [name: string, value: unknown]
   rendered: [html: string]
   resources: [items: PreviewResource[]]
   signal: [batch: SignalBatch, at: number]
@@ -40,6 +41,8 @@ const frame = ref<HTMLIFrameElement | null>(null)
 const area = ref<HTMLElement | null>(null)
 const ready = ref(false)
 const height = ref(0)
+/** Une fenêtre du composant remplit le cadre (visionneuse). */
+let overlay = false
 const available = ref(1024)
 const dragging = ref(false)
 
@@ -135,6 +138,11 @@ function onMessage(event: MessageEvent) {
       break
     case 'size':
       height.value = message.height
+      if (message.overlay && !overlay) void nextTick(() => frame.value?.scrollIntoView({ block: 'nearest' }))
+      overlay = message.overlay
+      break
+    case 'set':
+      emit('set', message.name, message.value)
       break
     case 'rendered':
       emit('rendered', message.html)

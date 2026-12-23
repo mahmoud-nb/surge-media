@@ -1,7 +1,7 @@
 /**
  * @surge-media/vue — composants Vue 3 de SurgeMedia : images responsives (SmImage, SmPicture), vidéos
  * (SmVideo), sons avec transcription (SmAudio), affichage selon le genre (SmMedia), vignettes (SmThumbnail), état du traitement
- * (SmProcessingStatus), envoi de fichiers (SmUploader). Feuille de style facultative :
+ * (SmProcessingStatus), galerie et visionneuse (SmGallery, SmLightbox), envoi de fichiers (SmUploader). Feuille de style facultative :
  * `import '@surge-media/vue/style.css'` (thème de `@surge-media/client`). La logique sans framework (textes,
  * icônes, URL, styles en ligne, états) est dans `@surge-media/client` ; les noms historiques sont réexportés.
  */
@@ -16,7 +16,9 @@ export type {
   Translate,
 } from '@surge-media/client'
 export { default as SmAudio } from './components/SmAudio.vue'
+export { default as SmGallery } from './components/SmGallery.vue'
 export { default as SmImage } from './components/SmImage.vue'
+export { default as SmLightbox } from './components/SmLightbox.vue'
 export { default as SmMedia } from './components/SmMedia.vue'
 export { default as SmPicture } from './components/SmPicture.vue'
 export { default as SmProcessingStatus } from './components/SmProcessingStatus.vue'
@@ -25,6 +27,8 @@ export { default as SmUploader } from './components/SmUploader.vue'
 export { default as SmVideo } from './components/SmVideo.vue'
 export { usePlaybackSignal, useViewSignal } from './composables/analytics'
 export { useAltText, useTransformMode } from './composables/image'
+export { useMediaList } from './composables/list'
+export type { UseMediaListOptions, UseMediaListResult } from './composables/list'
 export { useLiveMedia, useMedia } from './composables/media'
 export type { UseMediaOptions, UseMediaResult } from './composables/media'
 export { useUploadQueue, useUploadRules } from './composables/upload'

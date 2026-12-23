@@ -1,5 +1,5 @@
 import type { Media } from '@surge-media/client'
-import { SmAudio, SmImage, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '@surge-media/vue'
+import { SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '@surge-media/vue'
 import { describe, expect, it } from 'vitest'
 import type { Component } from 'vue'
 import { DOCS, PAGE_COMPONENTS } from '../src/docs'
@@ -23,6 +23,8 @@ const COMPONENTS: [Component, ComponentDoc][] = [
   [SmMedia, DOCS['sm-media']!],
   [SmThumbnail, DOCS['sm-thumbnail']!],
   [SmProcessingStatus, DOCS['sm-processing-status']!],
+  [SmGallery, DOCS['sm-gallery']!],
+  [SmLightbox, DOCS['sm-lightbox']!],
   [SmUploader, DOCS['sm-uploader']!],
 ]
 
@@ -68,7 +70,8 @@ describe('fiches et pages', () => {
 })
 
 function runtimeProps(component: Component): Record<string, RuntimeProp> {
-  return (component as { props: Record<string, RuntimeProp> }).props
+  // `defineModel` ajoute une prop interne par modèle (`openModifiers`).
+  return Object.fromEntries(Object.entries((component as { props: Record<string, RuntimeProp> }).props).filter(([name]) => !name.endsWith('Modifiers')))
 }
 
 function runtimeDefault(prop: RuntimeProp): unknown {

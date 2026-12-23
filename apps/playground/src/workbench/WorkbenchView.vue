@@ -22,7 +22,7 @@ import { useWorkbench } from './state'
 const props = defineProps<{ doc: ComponentDoc }>()
 
 /** Composants qui mesurent des vues ou des lectures (signal des composants, option `analytics`, AN-3). */
-const MEASURING = new Set(['SmAudio', 'SmImage', 'SmMedia', 'SmPicture', 'SmThumbnail', 'SmVideo'])
+const MEASURING = new Set(['SmAudio', 'SmGallery', 'SmImage', 'SmLightbox', 'SmMedia', 'SmPicture', 'SmThumbnail', 'SmVideo'])
 
 const { t } = useI18n()
 const doc = toRef(props, 'doc')
@@ -44,8 +44,9 @@ const measures = MEASURING.has(props.doc.name)
 const analytics = computed(() => measures && preview.value.analytics)
 const pane = ref<{ flush: () => void } | null>(null)
 
-/** Média réel : celui de l'adresse s'il existe encore, sinon le premier du catalogue. */
+/** Média réel : celui de l'adresse s'il existe encore, sinon le premier du catalogue ; aucun si le composant les reçoit tous. */
 const selected = computed(() => {
+  if (props.doc.media?.prop === 'list') return null
   const items = catalog.state.value.items
   return items.find(item => item.id === mediaId.value) ?? items[0] ?? null
 })
@@ -65,6 +66,8 @@ const request = computed<RenderRequest>(() => ({
   component: props.doc.name,
   props: { ...changed.value, ...activeScenario.value?.props },
   media: media.value,
+  items: props.doc.media?.prop === 'list' ? catalog.state.value.items : [],
+  trigger: props.doc.trigger?.[preview.value.locale] ?? null,
   mediaProp: props.doc.media?.prop ?? null,
   scenario: scenarioId.value,
   events: Object.keys(props.doc.events),
@@ -74,6 +77,13 @@ const request = computed<RenderRequest>(() => ({
   credential: props.doc.credential,
   analytics: analytics.value,
 }))
+
+/** Événement du composant ; `update:…` (v-model) change aussi la valeur dans le panneau, comme dans une application. */
+function onEvent(name: string, payload: unknown, at: number) {
+  workbench.logEvent(name, payload, at)
+  const model = name.startsWith('update:') ? name.slice('update:'.length) : ''
+  if (props.doc.props[model]?.control) workbench.set(model, payload)
+}
 </script>
 
 <template>
@@ -87,7 +97,8 @@ const request = computed<RenderRequest>(() => ({
             :measures="measures"
             :request="request"
             :title="t('workbench.previewTitle', { name: props.doc.name })"
-            @event="workbench.logEvent"
+            @event="onEvent"
+            @set="workbench.set"
             @rendered="value => (html = value)"
             @resources="value => (resources = value)"
             @signal="workbench.logSignal"

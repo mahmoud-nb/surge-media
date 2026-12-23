@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Component, createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createSurgeMedia, SmAudio, SmImage, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
+import { createSurgeMedia, SmAudio, SmGallery, SmImage, SmLightbox, SmMedia, SmPicture, SmProcessingStatus, SmThumbnail, SmUploader, SmVideo } from '../src'
 import { audioMedia, imageMedia, privateImage, project, videoMedia } from '../../client/tests/fixtures'
 
 /**
@@ -128,6 +128,20 @@ describe('rendu serveur', () => {
     expect(noCover).not.toContain('<img')
     expect(noCover).not.toContain('<details')
     expect(noCover).toContain('<source src="https://media.example.com/m/cmaudio0001/v1/entretien.mp3" type="audio/mpeg">')
+  })
+
+  it('SmGallery : rendue entièrement par le serveur, visionneuse fermée et vide', async () => {
+    const html = await render(SmGallery, { media: [imageMedia, videoMedia], size: 200 })
+    expect(html).toContain('grid-template-columns:repeat(auto-fill, minmax(min(100%, 200px), 1fr))')
+    expect(html).toContain('w_320,h_320/plage-au-crepuscule.webp 320w')
+    expect(html).toContain('sizes="auto, (max-width: 400px) 100vw, 300px"')
+    expect(html).toContain('alt="Une plage au coucher du soleil"')
+    expect(html).toMatch(/<dialog class="sm-lightbox"[^>]*><!--.*?--><\/dialog>/)
+    expect(html).not.toMatch(/<dialog[^>]*display/)
+    expect(await render(SmGallery, { media: [imageMedia] })).toBe(await render(SmGallery, { media: [imageMedia] }))
+    // Liste lue par le client : le serveur ne lit rien, le navigateur prend la suite.
+    expect(await render(SmGallery, { query: {} }, { baseUrl: 'https://media.example.com', projectId: 'cmproject01', publishableKey: 'sm_pk_x', loadProject: false })).toContain('Chargement des médias…')
+    expect(await render(SmLightbox, { media: [imageMedia] })).toContain('<dialog')
   })
 
   it('SmMedia, SmThumbnail, SmProcessingStatus', async () => {

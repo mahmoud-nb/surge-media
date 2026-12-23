@@ -99,11 +99,48 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmVideo` | Le lecteur natif du navigateur avec les `sources` de lecture du serveur, une affiche dimensionnée, les pistes de texte, le chargement différé (`lazy`). Aucune lecture automatique : `ambient` passe une vidéo muette en boucle avec un bouton pause. Pendant que le serveur prépare une vidéo, affiche son état et un lien vers l’original. Streaming adaptatif (HLS) quand le serveur en a produit un : natif dans Safari, iOS, Android, Chrome et Edge, hls.js chargé à la demande ailleurs (`streaming` : `auto`, `native`, `hlsjs` ou `off`). |
 | `SmAudio` | Le lecteur natif du navigateur avec les sources du serveur et la pochette à côté. Jamais de lecture automatique ni de boucle. Transcription synchronisée sous le lecteur, tirée des pistes `captions` et `subtitles` : chaque réplique est un bouton qui place la lecture à son début, la réplique en cours est mise en évidence, choix de la piste quand il y en a plusieurs et lien pour télécharger le fichier `.vtt`. Pendant que le serveur convertit un format que les navigateurs ne lisent pas (AIFF, WMA…), il affiche l’état du traitement, puis le lecteur dès que la version AAC est prête. Options : `transcript`, `cover`, `preload` (`metadata` par défaut), `watch`. |
 | `SmMedia` | Choisit `SmImage`, `SmVideo` ou `SmAudio` selon le genre du média. |
-| `SmThumbnail` | Vignette carrée recadrée autour du point d’intérêt ; pour une vidéo ou un son, l’affiche ou la pochette (sinon une icône), une pastille et la durée ; pastille d’état du traitement. |
+| `SmThumbnail` | Vignette carrée recadrée autour du point d’intérêt ; pour une vidéo ou un son, l’affiche ou la pochette (sinon une icône), une pastille et la durée ; pastille d’état du traitement. Options : `size`, `fluid` pour remplir la largeur d’une grille, `fit` (`cover` par défaut, `contain` pour montrer l’image entière). |
+| `SmGallery` | Grille régulière de vignettes avec visionneuse, à partir de vos médias ou d’une liste lue page par page (voir [Galerie](#galerie)). |
+| `SmLightbox` | Visionneuse plein écran, un média à la fois : image adaptée à l’écran, vidéo ou son. Boutons, flèches du clavier, glissement du doigt, touche Échap. `SmGallery` l’utilise déjà. |
 | `SmProcessingStatus` | État du traitement d’une vidéo ou d’un son, avec barre de progression et annonces polies pour les lecteurs d’écran. |
 | `SmUploader` | Envoi d’images, de vidéos et de sons avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
 
 Les composants respectent la politique de transformation du projet : en **préréglages seulement**, ils construisent leur `srcset` à partir des préréglages ; en **signées seulement**, également à partir des préréglages, sauf pour un média privé (ses URL sont déjà signées). Si un dérivé ne se charge pas, l’image se replie sur le fichier original, puis sur son texte alternatif.
+
+### Galerie
+
+Depuis la version 0.5.0, `SmGallery` montre une grille de vignettes qui s’ouvrent dans une visionneuse :
+
+```vue
+<script setup lang="ts">
+import type { Media } from '@surge-media/client'
+import { SmGallery } from '@surge-media/vue'
+
+defineProps<{ photos: Media[] }>()
+</script>
+
+<template>
+  <!-- Médias lus par votre serveur : présents dans le HTML, sans clé -->
+  <SmGallery :media="photos" label="Photos du projet" captions />
+
+  <!-- Ou liste lue par le navigateur, page par page -->
+  <SmGallery :query="{ kind: 'image', tags: ['portfolio'] }" :page-size="12" />
+</template>
+```
+
+- **`media`** (recommandé) : des médias lus par votre serveur. La page arrive complète, sans clé ni liste publique à activer.
+- **`query`** : les filtres d’une liste lue dans le navigateur (`kind`, `folder`, `tags`, `sort`…), avec un bouton « Afficher plus de médias » et `pageSize` médias par page. Avec une clé publique, la liste publique du projet doit être activée ; un jeton délégué donne ses propres droits.
+- `size` est la largeur minimale d’une colonne (240 px par défaut) : les colonnes s’élargissent pour remplir la ligne. `fit="contain"` montre les images entières, `captions` écrit le titre sous chaque vignette, `label` nomme la liste pour les lecteurs d’écran.
+- `:lightbox="false"` n’ouvre rien : écoutez alors `@open="(media, index) => …"` pour ouvrir votre propre page.
+- L’emplacement `empty` remplace le texte affiché quand il n’y a aucun média.
+
+La visionneuse ne charge qu’un média à la fois et prépare les images voisines, sauf quand le visiteur économise ses données. Les flèches passent d’un média à l’autre, sauf dans un lecteur, où elles déplacent la lecture. À la fermeture, le focus revient sur la vignette du dernier média vu. Vous pouvez aussi l’utiliser seule :
+
+```vue
+<SmLightbox v-model:open="open" v-model:index="index" :media="photos" />
+```
+
+Pour une grille à votre image, `useMediaList({ query, pageSize })` donne la même liste réactive : `items`, `total`, `hasMore`, `loadMore()`, `setFilters()`, `error` et `retry()`. Un exemple complet avec rendu serveur se trouve dans [`apps/examples/nuxt`](https://github.com/mahmoud-nb/surge-media/tree/main/apps/examples/nuxt).
 
 ### Aperçus pendant le chargement
 
@@ -319,6 +356,7 @@ Renseignez ces variables (`NUXT_PUBLIC_SURGE_MEDIA_BASE_URL` : l’adresse de v
 import {
   createSurgeMedia,
   SmAudio,
+  SmGallery,
   SmImage,
   SmMedia,
   SmPicture,
@@ -344,7 +382,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   // Disponibles partout (pages et composants), sans import.
   const components = {
     SmImage, SmPicture, SmVideo, SmAudio, SmMedia, SmThumbnail,
-    SmUploader,
+    SmGallery, SmUploader,
   }
   for (const [name, component] of Object.entries(components)) {
     nuxtApp.vueApp.component(name, component)
