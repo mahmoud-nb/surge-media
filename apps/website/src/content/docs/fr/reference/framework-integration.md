@@ -52,7 +52,7 @@ Les styles en ligne sont des objets aux propriétés en camelCase, acceptés tel
 
 ### Le thème
 
-`@surge-media/client/style.css` est le thème facultatif des paquets officiels (`@surge-media/vue/style.css` le reprend tel quel). Importez-le une fois dans l’application et posez sur vos éléments les mêmes classes stables : `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-audio`, `sm-audio__cue`, `sm-status`, `sm-thumbnail`, `sm-uploader`… Il définit des jetons `--sm-*` (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) en clair et en sombre, aux contrastes vérifiés (WCAG 2.2 AA) ; tout est rangé dans la couche CSS `surge-media` : vos styles l’emportent toujours.
+`@surge-media/client/style.css` est le thème facultatif des paquets officiels (`@surge-media/vue/style.css` le reprend tel quel). Importez-le une fois dans l’application et posez sur vos éléments les mêmes classes stables : `sm-image`, `sm-image--error`, `sm-video`, `sm-video__player`, `sm-video__message`, `sm-audio`, `sm-audio__cue`, `sm-status`, `sm-thumbnail`, `sm-uploader`… Il définit des jetons `--sm-*` (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) en clair et en sombre, aux contrastes vérifiés (WCAG 2.2 AA) ; tout est rangé dans la couche CSS `surge-media` : vos styles l’emportent toujours. Avec Tailwind CSS 4, [déclarez l’ordre des couches](../../guides/choosing-media/#thème-et-tailwind-css).
 
 ## Organisation d’une intégration
 

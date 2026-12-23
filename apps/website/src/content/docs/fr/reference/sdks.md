@@ -16,7 +16,7 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 | `@surge-media/react` | React, Next.js | MIT | Prévu. `next/image` fonctionne déjà avec le [chargeur](../image-components/#nextjs) du client |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Prévu |
 
-Les composants d’affichage (images, `<picture>`, vidéos, sons, vignettes, état du traitement) et l’envoi de fichiers sont disponibles ; les sélecteurs de médias et l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) viendront dans une prochaine version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
+Les composants d’affichage, d’envoi et de choix (galerie, navigateur, sélecteur, champ de formulaire) sont disponibles ; l’édition (point d’intérêt, recadrage, image d’affiche, sous-titres) viendra dans une prochaine version. Suivez les versions du [dépôt GitHub](https://github.com/mahmoud-nb/surge-media) pour être averti.
 
 Vous utilisez déjà `<NuxtImg>`, `next/image` ou `<Image>` d’Astro ? Gardez-les : [Nuxt Image, Next.js et Astro](../image-components/) explique comment y brancher SurgeMedia.
 
@@ -103,6 +103,8 @@ defineProps<{ hero: Media; gallery: Media[]; trailer: Media; episode: Media }>()
 | `SmGallery` | Grille régulière de vignettes avec visionneuse, à partir de vos médias ou d’une liste lue page par page (voir [Galerie](#galerie)). |
 | `SmLightbox` | Visionneuse plein écran, un média à la fois : image adaptée à l’écran, vidéo ou son. Boutons, flèches du clavier, glissement du doigt, touche Échap. `SmGallery` l’utilise déjà. |
 | `SmMediaBrowser` | Navigateur de médias : dossiers, recherche, filtres, grille ou liste, et choix d’un ou plusieurs médias (voir [Navigateur de médias](#navigateur-de-médias)). |
+| `SmMediaPicker` | Sélecteur dans une fenêtre ou dans la page (`inline`), avec un onglet d’envoi si le jeton le permet (voir [Sélecteur et champ de formulaire](#sélecteur-et-champ-de-formulaire)). |
+| `SmMediaField` | Champ de formulaire : médias choisis, ordre, retrait, et `SmMediaPicker` pour en ajouter. |
 | `SmFolderBreadcrumb`, `SmFolderActions` | Chemin du dossier affiché, et création, renommage, déplacement et suppression de dossiers. `SmMediaBrowser` les utilise déjà. |
 | `SmProcessingStatus` | État du traitement d’une vidéo ou d’un son, avec barre de progression et annonces polies pour les lecteurs d’écran. |
 | `SmUploader` | Envoi d’images, de vidéos et de sons avec des jetons délégués : champ de fichier natif, dépôt, collage, contrôle avant l’envoi, progression, annulation, nouvel essai, capture de l’affiche (voir [Envoyer des fichiers](#envoyer-des-fichiers)). |
@@ -166,6 +168,7 @@ const selected = ref<string[]>([])
 - **`query`** impose des filtres que l’utilisateur ne peut que restreindre ; `query.folder` est le dossier de départ. `v-model:filters` donne les filtres de l’utilisateur, à garder dans l’adresse de la page par exemple.
 - **`controls`** choisit les réglages montrés parmi `search`, `kind`, `visibility`, `tags`, `sort` et `layout`. La recherche couvre le dossier affiché et ses sous-dossiers ; les autres filtres, seulement le dossier affiché.
 - `preview` ajoute un bouton « Voir en grand ». `folderActions` ajoute la gestion des dossiers, si le jeton a la portée `media:write`. Supprimer un dossier déplace son contenu dans le dossier parent : aucun média n’est supprimé.
+- `:selection-bar="false"` retire la barre du choix, si votre page le montre déjà. `add(media)`, sur la référence du composant, met en tête de liste un média que vous venez d’envoyer, et le choisit.
 - Les emplacements `item`, `toolbar` et `empty` remplacent le contenu d’un média, complètent la barre du haut et remplacent le message d’une liste vide.
 
 Le composant ne montre que ce que l’identifiant permet : avec une clé publique, la liste publique du projet, sans dossiers ; avec un jeton délégué, les dossiers et les médias privés aussi.
@@ -175,6 +178,25 @@ Le composant ne montre que ce que l’identifiant permet : avec une clé publiq
 :::
 
 Choisir n’est pas regarder : les médias parcourus ici ne comptent pas dans les statistiques de vues. Pour votre propre interface, `useFolders()` donne l’arbre des dossiers et leurs actions, et `useMediaSelection({ multiple, max, ids })` la sélection.
+
+### Sélecteur et champ de formulaire
+
+Depuis la version 0.5.0, `SmMediaPicker` ouvre le navigateur de médias dans une fenêtre, et `SmMediaField` en fait un champ de formulaire :
+
+```vue
+<!-- Champ : identifiants dans v-model, et champs masqués « photos » pour un formulaire HTML -->
+<SmMediaField v-model="photos" name="photos" label="Photos" multiple :max="5" />
+
+<!-- Fenêtre ouverte par votre propre bouton -->
+<SmMediaPicker v-model="cover" v-model:open="open" :accept="['image']" />
+```
+
+- Les deux partagent `multiple`, `max`, `accept` (genres), `query`, `upload`, `controls`, `folders`, `folderActions` et `preview`. `v-model` est un identifiant ou `null`, ou la liste des identifiants avec `multiple`.
+- Un seul média : un clic le choisit et ferme la fenêtre. Plusieurs : rien ne change avant « Ajouter » ou « Valider », et Annuler ou la touche Échap gardent l’ancien choix. L’événement `select` du sélecteur et `change` du champ donnent les médias choisis.
+- L’onglet « Envoyer » demande la portée `media:upload`. Les fichiers vont dans le dossier affiché, puis rejoignent le choix ; l’emplacement `upload` remplace le formulaire d’envoi. Fermer pendant un envoi prévient d’abord.
+- `SmMediaField` ajoute `label` (obligatoire), `help`, `error`, `required`, `disabled`, `name` et la méthode `focus()`. La validation reste à votre application. Un média supprimé reste dans la valeur, signalé, jusqu’à ce que l’utilisateur le retire.
+
+Le guide [Choisir et montrer des médias](../../guides/choosing-media/) détaille le formulaire, l’affichage du choix et l’organisation d’un dossier par client.
 
 ### Aperçus pendant le chargement
 
@@ -284,7 +306,7 @@ curl -X POST \
 
 ### Thème et langues
 
-- `@surge-media/vue/style.css`, le thème du client (`@surge-media/client/style.css`) repris tel quel, est facultatif : sans lui, tailles, rapports et textes réservés aux lecteurs d’écran restent corrects. Il définit des jetons `--sm-*` (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) en clair et en sombre. Le thème sombre suit la préférence du système, sauf si un ancêtre porte `.light` ou `[data-theme="light"]` ; il s’applique aussi dès qu’un ancêtre porte `.dark` ou `[data-theme="dark"]`. Tout est rangé dans la couche CSS `surge-media` : vos styles l’emportent toujours.
+- `@surge-media/vue/style.css`, le thème du client (`@surge-media/client/style.css`) repris tel quel, est facultatif : sans lui, tailles, rapports et textes réservés aux lecteurs d’écran restent corrects. Il définit des jetons `--sm-*` (`--sm-color-primary`, `--sm-color-surface`, `--sm-radius`…) en clair et en sombre. Le thème sombre suit la préférence du système, sauf si un ancêtre porte `.light` ou `[data-theme="light"]` ; il s’applique aussi dès qu’un ancêtre porte `.dark` ou `[data-theme="dark"]`. Tout est rangé dans la couche CSS `surge-media` : vos styles l’emportent toujours. Avec Tailwind CSS 4, [déclarez l’ordre des couches](../../guides/choosing-media/#thème-et-tailwind-css), sinon sa feuille de remise à zéro l’emporte aussi.
 - Le français (par défaut) et l’anglais sont intégrés. Passez `locale` (chaîne ou ref) et surchargez ou ajoutez des textes avec `messages: { fr: { video: { download: 'Télécharger' } } }`.
 - Les composants visent le niveau WCAG 2.2 AA : éléments natifs, accès au clavier, aucune lecture automatique, contrastes vérifiés dans les deux thèmes.
 

@@ -74,6 +74,10 @@ onBeforeUnmount(() => (pageDetail.value = null))
     <p>{{ isDemo ? t('workbench.browserDemoNotice') : t('workbench.browserNotice') }}</p>
   </UiAlert>
 
+  <UiAlert v-if="doc.credential === 'pick'" variant="info" class="mb-6">
+    <p>{{ isDemo ? t('workbench.pickerDemoNotice') : t('workbench.pickerNotice') }}</p>
+  </UiAlert>
+
   <!-- Un atelier par page et par identifiant : en changer repart d'un état neuf (catalogue, réglages de l'aperçu). -->
   <WorkbenchView :key="`${props.page}:${doc.credential}`" :doc="doc" />
 </template>

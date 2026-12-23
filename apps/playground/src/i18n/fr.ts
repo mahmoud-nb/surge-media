@@ -56,6 +56,7 @@ export const fr = {
       media: 'Tous genres',
       upload: 'Envoi',
       private: 'Médias privés',
+      productForm: 'Formulaire produit',
       publishableKey: 'Clé publique seule',
       fallbacks: 'Replis et erreurs',
       focalPoint: 'Point d\'intérêt et recadrage',
@@ -133,7 +134,7 @@ export const fr = {
       videos: 'Lecteur natif, affiche, sous-titres, streaming adaptatif HLS.',
       audio: 'Pochette et transcription synchronisée, cliquable ligne par ligne.',
       media: 'Un composant pour tout genre, vignettes et état du traitement.',
-      browse: 'Galerie, visionneuse plein écran et navigateur de médias, au clavier comme au doigt.',
+      browse: 'Galerie, visionneuse, navigateur de médias et champ de formulaire, au clavier comme au doigt.',
       upload: 'Glisser-déposer, contrôles avant envoi, progression, affiche capturée.',
       urlBuilder: 'Les URL de transformation, réglage par réglage, avec le poids obtenu.',
     },
@@ -168,7 +169,7 @@ export const fr = {
     },
     browse: {
       title: 'Parcourir et sélectionner',
-      description: 'SmGallery, SmLightbox et SmMediaBrowser : galerie de vignettes, visionneuse plein écran et navigateur de médias avec dossiers, recherche et choix.',
+      description: 'Galerie, visionneuse plein écran, navigateur de médias avec dossiers et recherche, sélecteur et champ de formulaire.',
     },
     upload: {
       title: 'Envoi',
@@ -177,6 +178,10 @@ export const fr = {
     private: {
       title: 'Médias privés',
       description: 'Images privées servies par des URL signées, renouvelées par le client.',
+    },
+    productForm: {
+      title: 'Formulaire produit',
+      description: 'SmMediaField dans un formulaire ordinaire : une image principale, des photos à ordonner et la validation de l\'application.',
     },
     publishableKey: {
       title: 'Clé publique seule',
@@ -229,6 +234,8 @@ export const fr = {
     noMedia: 'Choisissez un média pour afficher le composant.',
     browserNotice: 'L\'aperçu lit ce projet, dossiers et médias privés compris, avec des jetons délégués de lecture et de gestion des dossiers. Activez folderActions pour créer, renommer, déplacer ou supprimer des dossiers : ces changements sont réels.',
     browserDemoNotice: 'L\'aperçu lit la démo avec des jetons délégués de lecture. Les actions sur les dossiers (folderActions) n\'y sont pas montrées : la démo protège son contenu. Essayez-les avec votre propre instance.',
+    pickerNotice: 'L\'aperçu lit ce projet avec des jetons délégués, envoi compris : un fichier envoyé depuis l\'onglet « Envoyer » arrive vraiment dans le projet.',
+    pickerDemoNotice: 'L\'aperçu lit la démo avec des jetons délégués de lecture : ni l\'onglet « Envoyer » ni les actions sur les dossiers ne sont montrés. Essayez-les avec votre propre instance.',
     uploadNotice: 'Les fichiers envoyés arrivent dans le projet de cette instance ; le journal des événements montre la réponse de l\'API.',
     uploadDemoNotice: 'Démo publique : les fichiers envoyés sont bien reçus (progression, contrôles, réponse de l\'API dans le journal des événements) mais la démo ne les sert qu\'à ses propres sessions, et les supprime à la prochaine remise à zéro. N\'envoyez aucune donnée personnelle.',
   },
@@ -276,6 +283,26 @@ export const fr = {
       renew: 'Le client demande un nouveau jeton à votre serveur avant l\'expiration : les images restent affichées.',
       secret: 'Votre serveur émet les jetons avec la clé secrète, qui ne quitte jamais le serveur.',
     },
+  },
+  productForm: {
+    points: {
+      value: 'La valeur du champ est l\'identifiant du média, à enregistrer avec le produit ; jamais une URL, qui peut expirer.',
+      form: 'Les champs masqués suivent les attributs name : le formulaire marche aussi sans JavaScript de votre part.',
+      validation: 'La validation reste à l\'application : elle écrit le message dans error, puis appelle focus().',
+    },
+    form: 'Le formulaire',
+    name: 'Nom du produit',
+    nameError: 'Donnez un nom au produit.',
+    cover: 'Image principale',
+    coverHelp: 'Elle représente le produit dans les listes.',
+    coverError: 'Choisissez une image principale.',
+    photos: 'Autres photos et vidéos',
+    photosHelp: 'Cinq au plus, dans l\'ordre d\'affichage.',
+    submit: 'Enregistrer le produit',
+    result: 'Données reçues par votre serveur',
+    resultHint: 'Rien n\'est envoyé ici : ce sont les données du formulaire, telles que votre serveur les recevrait.',
+    invalid: 'Le produit n\'est pas enregistré : corrigez les champs signalés.',
+    code: 'Le code',
   },
   publishableKey: {
     points: {

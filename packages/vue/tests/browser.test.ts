@@ -1,10 +1,11 @@
-import type { Folder, Media, MediaListQuery, SurgeClient, Tag, TokenScope } from '@surge-media/client'
+import type { Media, SurgeClient, TokenScope } from '@surge-media/client'
 import { SurgeApiError } from '@surge-media/client'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Component, h, nextTick } from 'vue'
 import { createSurgeMedia, SmGallery, SmMediaBrowser } from '../src'
-import { audioMedia, imageMedia, videoMedia } from '../../client/tests/fixtures'
+import { audioMedia, videoMedia } from '../../client/tests/fixtures'
+import { all, button, click, fakeClient, image, images, one, TAGS } from './fake-browse'
 
 let wrapper: VueWrapper | null = null
 
@@ -20,59 +21,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const folder = (id: string, name: string, parentId: string | null = null): Folder =>
-  ({ id, parentId, name, createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' })
-const FOLDERS = [folder('f1', 'Produits'), folder('f2', 'Été', 'f1'), folder('f3', 'Presse')]
-const TAGS = [{ id: 't1', slug: 'mer', name: 'Mer', color: 'blue', level: 'project' }, { id: 't2', slug: 'nuit', name: 'Nuit', color: 'violet', level: 'project' }] as Tag[]
-
-function image(id: number, changes: Partial<Media> = {}): Media {
-  return { ...imageMedia, id: `m${id}`, title: `Photo ${id}`, altText: null, ...changes }
-}
-const images = (count: number) => Array.from({ length: count }, (_, index) => image(index + 1))
-
-interface FakeOptions { media?: Media[], scopes?: TokenScope[] | null, folders?: Folder[], tokenFolder?: string }
-
-/** Client factice : filtre par dossier et par texte comme le serveur ; `scopes: null` = clé publique. */
-function fakeClient({ media = images(3), scopes = ['media:read'], folders = FOLDERS, tokenFolder }: FakeOptions = {}) {
-  const list = vi.fn(async (query: MediaListQuery) => {
-    const found = media.filter(item => (query.folder === undefined || query.recursive || item.folderId === (query.folder === 'root' ? null : query.folder)) && (!query.q || item.title!.includes(query.q)))
-    const from = Number(query.cursor ?? 0)
-    const end = from + (query.limit ?? 24)
-    return { items: found.slice(from, end), nextCursor: end < found.length ? String(end) : null, ...(query.withTotal ? { total: found.length } : {}) }
-  })
-  const getMany = vi.fn(async (ids: readonly string[]) => media.filter(item => ids.includes(item.id)))
-  const api = {
-    list: vi.fn(async () => folders),
-    create: vi.fn(async ({ name, parentId }: { name: string, parentId?: string | null }) => folder('new', name, parentId ?? null)),
-    update: vi.fn(async (id: string, changes: Partial<Folder>) => ({ ...folders.find(item => item.id === id)!, ...changes })),
-    remove: vi.fn(async () => {}),
-  }
-  const observeView = vi.fn(() => () => {})
-  const authorization = vi.fn(async (): Promise<string | null> => 'Bearer x')
-  const client = {
-    media: { list, getMany },
-    folders: api,
-    tags: { list: vi.fn(async () => TAGS) },
-    credential: { kind: scopes ? 'delegated' : 'publishable', authorization, claims: () => (scopes ? { scopes, folder: tokenFolder } : null) },
-    analytics: { enabled: true, views: true, playback: true, observeView, trackPlayback: vi.fn(() => () => {}) },
-  } as unknown as SurgeClient
-  return { client, list, getMany, api, observeView, authorization, lastQuery: () => list.mock.lastCall![0] }
-}
-
 async function show(props: Record<string, unknown>, client?: SurgeClient, slots: Record<string, unknown> = {}) {
   wrapper = mount(SmMediaBrowser as Component, { attachTo: document.body, props, slots, global: { plugins: [createSurgeMedia({ client, loadProject: false })] } }) as VueWrapper
   await flushPromises()
   return wrapper
 }
 
-const all = <T extends HTMLElement = HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)]
-const one = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
-const button = (text: string, scope: ParentNode = document) => [...scope.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') ?? node.textContent!.trim()) === text)!
-const click = async (element: HTMLElement) => {
-  element.focus()
-  element.click()
-  await flushPromises()
-}
 const checks = () => all<HTMLInputElement>('.sm-browser__item input[type="checkbox"]')
 const names = () => all('.sm-browser__item .sm-browser__name').map(node => node.textContent)
 const announced = () => one('.sm-browser > [role="status"]').textContent

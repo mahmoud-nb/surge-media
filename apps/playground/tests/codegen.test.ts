@@ -171,6 +171,24 @@ describe('code généré', () => {
     expect(code({ folderActions: true }).server).toContain('scopes: [...DISPLAY_SCOPES, \'media:write\'],')
   })
 
+  it('sélecteur et champ : valeur selon `multiple`, bouton d\'ouverture sauf dans la page, portée d\'envoi', () => {
+    const vue = ready.find(target => target.id === 'vue')!
+    const code = (slug: string, props: Record<string, unknown>) => {
+      const { main, setup } = vue.generate!(context(DOCS[slug]!, props))!
+      return { main: main.code, server: setup.at(-1)!.code }
+    }
+    const picker = code('sm-media-picker', { multiple: true, open: true })
+    expect(picker.main).toContain('const selected = ref<string[]>([])\nconst open = ref(false)')
+    expect(picker.main).toContain('@click="open = true"')
+    expect(picker.main).toContain('<SmMediaPicker v-model="selected" v-model:open="open" multiple />')
+    expect(picker.server).toContain('scopes: UPLOAD_SCOPES,\n    // folderId')
+    expect(code('sm-media-picker', { inline: true }).main).not.toContain('open')
+    const field = code('sm-media-field', { label: 'Photos', upload: false })
+    expect(field.main).toContain('const selected = ref<string | null>(null)')
+    expect(field.main).toContain('<SmMediaField v-model="selected" :upload="false" label="Photos" />')
+    expect(field.server).toContain('scopes: DISPLAY_SCOPES,')
+  })
+
   it('montre React et Svelte sans code', () => {
     expect(CODE_TARGETS.filter(target => target.status === 'soon').map(target => [target.id, target.generate])).toEqual([['react', undefined], ['svelte', undefined]])
   })

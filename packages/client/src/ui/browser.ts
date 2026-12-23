@@ -1,7 +1,7 @@
 import type { MediaListFilters } from '../browse/media-list'
 import type { Credential } from '../credentials'
 import { formatBytes, formatClock } from '../format'
-import type { Media, MediaKind, Tag } from '../types'
+import type { Media, MediaKind, Tag, TokenScope } from '../types'
 import type { Translate } from './i18n'
 import { processingVisible } from './status'
 import { kindLabelKey } from './thumbnail'
@@ -24,6 +24,8 @@ export interface BrowserAccess {
   readonly folders: boolean
   /** Créer, renommer, déplacer, supprimer un dossier. */
   readonly manageFolders: boolean
+  /** Envoyer des fichiers. */
+  readonly upload: boolean
   /** Voir aussi les médias privés : le filtre de visibilité a un sens. */
   readonly privateMedia: boolean
   /** Dossier auquel le jeton est limité : l'API le montre comme la racine. */
@@ -31,7 +33,7 @@ export interface BrowserAccess {
 }
 
 /** Sans jeton délégué : la liste publique, sans dossiers. */
-export const PUBLIC_BROWSER_ACCESS: BrowserAccess = { folders: false, manageFolders: false, privateMedia: false, rootFolder: null }
+export const PUBLIC_BROWSER_ACCESS: BrowserAccess = { folders: false, manageFolders: false, upload: false, privateMedia: false, rootFolder: null }
 
 /**
  * Droits lus dans le jeton délégué (demandé au besoin), sans essai qui échoue. Clé publique : rien de plus que la liste
@@ -42,8 +44,9 @@ export async function browserAccess(credential: Credential): Promise<BrowserAcce
   await credential.authorization()
   const claims = credential.claims()
   const scopes = claims?.scopes
-  const read = !scopes || scopes.includes('media:read')
-  return { folders: read, manageFolders: read && (!scopes || scopes.includes('media:write')), privateMedia: read, rootFolder: claims?.folder ?? null }
+  const allows = (scope: TokenScope) => !scopes || scopes.includes(scope)
+  const read = allows('media:read')
+  return { folders: read, manageFolders: read && allows('media:write'), upload: allows('media:upload'), privateMedia: read, rootFolder: claims?.folder ?? null }
 }
 
 /** Dossier de départ imposé par `query.folder` ; null : la racine (du projet, ou celle du jeton). */

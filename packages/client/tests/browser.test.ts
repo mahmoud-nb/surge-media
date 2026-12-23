@@ -34,10 +34,10 @@ describe('droits de l\'identifiant', () => {
   it('jeton délégué : ses portées et son dossier ; jeton illisible : tout est proposé', async () => {
     const exp = Math.floor(Date.now() / 1000) + 900
     const of = (claims: { scopes: string[], folder?: string }) => browserAccess(delegatedCredential(() => delegatedToken({ ...claims, exp })))
-    expect(await of({ scopes: ['media:read'] })).toEqual({ folders: true, manageFolders: false, privateMedia: true, rootFolder: null })
-    expect(await of({ scopes: ['media:read', 'media:write'], folder: 'f1' })).toEqual({ folders: true, manageFolders: true, privateMedia: true, rootFolder: 'f1' })
-    expect(await of({ scopes: ['media:upload', 'media:write'] })).toMatchObject({ folders: false, manageFolders: false })
-    expect(await browserAccess(delegatedCredential(() => 'opaque'))).toMatchObject({ folders: true, manageFolders: true, rootFolder: null })
+    expect(await of({ scopes: ['media:read'] })).toEqual({ folders: true, manageFolders: false, upload: false, privateMedia: true, rootFolder: null })
+    expect(await of({ scopes: ['media:read', 'media:write'], folder: 'f1' })).toEqual({ folders: true, manageFolders: true, upload: false, privateMedia: true, rootFolder: 'f1' })
+    expect(await of({ scopes: ['media:upload', 'media:write'] })).toMatchObject({ folders: false, manageFolders: false, upload: true })
+    expect(await browserAccess(delegatedCredential(() => 'opaque'))).toMatchObject({ folders: true, manageFolders: true, upload: true, rootFolder: null })
     await expect(browserAccess(delegatedCredential(() => Promise.reject(new Error('401'))))).rejects.toThrow('401')
   })
 })

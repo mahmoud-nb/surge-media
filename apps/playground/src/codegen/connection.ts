@@ -33,10 +33,11 @@ export function analyticsLines(context: Pick<CodeContext, 'analytics' | 't'>, in
 /** Route du back-end qui émet les jetons délégués (comme la documentation des SDK, avec Express). */
 export function tokenServerBlock(context: Pick<CodeContext, 't'> & { props?: CodeContext['props'], doc: { credential: DocCredential } }): CodeBlock {
   const { credential } = context.doc
-  const scopes = credential === 'upload' ? 'UPLOAD_SCOPES' : 'DISPLAY_SCOPES'
+  const uploads = credential === 'upload' || (credential === 'pick' && context.props?.upload !== false)
+  const scopes = uploads ? 'UPLOAD_SCOPES' : 'DISPLAY_SCOPES'
   const granted = context.props?.folderActions === true ? `[...${scopes}, 'media:write']` : scopes
   // Parcourir tout un projet n'est presque jamais voulu : la limite par dossier est montrée là où elle compte.
-  const folder = credential === 'manage' ? `\n    // folderId: user.folderId, // ${context.t('code.comments.tokenFolder')}` : ''
+  const folder = credential === 'manage' || credential === 'pick' ? `\n    // folderId: user.folderId, // ${context.t('code.comments.tokenFolder')}` : ''
   return {
     language: 'ts',
     file: 'server.ts',

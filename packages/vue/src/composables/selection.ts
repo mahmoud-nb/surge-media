@@ -32,7 +32,8 @@ export interface UseMediaSelectionResult {
   remove: (id: string) => void
   /** Avance (−1) ou recule (+1) un média dans l'ordre. */
   move: (id: string, offset: -1 | 1) => boolean
-  set: (ids: readonly string[]) => void
+  /** Remplace le choix ; donner des objets `Media` évite de les relire. */
+  set: (media: readonly (Media | string)[]) => void
   clear: () => void
   /** Relit les médias en erreur. */
   retry: () => void
@@ -90,7 +91,7 @@ export function useMediaSelection(options: UseMediaSelectionOptions = {}): UseMe
     add: media => changed(selection.add(media)),
     remove: id => changed(selection.remove(id)),
     move: (id, offset) => changed(selection.move(id, offset)),
-    set: ids => changed(selection.set(ids)),
+    set: media => changed(selection.set(media)),
     clear: () => changed(selection.clear()),
     retry: () => changed(selection.retry()),
   }

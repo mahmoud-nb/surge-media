@@ -342,6 +342,7 @@ onBeforeUnmount(() => {
             ref="input"
             class="sm-uploader__input"
             type="file"
+            form=""
             :accept="accept"
             :multiple="props.multiple"
             :capture="props.capture"
@@ -363,7 +364,7 @@ onBeforeUnmount(() => {
 
       <div v-if="showVisibility" class="sm-uploader__field">
         <label :for="visibilityId">{{ t('upload.visibility.label') }}</label>
-        <select :id="visibilityId" v-model="selectedVisibility" :disabled="!enabled">
+        <select :id="visibilityId" v-model="selectedVisibility" form="" :disabled="!enabled">
           <option value="public">
             {{ t('upload.visibility.public') }}
           </option>
@@ -421,6 +422,7 @@ onBeforeUnmount(() => {
                 <input
                   :id="`${fieldId}-${item.id}-title`"
                   type="text"
+                  form=""
                   maxlength="191"
                   :value="item.fields.title ?? ''"
                   @input="onField(item, 'title', $event)"
@@ -434,6 +436,7 @@ onBeforeUnmount(() => {
                 <input
                   :id="`${fieldId}-${item.id}-alt`"
                   type="text"
+                  form=""
                   maxlength="191"
                   :aria-describedby="`${fieldId}-${item.id}-alt-hint`"
                   :value="item.fields.altText ?? ''"

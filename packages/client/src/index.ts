@@ -138,6 +138,8 @@ export {
   resolvePlaceholderMode,
 } from './ui/placeholder'
 export type { PlaceholderMode, PlaceholderStyle } from './ui/placeholder'
+export { hasRunningUploads, pickerQuery, selectionCountText, selectionIds, selectionValue, withKnownMedia } from './ui/picker'
+export type { SelectionValue } from './ui/picker'
 export { pictureSources } from './ui/picture'
 export type { PictureArtSource, PictureOptions, PictureSources, PictureSourceTag } from './ui/picture'
 export { displaySettings, knownPresets, projectSettings } from './ui/settings'

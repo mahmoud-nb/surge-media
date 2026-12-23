@@ -6,8 +6,6 @@
  * Choisir n'est pas regarder : le signal de vue est coupé (ED53). Logique dans le client (`ui/browser`, `browse/*`).
  */
 import {
-  type BrowserAccess,
-  browserAccess,
   type BrowserControl,
   browserFolder,
   browserKinds,
@@ -32,13 +30,17 @@ import {
   type MediaSort,
   type MediaVisibility,
   PLAIN_LIST_STYLE,
-  PUBLIC_BROWSER_ACCESS,
+  selectionCountText,
   type SelectionEntry,
+  selectionIds,
+  type SelectionValue,
+  selectionValue,
   type SurgeApiError,
   type Tag,
   VISUALLY_HIDDEN,
 } from '@surge-media/client'
-import { computed, getCurrentInstance, nextTick, onMounted, ref, shallowRef, useId, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, ref, shallowRef, useId, watch } from 'vue'
+import { useBrowserAccess } from '../composables/access'
 import { muteSignal } from '../composables/analytics'
 import { useFolders } from '../composables/folders'
 import { useMediaList } from '../composables/list'
@@ -64,6 +66,8 @@ const props = withDefaults(defineProps<{
   selection?: BrowserSelection
   /** Nombre de médias au plus, avec `selection="multiple"`. */
   max?: number
+  /** Barre du choix (nombre de médias, « Tout désélectionner »…) ; faux si l'application montre la sienne. */
+  selectionBar?: boolean
   /** « Voir en grand » : visionneuse. */
   preview?: boolean
   /** Médias par page (100 au plus). */
@@ -78,6 +82,7 @@ const props = withDefaults(defineProps<{
   folders: true,
   selection: 'none',
   max: undefined,
+  selectionBar: true,
   pageSize: 24,
   size: 160,
   label: undefined,
@@ -93,7 +98,7 @@ const emit = defineEmits<{
 }>()
 
 /** Identifiant choisi (`single`, null sans choix) ou liste d'identifiants dans l'ordre du choix (`multiple`). */
-const model = defineModel<string | readonly string[] | null>({ default: null })
+const model = defineModel<SelectionValue>({ default: null })
 /** Filtres de l'utilisateur, dossier compris : à garder dans l'adresse de la page, par exemple. */
 const filters = defineModel<MediaListFilters>('filters', { default: () => ({}) })
 const layout = defineModel<BrowserLayout>('layout', { default: 'grid' })
@@ -114,22 +119,7 @@ const breadcrumb = ref<InstanceType<typeof SmFolderBreadcrumb> | null>(null)
 const announcement = ref('')
 
 // ─── Droits de l'identifiant ───
-const access = shallowRef<BrowserAccess | null>(null)
-let refused = false
-
-async function connect() {
-  if (!client) return
-  refused = false
-  try {
-    access.value = await browserAccess(client.credential)
-  }
-  catch {
-    // Jeton refusé par l'application : la lecture des médias échoue de la même façon, et le dit.
-    refused = true
-    access.value = PUBLIC_BROWSER_ACCESS
-  }
-}
-onMounted(() => void connect())
+const { access, refused, connect } = useBrowserAccess()
 
 // ─── Dossiers ───
 const browsing = computed(() => props.folders && access.value?.folders === true)
@@ -207,27 +197,37 @@ function choiceOf(event: Event): string {
 
 // ─── Choix ───
 const multiple = computed(() => props.selection === 'multiple')
-const chosen = useMediaSelection({ multiple, max: () => props.max, ids: toIds(model.value) })
+const chosen = useMediaSelection({ multiple, max: () => props.max, ids: selectionIds(model.value) })
+const selected = computed<readonly Media[]>(() => chosen.entries.value.flatMap(entry => (entry.media ? [entry.media] : [])))
 const notice = ref('')
 
-function toIds(value: string | readonly string[] | null | undefined): readonly string[] {
-  return typeof value === 'string' ? (value ? [value] : []) : value ?? []
-}
-
-watch(model, value => chosen.set(toIds(value)), { deep: true })
+watch(model, value => chosen.set(selectionIds(value)), { deep: true })
 
 /** Choix de l'utilisateur : la valeur et les médias sont transmis à l'application. */
 function commit() {
   notice.value = ''
-  const { value: ids } = chosen.ids
-  model.value = multiple.value ? [...ids] : ids[0] ?? null
-  emit('change', chosen.entries.value.flatMap(entry => (entry.media ? [entry.media] : [])))
+  model.value = selectionValue(chosen.ids.value, multiple.value)
+  emit('change', [...selected.value])
+}
+
+function refuse() {
+  notice.value = t('browser.full', { max: props.max ?? 1 })
+  announcement.value = notice.value
 }
 
 function toggle(media: Media) {
-  if (chosen.toggle(media).accepted) return commit()
-  notice.value = t('browser.full', { max: props.max ?? 1 })
-  announcement.value = notice.value
+  if (chosen.toggle(media).accepted) commit()
+  else refuse()
+}
+
+/** Média qui vient d'être envoyé : montré en tête de liste et choisi ; faux si `max` est déjà atteint. */
+function add(media: Media): boolean {
+  list.prepend(media)
+  if (props.selection === 'none') return true
+  const { accepted } = chosen.add(media)
+  if (accepted) commit()
+  else refuse()
+  return accepted
 }
 
 function remove(id: string) {
@@ -322,7 +322,7 @@ function countText(): string {
 }
 
 async function retry() {
-  if (refused) await connect()
+  if (refused()) await connect()
   await showNext()
 }
 
@@ -348,9 +348,12 @@ const selectionText = computed(() => {
     const [entry] = chosen.entries.value
     return t('browser.selectedOne', { name: entry?.media ? mediaName(entry.media) : entry?.status === 'missing' ? t('browser.missing') : '…' })
   }
-  return props.max === undefined ? t('browser.selected', { count }) : t('browser.selectedMax', { count, max: props.max })
+  return selectionCountText(count, props.max, t)
 })
-const showSelection = computed(() => props.selection !== 'none' && (chosen.ids.value.length > 0 || only.value))
+const showSelection = computed(() => props.selectionBar && props.selection !== 'none' && (chosen.ids.value.length > 0 || only.value))
+
+// `add` sert aussi à une application qui a son propre envoi ; le reste, à la barre du sélecteur.
+defineExpose({ add, selected, notice, only, clear: clearSelection })
 </script>
 
 <template>

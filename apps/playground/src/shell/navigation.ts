@@ -1,4 +1,4 @@
-import { AudioLines, Blend, Blocks, Crop, Film, Focus, House, Image, KeyRound, LayoutGrid, Layers, Link2, Lock, Package, Shapes, TriangleAlert, Upload } from '@lucide/vue'
+import { AudioLines, Blend, Blocks, Crop, Film, Focus, FormInput, House, Image, KeyRound, LayoutGrid, Layers, Link2, Lock, Package, Shapes, TriangleAlert, Upload } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { MessageKey } from '../i18n'
 
@@ -43,6 +43,7 @@ export const NAVIGATION: NavSection[] = [
     label: 'nav.sections.recipes',
     items: [
       { label: 'nav.items.private', icon: Lock, route: 'private' },
+      { label: 'nav.items.productForm', icon: FormInput, route: 'product-form' },
       { label: 'nav.items.publishableKey', icon: KeyRound, route: 'publishable-key' },
       { label: 'nav.items.fallbacks', icon: TriangleAlert, route: 'fallbacks' },
       { label: 'nav.items.focalPoint', icon: Focus, route: 'focal-point' },

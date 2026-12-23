@@ -50,8 +50,11 @@ export interface MediaSelection {
   remove: (id: string) => void
   /** Avance (−1) ou recule (+1) un média dans l'ordre ; faux s'il est déjà au bout. */
   move: (id: string, offset: -1 | 1) => boolean
-  /** Valeur donnée par l'application, gardée entière même au-delà de `max` ; sans `multiple`, le premier identifiant. */
-  set: (ids: readonly string[]) => void
+  /**
+   * Valeur donnée par l'application, gardée entière même au-delà de `max` ; sans `multiple`, le premier identifiant.
+   * Donner des objets `Media` évite de les relire.
+   */
+  set: (media: readonly (Media | string)[]) => void
   clear: () => void
   /** Relit les médias en erreur. */
   retry: () => void
@@ -134,10 +137,11 @@ export function createMediaSelection(options: MediaSelectionOptions): MediaSelec
     if (has(id)) publish(state.entries.filter(entry => entry.id !== id))
   }
 
-  function set(ids: readonly string[]) {
-    const wanted = [...new Set(ids)].slice(0, multiple ? undefined : 1)
-    if (wanted.length === state.ids.length && wanted.every((id, index) => id === state.ids[index])) return
-    publish(wanted.map(entryOf))
+  function set(media: readonly (Media | string)[]) {
+    const ids = media.map(item => (typeof item === 'string' ? item : item.id))
+    const wanted = media.filter((_item, index) => ids.indexOf(ids[index]!) === index).slice(0, multiple ? undefined : 1).map(entryOf)
+    if (wanted.length === state.ids.length && wanted.every((entry, index) => entry.id === state.ids[index])) return
+    publish(wanted)
   }
 
   if (options.ids) set(options.ids)

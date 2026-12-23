@@ -1,4 +1,5 @@
 import { connectionLines, tokenServerBlock } from '../codegen/connection'
+import { jsString } from '../codegen/format'
 import type { CodeBlock } from '../codegen/types'
 import { config } from '../config'
 import type { DocCredential } from '../docs/schema'
@@ -95,5 +96,52 @@ onMounted(async () => {
       sizes="${sizes}"
     />
   </div>
+</template>`
+}
+
+/** Formulaire d'un produit (recette du même nom) : deux champs de médias, validés par l'application. */
+export function productFormSnippet(t: Translate, maxPhotos: number): string {
+  return `<script setup lang="ts">
+import { SmMediaField } from '@surge-media/vue'
+import { ref } from 'vue'
+
+const cover = ref<string | null>(null)
+const photos = ref<string[]>([])
+const coverError = ref<string>()
+const coverField = ref<{ focus: () => void } | null>(null)
+
+function submit(event: SubmitEvent) {
+  coverError.value = cover.value ? undefined : ${jsString(t('productForm.coverError'))}
+  if (coverError.value) {
+    event.preventDefault()
+    coverField.value?.focus()
+  }
+}
+</script>
+
+<template>
+  <form method="post" action="/products" @submit="submit">
+    <label>${t('productForm.name')} <input name="name" required></label>
+    <SmMediaField
+      ref="coverField"
+      v-model="cover"
+      name="cover"
+      required
+      :accept="['image']"
+      label="${t('productForm.cover')}"
+      help="${t('productForm.coverHelp')}"
+      :error="coverError"
+    />
+    <SmMediaField
+      v-model="photos"
+      name="photos"
+      multiple
+      :max="${maxPhotos}"
+      :accept="['image', 'video']"
+      label="${t('productForm.photos')}"
+      help="${t('productForm.photosHelp')}"
+    />
+    <button>${t('productForm.submit')}</button>
+  </form>
 </template>`
 }
