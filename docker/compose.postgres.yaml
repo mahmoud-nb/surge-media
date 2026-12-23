@@ -20,6 +20,9 @@ x-surge-media: &surge-media
     NUXT_LOG_FORMAT: ${NUXT_LOG_FORMAT:-text}
     NUXT_TRACING_ENABLED: ${NUXT_TRACING_ENABLED:-off}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    # Alertes d'exploitation par webhook signé (par e-mail : abonnement dans « Mon compte »).
+    NUXT_ALERTS_WEBHOOK_URL: ${NUXT_ALERTS_WEBHOOK_URL:-}
+    NUXT_ALERTS_WEBHOOK_SECRET: ${NUXT_ALERTS_WEBHOOK_SECRET:-}
   # Médias (stockage local) et secrets générés, partagés par le serveur web et le processus de travail.
   volumes:
     - data:/app/data

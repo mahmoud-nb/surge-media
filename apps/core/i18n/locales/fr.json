@@ -305,6 +305,12 @@
             "stale": "Confirmer l'usage",
             "commercial": "Voir l'usage déclaré"
           }
+        },
+        "opsAlert": {
+          "since": "Depuis le {date}",
+          "link": "Ouvrir la supervision",
+          "subscribe": "Personne n'est prévenu quand cette installation rencontre un problème : disque presque plein, stockage injoignable, vidéos à l'arrêt…",
+          "subscribeLink": "Recevoir les alertes par e-mail"
         }
       },
       "projects": {
@@ -2683,7 +2689,7 @@
     },
     "monitoringSection": {
       "title": "Supervision",
-      "description": "Ce que ce serveur transmet à vos outils de supervision. Ces réglages viennent des variables d'environnement."
+      "description": "Alertes, traces, journaux et mesures de ce serveur. Ces réglages viennent des variables d'environnement."
     },
     "monitoring": {
       "on": "Actives",
@@ -2741,6 +2747,48 @@
         "title": "Mesures (/metrics)",
         "enabledText": "Prometheus peut lire les mesures de ce serveur avec le jeton de NUXT_METRICS_TOKEN.",
         "disabledText": "NUXT_METRICS_TOKEN n'est pas défini : la route répond 404."
+      },
+      "alerts": {
+        "title": "Alertes",
+        "description": "Conditions vérifiées chaque minute par ce serveur. Un serveur arrêté ne prévient personne : gardez une sonde externe sur /api/health.",
+        "mail": {
+          "label": "E-mail",
+          "subscribers": "Aucun administrateur abonné | {count} administrateur abonné | {count} administrateurs abonnés",
+          "unavailable": "Envoi d'e-mails non configuré (NUXT_SMTP_HOST, NUXT_SMTP_FROM)",
+          "link": "Gérer mon abonnement"
+        },
+        "webhook": {
+          "label": "Webhook d'exploitation",
+          "disabledBy": {
+            "unset": "Non configuré (NUXT_ALERTS_WEBHOOK_URL)",
+            "demo": "Coupé en mode démo",
+            "url_invalid": "NUXT_ALERTS_WEBHOOK_URL n'est pas une adresse http ou https : rien n'est envoyé.",
+            "secret_missing": "NUXT_ALERTS_WEBHOOK_SECRET n'est pas défini : rien n'est envoyé.",
+            "secret_invalid": "NUXT_ALERTS_WEBHOOK_SECRET n'est pas un secret valable (24 octets au moins, en base64) : rien n'est envoyé."
+          }
+        },
+        "openTitle": "Alertes ouvertes",
+        "none": "Aucune alerte ouverte.",
+        "since": "Depuis le {date}",
+        "silent": "Personne n'a été prévenu.",
+        "resolvedTitle": "Dernières alertes résolues",
+        "period": "Du {from} au {to}",
+        "test": {
+          "button": "Envoyer un message d'essai",
+          "hint": "À votre adresse e-mail et au webhook d'exploitation, selon ce qui est configuré.",
+          "title": "Message d'essai",
+          "mail": {
+            "sent": "E-mail envoyé à {email}.",
+            "failed": "E-mail refusé par le serveur SMTP : le motif est dans le journal du serveur.",
+            "unavailable": "E-mail : envoi non configuré."
+          },
+          "webhook": {
+            "sent": "Webhook : message accepté.",
+            "failed": "Webhook : message refusé (réponse {status}).",
+            "unreachable": "Webhook : destination injoignable.",
+            "unavailable": "Webhook : non configuré."
+          }
+        }
       }
     },
     "license": {
@@ -3153,6 +3201,55 @@
       "textAction": "Le détail est dans la page Statistiques :",
       "unsubscribe": "Vous recevez ce message car votre compte est abonné au rapport mensuel. Pour vous désabonner, ouvrez « Mon compte ».",
       "accountLink": "Ouvrir « Mon compte »"
+    },
+    "opsAlerts": {
+      "subject": {
+        "opened": "{app}, alerte : {title}",
+        "reminder": "{app}, toujours en cours : {title}",
+        "resolved": "{app}, résolu : {title}"
+      },
+      "subjectMany": {
+        "opened": "{app} : {count} alertes",
+        "reminder": "{app} : {count} alertes toujours en cours",
+        "resolved": "{app} : {count} alertes résolues"
+      },
+      "heading": "Alertes d'exploitation",
+      "sections": {
+        "opened": "Nouveau",
+        "reminder": "Toujours en cours",
+        "resolved": "Résolu"
+      },
+      "dates": {
+        "open": "Depuis le {opened}",
+        "resolved": "Du {opened} au {resolved}"
+      },
+      "action": "Ouvrir la supervision",
+      "textAction": "Le détail est dans Réglages › Supervision :",
+      "unsubscribe": "Vous recevez ce message car votre compte est abonné aux alertes d'exploitation. Pour vous désabonner, ouvrez « Mon compte ».",
+      "message": {
+        "opened": "{title}.",
+        "reminder": "Toujours en cours : {title}.",
+        "resolved": "Résolu : {title}."
+      },
+      "test": {
+        "subject": "{app} : message d'essai",
+        "heading": "Message d'essai",
+        "intro": "Les alertes d'exploitation de {site} peuvent vous parvenir à cette adresse. Ce message ne signale aucun problème.",
+        "message": "Message d'essai : les alertes d'exploitation arrivent bien ici."
+      }
+    },
+    "credentialExpiring": {
+      "subject": "{app} : « {name} » expire bientôt",
+      "subjectMany": "{app} : {count} identifiants d'API expirent bientôt",
+      "heading": "Échéance proche",
+      "intro": "Un identifiant d'API arrive à échéance. Passé cette date, les applications qui l'utilisent encore seront refusées.",
+      "introMany": "Des identifiants d'API arrivent à échéance. Passé la date indiquée, les applications qui les utilisent encore seront refusées.",
+      "items": {
+        "secret": "Clé secrète « {name} », projet « {project} » : {date}",
+        "personal": "Jeton personnel « {name} » : {date}"
+      },
+      "open": "Ouvrir",
+      "next": "Pour éviter une coupure, renouvelez la clé (l'ancienne reste valable jusqu'à son échéance) ou créez un nouveau jeton. Un identifiant qui ne sert plus peut expirer sans suite."
     }
   },
   "mfa": {
@@ -3241,6 +3338,24 @@
       "unsubscribedDone": "Vous ne recevrez plus le rapport mensuel.",
       "languageDone": "Langue du rapport enregistrée.",
       "unavailable": "Indisponible : l'envoi d'e-mails n'est pas configuré sur cette installation, ou ses statistiques sont coupées."
+    },
+    "alerts": {
+      "title": "Alertes d'exploitation",
+      "statusOn": "Activées",
+      "statusOff": "Désactivées",
+      "description": "Un e-mail à {email} quand cette installation rencontre un problème : disque presque plein, stockage injoignable, vidéos à l'arrêt, erreurs du serveur, licence à renouveler. Un second quand il est réglé.",
+      "first": "Un problème qui dure est rappelé chaque jour, la licence chaque semaine.",
+      "language": {
+        "fr": "Messages envoyés en français.",
+        "en": "Messages envoyés en anglais."
+      },
+      "useLanguage": "Les recevoir en français",
+      "subscribe": "S'abonner",
+      "unsubscribe": "Se désabonner",
+      "subscribedDone": "Abonnement aux alertes enregistré.",
+      "unsubscribedDone": "Vous ne recevrez plus les alertes.",
+      "languageDone": "Langue des alertes enregistrée.",
+      "unavailable": "Indisponible : l'envoi d'e-mails n'est pas configuré sur cette installation."
     }
   },
   "demo": {
@@ -3749,6 +3864,65 @@
     "revokeWarning": {
       "key": "Cette clé n'a pas été appelée ces 7 derniers jours. | Cette clé a été appelée une fois ces 7 derniers jours : l'application qui l'utilise recevra une erreur 401. | Cette clé a été appelée {count} fois ces 7 derniers jours : les applications qui l'utilisent recevront une erreur 401.",
       "token": "Ce jeton n'a pas été appelé ces 7 derniers jours. | Ce jeton a été appelé une fois ces 7 derniers jours : le script qui l'utilise recevra une erreur 401. | Ce jeton a été appelé {count} fois ces 7 derniers jours : les scripts qui l'utilisent recevront une erreur 401."
+    }
+  },
+  "opsAlerts": {
+    "codes": {
+      "disk_low": {
+        "title": "Espace disque faible",
+        "text": "{free} libres sur {total} ({roles}).",
+        "advice": "Libérez de la place ou agrandissez le volume : une fois plein, il bloque les envois et les écritures."
+      },
+      "storage_unreachable": {
+        "title": "Stockage des médias injoignable",
+        "text": "Les fichiers ne peuvent plus être lus ni écrits.",
+        "advice": "Vérifiez le montage du volume ou, avec S3, l'adresse, les clés d'accès et le réseau."
+      },
+      "database_unreachable": {
+        "title": "Base de données injoignable",
+        "text": "Le serveur n'obtient plus de réponse de la base.",
+        "advice": "Vérifiez que la base tourne et que DATABASE_URL est toujours valable."
+      },
+      "database_pressure": {
+        "title": "Base SQLite sous pression",
+        "text": "Sur les 15 dernières minutes, accès en échec par attente : {busy} ; opérations lentes : {slow} ; minutes chargées : {loaded}.",
+        "advice": "Pour un trafic soutenu ou plusieurs processus, passez à PostgreSQL ou MySQL."
+      },
+      "video_stuck": {
+        "title": "Traitement des vidéos à l'arrêt",
+        "text": "Tâches en attente : {queued}, la première depuis le {since}. Aucune n'est en cours.",
+        "advice": "Vérifiez que le processus de travail tourne et que ffmpeg fonctionne."
+      },
+      "video_failures": {
+        "title": "Traitements vidéo en échec",
+        "text": "{failed} échecs définitifs sur la dernière heure.",
+        "advice": "Le motif est affiché sur la fiche de chaque vidéo et écrit dans le journal du serveur."
+      },
+      "webhooks_backlog": {
+        "title": "Livraisons de webhooks en retard",
+        "text": "{queued} livraisons en attente.",
+        "advice": "Une destination lente ou injoignable allonge la file : ouvrez l'historique des webhooks des projets."
+      },
+      "http_errors": {
+        "title": "Erreurs du serveur",
+        "text": "{errors} réponses 5xx sur {requests} en 10 minutes ({share}).",
+        "advice": "Le détail de chaque erreur est dans le journal du serveur."
+      },
+      "license_expiring": {
+        "title": "Licence commerciale à renouveler",
+        "text": "{detail}",
+        "advice": "Une nouvelle licence s'installe dans Réglages › Licence."
+      }
+    },
+    "roles": {
+      "storage": "stockage des médias",
+      "database": "base SQLite",
+      "temp": "fichiers temporaires"
+    },
+    "license_states": {
+      "expiring": "Elle expire le {date}.",
+      "grace": "Elle a expiré le {date} ; les fonctions payantes restent actives jusqu'au {end}.",
+      "expired": "Elle a expiré le {date} ; les fonctions payantes sont désactivées."
     }
   }
 }

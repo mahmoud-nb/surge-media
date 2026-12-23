@@ -43,6 +43,8 @@ export const fr = {
   'mail.webhook_disabled.failed': 'Envoi d\'e-mail impossible (webhook désactivé, compte {userId}).',
   'mail.stats_report.retry': 'Rapport mensuel non envoyé (compte {userId}), nouvel essai dans une heure.',
   'mail.stats_report.failed': 'Rapport mensuel non envoyé (compte {userId}), abandon après {attempts} essais.',
+  'mail.ops_alert.failed': 'Alerte d\'exploitation non envoyée par e-mail (compte {userId}).',
+  'mail.credential_expiring.failed': 'Échéance d\'un identifiant d\'API : e-mail non envoyé (compte {userId}).',
 
   // ─── Base de données, caches, tâches de fond ────────────────────────────────
   'database.sqlite.notice': 'Base SQLite : adaptée à un seul serveur et à un trafic modéré (chaque accès à la base bloque le processus). Pour un trafic soutenu ou plusieurs processus, préférez PostgreSQL ou MySQL ; le tableau de bord signale une base sous pression.',
@@ -127,6 +129,15 @@ export const fr = {
   'tracing.endpoint.invalid': 'Traces coupées : OTEL_EXPORTER_OTLP_ENDPOINT (ou …_TRACES_ENDPOINT) n\'est pas une adresse http ou https.',
   'tracing.protocol.unsupported': 'OTEL_EXPORTER_OTLP_PROTOCOL : « {protocol} » non pris en charge, les traces partent en http/json. Passez par un OpenTelemetry Collector si votre service ne l\'accepte pas.',
   'tracing.spans.dropped': 'Traces : {count} opération(s) abandonnée(s) ({reason}).',
+
+  // ─── Alertes d'exploitation ─────────────────────────────────────────────────
+  'ops.alert.opened': 'Alerte ouverte : {alert}.',
+  'ops.alert.resolved': 'Alerte résolue : {alert} (ouverte pendant {durationMinutes} min).',
+  'ops.alerts.failed': 'Alertes d\'exploitation : évaluation impossible.',
+  'ops.webhook.url_invalid': 'NUXT_ALERTS_WEBHOOK_URL n\'est pas une adresse http ou https : aucune alerte envoyée par webhook.',
+  'ops.webhook.secret_missing': 'NUXT_ALERTS_WEBHOOK_URL est défini sans NUXT_ALERTS_WEBHOOK_SECRET : aucune alerte envoyée par webhook.',
+  'ops.webhook.secret_invalid': 'NUXT_ALERTS_WEBHOOK_SECRET doit contenir au moins {min} octets en base64 : aucune alerte envoyée par webhook.',
+  'ops.webhook.failed': 'Webhook d\'exploitation : alerte {alert} non remise ({reason}).',
 
   // ─── Mode démo ──────────────────────────────────────────────────────────────
   'demo.login': 'Démo : connexion ({userRole}).',

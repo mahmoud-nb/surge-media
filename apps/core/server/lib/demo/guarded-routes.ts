@@ -80,6 +80,7 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'POST', path: '/api/auth/mfa/recovery-codes', target: { kind: 'session' } },
   { method: 'POST', path: '/api/auth/mfa/setup', target: { kind: 'session' } },
   { method: 'PUT', path: '/api/admin/account/stats-report', target: { kind: 'session' } },
+  { method: 'PUT', path: '/api/admin/account/ops-alerts', target: { kind: 'session' } },
   // Réglages globaux.
   { method: 'PUT', path: '/api/admin/security', target: SETTING },
   { method: 'PATCH', path: '/api/admin/transforms', target: { kind: 'project-query' } },
@@ -89,6 +90,7 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'POST', path: '/api/admin/video-processing/backfill', target: SETTING },
   { method: 'PUT', path: '/api/admin/settings/analytics', target: SETTING },
   { method: 'DELETE', path: '/api/admin/stats', target: SETTING },
+  { method: 'POST', path: '/api/admin/settings/monitoring/test', target: SETTING },
   // Webhooks : coupés en démo (appels sortants), toutes leurs écritures refusées.
   { method: 'POST', path: '/api/admin/projects/:id/webhooks', target: SETTING },
   { method: 'PATCH', path: '/api/admin/projects/:id/webhooks/:webhookId', target: SETTING },

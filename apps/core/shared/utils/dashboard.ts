@@ -1,5 +1,6 @@
 import type { DatabasePressureReport } from './database-pressure'
 import type { LicenseUsageReminder } from './license'
+import type { OperationsAlertCode, OpsAlertData } from './ops-alerts'
 
 /**
  * Tableau de bord : constantes et calculs purs (testés) partagés entre le serveur et l'interface.
@@ -102,10 +103,15 @@ export type DashboardAttention
     // Usage de l'instance à déclarer, à confirmer (plus d'un an) ou commercial sans licence active : information
     // seulement, jamais bloquant (architecture : .claude/architecture-usage.md). Réservé à `settings:manage`, hors démo.
     | { kind: 'licenseUsage', reason: LicenseUsageReminder }
+    // Alerte d'exploitation ouverte (.claude/architecture-supervision.md § 5.4) : disque, stockage, vidéos, webhooks,
+    // erreurs du serveur ; la base sous pression et la licence ont leur propre point. Puis proposition de s'abonner
+    // quand personne n'est prévenu. Réservés à `settings:manage`.
+    | { kind: 'opsAlert', code: OperationsAlertCode, data: OpsAlertData, openedAt: Date | string }
+    | { kind: 'opsSubscribe' }
 
 /** Gravité d'un point d'attention : `warning` demande d'agir, `info` renseigne. */
 export function attentionSeverity(item: DashboardAttention): 'warning' | 'info' {
   if (item.kind === 'database') return item.level
   if (item.kind === 'invitations') return item.expired > 0 ? 'warning' : 'info'
-  return item.kind === 'trash' || item.kind === 'mail' || item.kind === 'licenseUsage' || item.kind === 'trashRequested' || item.kind === 'expiredLinks' ? 'info' : 'warning'
+  return item.kind === 'trash' || item.kind === 'mail' || item.kind === 'licenseUsage' || item.kind === 'trashRequested' || item.kind === 'expiredLinks' || item.kind === 'opsSubscribe' ? 'info' : 'warning'
 }

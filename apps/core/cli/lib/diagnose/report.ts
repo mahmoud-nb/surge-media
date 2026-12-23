@@ -1,4 +1,5 @@
 import type { LicenseState, LicenseUsageDeclaration } from '../../../shared/utils/license'
+import type { OpsWebhookDisabledReason } from '../../../server/lib/alerts/webhook'
 import type { TracingDisabledReason } from '../../../server/lib/tracing/settings'
 import type { UnknownVariable, VariableGroup, VariableKind, VariableSource } from './variables'
 
@@ -166,6 +167,17 @@ export interface TracingInfo {
   error: string | null
 }
 
+/** Alertes d'exploitation (.claude/architecture-supervision.md § 5). */
+export interface AlertsInfo {
+  /** Origine du webhook d'exploitation : le chemin peut valoir mot de passe. */
+  webhook: string | null
+  disabledBy: OpsWebhookDisabledReason | null
+  /** Administrateurs abonnés par e-mail ; null sans la migration `ops_alerts` ou sans base. */
+  subscribers: number | null
+  /** Codes des alertes ouvertes. */
+  open: string[] | null
+}
+
 export interface FailedJob {
   at: string | null
   code: string | null
@@ -195,6 +207,7 @@ export interface DiagnoseReport {
   processing: ProcessingInfo
   mail: MailInfo
   tracing: TracingInfo
+  alerts: AlertsInfo
   license: Section<LicenseInfo>
   server: ServerInfo | null
   logs: LogsInfo

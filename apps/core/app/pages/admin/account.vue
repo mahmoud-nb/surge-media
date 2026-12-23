@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * « Mon compte » (tous les rôles) : identité, double authentification — activer (application puis
- * codes de secours), régénérer les codes, désactiver avec un code — et rapport mensuel des statistiques. Actions en mode sudo (dialogue de
- * confirmation du mot de passe au besoin). Architecture : .claude/architecture-mfa.md § 6.
+ * codes de secours), régénérer les codes, désactiver avec un code —, rapport mensuel des statistiques et, pour un
+ * administrateur, alertes d'exploitation. Actions en mode sudo (dialogue de confirmation du mot de passe au besoin).
+ * Architecture : .claude/architecture-mfa.md § 6.
  */
 import { ShieldCheck, ShieldOff } from '@lucide/vue'
 import { normalizeTotpCode } from '#shared/utils/mfa'
@@ -11,7 +12,7 @@ definePageMeta({ layout: 'admin' })
 
 const { t, locale } = useI18n()
 const { $api } = useNuxtApp()
-const { user } = useAuth()
+const { user, can } = useAuth()
 const reauth = useReauth()
 const { mfaErrorCode, mfaErrorMessage } = useMfaErrors()
 // Mode démo : un compte de démonstration partagé ne peut pas activer la double authentification.
@@ -213,7 +214,8 @@ async function onDisable() {
       </div>
     </section>
 
-    <AdminStatsReport />
+    <AdminMailSubscription kind="report" />
+    <AdminMailSubscription v-if="can('settings:manage')" id="ops-alerts" kind="alerts" />
 
     <UiDialog v-model:open="disableOpen" :title="t('account.mfa.disableTitle')" :description="t('account.mfa.disableDescription')">
       <form :id="disableFormId" novalidate class="grid gap-4" @submit.prevent="onDisable">

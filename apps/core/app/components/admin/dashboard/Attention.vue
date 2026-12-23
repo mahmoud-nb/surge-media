@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * Points d'attention (assemblés par le serveur selon les droits) : base SQLite sous pression, jetons et
- * * clés qui expirent, webhooks désactivés automatiquement, invitations en attente ou expirées, corbeille, configuration incomplète, licence commerciale
- * qui expire ou n'est plus valable, horloge du serveur en retard, usage de l'instance à déclarer, à confirmer ou
- * commercial sans licence (information, jamais bloquant). Chaque point mène à
+ * clés qui expirent, webhooks désactivés automatiquement, invitations en attente ou expirées, corbeille, configuration
+ * incomplète, licence commerciale qui expire ou n'est plus valable, horloge du serveur en retard, alertes d'exploitation
+ * ouvertes, usage de l'instance à déclarer, à confirmer ou commercial sans licence (information, jamais bloquant). Chaque point mène à
  * l'écran où agir ; une icône et un libellé distinguent ce qui demande d'agir de ce qui renseigne.
  */
 import { CircleCheck, Info, TriangleAlert } from '@lucide/vue'
@@ -14,6 +14,8 @@ defineProps<{ items: DashboardAttention[] }>()
 
 const { t, locale } = useI18n()
 const { environmentLabel } = useCredentialLabels()
+const { alertText } = useOpsAlerts()
+const opsAlert = (item: Extract<DashboardAttention, { kind: 'opsAlert' }>) => alertText(item)
 const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }))
 const when = (date: string | Date) => dateFormat.value.format(new Date(date))
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
@@ -31,7 +33,7 @@ const number = (value: number) => new Intl.NumberFormat(locale.value).format(val
     <ul v-else class="mt-4 grid gap-3">
       <li
         v-for="item in items"
-        :key="item.kind"
+        :key="item.kind === 'opsAlert' ? item.code : item.kind"
         :class="cn(
           'flex gap-3 rounded-lg border p-3 text-sm',
           attentionSeverity(item) === 'warning' ? 'border-warning/40 bg-warning-soft' : 'border-border bg-muted/40',
@@ -193,6 +195,25 @@ const number = (value: number) => new Intl.NumberFormat(locale.value).format(val
                 : t('admin.dashboard.attention.clock.hours', { count: Math.round(item.behindMs / 3_600_000) }, Math.round(item.behindMs / 3_600_000)) }}
             </p>
             <p>{{ t('admin.dashboard.attention.clock.advice') }}</p>
+          </template>
+
+          <template v-else-if="item.kind === 'opsAlert'">
+            <p class="font-medium">
+              {{ opsAlert(item).title }}
+            </p>
+            <p>{{ opsAlert(item).text }}</p>
+            <p>{{ opsAlert(item).advice }}</p>
+            <p>{{ t('admin.dashboard.attention.opsAlert.since', { date: when(item.openedAt) }) }}</p>
+            <NuxtLink to="/admin/settings#monitoring" class="font-medium text-primary underline-offset-4 hover:underline">
+              {{ t('admin.dashboard.attention.opsAlert.link') }}
+            </NuxtLink>
+          </template>
+
+          <template v-else-if="item.kind === 'opsSubscribe'">
+            <p>{{ t('admin.dashboard.attention.opsAlert.subscribe') }}</p>
+            <NuxtLink to="/admin/account#ops-alerts" class="font-medium text-primary underline-offset-4 hover:underline">
+              {{ t('admin.dashboard.attention.opsAlert.subscribeLink') }}
+            </NuxtLink>
           </template>
 
           <p v-else-if="item.kind === 'siteUrl'">

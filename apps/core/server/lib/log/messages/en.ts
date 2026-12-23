@@ -37,6 +37,8 @@ export const en: Record<keyof typeof fr, string> = {
   'mail.webhook_disabled.failed': 'Could not send e-mail (webhook disabled, account {userId}).',
   'mail.stats_report.retry': 'Monthly report not sent (account {userId}), retrying in one hour.',
   'mail.stats_report.failed': 'Monthly report not sent (account {userId}), giving up after {attempts} attempts.',
+  'mail.ops_alert.failed': 'Operations alert not sent by email (account {userId}).',
+  'mail.credential_expiring.failed': 'Expiring API credential: email not sent (account {userId}).',
 
   'database.sqlite.notice': 'SQLite database: suited to a single server and moderate traffic (each database access blocks the process). For sustained traffic or several processes, prefer PostgreSQL or MySQL; the dashboard reports a database under pressure.',
   'database.sqlite.pressure': 'SQLite database under pressure (last 15 minutes): {busy} lock wait(s) timed out, {slow} operation(s) over {slowMs} ms, {loadedMinutes} minute(s) spent mostly in the database (peaks: {peakRequests} requests/s, {peakWrites} writes/s). For sustained traffic or several processes, move to PostgreSQL or MySQL.',
@@ -115,6 +117,14 @@ export const en: Record<keyof typeof fr, string> = {
   'tracing.endpoint.invalid': 'Traces are off: OTEL_EXPORTER_OTLP_ENDPOINT (or …_TRACES_ENDPOINT) is not an http or https address.',
   'tracing.protocol.unsupported': 'OTEL_EXPORTER_OTLP_PROTOCOL: "{protocol}" is not supported, traces are sent as http/json. Use an OpenTelemetry Collector if your service does not accept it.',
   'tracing.spans.dropped': 'Traces: {count} span(s) dropped ({reason}).',
+
+  'ops.alert.opened': 'Alert opened: {alert}.',
+  'ops.alert.resolved': 'Alert resolved: {alert} (open for {durationMinutes} min).',
+  'ops.alerts.failed': 'Operations alerts: evaluation failed.',
+  'ops.webhook.url_invalid': 'NUXT_ALERTS_WEBHOOK_URL is not an http or https address: no alert is sent by webhook.',
+  'ops.webhook.secret_missing': 'NUXT_ALERTS_WEBHOOK_URL is set without NUXT_ALERTS_WEBHOOK_SECRET: no alert is sent by webhook.',
+  'ops.webhook.secret_invalid': 'NUXT_ALERTS_WEBHOOK_SECRET must hold at least {min} bytes in base64: no alert is sent by webhook.',
+  'ops.webhook.failed': 'Operations webhook: alert {alert} not delivered ({reason}).',
 
   'demo.login': 'Demo: sign-in ({userRole}).',
   'demo.legal.incomplete': 'Demo: incomplete legal information ({missing}); the legal pages show it as missing.',

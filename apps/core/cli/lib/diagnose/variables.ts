@@ -54,6 +54,8 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
   ...spec('install', 'host', ['OTEL_EXPORTER_OTLP_ENDPOINT', 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT']),
   ...spec('install', 'personal', ['OTEL_RESOURCE_ATTRIBUTES']),
   ...spec('install', 'secret', ['OTEL_EXPORTER_OTLP_HEADERS', 'OTEL_EXPORTER_OTLP_TRACES_HEADERS']),
+  // Alertes (§ 5.3) : l'adresse d'un webhook contient souvent son jeton, elle n'est jamais affichée.
+  ...spec('install', 'secret', ['NUXT_ALERTS_WEBHOOK_URL', 'NUXT_ALERTS_WEBHOOK_SECRET']),
   ...spec('mail', 'host', ['NUXT_SMTP_HOST']),
   ...spec('mail', 'shown', ['NUXT_SMTP_PORT', 'NUXT_SMTP_SECURE']),
   ...spec('mail', 'personal', ['NUXT_SMTP_USER', 'NUXT_SMTP_FROM']),
@@ -71,7 +73,7 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
 const BY_NAME = new Map(DIAGNOSE_VARIABLES.map(item => [item.name, item]))
 
 /** Variables lisibles dans un fichier (secrets Docker, `NOM_FILE=/run/secrets/…`), comme docker/entrypoint.sh. */
-export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY', 'NUXT_METRICS_TOKEN', 'OTEL_EXPORTER_OTLP_HEADERS'] as const
+export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY', 'NUXT_METRICS_TOKEN', 'OTEL_EXPORTER_OTLP_HEADERS', 'NUXT_ALERTS_WEBHOOK_SECRET'] as const
 /** Secrets que l'image génère et garde dans son volume quand ils manquent (docker/entrypoint.sh, `ensure_secret`). */
 export const GENERATED_SECRETS = ['NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MFA_ENCRYPTION_KEY'] as const
 

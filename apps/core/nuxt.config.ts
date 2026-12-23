@@ -144,6 +144,12 @@ export default defineNuxtConfig({
       slowMs: 1000, // au-delà (ms), la trace d'une requête est toujours gardée — NUXT_TRACING_SLOW_MS
       trustParent: 'off', // on | off : suivre l'en-tête traceparent reçu — NUXT_TRACING_TRUST_PARENT
     },
+    // Webhook d'exploitation (.claude/architecture-supervision.md § 5.3) : alertes signées comme les webhooks de projet
+    // (server/lib/alerts/settings.ts) ; vide = aucun envoi — NUXT_ALERTS_WEBHOOK_URL / NUXT_ALERTS_WEBHOOK_SECRET
+    alerts: {
+      webhookUrl: '',
+      webhookSecret: '',
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',
