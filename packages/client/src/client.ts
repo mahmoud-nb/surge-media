@@ -4,7 +4,7 @@ import { type Credential, delegatedCredential, NO_CREDENTIAL, publishableCredent
 import { isSurgeApiError } from './errors'
 import { createHttpClient, type HttpClient, type RequestOptions } from './http'
 import { errorMessage } from './i18n'
-import type { Me, Media, MediaList, MediaListQuery, Preset, Project, Tag, UploadFields, UploadRules } from './types'
+import type { Folder, Me, Media, MediaList, MediaListQuery, Preset, Project, Tag, UploadFields, UploadRules } from './types'
 import type { UploadProgress } from './upload/request'
 
 export interface SurgeClientOptions {
@@ -56,6 +56,19 @@ export interface SurgeClient {
      * `tags` de `media.list`. Clé publique : seulement si le projet autorise la liste publique.
      */
     list: (options?: RequestOptions & { withCounts?: boolean }) => Promise<Tag[]>
+  }
+  folders: {
+    /**
+     * Tous les dossiers du projet, à plat (`buildFolderTree` en fait un arbre) ; avec un jeton limité à un dossier,
+     * ses descendants. Portée `media:read` ; jamais avec une clé publique.
+     */
+    list: (options?: RequestOptions) => Promise<Folder[]>
+    /** Crée un dossier, à la racine sans `parentId`. Portée `media:write`, comme les deux suivantes. */
+    create: (folder: { name: string, parentId?: string | null }, options?: RequestOptions) => Promise<Folder>
+    /** Renomme un dossier (`name`) ou le déplace (`parentId` ; null : à la racine). */
+    update: (id: string, changes: { name?: string, parentId?: string | null }, options?: RequestOptions) => Promise<Folder>
+    /** Supprime un dossier vide ; `moveContentToParent` remonte d'abord ses médias et sous-dossiers dans son parent. */
+    remove: (id: string, options?: RequestOptions & { moveContentToParent?: boolean }) => Promise<void>
   }
   /**
    * Règles d'envoi effectives de l'identifiant (types acceptés et leur taille maximale, envois restants,
@@ -117,8 +130,9 @@ export function createSurgeClient(options: SurgeClientOptions): SurgeClient {
   let projectCache: { value: Promise<Project>, at: number } | null = null
 
   async function list(query: MediaListQuery = {}, requestOptions?: RequestOptions): Promise<MediaList> {
-    const { tags, ...rest } = query
-    return http.get<MediaList>(`${project}/media`, { ...rest, tags: tags?.length ? tags.join(',') : undefined }, requestOptions)
+    const { kind, tags } = query
+    const kinds = typeof kind === 'string' ? kind : kind?.join(',')
+    return http.get<MediaList>(`${project}/media`, { ...query, kind: kinds || undefined, tags: tags?.length ? tags.join(',') : undefined }, requestOptions)
   }
 
   function readProject(requestOptions: RequestOptions & { refresh?: boolean } = {}): Promise<Project> {
@@ -146,6 +160,13 @@ export function createSurgeClient(options: SurgeClientOptions): SurgeClient {
         const { withCounts, ...requestOptions } = listOptions
         return (await http.get<{ items: Tag[] }>(`${project}/tags`, { withCounts: withCounts || undefined }, requestOptions)).items
       },
+    },
+    folders: {
+      list: async requestOptions => (await http.get<{ items: Folder[] }>(`${project}/folders`, undefined, requestOptions)).items,
+      create: (folder, requestOptions) => http.send<Folder>('POST', `${project}/folders`, folder, requestOptions),
+      update: (id, changes, requestOptions) => http.send<Folder>('PATCH', `${project}/folders/${encodeURIComponent(id)}`, changes, requestOptions),
+      remove: (id, { moveContentToParent, signal } = {}) =>
+        http.send<undefined>('DELETE', `${project}/folders/${encodeURIComponent(id)}`, undefined, { signal, query: { content: moveContentToParent ? 'parent' : undefined } }),
     },
     uploadRules: async requestOptions => (await http.get<Me>('/me', undefined, requestOptions)).upload ?? null,
     media: {

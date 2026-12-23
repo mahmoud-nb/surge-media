@@ -24,8 +24,8 @@ defineRouteMeta({
 
 /** DELETE /api/v1/projects/:projectId/media/:mediaId/tracks/:trackId — supprime une piste (portée media:write). → 204 */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   await deleteTextTrack(media, getRouterParam(event, 'trackId') ?? '', requestActor(event))
   setResponseStatus(event, 204)

@@ -1,4 +1,5 @@
 import { apiFolderUpdateSchema } from '#shared/schemas/api'
+import { reachableFolderId, requireWritableFolder } from '../../../../../lib/access/reach'
 import { defineApiHandler, readApiBody, requireApiProject } from '../../../../../lib/api/context'
 import { toApiFolder } from '../../../../../lib/api/serializers'
 import { requireFolderInSpace, updateFolder } from '../../../../../lib/folders/service'
@@ -39,8 +40,9 @@ defineRouteMeta({
  * FOLDER_DEPTH_EXCEEDED.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const folder = await requireFolderInSpace({ type: 'project', id: project.id }, getRouterParam(event, 'folderId') ?? '')
+  const { project, reach } = await requireApiProject(event, principal, 'media:write')
+  const folder = await requireFolderInSpace({ type: 'project', id: project.id }, requireWritableFolder(reach, getRouterParam(event, 'folderId') ?? ''))
   const body = await readApiBody(event, apiFolderUpdateSchema)
-  return toApiFolder(await updateFolder(folder, body))
+  const parentId = body.parentId === undefined ? undefined : reachableFolderId(reach, body.parentId)
+  return toApiFolder(await updateFolder(folder, { ...body, parentId }), reach)
 })

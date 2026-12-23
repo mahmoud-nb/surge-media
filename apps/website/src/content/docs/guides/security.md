@@ -52,6 +52,18 @@ Your server authenticates **its** user, then asks SurgeMedia for a delegated tok
 - upload constraints enforced server-side: maximum number of files, maximum size, accepted types (detected from the file content), imposed visibility and folder;
 - a `subject` (your user ID), recorded on every media item it uploads.
 
+### Limit a token to a folder
+
+A token with the `media:read` scope reads **every media item of the project, private ones included**. So when each customer of your application has a folder, request the token with `folderId` (since SurgeMedia 0.5.0): it then only knows that folder and its subfolders.
+
+- Lists, search, reads, uploads, changes, tags and private files all stop at the folder. A media item or a folder located elsewhere returns `404`, as if it did not exist.
+- To the token, this folder is the root: `folder=root` refers to it, and a media item stored directly in it has `folderId: null`. The token can create and arrange subfolders there, but cannot rename, move or delete the folder itself.
+- Changes apply at once: a subfolder moved elsewhere, or a deleted folder, is no longer accessible.
+
+Three limits to know: a URL that is already signed stays valid until it expires (one hour at most), a **public** media item stays readable by anyone who knows its URL, and tag names are those of the whole project. The `folder` filter of a list protects nothing: it organizes the display, while the token limits access.
+
+### Validity
+
 The token is stateless and signed (HMAC-SHA256). Revoking the issuing key invalidates it instantly.
 
 ## Private media and signed URLs

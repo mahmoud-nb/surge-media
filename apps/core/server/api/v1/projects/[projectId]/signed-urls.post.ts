@@ -42,16 +42,16 @@ export default defineApiHandler(async (event, principal) => {
   if (principal.type === 'publishable') {
     throw apiProblem('CREDENTIAL_NOT_ALLOWED', 'Signed links are issued to secret keys, personal tokens and delegated tokens only.')
   }
-  const { project } = await requireApiProject(event, principal, 'media:read')
+  const access = await requireApiProject(event, principal, 'media:read')
   const body = await readApiBody(event, apiSignedUrlsBodySchema)
   if (principal.delegated && body.expiresIn > DELEGATED_SIGNED_URL_MAX_TTL) {
     throw apiProblem('INVALID_REQUEST', `Delegated tokens can request links valid for ${DELEGATED_SIGNED_URL_MAX_TTL} seconds at most.`)
   }
 
-  const media = await findApiMediaByIds(project.id, body.items.map(item => item.mediaId))
+  const media = await findApiMediaByIds(access, body.items.map(item => item.mediaId))
   const options = {
     base: mediaBaseUrl(event),
-    policy: project.transformPolicy,
+    policy: access.project.transformPolicy,
     delegated: Boolean(principal.delegated),
     expires: Math.floor(Date.now() / 1000) + body.expiresIn,
   }

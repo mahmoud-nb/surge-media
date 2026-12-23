@@ -6,6 +6,7 @@ import { videoMetadata } from '#shared/utils/video'
 import { deliveryHeld, type VideoProcessingMode } from '#shared/utils/video-processing'
 import type { Media, MediaRendition, MediaStream } from '../../generated/prisma/client'
 import { touchCredential } from '../access/credentials'
+import { isReachable, principalReach } from '../access/reach'
 import { browserGuard, principalLibraryScopes, principalProjectScopes, resolvePrincipal } from '../access/principal'
 import { getProjectState } from '../projects/state'
 import { deliveryVariant, derivedSegment, type DeliveryTarget } from './delivery-path'
@@ -121,8 +122,9 @@ export async function authorizeCredential(event: H3Event, authorization: string,
   else {
     scopes = principalLibraryScopes(principal)
   }
-  // Une clé publique ne lit jamais un média privé ; un jeton délégué seulement avec media:read.
+  // Une clé publique ne lit jamais un média privé ; un jeton délégué seulement avec media:read, et dans son dossier.
   if (principal.type === 'publishable' || !scopes.includes('media:read')) throw mediaError(403, 'MEDIA_FORBIDDEN')
+  if (!isReachable(await principalReach(principal), media.folderId)) throw mediaError(403, 'MEDIA_FORBIDDEN')
   if (!principal.delegated) touchCredential(principal.credential, getRequestIP(event))
 }
 

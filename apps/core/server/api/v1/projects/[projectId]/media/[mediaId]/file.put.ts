@@ -49,12 +49,12 @@ defineRouteMeta({
  * 409 VERSION_CONFLICT · 422 KIND_MISMATCH · et les mêmes contrôles que l'envoi.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
 
   const replaced = await withApiUpload(event, principal, (upload, options) => replaceMediaFile(media, upload, options, requestActor(event)), media.kind)
   const expires = apiLinkExpiry()
-  setResponseHeader(event, 'ETag', mediaEtag(replaced, expires))
+  setResponseHeader(event, 'ETag', mediaEtag(replaced, expires, principal))
   return toApiMedia(replaced, mediaBaseUrl(event), expires, principal)
 })

@@ -36,6 +36,7 @@ describe('createDelegatedToken', () => {
       secretKey: 'sm_sk_test',
       scopes: UPLOAD_SCOPES,
       subject: 'user-42',
+      folderId: 'cmfolder0001',
       upload: { maxFiles: 10, visibility: 'private' },
       fetch,
     })
@@ -46,6 +47,7 @@ describe('createDelegatedToken', () => {
     expect(JSON.parse(calls[0]!.init.body as string)).toEqual({
       scopes: ['project:read', 'media:read', 'media:upload'],
       subject: 'user-42',
+      folderId: 'cmfolder0001',
       upload: { maxFiles: 10, visibility: 'private' },
     })
   })

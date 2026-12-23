@@ -35,7 +35,7 @@ SURGE_MEDIA_SECRET_KEY=sm_sk_…        # development key, read-only scopes
 ## Good practices
 
 - **Give non-production keys only what they need.** A development secret key with `media:read` only cannot alter production content.
-- **Isolate destructive tests** in a separate sandbox project, or in a dedicated folder that test uploads go to (delegated tokens can impose the folder).
+- **Isolate destructive tests** in a separate sandbox project, or in a dedicated folder that test uploads go to (delegated tokens can impose the folder, or be limited to it).
 - **Rotate keys per environment.** Rotating the staging key never affects production; the overlap period lets you redeploy without downtime.
 - **Version-safe URLs.** Replacing a file creates a new media version and new URLs: environments that still reference the old version keep working until they refresh.
 

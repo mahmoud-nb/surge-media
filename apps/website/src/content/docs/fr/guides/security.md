@@ -52,6 +52,18 @@ Votre serveur authentifie **son** utilisateur, puis demande à SurgeMedia un jet
 - des contraintes d’envoi vérifiées côté serveur : nombre maximal de fichiers, taille maximale, types acceptés (détectés d’après le contenu du fichier), visibilité et dossier imposés ;
 - un `subject` (l’identifiant de votre utilisateur), enregistré sur chaque média qu’il envoie.
 
+### Limiter un jeton à un dossier
+
+Un jeton qui a la portée `media:read` lit **tous les médias du projet, privés compris**. Quand chaque client de votre application a son dossier, demandez donc le jeton avec `folderId` (depuis SurgeMedia 0.5.0) : il ne connaît plus que ce dossier et ses sous-dossiers.
+
+- Listes, recherche, lecture, envois, modifications, étiquettes et fichiers privés : tout s’arrête au dossier. Un média ou un dossier situé ailleurs répond `404`, comme s’il n’existait pas.
+- Pour le jeton, ce dossier est la racine : `folder=root` le désigne, et un média qui s’y trouve a `folderId: null`. Il peut y créer et ranger des sous-dossiers, mais pas renommer, déplacer ni supprimer le dossier lui-même.
+- Les changements comptent tout de suite : un sous-dossier déplacé ailleurs, ou un dossier supprimé, n’est plus accessible.
+
+Trois limites à connaître : une URL déjà signée reste valable jusqu’à son échéance (une heure au plus), un média **public** reste lisible par toute personne qui connaît son URL, et les noms des étiquettes sont ceux de tout le projet. Le filtre `folder` d’une liste ne protège rien : il range l’affichage, c’est le jeton qui limite l’accès.
+
+### Validité
+
 Le jeton est sans état et signé (HMAC-SHA256). Révoquer la clé émettrice l’invalide instantanément.
 
 ## Médias privés et URL signées

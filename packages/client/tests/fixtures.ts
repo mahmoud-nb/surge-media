@@ -143,7 +143,7 @@ export const presets: Preset[] = [
 ]
 
 /** Jeton délégué factice (charge lisible, signature fictive) : la signature n'est vérifiée que par le serveur. */
-export function delegatedToken(claims: { exp: number, sub?: string, scopes?: string[] }): string {
+export function delegatedToken(claims: { exp: number, sub?: string, scopes?: string[], folder?: string }): string {
   const payload = {
     v: 1,
     jti: 'jti-0123456789',
@@ -151,6 +151,7 @@ export function delegatedToken(claims: { exp: number, sub?: string, scopes?: str
     project: 'cmproject01',
     scopes: claims.scopes ?? ['project:read', 'media:read'],
     sub: claims.sub,
+    folder: claims.folder,
     iat: claims.exp - 900,
     exp: claims.exp,
     kid: 'abcd1234',

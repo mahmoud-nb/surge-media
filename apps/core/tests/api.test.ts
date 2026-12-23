@@ -300,6 +300,12 @@ describe('paramètres de l\'API', () => {
     expect(apiMediaListQuerySchema.safeParse({ ids: Array.from({ length: 101 }, (_, i) => `media${String(i).padStart(4, '0')}`).join(',') }).success).toBe(false)
   })
 
+  it('liste : un ou plusieurs genres, séparés par des virgules', () => {
+    expect(apiMediaListQuerySchema.parse({ kind: 'image' }).kind).toEqual(['image'])
+    expect(apiMediaListQuerySchema.parse({ kind: 'image, video,image' }).kind).toEqual(['image', 'video'])
+    for (const kind of ['', ',', 'image,photo', 'VIDEO']) expect(apiMediaListQuerySchema.safeParse({ kind }).success, kind).toBe(false)
+  })
+
   it('écriture : champs d\'un envoi et d\'un PATCH (texte vide → null, visibilité en minuscules, champ inconnu refusé)', () => {
     expect(apiMediaUploadFieldsSchema.parse({ title: '  Affiche  ', altText: '', visibility: 'private' }))
       .toEqual({ title: 'Affiche', altText: null, visibility: 'private' })

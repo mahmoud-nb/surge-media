@@ -176,6 +176,8 @@ Chaque requête porte un identifiant dans l'en-tête \`Authorization: Bearer <id
 
 Les clés secrètes et les jetons personnels sont **refusés depuis un navigateur** (\`SECRET_IN_BROWSER\`) : un composant dans une page utilise une clé publique, ou un jeton délégué demandé par votre serveur (\`POST /projects/{projectId}/delegated-tokens\`).
 
+**Jeton limité à un dossier** : quand chaque client de votre application a son dossier, demandez le jeton avec \`folderId\`. Il ne connaît alors que ce dossier et ses sous-dossiers : listes, recherche, envois, modifications et fichiers privés. Pour lui, ce dossier est la racine (\`folder=root\`, \`folderId: null\`) ; un média ou un dossier situé ailleurs répond \`404\`. Deux limites : une adresse déjà signée reste valable jusqu'à son échéance (une heure au plus), et un média public reste lisible par qui connaît son adresse.
+
 ## Conventions
 - Le projet est explicite dans chaque URL ; un projet ou un média hors du périmètre de l'identifiant répond \`404\`.
 - Erreurs au format RFC 9457 (\`application/problem+json\`) avec un \`code\` stable : voir \`GET /errors\`.
@@ -307,6 +309,8 @@ Every request carries a credential in the \`Authorization: Bearer <credential>\`
 | Delegated token | \`sm_dt_\` | Browser: a few minutes, one project, scopes and constraints set by your server. |
 
 Secret keys and personal tokens are **rejected from a browser** (\`SECRET_IN_BROWSER\`): an in-page component uses a publishable key, or a delegated token requested by your server (\`POST /projects/{projectId}/delegated-tokens\`).
+
+**Token limited to a folder**: when each customer of your application has a folder, request the token with \`folderId\`. It then only knows this folder and its subfolders: lists, search, uploads, changes and private files. To the token, this folder is the root (\`folder=root\`, \`folderId: null\`); a media item or a folder located elsewhere returns \`404\`. Two limits: a URL that is already signed stays valid until it expires (one hour at most), and a public media item stays readable by anyone who knows its URL.
 
 ## Conventions
 - The project is explicit in every URL; a project or media item outside the reach of the credential returns \`404\`.

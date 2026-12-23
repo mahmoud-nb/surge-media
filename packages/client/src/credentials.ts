@@ -15,6 +15,8 @@ export interface DelegatedTokenClaims {
   scopes: TokenScope[]
   sub?: string
   origin?: string
+  /** Dossier auquel le jeton est limité, avec ses sous-dossiers. */
+  folder?: string
   upload?: UploadConstraints
   iat: number
   exp: number
@@ -127,7 +129,7 @@ export function delegatedCredential(getToken: TokenProvider, options: DelegatedC
     },
     identity() {
       const claims = current?.claims
-      return claims ? `dt:${claims.iss}:${claims.project}:${claims.sub ?? ''}:${[...claims.scopes].sort().join(' ')}` : 'dt'
+      return claims ? `dt:${claims.iss}:${claims.project}:${claims.sub ?? ''}:${claims.folder ?? ''}:${[...claims.scopes].sort().join(' ')}` : 'dt'
     },
     invalidate() {
       current = null
