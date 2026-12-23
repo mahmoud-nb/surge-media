@@ -37,7 +37,7 @@ Les composants officiels ne contiennent que le rendu : tout ce qui suit est dan
 | Texte alternatif, repli sur l’original puis sur le texte | `resolveAltText()`, `nextImageStage()`, `imageFailedEarly()` |
 | Affiche, taille, nom accessible et messages d’une vidéo | `videoPoster()`, `videoSize()`, `videoLabel()`, `videoMessageKey()` |
 | Vidéo retenue par le serveur, chargement différé, mode ambiant | `heldVideoDelay()`, `VIDEO_RETRY_LIMIT`, `whenNearViewport()`, `prefersReducedMotion()` |
-| Sources et pochette d’un son | `audioSources()`, `audioCoverSource()`, `audioCoverStyle()` |
+| Sources, messages et pochette d’un son | `audioSources()`, `audioPlayable()`, `audioMessageKey()`, `audioCoverSource()`, `audioCoverStyle()` |
 | Transcription synchronisée d’un son : pistes, répliques, réplique en cours | `transcriptTracks()`, `initialTranscriptTrack()`, `bindTranscript()`, `revealActiveCue()` |
 | Vignettes | `thumbnailSource()`, `kindIcon()`, `kindLabelKey()`, `thumbnailBadge()`, `thumbnailIconSizes()` |
 | État du traitement : icône, avancement, raison d’un échec, annonces | `PROCESSING_ICONS`, `processingVisible()`, `processingProgress()`, `processingReason()`, `processingAnnouncementKey()` |
@@ -473,7 +473,8 @@ Un son se lit lui aussi dans le lecteur natif du navigateur. Les navigateurs n�
 - Après le rendu, `bindTranscript(audio, trackId, { onCues, onActive, onError })` charge la piste choisie en mode `hidden` (les autres transcriptions sont désactivées), renvoie ses répliques (`start`, `speaker`, `text`) une fois chargées, puis l’indice de la réplique en cours à chaque changement. Elle renvoie une fonction qui la détache : appelez-la avant de choisir une autre piste et au démontage.
 - Chaque réplique est un `<button>` qui place `audio.currentTime` à son début sans lancer la lecture. Son texte se lit `t('audio.transcript.seek', { time })` (masqué par `VISUALLY_HIDDEN`), l’intervenant s’il y en a un (`t('audio.transcript.speaker', { name })`), puis le texte, avec `lang` égal à la langue de la piste : le reste de l’interface garde la langue de la page.
 - La réplique en cours reçoit `aria-current="true"` et la classe `sm-audio__cue--active`. `revealActiveCue(list, index)` fait défiler la liste jusqu’à elle, sauf quand le focus est dans la liste.
-- Aucune source lisible (erreur de la dernière `<source>`) : affichez `t('audio.unavailable')` et un lien `t('audio.download')` vers `media.url`.
+- Rien à lire pour l’instant (`audioPlayable(media)` est faux : le serveur convertit un fichier AIFF, WMA ou semblable, ou la conversion a échoué) : à la place du lecteur, affichez le message `t(audioMessageKey(media))`, l’état du traitement si `processingVisible(media.processing)` et un lien `t('audio.download')` vers `media.url`. Appelez `followProcessing()`, comme pour une vidéo, pour afficher le lecteur dès que la version AAC est prête.
+- Aucune source lisible (erreur de la dernière `<source>`) : affichez le même message, le même état et le même lien. Pendant que le serveur prépare une version AAC, le message annonce que le son sera lisible une fois prêt ; réessayez quand `sources` contient un nouveau rendu.
 
 ## Empaqueter votre librairie
 

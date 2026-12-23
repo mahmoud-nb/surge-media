@@ -18,14 +18,14 @@ SurgeMedia separates **where your media lives** from **where your media is used*
   │   /api/v1   projects, media, folders, tokens, signed URLs  │
   │   /m/…      delivery and on-the-fly transformations        │
   │   /admin    teams, roles, settings, audit log              │
-  │   workers   FFmpeg video jobs, off the request path        │
+  │   workers   FFmpeg video/audio jobs, off the request path  │
   └────────────────────────────────────────────────────────────┘
         │ SQL                                  │ files
         ▼                                      ▼
   SQLite · PostgreSQL · MySQL / MariaDB   Local disk or S3-compatible bucket
 ```
 
-One process serves everything by default. When video traffic grows, video processing moves to dedicated **worker** processes (`docker run … worker`) without changing anything for your applications.
+One process serves everything by default. When video traffic grows, video and audio processing moves to dedicated **worker** processes (`docker run … worker`) without changing anything for your applications.
 
 ## Building blocks
 
@@ -150,13 +150,15 @@ Upload an MP4 or a MOV: SurgeMedia moves the index to the front for instant play
 
 Upload an MP3, M4A, Ogg, WebM, WAV or FLAC file: SurgeMedia recognizes it from its contents, reads its duration and codec without FFmpeg, removes personal tags (purchase details, software, dates) and turns the embedded cover into a poster image. Add a WebVTT or SRT transcript, and `SmAudio` shows it below the native player, synchronized with playback: the current line is highlighted and a click on a line moves playback to it.
 
-**Business impact:** episodes meet WCAG 1.2.1 without a separate transcript page, and the files are served without re-encoding, with no conversion queue to run.
+With FFmpeg enabled, files that some browsers cannot play (Ogg, WebM, ALAC) or that are heavy to stream (WAV, FLAC) also get an AAC version, listed first in `sources`; the original stays available. AIFF, WMA, AMR and CAF recordings are accepted and converted the same way.
+
+**Business impact:** episodes meet WCAG 1.2.1 without a separate transcript page, and a recording plays on every device, whatever format it was sent in. An MP3 or an M4A in AAC is served as is, with no conversion to wait for.
 
 ## Performance and scaling
 
 - **Generated once, served forever**: a transformation runs on the first request, then the file is stored and served with immutable caching. Equivalent requests share the same file.
 - **Bounded work**: image processing runs in a bounded queue; under pressure, SurgeMedia answers `503` with `Retry-After` instead of collapsing.
-- **Horizontal video processing**: FFmpeg jobs live in a persistent queue processed by one or more workers, off the request path.
+- **Horizontal video and audio processing**: FFmpeg jobs live in a persistent queue processed by one or more workers, off the request path.
 - **Database of your choice**: SQLite for a single server, PostgreSQL or MySQL / MariaDB for several instances behind a load balancer.
 
 ## Next steps

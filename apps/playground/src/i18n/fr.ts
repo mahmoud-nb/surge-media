@@ -474,7 +474,7 @@ export const fr = {
       auth: 'votre propre authentification',
       secret: 'côté serveur seulement',
       videoRecipe: 'Lecture native (HLS natif, sinon fichiers progressifs). SmVideo ajoute hls.js (Firefox), le bouton pause du mode ambiance, le suivi du traitement et les nouveaux essais.',
-      audioRecipe: 'Lecteur natif et pochette. SmAudio ajoute la transcription synchronisée (bindTranscript).',
+      audioRecipe: 'Lecteur natif et pochette. SmAudio ajoute la transcription synchronisée (bindTranscript) et l\'attente d\'une conversion (audioPlayable, watchMedia).',
       placeholder: 'Aperçu pendant le chargement (couleur moyenne ou ThumbHash), retiré une fois l\'image affichée',
       analytics: 'vues et lectures, sans cookie (core 0.4.0)',
     },

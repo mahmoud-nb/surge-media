@@ -25,13 +25,15 @@ Media of the shared library (outside any project) send no webhook.
 | `media.trashed` | The media item goes to the trash: no longer served, but restorable | `media` |
 | `media.restored` | The media item leaves the trash | `media` |
 | `media.deleted` | The media item is deleted for good, or moved to another project (which receives `media.created`) | `reason` (`purged`, `moved`), `media` (id, kind, version, `sourceRef`, `deletedAt` only) |
-| `media.processing.completed` | Video processing is finished: renditions, poster and adaptive streaming are ready | `media` |
-| `media.processing.failed` | Video processing failed for good | `error` (`code`, `detail`), `media` |
+| `media.processing.completed` | Processing of a video or an audio file is finished: renditions, poster and, for a video, adaptive streaming are ready | `media` |
+| `media.processing.failed` | Processing of a video or an audio file failed for good | `error` (`code`, `detail`), `media` |
 | `webhook.test` | **Send a test** in the administration, to this endpoint only | `endpointId` |
+
+An audio file that already plays everywhere, such as an MP3, is not processed: it sends `media.created` alone, and is ready at once. In that event, `media.processing` is `null`; when it is not, wait for the end of processing.
 
 `media` is the media item as the API returns it to a secret key, with one difference: **a message never contains a signed link**. For a private media item, `url`, `sources`, `streaming`, `previewUrl`, `urlTemplate`, `poster.url`, `textTracks[].url` and `urlExpiresAt` are `null`: read the media item through the API to get links. The complete schemas are in the **Webhooks** section of the interactive API documentation and of `GET /api/v1/openapi.json`.
 
-`actor` tells who made the change: `{ "type": "user", "id": … }` (a person in the administration), `{ "type": "credential", "id": …, "subject": … }` (an API key, a personal token, or a delegated token with its `subject`) or `{ "type": "system" }` (video processing, command line). Your application can ignore the changes it made itself, and avoid loops.
+`actor` tells who made the change: `{ "type": "user", "id": … }` (a person in the administration), `{ "type": "credential", "id": …, "subject": … }` (an API key, a personal token, or a delegated token with its `subject`) or `{ "type": "system" }` (video or audio processing, command line). Your application can ignore the changes it made itself, and avoid loops.
 
 ## Message format
 

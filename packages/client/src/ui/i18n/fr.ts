@@ -16,6 +16,7 @@ export const fr = {
   },
   audio: {
     unsupported: 'Votre navigateur ne peut pas lire ce son.',
+    noSource: 'Ce son sera lisible ici dès que sa version compatible sera prête.',
     unavailable: 'Ce son ne peut pas être lu ici.',
     download: 'Télécharger le fichier audio original',
     transcript: {
@@ -39,24 +40,24 @@ export const fr = {
     states: {
       pending: 'En attente de traitement',
       processing: 'Traitement en cours',
-      ready: 'Vidéo prête',
+      ready: 'Média prêt',
       failed: 'Traitement interrompu',
     },
     progress: 'Avancement du traitement',
     announce: {
-      started: 'Le traitement de la vidéo a commencé.',
-      ready: 'La vidéo est prête.',
-      failed: 'Le traitement de la vidéo n\'a pas pu aboutir.',
+      started: 'Le traitement du média a commencé.',
+      ready: 'Le média est prêt.',
+      failed: 'Le traitement du média n\'a pas pu aboutir.',
     },
     errors: {
       NO_VIDEO_TRACK: 'Le fichier ne contient pas d\'image vidéo.',
       NO_AUDIO_TRACK: 'Le fichier ne contient aucun son lisible.',
-      UNREADABLE: 'Le fichier vidéo est illisible.',
-      CONVERSION_FAILED: 'La conversion de la vidéo a échoué.',
-      TOO_LONG: 'La vidéo dépasse la durée maximale de traitement.',
+      UNREADABLE: 'Le fichier est illisible.',
+      CONVERSION_FAILED: 'La conversion du média a échoué.',
+      TOO_LONG: 'Le média dépasse la durée maximale de traitement.',
       TIMEOUT: 'Le traitement a pris trop de temps.',
       SOURCE_MISSING: 'Le fichier original est introuvable.',
-      FFMPEG_UNAVAILABLE: 'Le traitement des vidéos est indisponible sur le serveur.',
+      FFMPEG_UNAVAILABLE: 'Le traitement des médias est indisponible sur le serveur.',
     },
   },
   thumbnail: {

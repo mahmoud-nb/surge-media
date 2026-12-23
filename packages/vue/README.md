@@ -17,7 +17,8 @@ Vue 3 components for [SurgeMedia](https://github.com/mahmoud-nb/surge-media), th
   server prepares the video.
 - **`SmAudio`**: the browser's native player with the server's sources and the cover, never autoplays, and a
   synchronized transcript built from the sound's text tracks (current line highlighted, click a line to move playback
-  to it, choice of track, `.vtt` download).
+  to it, choice of track, `.vtt` download). While the server converts a format browsers cannot play (AIFF, WMA…,
+  SurgeMedia 0.5.0 or later), it shows the processing status, then the player as soon as the AAC version is ready.
 - **`SmUploader`**: uploads images, videos and audio with delegated tokens (`media:upload`). Native file input, drag and drop, paste, checks
   against the token's rules before sending, progress, cancel, retry, poster captured from videos, title and
   alternative text entered before the upload (`details`); `useUploadQueue()` and `useUploadRules()` for your own UI.

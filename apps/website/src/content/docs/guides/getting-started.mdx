@@ -14,7 +14,7 @@ SurgeMedia ships as **one npm package** (`@surge-media/core`) and **one Docker i
 | Runtime | Node.js **24** or Docker | The Docker image bundles Node.js. |
 | Database | SQLite (built in), PostgreSQL, MySQL or MariaDB | One image for all of them. |
 | Storage | Local disk or an S3-compatible bucket | AWS S3, MinIO, Cloudflare R2, Scaleway, OVHcloud… |
-| Video processing (optional) | FFmpeg **6** or later | Included in the default Docker image; absent from the `slim` variant. |
+| Video and audio processing (optional) | FFmpeg **6** or later | Included in the default Docker image; absent from the `slim` variant. |
 
 ## Choose your database
 
@@ -80,14 +80,14 @@ You can start on SQLite and move to PostgreSQL later: the database is selected b
 
    Migrations are applied at startup. Use `DATABASE_URL=postgresql://…` or `mysql://…` to switch databases. Port 3000 already taken on the host? Publish another one, for example `-p 127.0.0.1:8080:3000` (the container always listens on 3000).
 
-2. For a smaller image without video processing, use the `-slim` tags (for example `ghcr.io/mahmoud-nb/surge-media:latest-slim`).
+2. For a smaller image without video and audio processing, use the `-slim` tags (for example `ghcr.io/mahmoud-nb/surge-media:latest-slim`).
 
 </Steps>
 
 </TabItem>
 <TabItem label="Compose + PostgreSQL" icon="seti:config">
 
-The repository ships Compose files in `docker/`: a web server, a video worker and PostgreSQL 17.
+The repository ships Compose files in `docker/`: a web server, a processing worker and PostgreSQL 17.
 
 ```bash
 POSTGRES_PASSWORD='change-me' \

@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, type Ref, ref, shallowRef, type ShallowRef,
 import { useSurgeMedia } from '../context'
 
 /**
- * Suivi d'un média affiché (objet reçu en propriété) : tant que le serveur prépare la vidéo, relit le média
+ * Suivi d'un média affiché (objet reçu en propriété) : tant que le serveur prépare la vidéo ou le son, relit le média
  * (navigateur seulement, onglet visible, relecture légère par ETag) et rend la version à jour. Sans client
  * (objet `Media` fourni par le back-end sans identifiant), rend le média tel quel.
  */
@@ -48,7 +48,7 @@ export function useLiveMedia(source: () => Media, enabled: () => boolean, onUpda
 export interface UseMediaOptions {
   /** Relire un média privé avant l'échéance de ses URL signées (2 min avant par défaut ; 0 : jamais). */
   refreshBeforeMs?: number
-  /** Suivre le traitement d'une vidéo jusqu'à ce qu'elle soit prête (vrai par défaut). */
+  /** Suivre le traitement d'une vidéo ou d'un son jusqu'à ce que le média soit prêt (vrai par défaut). */
   watchProcessing?: boolean
 }
 
@@ -62,7 +62,7 @@ export interface UseMediaResult {
 /**
  * Charge un média par son identifiant (navigateur seulement : en rendu serveur, lire le média côté serveur
  * et passer l'objet aux composants). Relit un média privé avant l'échéance de ses URL signées et suit le
- * traitement d'une vidéo. Exige un client (plugin configuré avec une clé publique ou des jetons délégués).
+ * traitement d'une vidéo ou d'un son. Exige un client (plugin configuré avec une clé publique ou des jetons délégués).
  */
 export function useMedia(id: MaybeRefOrGetter<string | null | undefined>, options: UseMediaOptions = {}): UseMediaResult {
   const { client } = useSurgeMedia()

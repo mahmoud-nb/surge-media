@@ -37,7 +37,7 @@ The official components only handle rendering. Everything below lives in the cli
 | Alternative text, fallback to the original then to the text | `resolveAltText()`, `nextImageStage()`, `imageFailedEarly()` |
 | Poster, size, accessible name and messages of a video | `videoPoster()`, `videoSize()`, `videoLabel()`, `videoMessageKey()` |
 | A video held by the server, lazy loading, ambient mode | `heldVideoDelay()`, `VIDEO_RETRY_LIMIT`, `whenNearViewport()`, `prefersReducedMotion()` |
-| Sources and cover of a sound | `audioSources()`, `audioCoverSource()`, `audioCoverStyle()` |
+| Sources, messages and cover of a sound | `audioSources()`, `audioPlayable()`, `audioMessageKey()`, `audioCoverSource()`, `audioCoverStyle()` |
 | Synchronized transcript of a sound: tracks, lines, current line | `transcriptTracks()`, `initialTranscriptTrack()`, `bindTranscript()`, `revealActiveCue()` |
 | Thumbnails | `thumbnailSource()`, `kindIcon()`, `kindLabelKey()`, `thumbnailBadge()`, `thumbnailIconSizes()` |
 | Processing status: icon, progress, failure reason, announcements | `PROCESSING_ICONS`, `processingVisible()`, `processingProgress()`, `processingReason()`, `processingAnnouncementKey()` |
@@ -473,7 +473,8 @@ A sound plays in the browser's native player too. Browsers show no text for an `
 - After rendering, `bindTranscript(audio, trackId, { onCues, onActive, onError })` loads the chosen track in `hidden` mode (the other transcripts are disabled), returns its lines (`start`, `speaker`, `text`) once loaded, then the index of the current line on each change. It returns a function that unbinds it: call it before choosing another track and on unmount.
 - Each line is a `<button>` that sets `audio.currentTime` to its start without starting playback. Its text reads `t('audio.transcript.seek', { time })` (hidden with `VISUALLY_HIDDEN`), the speaker when there is one (`t('audio.transcript.speaker', { name })`), then the text with `lang` set to the track's language: the rest of the interface keeps the page language.
 - The current line gets `aria-current="true"` and the `sm-audio__cue--active` class. `revealActiveCue(list, index)` scrolls the list to it, except while the focus is inside the list.
-- No playable source (error on the last `<source>`): show `t('audio.unavailable')` and a `t('audio.download')` link to `media.url`.
+- Nothing to play yet (`audioPlayable(media)` is false: the server is converting an AIFF, WMA or similar file, or the conversion failed): instead of the player, show the message `t(audioMessageKey(media))`, the processing status when `processingVisible(media.processing)` is true, and a `t('audio.download')` link to `media.url`. Call `followProcessing()`, as for a video, to show the player as soon as the AAC version is ready.
+- No playable source (error on the last `<source>`): show the same message, status and link. While the server prepares an AAC version, the message says that the sound will play once it is ready; try again when `sources` contains a new rendition.
 
 ## Package your library
 

@@ -5,7 +5,7 @@ description: Reprenez vos images, vos vidéos et vos sons existants depuis un do
 
 Vous avez déjà des médias : dans un dossier `uploads` sur votre serveur, dans un bucket S3, ou derrière des URL rangées dans votre base. SurgeMedia ne diffuse que les médias qu’il a enregistrés : ces fichiers sont donc **importés une fois** avec la commande `surge-media import`. L’import est gratuit, reprenable et sans risque à relancer : il ne crée jamais deux fois le même média.
 
-La commande est un client de l’[API](../architecture/) : chaque fichier passe par le même chemin d’envoi que votre application (détection du type, limites, analyse, aperçus, traitement vidéo, journal d’audit). Rien n’est lu sur place : les fichiers sont **copiés** dans le stockage de SurgeMedia, et leur emplacement d’origine reste intact jusqu’à ce que vous le supprimiez.
+La commande est un client de l’[API](../architecture/) : chaque fichier passe par le même chemin d’envoi que votre application (détection du type, limites, analyse, aperçus, traitement des vidéos et des sons, journal d’audit). Rien n’est lu sur place : les fichiers sont **copiés** dans le stockage de SurgeMedia, et leur emplacement d’origine reste intact jusqu’à ce que vous le supprimiez.
 
 ## Les étapes en bref
 
@@ -56,7 +56,7 @@ npx surge-media import plan --from s3://anciens-medias/uploads/ --s3-region eu-w
 
 Pour un service compatible S3, ajoutez `--s3-endpoint https://…` et, si le service le demande (MinIO, Garage), `--s3-path-style`.
 
-`plan` indique le volume total, la durée estimée et les fichiers qu’il écarte (dans `uploads.rejected.csv`) : les SVG, HEIC et TIFF ne sont pas acceptés, et les vidéos MKV, AVI et semblables seulement si le traitement vidéo est actif. `--folders-from-path` transforme l’arborescence en dossiers du projet.
+`plan` indique le volume total, la durée estimée et les fichiers qu’il écarte (dans `uploads.rejected.csv`) : les SVG, HEIC et TIFF ne sont pas acceptés, et les formats à convertir (MKV, AVI, AIFF, WMA…) seulement si le traitement est actif. `--folders-from-path` transforme l’arborescence en dossiers du projet.
 
 ### Écrire ou compléter le manifeste
 

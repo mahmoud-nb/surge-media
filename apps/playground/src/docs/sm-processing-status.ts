@@ -8,8 +8,8 @@ export default defineComponentDoc({
   media: { kind: 'video', prop: 'processing' },
   credential: 'publishable',
   summary: {
-    fr: 'État du traitement d\'une vidéo : texte et icône fixe (aucune animation continue), progression nommée, raison d\'un échec, annonce aux seules transitions.',
-    en: 'Processing state of a video: text and a static icon (no continuous animation), named progress, failure reason, announced on transitions only.',
+    fr: 'État du traitement d\'une vidéo ou d\'un son : texte et icône fixe (aucune animation continue), progression nommée, raison d\'un échec, annonce aux seules transitions.',
+    en: 'Processing state of a video or audio file: text and a static icon (no continuous animation), named progress, failure reason, announced on transitions only.',
   },
   props: {
     processing: {

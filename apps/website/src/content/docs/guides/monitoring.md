@@ -35,8 +35,8 @@ Every minute, the server checks these conditions:
 | `storage.unreachable` | The media storage has not answered for 3 checks |
 | `database.unreachable` | The database has not answered for 3 checks |
 | `database.pressure` | The SQLite database is under pressure |
-| `video.stuck` | Videos have been waiting for 30 minutes and none is being processed |
-| `video.failures` | At least 5 video jobs failed for good within an hour |
+| `video.stuck` | Videos or audio files have been waiting for 30 minutes and none is being processed |
+| `video.failures` | Processing failed for good for at least 5 videos or audio files within an hour |
 | `webhooks.backlog` | More than 10,000 webhook deliveries are waiting |
 | `http.errors` | At least 2% of the responses are 5xx errors over 10 minutes, and at least 20 of them |
 | `license.expiring` | The commercial license expires within 30 days, or has expired |
