@@ -1,3 +1,4 @@
+import type { LogLocale } from '#shared/log'
 import { runTool } from './run'
 import { useVideoProcessingSettings, type VideoProcessingSettings } from './settings'
 
@@ -117,17 +118,26 @@ export function evaluateCapabilities(outputs: DetectionOutputs): FfmpegCapabilit
   }
 }
 
-const PROBLEM_MESSAGES: Record<FfmpegProblem, string> = {
-  ffmpeg_unavailable: 'ffmpeg introuvable ou inutilisable (NUXT_FFMPEG_PATH)',
-  ffmpeg_outdated: `ffmpeg trop ancien (version ${FFMPEG_MIN_MAJOR} ou plus exigée)`,
-  ffprobe_unavailable: 'ffprobe introuvable ou inutilisable (NUXT_FFPROBE_PATH)',
-  libx264_missing: 'encodeur libx264 absent de ce ffmpeg',
-  aac_missing: 'encodeur aac absent de ce ffmpeg',
+const PROBLEM_MESSAGES: Record<LogLocale, Record<FfmpegProblem, string>> = {
+  fr: {
+    ffmpeg_unavailable: 'ffmpeg introuvable ou inutilisable (NUXT_FFMPEG_PATH)',
+    ffmpeg_outdated: `ffmpeg trop ancien (version ${FFMPEG_MIN_MAJOR} ou plus exigée)`,
+    ffprobe_unavailable: 'ffprobe introuvable ou inutilisable (NUXT_FFPROBE_PATH)',
+    libx264_missing: 'encodeur libx264 absent de ce ffmpeg',
+    aac_missing: 'encodeur aac absent de ce ffmpeg',
+  },
+  en: {
+    ffmpeg_unavailable: 'ffmpeg not found or unusable (NUXT_FFMPEG_PATH)',
+    ffmpeg_outdated: `ffmpeg too old (version ${FFMPEG_MIN_MAJOR} or later required)`,
+    ffprobe_unavailable: 'ffprobe not found or unusable (NUXT_FFPROBE_PATH)',
+    libx264_missing: 'libx264 encoder missing from this ffmpeg',
+    aac_missing: 'aac encoder missing from this ffmpeg',
+  },
 }
 
-/** Message (journal du serveur, en français) d'un problème de détection. */
-export function ffmpegProblemMessage(problem: FfmpegProblem): string {
-  return PROBLEM_MESSAGES[problem]
+/** Message (journal du serveur) d'un problème de détection. */
+export function ffmpegProblemMessage(problem: FfmpegProblem, locale: LogLocale): string {
+  return PROBLEM_MESSAGES[locale][problem]
 }
 
 /** Sortie d'une commande de détection, null si elle ne peut pas être lancée ou échoue. */

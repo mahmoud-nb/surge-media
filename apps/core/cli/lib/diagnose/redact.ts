@@ -1,3 +1,5 @@
+import { ADDRESS_RULES, MASK, type RedactRule, SECRET_RULES } from '#shared/redact'
+
 /**
  * Masquage pour `surge-media diagnose` (.claude/architecture-diagnose.md, DG1, DG4, DG7) : URL de connexion
  * (identifiants, paramètres sensibles), anonymisation des hôtes, caviardage d'un journal exporté. Fonctions
@@ -5,7 +7,7 @@
  * toujours de relire avant d'envoyer.
  */
 
-export const MASK = '****'
+export { MASK }
 const SENSITIVE_PARAM = /pass|secret|token|key|sig|auth|credential/i
 
 /**
@@ -51,36 +53,28 @@ export interface KnownValue {
 /** En deçà, une valeur est trop commune pour être cherchée telle quelle (« true », « 587 »…). */
 export const KNOWN_VALUE_MIN_LENGTH = 6
 
-interface Rule {
-  pattern: RegExp
-  replace: string | ((match: string, ...groups: string[]) => string)
-}
-
-const RULES: Rule[] = [
-  // Identifiants dans une URL : schéma://utilisateur:mot-de-passe@hôte
-  { pattern: /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, replace: `$1${MASK}@` },
-  // En-tête d'autorisation
-  { pattern: /\b(Bearer|Basic)\s+[\w.~+/=-]+/g, replace: `$1 ${MASK}` },
-  // Clés et jetons de SurgeMedia (publiques, secrètes, personnelles, délégués)
-  { pattern: /\bsm_(?:sk|pk|pat|dt)_[\w-]+/g, replace: `sm_${MASK}` },
-  // Paramètres sensibles d'une URL (liens signés, jetons)
-  { pattern: /([?&](?:sig|signature|token|key|exp|code)=)[^&\s"']+/gi, replace: `$1${MASK}` },
-  // Cookies de session et d'appareil de confiance
-  { pattern: /\b(surge-media-[\w-]+=)[^;\s"']+/g, replace: `$1${MASK}` },
-  // Adresses e-mail
-  { pattern: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, replace: '[e-mail]' },
-  // Adresses IPv4 (y compris ::ffff:1.2.3.4)
-  { pattern: /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g, replace: '[IP]' },
-  // Adresses IPv6 : cinq groupes au moins (une heure « 17:09:56 » n'en a que trois), ou forme abrégée « fe80::1 »
-  { pattern: /\b(?:[\da-f]{1,4}:){4,7}[\da-f]{1,4}\b|\b(?:[\da-f]{1,4}:){1,6}:[\da-f]{1,4}\b/gi, replace: '[IP]' },
-]
+/** Rapport envoyé hors de l'installation : les adresses IP partent aussi (le journal du serveur, lui, les garde). */
+const RULES: readonly RedactRule[] = [...SECRET_RULES, ...ADDRESS_RULES]
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+/** Ligne JSON (NUXT_LOG_FORMAT=json), précédée ou non du nom du conteneur (`surge-media  | {…}`). */
+const JSON_LINE = /^([^{]*)(\{.*\})\s*$/
+
+/** Textes d'une valeur JSON transformés un par un ; clés, nombres et booléens inchangés. */
+function mapStrings(value: unknown, transform: (text: string) => string): unknown {
+  if (typeof value === 'string') return transform(value)
+  if (Array.isArray(value)) return value.map(item => mapStrings(item, transform))
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, transform)]))
+}
+
 /**
  * Caviarde des lignes de journal : valeurs connues d'abord (`[NUXT_APP_SECRET]`), puis les motifs ci-dessus.
+ * Une ligne JSON est lue, caviardée texte par texte, puis réécrite : elle reste lisible par une machine, et une
+ * valeur connue qui contient un guillemet ou un antislash (échappé dans le JSON) est trouvée quand même.
  * Rend les lignes et le nombre de remplacements.
  */
 export function redactLines(lines: readonly string[], known: readonly KnownValue[]): { lines: string[], redactions: number } {
@@ -90,18 +84,31 @@ export function redactLines(lines: readonly string[], known: readonly KnownValue
     .sort((a, b) => b.value.length - a.value.length)
     .map(item => ({ pattern: new RegExp(escapeRegExp(item.value), 'g'), replace: `[${item.name}]` }))
   let redactions = 0
-  const result = lines.map((line) => {
-    let text = line
+  const clean = (source: string): string => {
+    let text = source
     for (const rule of [...values, ...RULES]) {
       text = text.replace(rule.pattern, (...args: string[]) => {
         redactions++
         const groups = args.slice(1, -2)
-        return typeof rule.replace === 'function'
-          ? rule.replace(args[0]!, ...groups)
-          : rule.replace.replace(/\$(\d)/g, (_, index: string) => groups[Number(index) - 1] ?? '')
+        return rule.replace.replace(/\$(\d)/g, (_, index: string) => groups[Number(index) - 1] ?? '')
       })
     }
     return text
+  }
+  const result = lines.map((line) => {
+    const [, prefix = '', json] = JSON_LINE.exec(line) ?? []
+    if (!json) return clean(line)
+    let entry: unknown
+    try {
+      entry = JSON.parse(json)
+    }
+    catch {
+      return clean(line)
+    }
+    const before = redactions
+    const text = clean(prefix) + JSON.stringify(mapStrings(entry, clean))
+    // Rien à retirer : la ligne reste telle qu'écrite.
+    return redactions === before ? line : text
   })
   return { lines: result, redactions }
 }

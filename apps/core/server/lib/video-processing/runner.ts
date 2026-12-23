@@ -1,4 +1,5 @@
 import { JOB_POLL_MS } from '#shared/utils/video-processing'
+import { log } from '../log'
 
 /**
  * Boucle d'exécution des tâches vidéo d'un processus (phase D3, § 31.2) : jusqu'à `concurrency` tâches à
@@ -37,7 +38,7 @@ export class RunnerStopping extends Error {
  * inutilisable) : la tâche a déjà été rendue à la file ; les autres processus la prendront.
  */
 export class RunnerHalt extends Error {
-  constructor(message: string) {
+  constructor(message: string, readonly jobId?: string) {
     super(message)
     this.name = 'RunnerHalt'
   }
@@ -102,7 +103,7 @@ export function createJobRunner<J>(options: JobRunnerOptions<J>): JobRunner {
   const now = options.now ?? Date.now
   const pollMs = options.pollMs ?? JOB_POLL_MS
   const maintenanceMs = options.maintenanceMs ?? DEFAULT_MAINTENANCE_MS
-  const onError = options.onError ?? ((error: unknown) => console.error('[surge-media] Traitement des vidéos :', error))
+  const onError = options.onError ?? ((error: unknown) => log.error('video.runner.failed', {}, error))
 
   let state: JobRunnerState = 'idle'
   let loop: Promise<void> | null = null
@@ -290,7 +291,7 @@ export function superviseJobRunner(options: RunnerSupervisorOptions): RunnerSupe
   const retryMs = options.retryMs ?? DEFAULT_RETRY_MS
   const retryMaxMs = options.retryMaxMs ?? DEFAULT_RETRY_MAX_MS
   const recoveryMs = options.recoveryMs ?? DEFAULT_RECOVERY_MS
-  const onError = options.onError ?? ((error: unknown) => console.error('[surge-media] Traitement des vidéos :', error))
+  const onError = options.onError ?? ((error: unknown) => log.error('video.runner.failed', {}, error))
   const setTimer = options.setTimer ?? ((task: () => void, ms: number) => {
     const timer = setTimeout(task, ms)
     timer.unref?.()

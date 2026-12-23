@@ -2,14 +2,14 @@
 question: "Comment superviser une instance ?"
 order: 6
 status: available
-keywords: ["supervision","monitoring","healthcheck","sonde","métriques","prometheus","grafana","logs","alertes"]
+keywords: ["supervision","monitoring","healthcheck","sonde","métriques","prometheus","grafana","logs","journaux","json","loki","alertes"]
 related:
   - label: "Guide d’installation, supervision (en anglais)"
     href: "https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#14-health-checks-and-monitoring"
   - label: "Guide des statistiques"
     href: "/guides/statistics/"
 ---
-La sonde `/api/health` vérifie la base, le stockage et le traitement d’images, et indique l’état de la file vidéo ; l’image Docker s’en sert comme `HEALTHCHECK`. Les journaux sortent sur la sortie standard.
+La sonde `/api/health` vérifie la base, le stockage et le traitement d’images, et indique l’état de la file vidéo ; l’image Docker s’en sert comme `HEALTHCHECK`. Les journaux sortent sur la sortie standard, en texte ou en JSON (`NUXT_LOG_FORMAT=json`) : une ligne par événement, avec un code stable que votre collecteur (Loki, Datadog, Elastic) peut filtrer, en français ou en anglais. Ils ne contiennent ni adresse e-mail ni adresse IP de visiteur.
 
 `GET /metrics` expose des métriques au format Prometheus, protégées par un jeton (`NUXT_METRICS_TOKEN`) : requêtes et durées par zone (diffusion, API, administration), volume servi, file de traitement et tâches vidéo, stockage, pression sur SQLite, délai de la boucle d’événements, mémoire et processeur. Le dépôt fournit une configuration Prometheus, des règles d’alerte et un tableau de bord Grafana d’exemple.
 

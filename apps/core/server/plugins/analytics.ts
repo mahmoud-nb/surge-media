@@ -1,4 +1,5 @@
 import { flushAnalytics, refreshAnalyticsPreferences, useAnalytics } from '../lib/analytics/service'
+import { log } from '../lib/log'
 
 /** Vidage des compteurs (architecture-analytics § 6.1) : toutes les minutes. */
 export const ANALYTICS_FLUSH_MS = 60_000
@@ -12,7 +13,7 @@ export default defineNitroPlugin((nitroApp) => {
   if (import.meta.prerender) return
   const analytics = useAnalytics()
   if (!analytics) return
-  const flush = () => flushAnalytics().catch((error: unknown) => console.warn('[surge-media] Statistiques : vidage impossible.', error))
+  const flush = () => flushAnalytics().catch((error: unknown) => log.warn('stats.flush.failed', {}, error))
   refreshAnalyticsPreferences().catch(() => {})
   void analytics.geoip.refresh()
   const timer = setInterval(() => void flush(), ANALYTICS_FLUSH_MS)

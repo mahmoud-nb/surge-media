@@ -25,6 +25,7 @@ import {
 import { type PlanInput, planVideoJob } from '../server/lib/video-processing/plan'
 import { runTool, toolEnvironment } from '../server/lib/video-processing/run'
 import { resolveVideoProcessingSettings } from '../server/lib/video-processing/settings'
+import { logMessage } from '../server/lib/log'
 import { probeVideoFile } from '../server/lib/media/video/probe'
 
 /**
@@ -111,7 +112,7 @@ describe('réglages du streaming', () => {
 
   it('valeur invalide : défaut avec un avertissement', () => {
     const warnings: string[] = []
-    const settings = resolveVideoProcessingSettings({ video: { hls: 'dash', hlsMinDuration: -1, hlsLadder: '1080,999' } }, 4, message => warnings.push(message))
+    const settings = resolveVideoProcessingSettings({ video: { hls: 'dash', hlsMinDuration: -1, hlsLadder: '1080,999' } }, 4, (event, ...[fields]) => warnings.push(logMessage(event, fields)))
     expect(settings).toMatchObject({ hls: 'auto', hlsMinDuration: 30, hlsLadder: [1080, 720, 480, 360] })
     expect(warnings).toHaveLength(3)
     expect(warnings.join('\n')).toMatch(/NUXT_VIDEO_HLS .*NUXT_VIDEO_HLS_MIN_DURATION|NUXT_VIDEO_HLS_LADDER/s)

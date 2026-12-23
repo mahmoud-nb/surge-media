@@ -22,6 +22,7 @@ import { recordPlaceholder } from './placeholder'
 import { runProcessing, useMediaProcessing } from './processing'
 import { planTransform, type TransformPlan, type TransformSource } from './transform-plan'
 import { useTransformSettings } from './transform-settings'
+import { log } from '../log'
 
 /**
  * Fichiers servis par /m/ : l'original, ou un dérivé (préréglage, paramètres libres) généré une fois
@@ -263,6 +264,6 @@ export function pregenerateVariants(media: Media): void {
   if (useMediaProcessing().pending > 0) return
   resolveDeliverable(media, previewRequest()).catch((error: unknown) => {
     if ((error as { data?: { code?: string } } | null)?.data?.code === 'SERVER_BUSY') return
-    console.error(`[surge-media] Aperçu du média ${media.id} non pré-généré :`, error)
+    log.error('media.preview.failed', { mediaId: media.id }, error)
   })
 }

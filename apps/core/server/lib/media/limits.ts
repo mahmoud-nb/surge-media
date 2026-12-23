@@ -9,6 +9,7 @@ import {
   mediaKindForMime,
   type UploadSizes,
 } from '#shared/utils/media'
+import { log, type LogFunction } from '../log'
 
 /**
  * Limites d'envoi par genre (architecture phase D, DD4) : images `NUXT_MEDIA_MAX_UPLOAD_SIZE` (25 Mio),
@@ -37,17 +38,17 @@ export interface UploadRules {
  * Valeurs configurées → limites valides (fonction pure, testée) : absente ou invalide → défaut du genre,
  * au-delà du plafond → plafond (avec un avertissement).
  */
-export function resolveUploadSizes(raw: Partial<Record<MediaKind, unknown>>, warn: (message: string) => void = () => {}): UploadSizes {
+export function resolveUploadSizes(raw: Partial<Record<MediaKind, unknown>>, warn: LogFunction = () => {}): UploadSizes {
   const sizes: UploadSizes = {}
   for (const kind of ENABLED_MEDIA_KINDS) {
     const fallback = DEFAULT_UPLOAD_SIZES[kind] ?? DEFAULT_UPLOAD_SIZES.IMAGE!
     const value = Number(raw[kind])
     if (raw[kind] === undefined || raw[kind] === '' || !Number.isInteger(value) || value < 1) {
-      if (raw[kind] !== undefined && raw[kind] !== '') warn(`limite d'envoi ${kind} invalide (${String(raw[kind])}) : ${fallback} octets`)
+      if (raw[kind] !== undefined && raw[kind] !== '') warn('config.upload_size.invalid', { kind, value: String(raw[kind]), fallback })
       sizes[kind] = fallback
     }
     else if (value > MEDIA_SIZE_CEILING) {
-      warn(`limite d'envoi ${kind} ramenée au plafond de ${MEDIA_SIZE_CEILING} octets (Media.size, entier 32 bits)`)
+      warn('config.upload_size.capped', { kind, max: MEDIA_SIZE_CEILING })
       sizes[kind] = MEDIA_SIZE_CEILING
     }
     else {
@@ -121,7 +122,7 @@ export function useUploadSizes(): UploadSizes {
     const media = useRuntimeConfig().media as Record<string, unknown>
     cached = resolveUploadSizes(
       { IMAGE: media.maxUploadSize, VIDEO: media.maxVideoUploadSize, AUDIO: media.maxAudioUploadSize },
-      message => console.warn(`[surge-media] ${message}`),
+      log.warn,
     )
   }
   return cached

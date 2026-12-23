@@ -3,6 +3,7 @@ import { API_ERRORS, type ApiErrorCode } from '#shared/utils/api'
 import { FOLDER_MAX_DEPTH, FOLDERS_PER_SPACE_MAX } from '#shared/utils/folders'
 import { MEDIA_TAG_LIMIT, TAG_LIMIT } from '#shared/utils/tags'
 import { TEXT_TRACKS_MAX } from '#shared/utils/text-tracks'
+import { log } from '../log'
 
 /**
  * Erreurs de l'API v1 au format RFC 9457 (« Problem Details », `application/problem+json`) :
@@ -137,7 +138,7 @@ function problemExtensions(code: ApiErrorCode, data: Record<string, unknown>): P
 }
 
 /** Toute erreur (problème de l'API, erreur métier, erreur h3, exception inattendue) → problème normalisé. */
-export function toProblem(error: unknown): ApiProblem {
+export function toProblem(error: unknown, requestId = '-'): ApiProblem {
   if (error instanceof ApiProblem) return error
   // Erreur métier partagée avec l'administration (`data.code`), si son code existe dans le catalogue.
   const data = (error as { data?: unknown } | null)?.data
@@ -151,7 +152,7 @@ export function toProblem(error: unknown): ApiProblem {
   const status = (error as { statusCode?: number } | null)?.statusCode
   const code = status ? H3_STATUS_CODES[status] : undefined
   if (code) return new ApiProblem(code, { detail: (error as { statusMessage?: string }).statusMessage })
-  console.error('[surge-media] API v1 : erreur inattendue', error)
+  log.error('api.request.failed', { requestId }, error)
   return new ApiProblem('INTERNAL_ERROR')
 }
 
@@ -179,7 +180,7 @@ export function problemBody(problem: ApiProblem, context: { base: string, instan
 
 /** Envoie un problème : statut, `application/problem+json`, en-têtes (WWW-Authenticate pour 401). */
 export function sendProblem(event: H3Event, error: unknown) {
-  const problem = toProblem(error)
+  const problem = toProblem(error, event.context.requestId as string | undefined)
   setResponseStatus(event, problem.status)
   setResponseHeader(event, 'Content-Type', 'application/problem+json')
   setResponseHeader(event, 'Cache-Control', 'no-store')

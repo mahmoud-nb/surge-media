@@ -4,6 +4,7 @@ import type { User as SessionUser, UserSession } from '#auth-utils'
 import { PASSWORD_MIN_LENGTH } from '#shared/schemas/auth'
 import { hasPermission, type Permission, type Role } from '#shared/utils/permissions'
 import type { Role as PrismaRole, User } from '../generated/prisma/client'
+import { log } from '../lib/log'
 
 // Échoue à la compilation si ROLES (shared/utils/permissions.ts) et l'enum Prisma divergent.
 type SameRoles = [Role, PrismaRole] extends [PrismaRole, Role] ? true : never
@@ -146,7 +147,7 @@ export async function authenticateBootstrapAdmin(event: H3Event, email: string, 
   const bootstrapEmail = config.email.trim().toLowerCase()
   if (!bootstrapEmail || !config.password || bootstrapEmail !== email) return null
   if (config.password.length < PASSWORD_MIN_LENGTH) {
-    console.warn(`[surge-media] Amorçage refusé : NUXT_BOOTSTRAP_ADMIN_PASSWORD doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`)
+    log.warn('account.bootstrap.refused', { min: PASSWORD_MIN_LENGTH })
     return null
   }
   if (!safeEqual(password, config.password)) return null

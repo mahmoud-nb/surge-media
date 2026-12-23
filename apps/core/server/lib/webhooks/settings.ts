@@ -1,6 +1,7 @@
 import { WEBHOOK_DEFAULT_RETENTION_DAYS } from '#shared/utils/webhooks'
 import type { TrustedProxies } from '../http/client-ip'
 import { allowedNetworks } from './network'
+import { log, type LogFunction } from '../log'
 
 /**
  * Réglages des webhooks (runtimeConfig.webhooks, variables NUXT_WEBHOOKS_*), lus une fois par processus. Mode démo :
@@ -29,7 +30,7 @@ export function switchValue(value: unknown, fallback: boolean): boolean {
   return fallback
 }
 
-export function resolveWebhookSettings(config: { enabled?: unknown, dispatch?: unknown, allowedNetworks?: unknown, retentionDays?: unknown } | undefined, demo: boolean, warn: (message: string) => void = () => {}): WebhookSettings {
+export function resolveWebhookSettings(config: { enabled?: unknown, dispatch?: unknown, allowedNetworks?: unknown, retentionDays?: unknown } | undefined, demo: boolean, warn: LogFunction = () => {}): WebhookSettings {
   const configured = switchValue(config?.enabled, true)
   const retention = Number(config?.retentionDays)
   return {
@@ -47,7 +48,7 @@ export function useWebhookSettings(): WebhookSettings {
   cached ??= resolveWebhookSettings(
     useRuntimeConfig().webhooks as Record<string, unknown> | undefined,
     useDemo().enabled,
-    message => console.warn(`[surge-media] NUXT_WEBHOOKS_ALLOWED_NETWORKS : ${message}`),
+    log.warn,
   )
   return cached
 }

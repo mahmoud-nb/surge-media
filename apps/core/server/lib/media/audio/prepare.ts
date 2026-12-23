@@ -11,6 +11,7 @@ import { planWav } from './prepare-wav'
 import { planWebm } from './prepare-webm'
 import { type AudioProbe, probeAudio } from './probe'
 import type { AudioRewrite } from './rewrite'
+import type { LogFunction } from '../../log'
 
 /**
  * Préparation d'un son à l'envoi (.claude/architecture-audio.md § 7, DA5, DA6) : métadonnées descriptives
@@ -28,11 +29,11 @@ export interface AudioPreparationOptions {
 }
 
 /** NUXT_MEDIA_AUDIO_PREPARE : `metadata` (défaut : retrait des métadonnées et pochette comme affiche) ou `none`. */
-export function parseAudioPreparation(raw: unknown, warn: (message: string) => void = () => {}): AudioPreparationOptions {
+export function parseAudioPreparation(raw: unknown, warn: LogFunction = () => {}): AudioPreparationOptions {
   const value = typeof raw === 'string' ? raw.trim().toLowerCase() : 'metadata'
   if (value === 'metadata' || value === '') return { metadata: true }
   if (value === 'none') return { metadata: false }
-  warn(`[surge-media] NUXT_MEDIA_AUDIO_PREPARE : « ${value} » inconnu (valeurs : metadata, none), « metadata » retenu.`)
+  warn('config.value.unknown', { name: 'NUXT_MEDIA_AUDIO_PREPARE', value, allowed: 'metadata, none', fallback: 'metadata' })
   return { metadata: true }
 }
 

@@ -2,6 +2,7 @@ import { handlersMeta } from '#nitro-internal-virtual/server-handlers-meta'
 import { apiOpenApiQuerySchema } from '#shared/schemas/api'
 import { buildOpenApiDocument, openApiProblems } from '../../lib/api/openapi'
 import { apiBaseUrl } from '../../lib/api/problem'
+import { log } from '../../lib/log'
 
 defineRouteMeta({
   openAPI: {
@@ -37,7 +38,7 @@ export default defineEventHandler((event) => {
   const base = apiBaseUrl(event)
   if (import.meta.dev && !checked) {
     checked = true
-    for (const problem of openApiProblems(handlersMeta, base)) console.warn(`[surge-media] OpenAPI — ${problem}`)
+    for (const problem of openApiProblems(handlersMeta, base)) log.warn('api.openapi.problem', { problem })
   }
   if (cache?.base !== base) cache = { base, documents: new Map() }
   let document = cache.documents.get(lang)

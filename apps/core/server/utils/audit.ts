@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import type { Prisma, User } from '../generated/prisma/client'
+import { log } from '../lib/log'
 
 /**
  * Journal d'audit des actions sensibles (modèle AuditEvent, actions : shared/utils/audit.ts).
@@ -40,7 +41,7 @@ export async function recordAudit(event: H3Event, entry: AuditEntry): Promise<vo
     })
   }
   catch (error) {
-    console.error(`[surge-media] Journal d'audit : échec de l'enregistrement de « ${entry.action} ».`, error)
+    log.error('audit.write.failed', { action: entry.action }, error)
   }
 }
 
@@ -62,6 +63,6 @@ export async function recordSystemAudit(entry: AuditEntry): Promise<void> {
     })
   }
   catch (error) {
-    console.error(`[surge-media] Journal d'audit : échec de l'enregistrement de « ${entry.action} ».`, error)
+    log.error('audit.write.failed', { action: entry.action }, error)
   }
 }

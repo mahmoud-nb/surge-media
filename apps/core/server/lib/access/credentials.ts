@@ -12,6 +12,7 @@ import {
 import type { ProjectState } from '../projects/state'
 import { createLruCache } from '../cache/lru'
 import { hashAccessToken, parseAccessToken } from './tokens'
+import { log } from '../log'
 
 /**
  * Résolution des identifiants d'API présentés en `Authorization: Bearer` (API v1 et /m/) :
@@ -139,7 +140,7 @@ export function touchCredential(credential: CredentialRecord, ip: string | undef
       where: { id: credential.id, OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: threshold } }] },
       data: { lastUsedAt: usedAt, lastUsedIp: ip?.slice(0, 191) ?? null },
     }))
-    .catch(error => console.error('[surge-media] Dernière utilisation d\'un identifiant non enregistrée :', error))
+    .catch(error => log.error('credential.last_used.failed', { credentialId: credential.id }, error))
 }
 
 /** Jeton personnel ou clé secrète : jamais depuis un navigateur (secret exposé dans une page). */

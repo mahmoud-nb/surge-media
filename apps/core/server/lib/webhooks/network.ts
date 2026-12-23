@@ -2,6 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { BlockList, isIP } from 'node:net'
 import { WEBHOOK_URL_MAX_LENGTH, type WebhookErrorCode } from '#shared/utils/webhooks'
 import { normalizeIp, type TrustedProxies, trustedProxies } from '../http/client-ip'
+import type { LogFunction } from '../log'
 
 /**
  * Garde réseau des appels sortants (SSRF, .claude/architecture-webhooks.md § 8, WH18, WH19). Fonctions pures,
@@ -54,10 +55,10 @@ export interface AddressPolicy {
 }
 
 /** Réseaux autorisés d'après `NUXT_WEBHOOKS_ALLOWED_NETWORKS` (vide ou absent : aucun). */
-export function allowedNetworks(setting: unknown, warn: (message: string) => void = () => {}): TrustedProxies | null {
+export function allowedNetworks(setting: unknown, warn: LogFunction = () => {}): TrustedProxies | null {
   const text = typeof setting === 'string' ? setting.trim() : setting
   if (text === undefined || text === null || text === '' || text === false) return null
-  return trustedProxies(text, warn)
+  return trustedProxies(text, warn, 'NUXT_WEBHOOKS_ALLOWED_NETWORKS')
 }
 
 /**

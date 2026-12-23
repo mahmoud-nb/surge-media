@@ -3,6 +3,7 @@ import { planTransform } from '../lib/media/transform-plan'
 import { useTransformSettings } from '../lib/media/transform-settings'
 import { previewRequest, transformSource } from '../lib/media/variants'
 import { isWorkerRole } from '../lib/video-processing/settings'
+import { log } from '../lib/log'
 
 /**
  * Au démarrage, reprend les aperçus générés avant la phase C (`MediaVariant.transformation` =
@@ -58,7 +59,7 @@ export default defineNitroPlugin(() => {
   if (isWorkerRole()) return
   void migrateLegacyVariants()
     .then((count) => {
-      if (count > 0) console.info(`[surge-media] Transformations : ${count} aperçu(s) repris.`)
+      if (count > 0) log.info('transform.variants.done', { count })
     })
-    .catch(error => console.error('[surge-media] Reprise des aperçus impossible :', error))
+    .catch(error => log.error('transform.variants.failed', {}, error))
 })

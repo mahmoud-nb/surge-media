@@ -18,6 +18,7 @@ import {
   type PressureMinute,
 } from '#shared/utils/database-pressure'
 import type { PrismaClient } from '../../generated/prisma/client'
+import { log } from '../log'
 
 /** Accès aux réglages (table `Setting`) : le client Prisma, passé par l'appelant (pas de cycle avec `usePrisma`). */
 export type PressureStore = Pick<PrismaClient, 'setting'>
@@ -109,10 +110,14 @@ export async function reportDatabasePressure(store: PressureStore, now = Date.no
   if (!due) return
   if (pressure.level === 'warning' && now - lastLog >= LOG_INTERVAL_MS) {
     lastLog = now
-    console.warn(`[surge-media] Base SQLite sous pression (15 dernières minutes) : ${pressure.busy} attente(s) de verrou dépassée(s), `
-      + `${pressure.slow} opération(s) de plus de ${PRESSURE_SLOW_OPERATION_MS} ms, ${pressure.loadedMinutes} minute(s) passée(s) surtout dans la base `
-      + `(pointes : ${pressure.peakRequests} requêtes/s, ${pressure.peakWrites} écritures/s). Pour un trafic soutenu ou plusieurs processus, `
-      + 'passez à PostgreSQL ou MySQL.')
+    log.warn('database.sqlite.pressure', {
+      busy: pressure.busy,
+      slow: pressure.slow,
+      slowMs: PRESSURE_SLOW_OPERATION_MS,
+      loadedMinutes: pressure.loadedMinutes,
+      peakRequests: pressure.peakRequests,
+      peakWrites: pressure.peakWrites,
+    })
   }
   try {
     const report: DatabasePressureReport = { ...pressure, at: new Date(now).toISOString() }
