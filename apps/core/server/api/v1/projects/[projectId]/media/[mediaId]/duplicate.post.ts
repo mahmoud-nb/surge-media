@@ -52,8 +52,8 @@ export default defineApiHandler(async (event, principal) => {
   if (principal.type !== 'secret' && principal.type !== 'personal') {
     throw apiProblem('CREDENTIAL_NOT_ALLOWED', 'Duplication requires a secret key or a personal token.')
   }
-  const { project } = await requireApiProject(event, principal, 'media:read')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:read')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   const { target, folderId } = await readApiBody(event, apiDuplicateBodySchema)
 
@@ -65,7 +65,7 @@ export default defineApiHandler(async (event, principal) => {
     space = LIBRARY
   }
   else {
-    const targetId = target?.projectId ?? project.id
+    const targetId = target?.projectId ?? access.project.id
     await requireApiProject(event, principal, 'media:upload', targetId)
     space = { type: 'project', id: targetId }
   }
@@ -75,7 +75,7 @@ export default defineApiHandler(async (event, principal) => {
   const expires = apiLinkExpiry()
   const location = apiMediaLocation(event, copy)
   setResponseStatus(event, 201)
-  setResponseHeader(event, 'ETag', mediaEtag(copy, expires))
+  setResponseHeader(event, 'ETag', mediaEtag(copy, expires, principal))
   if (location) setResponseHeader(event, 'Location', location)
   return toApiMedia(copy, mediaBaseUrl(event), expires, principal)
 })

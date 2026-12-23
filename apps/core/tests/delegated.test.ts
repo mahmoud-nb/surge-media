@@ -74,6 +74,8 @@ describe('jetons délégués : format et signature', () => {
   it('charge → droits utilisés par le contrôle d\'accès', () => {
     const grant = toDelegatedGrant(claims({ sub: undefined, origin: undefined }))
     expect(grant).toMatchObject({ issuerId: 'cmissuer00000000000000000', projectId: 'cmproject0000000000000000', subject: null, origin: null })
+    expect(grant.folderId).toBeNull()
+    expect(toDelegatedGrant(claims({ folder: 'cmfolder0000000000000000' })).folderId).toBe('cmfolder0000000000000000')
     expect(grant.expiresAt.getTime()).toBe((NOW + 900) * 1000)
   })
 })

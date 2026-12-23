@@ -1,4 +1,5 @@
 import { apiFolderDeleteQuerySchema } from '#shared/schemas/api'
+import { requireWritableFolder } from '../../../../../lib/access/reach'
 import { defineApiHandler, parseApiQuery, requireApiProject } from '../../../../../lib/api/context'
 import { deleteFolder, requireFolderInSpace } from '../../../../../lib/folders/service'
 
@@ -37,9 +38,9 @@ defineRouteMeta({
  * dans le dossier parent (409 FOLDER_NAME_TAKEN en cas d'homonyme). → 204 · 404 FOLDER_NOT_FOUND.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
+  const { project, reach } = await requireApiProject(event, principal, 'media:write')
   const { content } = parseApiQuery(event, apiFolderDeleteQuerySchema)
-  const folder = await requireFolderInSpace({ type: 'project', id: project.id }, getRouterParam(event, 'folderId') ?? '')
+  const folder = await requireFolderInSpace({ type: 'project', id: project.id }, requireWritableFolder(reach, getRouterParam(event, 'folderId') ?? ''))
   await deleteFolder(folder, { moveContentToParent: content === 'parent' }, requestActor(event))
   setResponseStatus(event, 204)
   return null

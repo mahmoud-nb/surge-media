@@ -104,6 +104,9 @@ describe('règle DM8 : diffusion et listes', () => {
   }
 })
 
+/** Accès à tout le projet (`requireApiProject`). */
+const ACCESS = { project: { id: 'p1' }, publicOnly: false, reach: null }
+
 describe('listes de l\'API v1', () => {
   it('listApiMedia : filtre de la démo ajouté à la page et au total', async () => {
     const findMany = vi.fn(async () => [])
@@ -111,7 +114,7 @@ describe('listes de l\'API v1', () => {
     vi.stubGlobal('usePrisma', async () => ({ media: { findMany, count } }))
     const { listApiMedia } = await import('../server/lib/api/queries')
     const demoWhere = { createdAt: { lte: new Date(REFERENCE_AT) } }
-    await listApiMedia('p1', apiMediaListQuerySchema.parse({ withTotal: 'true' }), true, null, demoWhere)
+    await listApiMedia({ ...ACCESS, publicOnly: true }, apiMediaListQuerySchema.parse({ withTotal: 'true' }), null, demoWhere)
     const expected = JSON.stringify({ AND: [demoWhere] }).slice(1, -1)
     expect(JSON.stringify(findMany.mock.calls[0]![0])).toContain(expected)
     expect(JSON.stringify(count.mock.calls[0]![0])).toContain(expected)
@@ -122,7 +125,7 @@ describe('listes de l\'API v1', () => {
     vi.stubGlobal('usePrisma', async () => ({ media: { findMany, count: vi.fn() } }))
     const { listApiMedia } = await import('../server/lib/api/queries')
     const demoWhere = { createdAt: { lte: new Date(REFERENCE_AT) } }
-    await listApiMedia('p1', apiMediaListQuerySchema.parse({ ids: 'media0001,media0002' }), true, null, demoWhere)
+    await listApiMedia({ ...ACCESS, publicOnly: true }, apiMediaListQuerySchema.parse({ ids: 'media0001,media0002' }), null, demoWhere)
     expect(findMany.mock.calls[0]![0]).toMatchObject({ where: { projectId: 'p1', deletedAt: null, AND: [demoWhere] } })
   })
 
@@ -130,7 +133,7 @@ describe('listes de l\'API v1', () => {
     const findMany = vi.fn(async () => [])
     vi.stubGlobal('usePrisma', async () => ({ media: { findMany, count: vi.fn() } }))
     const { listApiMedia } = await import('../server/lib/api/queries')
-    await listApiMedia('p1', apiMediaListQuerySchema.parse({ ids: 'media0001' }), false)
+    await listApiMedia(ACCESS, apiMediaListQuerySchema.parse({ ids: 'media0001' }))
     expect(findMany.mock.calls[0]![0]).toMatchObject({ where: { projectId: 'p1', deletedAt: null, id: { in: ['media0001'] } } })
     expect(findMany.mock.calls[0]![0]).not.toHaveProperty('where.AND')
   })

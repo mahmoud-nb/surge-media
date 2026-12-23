@@ -5,6 +5,7 @@ import { DELEGATED_TOKEN_TTL } from '#shared/utils/api'
 import { acceptedMimeTypes, type MediaKind, type MediaVisibility } from '#shared/utils/media'
 import type { Media } from '../../generated/prisma/client'
 import { type DelegatedGrant, releaseDelegatedUpload, remainingDelegatedUploads, reserveDelegatedUpload } from '../access/delegated'
+import { type FolderReach, reachableFolderId } from '../access/reach'
 import { uploadRules, uploadTypeRules } from '../media/limits'
 import type { MediaProvenance, UploadOptions } from '../media/service'
 import { type ReceivedUpload, receiveUpload } from '../media/upload'
@@ -41,6 +42,15 @@ export function toMetadataInput(fields: ApiMediaUpdate, imposed: { visibility?: 
     ...(folderId === undefined ? {} : { folderId }),
     ...(fields.focalPoint === undefined ? {} : { focalPoint: fields.focalPoint }),
   }
+}
+
+/**
+ * Dossier d'une saisie ramené à la part atteinte par un jeton limité (reach.ts) : `null` désigne son dossier, un autre
+ * dossier répond 404 FOLDER_NOT_FOUND. `creating` : sans dossier demandé, un nouveau média va dans celui du jeton.
+ */
+export function withinReach(input: MediaMetadataInput, reach: FolderReach | null, creating = false): MediaMetadataInput {
+  if (!reach || (input.folderId === undefined && !creating)) return input
+  return { ...input, folderId: reachableFolderId(reach, input.folderId ?? null) }
 }
 
 /**

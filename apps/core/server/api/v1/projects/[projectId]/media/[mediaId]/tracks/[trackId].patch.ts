@@ -29,8 +29,8 @@ defineRouteMeta({
 
 /** PATCH /api/v1/projects/:projectId/media/:mediaId/tracks/:trackId — métadonnées d'une piste (portée media:write). */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   const body = await readApiBody(event, apiTextTrackUpdateSchema)
   const track = await updateTextTrack(media, getRouterParam(event, 'trackId') ?? '', toTrackUpdate(body), requestActor(event))

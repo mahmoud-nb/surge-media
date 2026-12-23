@@ -191,13 +191,15 @@ app.post('/api/surge-media/token', async (req, res) => {
     scopes: UPLOAD_SCOPES, // project:read, media:read, media:upload
     subject: String(user.id),
     origin: 'https://www.example.com',
+    // Un dossier par client : folderId limite la lecture et l'envoi à ce dossier
+    // folderId: user.mediaFolderId,
     // Facultatif : types, visibility, folderId
     upload: { maxFiles: 10, maxSize: 50 * 1024 * 1024 },
   }))
 })
 ```
 
-Le plugin reçoit alors ses jetons de cette route : `getToken: () => fetch('/api/surge-media/token', { method: 'POST' }).then(r => r.json())`. `@surge-media/client/server` refuse de s’exécuter dans un navigateur ; l’entrée principale ne l’importe jamais. `maxFiles` compte par jeton : un jeton renouvelé repart de zéro, gardez donc un éventuel quota par utilisateur dans votre application.
+Le plugin reçoit alors ses jetons de cette route : `getToken: () => fetch('/api/surge-media/token', { method: 'POST' }).then(r => r.json())`. Avec `media:read`, un jeton lit tous les médias du projet, privés compris : si vos clients ne doivent pas voir les fichiers des autres, [limitez-le à un dossier](../../guides/security/#limiter-un-jeton-à-un-dossier). `@surge-media/client/server` refuse de s’exécuter dans un navigateur ; l’entrée principale ne l’importe jamais. `maxFiles` compte par jeton : un jeton renouvelé repart de zéro, gardez donc un éventuel quota par utilisateur dans votre application.
 
 Depuis un autre langage, appelez directement l’API :
 
@@ -250,6 +252,14 @@ Il gère la revalidation par ETag, le renouvellement des jetons délégués et l
 Avec `createSurgeClient({ …, analytics: true })`, `client.analytics` mesure les [vues et lectures](#vues-et-lectures) de vos propres éléments : `observeView(element, mediaId)`, `trackPlayback(videoOrAudio, mediaId)` et `record(event)` renvoient chacune une fonction qui arrête la mesure, et `flush()` envoie la file tout de suite.
 
 Pour l’envoi, `client.media.upload()` envoie un fichier (avec sa progression dans un navigateur), `client.uploadRules()` lit les règles du jeton, `checkFile()` et `acceptAttribute()` les appliquent, et `createUploadQueue()` est la file sans framework sur laquelle repose `SmUploader`. Sur votre serveur, `@surge-media/client/server` émet les jetons délégués et vérifie les [webhooks](../../guides/webhooks/) (`verifyWebhook()`).
+
+Pour écrire votre propre médiathèque ou votre propre sélecteur (depuis la version 0.5.0) :
+
+- `client.folders` liste, crée, renomme, déplace et supprime des dossiers ; `buildFolderTree()`, `folderPath()` et `folderMoveTargets()` en tirent l’arbre, le fil d’Ariane et les déplacements possibles.
+- `createMediaList()` gère une liste paginée : filtres imposés par votre application et filtres de l’utilisateur, recherche envoyée à la fin de la frappe, page suivante, erreur à réessayer, ajout ou retrait d’un média sans tout relire.
+- `createMediaSelection()` garde les médias choisis dans l’ordre, avec un maximum. Elle ne retire jamais seule un identifiant : un média supprimé est signalé `missing`.
+
+Les deux publient leur état avec `subscribe()`. Tant qu’un abonné écoute, elles relisent les URL signées avant leur échéance et suivent la préparation des vidéos et des sons. `media.list({ kind: ['image', 'video'] })` demande plusieurs genres à la fois ; un serveur antérieur à la 0.5.0 répond `400`.
 
 La logique des composants est elle aussi dans le client, commune à toutes les librairies : réglages d’affichage du projet (`displaySettings()`), texte alternatif et repli d’une image (`resolveAltText()`, `nextImageStage()`), balises `<source>` d’un `<picture>` (`pictureSources()`), affiche, messages et nouvel essai d’une vidéo (`videoPoster()`, `heldVideoDelay()`), sources, pochette et transcription d’un son (`audioSources()`, `audioCoverSource()`, `bindTranscript()`), état du traitement, affichage de l’envoi, textes en français et en anglais (`createTranslate()`), icônes (`ICONS`) et styles en ligne (`cssText()` pour les frameworks à styles en texte). Le thème aussi : `@surge-media/client/style.css` (classes `sm-*`, jetons `--sm-*`). `@surge-media/vue` n’y ajoute que le rendu et la réactivité.
 

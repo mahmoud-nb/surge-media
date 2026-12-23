@@ -9,6 +9,12 @@
  */
 export { ANALYTICS_BATCH_SIZE, ANALYTICS_FLUSH_MS, createSurgeAnalytics, DISABLED_ANALYTICS, playedSeconds, resolveAnalyticsOptions } from './analytics'
 export type { AnalyticsEnvironment, AnalyticsOptions, SignalEvent, SignalEventType, SurgeAnalytics } from './analytics'
+export { buildFolderTree, flattenFolders, FOLDER_MAX_DEPTH, folderDescendants, folderMoveTargets, folderPath, folderPathLabel } from './browse/folders'
+export type { FolderRow, FolderTree } from './browse/folders'
+export { createMediaList, mergeMediaFilters } from './browse/media-list'
+export type { MediaListFilters, MediaListOptions, MediaListState, MediaListStatus, MediaListStore } from './browse/media-list'
+export { createMediaSelection } from './browse/selection'
+export type { MediaSelection, MediaSelectionOptions, MediaSelectionState, SelectionEntry, SelectionResult, SelectionStatus } from './browse/selection'
 export { createSurgeClient, normalizeBaseUrl } from './client'
 export type { PosterOptions, SurgeClient, SurgeClientOptions, UploadOptions } from './client'
 export { decodeDelegatedToken } from './credentials'

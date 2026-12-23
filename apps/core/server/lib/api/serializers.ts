@@ -7,6 +7,7 @@ import type { TransformFormat, TransformPolicy } from '#shared/utils/transforms'
 import { API_TAG_VIEWER, type TagColor, tagLevel, visibleTags } from '#shared/utils/tags'
 import { apiProcessingStatus, VIDEO_JOB_ERROR_CODES, type VideoJobErrorCode } from '#shared/utils/video-processing'
 import type { Media, MediaJob, MediaStream, MediaTextTrack, Tag } from '../../generated/prisma/client'
+import { type FolderReach, shownFolderId } from '../access/reach'
 import { alignedExpiry, signMediaAccess, type SignedAccess } from '../media/signing'
 import { PROCESSING_INCLUDE, type ProcessingRelations, type SourceMedia, type SourceRendition, playbackSources } from '../media/sources'
 import { findHlsStream } from '../media/streaming'
@@ -52,7 +53,7 @@ export function toApiTag(tag: Tag, mediaCount?: number): ApiTag {
 }
 
 /** Identité qui lit une représentation : seul son type compte. */
-export type CredentialViewer = { type: ApiCredentialType }
+export type CredentialViewer = { type: ApiCredentialType, delegated?: { folderId: string | null } | null }
 
 /**
  * La référence d'origine d'un média importé (ancien chemin, ancienne URL, identifiant interne du système
@@ -96,7 +97,7 @@ export function toApiMedia(media: ApiMediaRecord, base: string, expires: number,
     height: media.height,
     duration: media.duration,
     version: media.version,
-    folderId: media.folderId,
+    folderId: shownFolderId(viewer?.delegated?.folderId, media.folderId),
     tags: toApiTags(media.tags),
     url: `${base}${mediaPath(media)}${fileQuery}`,
     sources: apiPlaybackSources(media, media.renditions, base, fileQuery),
@@ -238,10 +239,10 @@ export function toApiPreset(preset: PresetSummary): ApiPreset {
   return { name: preset.name, transformation: preset.transformation, description: preset.description, level: preset.level }
 }
 
-export function toApiFolder(folder: { id: string, parentId: string | null, name: string, createdAt: Date, updatedAt: Date }): ApiFolder {
+export function toApiFolder(folder: { id: string, parentId: string | null, name: string, createdAt: Date, updatedAt: Date }, reach: Pick<FolderReach, 'rootId'> | null = null): ApiFolder {
   return {
     id: folder.id,
-    parentId: folder.parentId,
+    parentId: shownFolderId(reach?.rootId, folder.parentId),
     name: folder.name,
     createdAt: folder.createdAt.toISOString(),
     updatedAt: folder.updatedAt.toISOString(),
@@ -288,10 +289,12 @@ function processingTag(media: EtagMedia): string {
  * chargement (calculé une fois par version, sans changer la date) ; pour un média privé, aussi l'échéance des
  * URL signées (une réponse 304 ne doit pas prolonger des URL expirées).
  */
-export function mediaEtag(media: EtagMedia, expires: number): string {
+export function mediaEtag(media: EtagMedia & { folderId?: string | null }, expires: number, viewer: CredentialViewer | null = null): string {
   const bucket = media.visibility === 'PRIVATE' ? `-${expires}` : ''
   const placeholder = media.placeholderVersion === media.version ? '-p' : ''
-  return `W/"${media.id}-${media.version}-${media.updatedAt.getTime()}${placeholder}${processingTag(media)}${tagsTag(media)}${bucket}"`
+  // Jeton limité à un dossier : `folderId` d'un média de sa racine y vaut null (reach.ts).
+  const root = viewer?.delegated?.folderId && viewer.delegated.folderId === media.folderId ? '-r' : ''
+  return `W/"${media.id}-${media.version}-${media.updatedAt.getTime()}${placeholder}${processingTag(media)}${tagsTag(media)}${root}${bucket}"`
 }
 
 /**

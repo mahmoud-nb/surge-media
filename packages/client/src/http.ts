@@ -9,9 +9,14 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
+/** Méthodes d'écriture des appels JSON. */
+export type WriteMethod = 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+
 export interface HttpClient {
   /** Lecture JSON (GET), revalidée par ETag : une réponse 304 rend la copie gardée. */
   get: <T>(path: string, query?: Query, options?: RequestOptions) => Promise<T>
+  /** Écriture JSON ; `undefined` pour une réponse sans contenu (204). Jamais réessayée, sauf jeton expiré. */
+  send: <T>(method: WriteMethod, path: string, body?: unknown, options?: RequestOptions & { query?: Query }) => Promise<T>
   /** Envoi d'un fichier (`multipart/form-data`) avec progression ; réponse JSON. */
   upload: <T>(path: string, request: MultipartRequest) => Promise<T>
 }
@@ -58,14 +63,11 @@ export function createHttpClient(options: HttpOptions): HttpClient {
     while (cache.size > cacheSize) cache.delete(cache.keys().next().value!)
   }
 
-  async function send(url: string, cacheKey: string, signal: AbortSignal | undefined): Promise<Response> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
+  async function request(url: string, init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> }): Promise<Response> {
     const authorization = await credential.authorization()
-    if (authorization) headers.Authorization = authorization
-    const cached = cache.get(cacheKey)
-    if (cached) headers['If-None-Match'] = cached.etag
+    const headers: Record<string, string> = { Accept: 'application/json', ...(authorization ? { Authorization: authorization } : {}), ...init.headers }
     try {
-      return await fetchImpl(url, { method: 'GET', headers, signal })
+      return await fetchImpl(url, { ...init, headers })
     }
     catch (error) {
       if (isAbort(error)) throw error
@@ -78,7 +80,8 @@ export function createHttpClient(options: HttpOptions): HttpClient {
       const url = `${apiBaseUrl}${path}${queryString(query)}`
       for (let attempt = 0; ; attempt++) {
         const cacheKey = `${credential.identity()} ${url}`
-        const response = await send(url, cacheKey, requestOptions.signal)
+        const known = cache.get(cacheKey)
+        const response = await request(url, { method: 'GET', headers: known ? { 'If-None-Match': known.etag } : {}, signal: requestOptions.signal })
         if (response.status === 304) {
           const cached = cache.get(cacheKey)
           if (cached) {
@@ -98,6 +101,25 @@ export function createHttpClient(options: HttpOptions): HttpClient {
         const etag = response.headers.get('etag')
         if (etag) remember(cacheKey, etag, body)
         return body
+      }
+    },
+
+    async send<T>(method: WriteMethod, path: string, body?: unknown, requestOptions: RequestOptions & { query?: Query } = {}): Promise<T> {
+      const url = `${apiBaseUrl}${path}${queryString(requestOptions.query)}`
+      for (let attempt = 0; ; attempt++) {
+        const response = await request(url, {
+          method,
+          signal: requestOptions.signal,
+          ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+        })
+        if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T
+        const error = await errorFromResponse(response)
+        // Refusé avant toute écriture : seul cas où recommencer ne peut rien faire deux fois.
+        if (error.code === 'TOKEN_EXPIRED' && credential.kind === 'delegated' && attempt === 0) {
+          credential.invalidate()
+          continue
+        }
+        throw error
       }
     },
 

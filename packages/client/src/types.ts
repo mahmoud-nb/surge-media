@@ -198,9 +198,10 @@ export interface MediaList {
 
 export interface MediaListQuery {
   q?: string
-  kind?: MediaKind
+  /** Un genre ou plusieurs (plusieurs : core 0.5.0 ; un core plus ancien répond 400 `INVALID_REQUEST`). */
+  kind?: MediaKind | readonly MediaKind[]
   visibility?: MediaVisibility
-  /** Dossier : identifiant, ou `root` pour les médias hors dossier. */
+  /** Dossier : identifiant, ou `root` pour les médias hors dossier (ceux du dossier du jeton, s'il y est limité). */
   folder?: string
   recursive?: boolean
   /** Étiquettes (slugs) : seulement les médias qui les portent, selon `tagMatch` ; absent = tous les médias. */
@@ -213,6 +214,15 @@ export interface MediaListQuery {
   limit?: number
   cursor?: string
   withTotal?: boolean
+}
+
+/** Dossier d'un projet ; avec un jeton limité à un dossier, `parentId: null` désigne ce dossier. */
+export interface Folder {
+  id: string
+  parentId: string | null
+  name: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Project {
@@ -307,6 +317,8 @@ export interface Me {
   delegated: {
     subject: string | null
     origin: string | null
+    /** Dossier auquel le jeton est limité, avec ses sous-dossiers ; null : tout le projet. Absent avant core 0.5.0. */
+    folderId: string | null
     upload: UploadConstraints | null
   } | null
   user: { id: string, name: string | null } | null

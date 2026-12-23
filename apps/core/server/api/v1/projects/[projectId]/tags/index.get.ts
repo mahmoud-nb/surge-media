@@ -1,5 +1,6 @@
 import { apiTagListQuerySchema } from '#shared/schemas/api'
 import { API_TAG_VIEWER } from '#shared/utils/tags'
+import { reachWhere } from '../../../../../lib/access/reach'
 import { defineApiHandler, parseApiQuery, requireApiProject } from '../../../../../lib/api/context'
 import { apiProblem } from '../../../../../lib/api/problem'
 import { etagMatches, toApiTag, weakEtag } from '../../../../../lib/api/serializers'
@@ -37,19 +38,20 @@ defineRouteMeta({
  * Mode démo, sans session : comptes limités aux médias de référence (DM8), comme la liste des médias.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project, publicOnly } = await requireApiProject(event, principal, 'media:read')
+  const { project, publicOnly, reach } = await requireApiProject(event, principal, 'media:read')
   const query = parseApiQuery(event, apiTagListQuerySchema)
   if (publicOnly && !project.publicListing) {
     throw apiProblem('LISTING_DISABLED', 'This project does not allow listing with a publishable key.')
   }
   const space = { type: 'project' as const, id: project.id }
   const demoWhere = query.withCounts ? await demoVisibleMediaWhere(event) : null
-  const etag = weakEtag(['tags', project.id, await getRevision(space), await getGlobalTagsRevision(), Boolean(query.withCounts), ...(demoWhere ? ['demo-reference'] : [])])
+  const etag = weakEtag(['tags', project.id, await getRevision(space), await getGlobalTagsRevision(), Boolean(query.withCounts), ...(demoWhere ? ['demo-reference'] : []), ...(reach && query.withCounts ? ['folder', reach.rootId] : [])])
   setResponseHeader(event, 'ETag', etag)
   if (etagMatches(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
     return null
   }
-  const { tags, counts } = await listTagRecords({ projectId: project.id, viewer: API_TAG_VIEWER, counts: query.withCounts ? 'project' : 'none', mediaWhere: demoWhere })
+  const restrictions = [demoWhere, query.withCounts ? reachWhere(reach) : null].filter(where => where !== null)
+  const { tags, counts } = await listTagRecords({ projectId: project.id, viewer: API_TAG_VIEWER, counts: query.withCounts ? 'project' : 'none', mediaWhere: restrictions.length ? { AND: restrictions } : null })
   return { items: tags.map(tag => toApiTag(tag, counts ? counts.get(tag.id) ?? 0 : undefined)) }
 })

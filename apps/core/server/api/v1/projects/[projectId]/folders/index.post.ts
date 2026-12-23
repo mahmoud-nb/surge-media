@@ -1,4 +1,5 @@
 import { apiFolderCreateSchema } from '#shared/schemas/api'
+import { reachableFolderId } from '../../../../../lib/access/reach'
 import { defineApiHandler, readApiBody, requireApiProject } from '../../../../../lib/api/context'
 import { toApiFolder } from '../../../../../lib/api/serializers'
 import { createFolder } from '../../../../../lib/folders/service'
@@ -39,9 +40,9 @@ defineRouteMeta({
  * 422 FOLDER_DEPTH_EXCEEDED.
  */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
+  const { project, reach } = await requireApiProject(event, principal, 'media:write')
   const body = await readApiBody(event, apiFolderCreateSchema)
-  const folder = await createFolder({ type: 'project', id: project.id }, body)
+  const folder = await createFolder({ type: 'project', id: project.id }, { ...body, parentId: reachableFolderId(reach, body.parentId ?? null) })
   setResponseStatus(event, 201)
-  return toApiFolder(folder)
+  return toApiFolder(folder, reach)
 })

@@ -118,7 +118,7 @@ describe('règles d\'envoi effectives (GET /me, ED29)', () => {
   it('contrat : réponse de /me valide avec ou sans règles', () => {
     const me = {
       credential: { id: 'jti-1', type: 'delegated', name: 'Delegated token', prefix: 'sm_dt_', environment: 'production', scopes: ['media:upload'], expiresAt: '2026-10-17T10:15:00.000Z', createdAt: '2026-10-17T10:00:00.000Z' },
-      delegated: { subject: 'user-42', origin: null, upload: { maxFiles: 5 } },
+      delegated: { subject: 'user-42', origin: null, folderId: null, upload: { maxFiles: 5 } },
       user: null,
       project: { id: 'p1', name: 'Site', slug: 'site', archived: false },
       access: null,

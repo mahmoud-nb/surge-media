@@ -26,12 +26,12 @@ defineRouteMeta({
 
 /** DELETE /api/v1/projects/:projectId/media/:mediaId/poster — retire l'affiche d'une vidéo ou d'un son (portée media:write). → Media */
 export default defineApiHandler(async (event, principal) => {
-  const { project } = await requireApiProject(event, principal, 'media:write')
-  const media = await findApiMedia(project.id, getRouterParam(event, 'mediaId') ?? '', false)
+  const access = await requireApiProject(event, principal, 'media:write')
+  const media = await findApiMedia(access, getRouterParam(event, 'mediaId') ?? '')
   if (!media) throw apiProblem('MEDIA_NOT_FOUND')
   if (!POSTER_KINDS.includes(media.kind)) throw apiProblem('KIND_MISMATCH', 'Only videos and audio files have a poster image.')
   const updated = await removeMediaPoster(media, requestActor(event))
   const expires = apiLinkExpiry()
-  setResponseHeader(event, 'ETag', mediaEtag(updated, expires))
+  setResponseHeader(event, 'ETag', mediaEtag(updated, expires, principal))
   return toApiMedia(updated, mediaBaseUrl(event), expires, principal)
 })
