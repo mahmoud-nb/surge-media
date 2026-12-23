@@ -15,7 +15,7 @@ function processing(status: MediaProcessing['status'], extra: Partial<MediaProce
   return { status, progress: null, error: null, updatedAt: '2026-01-01T00:00:00.000Z', ...extra }
 }
 
-/** Vidéo sans source lisible : seules restent l'affiche et l'état du traitement. */
+/** Vidéo ou son sans source lisible : seuls restent l'affiche (ou la pochette) et l'état du traitement. */
 function withoutSources(media: Media, state: MediaProcessing): Media {
   return { ...media, sources: [], streaming: null, processing: state }
 }
@@ -52,6 +52,19 @@ export const VIDEO_FAILED: ScenarioDoc = {
   apply: media => withoutSources(media, processing('failed', { error: 'CONVERSION_FAILED' })),
 }
 
+export const AUDIO_PENDING: ScenarioDoc = {
+  id: 'pending',
+  title: { fr: 'Son en attente de conversion', en: 'Audio waiting for conversion' },
+  apply: media => withoutSources(media, processing('pending')),
+  props: { watch: false },
+}
+
+export const AUDIO_FAILED: ScenarioDoc = {
+  id: 'failed',
+  title: { fr: 'Conversion échouée', en: 'Conversion failed' },
+  apply: media => withoutSources(media, processing('failed', { error: 'NO_AUDIO_TRACK' })),
+}
+
 export const NO_POSTER: ScenarioDoc = {
   id: 'no-poster',
   title: { fr: 'Sans affiche ni pochette', en: 'No poster or cover' },
@@ -77,7 +90,7 @@ export const UNPLAYABLE: ScenarioDoc = {
 
 export const IMAGE_SCENARIOS = [DERIVED_MISSING, ALL_MISSING] as const
 export const VIDEO_SCENARIOS = [VIDEO_PENDING, VIDEO_PROCESSING, VIDEO_FAILED, NO_POSTER, NO_TEXT_TRACKS, UNPLAYABLE] as const
-export const AUDIO_SCENARIOS = [NO_POSTER, NO_TEXT_TRACKS, UNPLAYABLE] as const
+export const AUDIO_SCENARIOS = [AUDIO_PENDING, AUDIO_FAILED, NO_POSTER, NO_TEXT_TRACKS, UNPLAYABLE] as const
 
 /** États de \`SmProcessingStatus\`, appliqués à la vidéo choisie. */
 export const STATUS_SCENARIOS: readonly ScenarioDoc[] = [

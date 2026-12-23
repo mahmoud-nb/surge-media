@@ -28,7 +28,8 @@ and upload files.
 - **Component logic** shared by every component library (Vue today, React and Svelte next, or your own): French
   (default) and English strings (`createTranslate()`), icon paths (`ICONS`), image attributes and inline styles
   (`imageSource()`, `pictureSources()`, `thumbnailSource()`, `imageStyle()`), alternative text and fallback steps,
-  video poster and retry after a `503`, audio sources, cover and synchronized transcript (`bindTranscript()`),
+  video poster and retry after a `503`, audio sources, cover, message while the
+  server converts a file (`audioPlayable()`, `audioMessageKey()`) and synchronized transcript (`bindTranscript()`),
   processing status, upload help and actions. Inline styles are camelCase
   objects (Vue and React) or text with `cssText()`.
 - **Views and playbacks** (SurgeMedia 0.4.0 or later, off by default): with `analytics: true`, `client.analytics`

@@ -3,7 +3,7 @@ import type { IconName } from './icons'
 import type { Translate } from './i18n'
 
 /**
- * Logique de l'état du traitement d'une vidéo sans framework : icône fixe par état (aucune animation
+ * Logique de l'état du traitement d'une vidéo ou d'un son sans framework : icône fixe par état (aucune animation
  * continue, WCAG 2.2.2), avancement, raison d'un échec, annonces aux seules transitions.
  */
 
@@ -15,7 +15,7 @@ export const PROCESSING_ICONS: Readonly<Record<ProcessingStatus, IconName>> = {
   failed: 'triangle-alert',
 }
 
-/** État à montrer : en attente, en cours ou en échec (rien pour une vidéo prête ou une image). */
+/** État à montrer : en attente, en cours ou en échec (rien pour un média prêt ou une image). */
 export function processingVisible(processing: MediaProcessing | null | undefined): processing is MediaProcessing {
   return processing ? processing.status !== 'ready' : false
 }
@@ -35,7 +35,7 @@ export function processingReason(processing: MediaProcessing | null | undefined,
 }
 
 /**
- * Annonce polie (`role="status"`) d'un changement d'état : début du traitement, vidéo prête (après un état
+ * Annonce polie (`role="status"`) d'un changement d'état : début du traitement, média prêt (après un état
  * connu : pas au premier rendu), échec ; null pour les autres changements (avancement…).
  */
 export function processingAnnouncementKey(next: ProcessingStatus | null, previous: ProcessingStatus | null | undefined): string | null {

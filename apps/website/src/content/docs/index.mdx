@@ -91,7 +91,7 @@ import CtaBand from '../../components/landing/CtaBand.astro';
       Dev, staging and production read the same media library. Environment-tagged API keys per project: no more re-uploading assets or syncing buckets between stages.
     </Feature>
     <Feature icon="setting" title="Processing on demand">
-      Resize, crop, focal point, AVIF and WebP: just change the URL, and Sharp does the work, with a blurred placeholder shown while each image loads. Video renditions (H.264, AV1), adaptive HLS streaming, posters and subtitles with FFmpeg, off the request path.
+      Resize, crop, focal point, AVIF and WebP: just change the URL, and Sharp does the work, with a blurred placeholder shown while each image loads. Video renditions (H.264, AV1), adaptive HLS streaming, posters, subtitles and audio playable everywhere with FFmpeg, off the request path.
     </Feature>
     <Feature icon="padlock" title="APIs locked down by design">
       Publishable and secret keys, scopes, expiry and rotation, CORS allow-lists, signed URLs and short-lived upload tokens. Project owners manage all of it, without filing a ticket with ops.
@@ -127,7 +127,7 @@ import CtaBand from '../../components/landing/CtaBand.astro';
     hubItems={[
       'REST API v1 — projects, media, folders, tags',
       'URL transformations — /m/…',
-      'Video processing workers',
+      'Video and audio processing workers',
       'Admin UI, roles & audit log',
     ]}
     infraLabel="Your infrastructure"
@@ -228,7 +228,7 @@ docker run -d --name surge-media -p 127.0.0.1:3000:3000 \
 <TabItem label="Compose + PostgreSQL" icon="seti:config">
 
 ```bash
-# Web server + video worker + PostgreSQL 17, from the repository's docker/ folder
+# Web server + worker + PostgreSQL 17, from the repository's docker/ folder
 POSTGRES_PASSWORD='change-me' docker compose -f docker/compose.postgres.yaml up -d
 ```
 

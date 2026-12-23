@@ -19,7 +19,7 @@
 
 **Self-hosted media platform**: store, transform and deliver your images, videos and audio from your own servers,
 under your own domain, through one secure headless API. It provides an administration interface for your teams and a
-REST API for your applications, with on-the-fly image transformations and video processing, no per-transformation
+REST API for your applications, with on-the-fly image transformations, video and audio processing, no per-transformation
 bill and no media leaving your infrastructure.
 
 [Website and documentation](https://mahmoud-nb.github.io/surge-media/) ·
@@ -41,7 +41,8 @@ bill and no media leaving your infrastructure.
 - **Videos**: direct delivery, posters and subtitles; optional ffmpeg processing (H.264 and AV1 renditions) in
   workers, outside the request path.
 - **Audio**: MP3, M4A, Ogg, WebM, WAV and FLAC delivered without re-encoding, metadata stripped, embedded cover as
-  poster, transcripts synchronized with playback in the Vue component.
+  poster, transcripts synchronized with playback in the Vue component; optional ffmpeg processing adds an AAC version
+  that every browser plays and accepts AIFF, WMA, AMR and CAF files.
 - **Your infrastructure**: SQLite, PostgreSQL or MySQL/MariaDB; local disk or any S3-compatible storage; npm
   package or Docker image (amd64, arm64); nothing is ever sent to the publisher.
 - **Operations**: a `surge-media` command line to set up, migrate and diagnose an installation (`surge-media
@@ -51,7 +52,7 @@ bill and no media leaving your infrastructure.
 
 | Package | Content | License |
 | --- | --- | --- |
-| [`@surge-media/core`](apps/core) | The platform: administration, API, image and video processing (npm package and Docker image `ghcr.io/mahmoud-nb/surge-media`) | BUSL-1.1 |
+| [`@surge-media/core`](apps/core) | The platform: administration, API, image, video and audio processing (npm package and Docker image `ghcr.io/mahmoud-nb/surge-media`) | BUSL-1.1 |
 | [`@surge-media/client`](packages/client) | Framework-free TypeScript client: API, responsive image, video and audio URLs, uploads, shared component logic and theme | MIT |
 | [`@surge-media/vue`](packages/vue) | Vue 3 components: images, `<picture>`, videos, audio with transcript, uploads, processing status | MIT |
 | [`apps/website`](apps/website) | Public website and documentation (Astro Starlight, English and French) | — |
@@ -79,7 +80,7 @@ npx surge-media start
 ```
 
 Then sign in at `http://localhost:3000/login`. With npm 12 or later, approve the native modules' install scripts
-first. For production, see the [installation guide](setup.md): HTTPS reverse proxy, storage, video processing,
+first. For production, see the [installation guide](setup.md): HTTPS reverse proxy, storage, video and audio processing,
 backups, updates and troubleshooting. Compose examples are in [`docker/`](docker).
 
 ## Developing

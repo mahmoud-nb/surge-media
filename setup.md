@@ -24,9 +24,9 @@ An installation has up to four parts:
 | Part | Role | Required |
 | --- | --- | --- |
 | Web server | Administration interface (`/admin`), REST API (`/api/v1`), media delivery (`/m/…`), health probe (`/api/health`), Prometheus metrics (`/metrics`, optional) | Yes |
-| Database | Users, projects, media metadata, settings, audit log, video job queue | Yes: SQLite (built in), PostgreSQL, or MySQL/MariaDB |
+| Database | Users, projects, media metadata, settings, audit log, processing job queue | Yes: SQLite (built in), PostgreSQL, or MySQL/MariaDB |
 | Media storage | Original files and generated derivatives | Yes: local disk or any S3-compatible bucket |
-| Video worker | Runs ffmpeg jobs outside the web server | Optional (`external` video processing mode) |
+| Worker | Runs ffmpeg jobs (videos and audio) outside the web server | Optional (`external` processing mode) |
 
 The same build serves all three databases: switching provider needs no rebuild. Every setting comes from
 environment variables, read once at startup.
@@ -40,7 +40,7 @@ environment variables, read once at startup.
 | Node.js (npm method) | 24 or later | npm 11 or 12 |
 | Database | SQLite (bundled), PostgreSQL, MySQL or MariaDB | Verified with PostgreSQL 17 and MariaDB 11; MySQL 8 is supported but not yet verified |
 | Object storage | Optional: AWS S3 or an S3-compatible service (Cloudflare R2, MinIO, Scaleway, OVHcloud, Backblaze B2…) | Verified so far against an S3 emulator; please report any provider issue |
-| ffmpeg and ffprobe | 6 or later, with the `libx264` and `aac` encoders | Only for video processing; included in the full Docker image (ffmpeg 7.1) |
+| ffmpeg and ffprobe | 6 or later, with the `libx264` and `aac` encoders | Only for video and audio processing; included in the full Docker image (ffmpeg 7.1) |
 | Reverse proxy | nginx, Caddy, Traefik, or a load balancer | Required in production for HTTPS (§ 11) |
 
 **Sizing: starting points, to be measured on your own hardware.** In load tests, one busy server process used
@@ -52,14 +52,14 @@ when processing is on) about 2.3 times as much, and 1.4 GiB of memory.
 | --- | --- | --- | --- |
 | Evaluation, pilot | 1 vCPU | 1 GB | Media + database + temporary space for uploads |
 | Production, images only | 2 vCPU | 2 GB | Same, plus derivatives (several small files per image) |
-| Production with video processing | 4 vCPU or more | 4 GB + 1.5 GB per concurrent video job | Plus, per processed video, its renditions and streaming package (about 1.4 times the 1080p file), and temporary space per job (§ 10) |
+| Production with video and audio processing | 4 vCPU or more | 4 GB + 1.5 GB per concurrent video job | Plus, per processed video, its renditions and streaming package (about 1.4 times the 1080p file), about 1 MB per minute of converted audio, and temporary space per job (§ 10) |
 
 Uploads are written to the system temporary directory (`TMPDIR`) before they reach the storage: plan for
 *simultaneous uploads × maximum upload size* of free space there.
 
 ## 3. Choosing an installation method
 
-| Method | Best for | Database | Video processing |
+| Method | Best for | Database | Video and audio processing |
 | --- | --- | --- | --- |
 | Docker Compose, SQLite (`docker/compose.sqlite.yaml`) | One server, moderate traffic, simplest operations | SQLite in the data volume | `off` or `embedded` |
 | Docker Compose, PostgreSQL (`docker/compose.postgres.yaml`) | Production with videos, room to grow | PostgreSQL 17 container | `external`, with a worker container |
@@ -73,7 +73,7 @@ Each release publishes multi-architecture images (amd64, arm64) on GitHub Contai
 
 | Image | Content |
 | --- | --- |
-| `ghcr.io/mahmoud-nb/surge-media:<version>` (such as `0.1.0`), `:<major>.<minor>`, `:latest` | Full image, with ffmpeg 7.1 (H.264, AAC, SVT-AV1, Opus): video processing available |
+| `ghcr.io/mahmoud-nb/surge-media:<version>` (such as `0.1.0`), `:<major>.<minor>`, `:latest` | Full image, with ffmpeg 7.1 (H.264, AAC, SVT-AV1, Opus): video and audio processing available |
 | The same tags with `-slim` (`0.1.0-slim`, `latest-slim`) | Without ffmpeg: `NUXT_VIDEO_PROCESSING` must stay `off` |
 
 Both run Debian 13 and Node.js 24 as the non-root user `node` (uid 1000), with `tini` as PID 1 and a built-in
@@ -115,7 +115,7 @@ Ready-made files are in [`docker/`](docker):
 # One container, SQLite, data in a named volume
 NUXT_SITE_URL=https://media.example.com docker compose -f docker/compose.sqlite.yaml up -d
 
-# Web server + video worker + PostgreSQL 17
+# Web server + worker + PostgreSQL 17
 POSTGRES_PASSWORD='change-me' NUXT_SITE_URL=https://media.example.com \
   docker compose -f docker/compose.postgres.yaml up -d
 ```
@@ -131,7 +131,7 @@ Variables can also live in a `docker/.env` file next to the Compose files. Usefu
 | `POSTGRES_PASSWORD` | — (required) | PostgreSQL password (PostgreSQL file only) |
 | `SURGE_MEDIA_PORT` | `3000` | Port published on the host, always on `127.0.0.1`; the container listens on 3000 |
 | `SURGE_MEDIA_IMAGE` | `ghcr.io/mahmoud-nb/surge-media:latest` | Image to run, for instance a pinned version or a local build |
-| `NUXT_VIDEO_PROCESSING` | `off` (SQLite file), `external` (PostgreSQL file) | Video processing mode (§ 10) |
+| `NUXT_VIDEO_PROCESSING` | `off` (SQLite file), `external` (PostgreSQL file) | Video and audio processing mode (§ 10) |
 
 Add any other variable from § 7 to the `environment` section of the services. In the PostgreSQL file, the web
 server and the worker share the same variables and the same data volume.
@@ -146,7 +146,7 @@ The last argument of `docker run`, or `command:` in Compose, selects what the co
 | Command | Effect |
 | --- | --- |
 | `server` (default) | Applies pending migrations, then starts the web server on port 3000. In demo mode, first restores the demo snapshot (§ 7.11) |
-| `worker` | Video processing worker (`NUXT_VIDEO_PROCESSING=external`): serves `/api/health` and `/metrics` only, never migrates |
+| `worker` | Video and audio processing worker (`NUXT_VIDEO_PROCESSING=external`): serves `/api/health` and `/metrics` only, never migrates |
 | `migrate` | Applies pending migrations, then exits |
 | anything else | Executed as is (`sh`, `node -v`…) |
 
@@ -169,7 +169,7 @@ When the database is not reachable yet (database container still starting), migr
   `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`,
   `OTEL_EXPORTER_OTLP_HEADERS`, `NUXT_ALERTS_WEBHOOK_SECRET`. Example:
   `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
-- Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running video job is
+- Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running job is
   handed back to the queue cleanly.
 
 ## 5. Installing with the npm package
@@ -249,7 +249,7 @@ journalctl -u surge-media -f
 clean shutdown, and exits with code 1 when its port is already taken. Variables set in the service environment
 take precedence over `.env`.
 
-For video processing in `external` mode, add a second unit running `surge-media worker` (port 3001 by default,
+For video and audio processing in `external` mode, add a second unit running `surge-media worker` (port 3001 by default,
 `WORKER_PORT`), in the same directory.
 
 ### 5.3 Command-line interface
@@ -258,7 +258,7 @@ For video processing in `external` mode, add a second unit running `surge-media 
 | --- | --- |
 | `init` | Choose the database (`--provider sqlite\|postgresql\|mysql`, `--url`), the port (`--port`) and the public URL (`--site-url`); apply migrations; generate missing secrets; declare the use of the instance (`--usage evaluation\|community\|commercial`, § 7.10). `--yes` for non-interactive use (no usage question without `--usage`), `--skip-migrate` to only write `.env` |
 | `start` | Start the web server (`--port`, else `PORT`, else 3000) |
-| `worker` | Start a video processing worker (`--port`, else `WORKER_PORT`, else 3001) |
+| `worker` | Start a video and audio processing worker (`--port`, else `WORKER_PORT`, else 3001) |
 | `db migrate` | Apply pending migrations (after each update) |
 | `db reset` | Recreate the database schema, **deleting its data** (confirmation required; `--yes` to skip it) |
 | `user mfa-reset <email>` | Reset an account's two-factor authentication (lost phone and recovery codes, including the last administrator); `--all` for every account when `NUXT_MFA_ENCRYPTION_KEY` is lost; `--yes` to skip the confirmation |
@@ -368,7 +368,10 @@ afterwards.
 | `NUXT_MEDIA_TRANSFORM_RATE_LIMIT` | `60` | New unsigned free transformations per client IP and per minute; `0` = no limit (raise it behind a CDN) |
 | `NUXT_MEDIA_TRANSFORM_PRESET_MAX_AGE` | `604800` (7 days) | Cache lifetime of URLs using a global or project preset |
 
-### 7.6 Video processing
+### 7.6 Video and audio processing
+
+The `NUXT_VIDEO_*` names date from before audio processing: `NUXT_VIDEO_PROCESSING`, `NUXT_VIDEO_CONCURRENCY` and
+`NUXT_VIDEO_MEMORY_LIMIT` apply to both kinds.
 
 | Variable | Default | Role |
 | --- | --- | --- |
@@ -380,14 +383,15 @@ afterwards.
 | `NUXT_VIDEO_RENDITION` | `auto` | H.264 rendition: `auto` (only when useful: HEVC, 4K, HDR…), `always`, `never` (except converted formats) |
 | `NUXT_VIDEO_PRESET`, `NUXT_VIDEO_CRF` | `veryfast`, `23` | x264 preset (`ultrafast` … `veryslow`) and quality (0 to 51, lower = better and heavier) |
 | `NUXT_VIDEO_AV1` | `off` | Also produce an AV1/Opus rendition (`on`; needs `libsvtav1` and `libopus`) |
-| `NUXT_VIDEO_MAX_DURATION` | `10800` (3 h) | Longest video re-encoded, in seconds |
+| `NUXT_AUDIO_RENDITION` | `auto` | AAC version of audio files (§ 10.2): `auto` (only when useful: Ogg, WebM, ALAC, or WAV and FLAC above 320 kbit/s), `always`, `never` (except converted formats) |
+| `NUXT_VIDEO_MAX_DURATION` | `10800` (3 h) | Longest video re-encoded, in seconds. Audio files have a fixed limit of 24 hours |
 | `NUXT_VIDEO_MEMORY_LIMIT` | `4096` | MiB of address space per ffmpeg run (Linux, `prlimit`); `0` = no limit |
 | `NUXT_VIDEO_HLS` | `auto` | Adaptive streaming (HLS, § 10.1): `auto` (videos of at least `NUXT_VIDEO_HLS_MIN_DURATION` seconds that give at least two renditions), `always`, `off` |
 | `NUXT_VIDEO_HLS_MIN_DURATION` | `30` | Shortest video streamed in `auto` mode, in seconds |
 | `NUXT_VIDEO_HLS_LADDER` | `1080,720,480,360` | Streaming renditions (short side, in pixels), among these four values |
 
-An invalid `NUXT_VIDEO_*` value falls back to its default, with a warning at startup. Each process applies its
-own variables: give workers the same values as the web server.
+An invalid `NUXT_VIDEO_*` or `NUXT_AUDIO_*` value falls back to its default, with a warning at startup. Each process
+applies its own variables: give workers the same values as the web server.
 
 ### 7.7 API rate limits
 
@@ -718,7 +722,7 @@ use if the new file is unreadable. The country is that of the address SurgeMedia
 | --- | --- | --- |
 | `NUXT_METRICS_TOKEN` | empty | Token that `GET /metrics` requires (`Authorization: Bearer …`). Empty: the route does not exist (`404`). Use at least 32 random characters, for example `openssl rand -hex 32` |
 
-Every process (web server, video workers) serves its own metrics with the same token: see § 14.1.
+Every process (web server, workers) serves its own metrics with the same token: see § 14.1.
 
 ### 7.15 Logs
 
@@ -910,42 +914,42 @@ check the result before loading it (`nginx -t`, `caddy validate`, `apachectl con
   there. Keep the former location readable until your application points to the new URLs, then remove it.
 - When the server has neither `NUXT_SITE_URL` nor `NUXT_MEDIA_PUBLIC_URL`, pass `--public-url` so that the mapping
   table holds your public domain.
-- SVG, HEIC and TIFF files are not accepted; MKV, AVI and similar videos only while video processing is active
-  (§ 10). `import plan` lists what it leaves out in `<manifest>.rejected.csv`.
+- SVG, HEIC and TIFF files are not accepted; formats that need converting (MKV, AVI, AIFF, WMA…) only while
+  processing is active (§ 10). `import plan` lists what it leaves out in `<manifest>.rejected.csv`.
 - With Docker, run it from the host with Node.js, or in the container when the files are mounted in it:
   `docker compose exec -e SURGE_MEDIA_API_KEY surge-media node node_modules/@surge-media/core/dist/cli/index.mjs import run /import/uploads.csv`.
 
-## 10. Video processing
+## 10. Video and audio processing
 
-Without video processing (default `off`), MP4, WebM and QuickTime files are stored and delivered as uploaded;
+Without processing (default `off`), MP4, WebM and QuickTime files are stored and delivered as uploaded;
 MP4 and MOV files are only prepared for streaming (index at the start, location and device data removed),
 without re-encoding.
 
-Audio files (MP3, M4A, Ogg, WebM audio, WAV, FLAC) never go through ffmpeg, whatever the mode: they are recognised
-and analysed by the web server, their metadata is removed at upload (`NUXT_MEDIA_AUDIO_PREPARE`, § 7.5), their
-embedded cover becomes the poster image, and they are delivered without re-encoding. An MP4 or WebM file without a
-video track is stored as audio.
+Audio files (MP3, M4A, Ogg, WebM audio, WAV, FLAC) are recognised and analysed by the web server, whatever the mode:
+their metadata is removed at upload (`NUXT_MEDIA_AUDIO_PREPARE`, § 7.5), their embedded cover becomes the poster
+image, and the original is delivered without re-encoding. An MP4 or WebM file without a video track is stored as audio.
 
 With processing enabled, SurgeMedia uses the system's ffmpeg, outside the request path, to remove GPS data
 tracks, repair browser-recorded WebM files, extract a poster, produce an H.264 rendition when the original is
 not widely playable (HEVC, 4K, HDR…), optionally an AV1 rendition, and accept more formats (MKV, AVI, 3GP,
-MPEG-TS, OGV, WMV), converted on upload.
+MPEG-TS, OGV, WMV), converted on upload. Audio files that need it also get an AAC version that every browser plays, and
+more audio formats are accepted (§ 10.2).
 
 | Mode | Who runs the jobs | Use it when |
 | --- | --- | --- |
-| `off` (default) | Nobody | Images only, or videos delivered as uploaded |
-| `embedded` | The web server, with ffmpeg at the lowest priority | One machine, few videos |
+| `off` (default) | Nobody | Images only, or videos and audio delivered as uploaded |
+| `embedded` | The web server, with ffmpeg at the lowest priority | One machine, few videos; or audio only |
 | `external` | One or more workers (`surge-media worker`, or the image's `worker` command) | Production with regular video uploads; workers can run on other machines |
 
 **Install ffmpeg** (npm method): `apt install ffmpeg` on Debian 13 or Ubuntu 24.04, `winget install Gyan.FFmpeg` on
 Windows. Version 6 or later with `libx264` and `aac` is required (Debian 12 and Ubuntu 22.04 ship older
-versions). Check with `ffmpeg -version`, then in the administration: **Settings › Video processing** lists the
-version, the available encoders and any problem detected. If ffmpeg is missing or unusable, the server starts
-normally and logs that video processing is disabled.
+versions). Check with `ffmpeg -version`, then in the administration: **Settings › Video and audio
+processing** lists the version, the available encoders and any problem detected. If ffmpeg is missing or unusable, the
+server starts normally and logs that video and audio processing is disabled.
 
-**Workers** (`external` mode) need the same database and the same storage as the web server, hence PostgreSQL or
-MySQL and shared storage when they run on another machine. Give them the same `NUXT_VIDEO_*` variables, run them
-under the same supervision as the web server, and do not expose their port: it only serves `/api/health`.
+**Workers** (`external` mode) need the same database and the same storage as the web server, hence PostgreSQL or MySQL
+and shared storage when they run on another machine. Give them the same `NUXT_VIDEO_*` and `NUXT_AUDIO_*` variables,
+run them under the same supervision as the web server, and do not expose their port: it only serves `/api/health`.
 `GET /api/health` on the web server reports `videoProcessing.workers` (workers seen in the last 5 minutes) and
 `videoProcessing.queued` (waiting jobs): alert when workers stay at 0 while the queue grows.
 
@@ -957,7 +961,7 @@ rendition in the storage.
 **Adaptive streaming** (§ 10.1) roughly doubles the processing time and adds about 40% of the 1080p file to the
 storage: see below to tune or disable it.
 
-**Hardening**, recommended when third parties can upload videos (API, delegated tokens): run workers as a
+**Hardening**, recommended when third parties can upload videos or audio (API, delegated tokens): run workers as a
 non-root user, with a read-only root file system except `TMPDIR` (on a disk volume large enough for the videos,
 not an in-memory `tmpfs`) and, with local storage, the media directory; drop all capabilities
 (`--cap-drop=ALL --security-opt no-new-privileges`); publish no port; limit their network to the database and
@@ -973,13 +977,13 @@ picks the rendition from the viewer's bandwidth and switches during playback. Th
 needed, is then copied from the 1080p rendition instead of being encoded a second time.
 
 - **Settings**: `NUXT_VIDEO_HLS` (`auto`, `always`, `off`), `NUXT_VIDEO_HLS_MIN_DURATION`,
-  `NUXT_VIDEO_HLS_LADDER` (for instance `720,480,360` to save the 1080p encode), § 7.6. **Settings › Video
-  processing** shows the values in force.
+  `NUXT_VIDEO_HLS_LADDER` (for instance `720,480,360` to save the 1080p encode), § 7.6. **Settings › Video and
+  audio processing** shows the values in force.
 - **Cost**: about 3.7 CPU-seconds per second of 1080p video (one minute of video takes about 55 seconds on 4
   cores) and 1.4 GiB of memory per job; in storage, about 40% of the 1080p file on top of it. Measured on
   synthetic content: check on your own videos.
-- **Existing videos**: **Settings › Video processing › Process existing videos** also queues the processed videos
-  that do not have their stream yet; only the stream is produced, at low priority.
+- **Existing videos**: **Settings › Video and audio processing › Process existing media** also queues the processed
+  videos that do not have their stream yet; only the stream is produced, at low priority.
 - **Delivery**: the master playlist is `/m/<id>/v<version>/hls/master.m3u8` (`streaming.hls.url` in the API),
   generated on each request; the files it lists are outside the version, under `/m/<id>/hls/<package>/`. For a
   private video, the playlist is signed like the original and puts an access token in the path of the files,
@@ -991,6 +995,33 @@ needed, is then copied from the 1080p rendition instead of being encoded a secon
 - **Limits**: each rendition is one file of at most 2 GiB; beyond (a 1080p video longer than about an hour), the
   stream is not produced and the media page shows a note, while the H.264 rendition and the poster are still
   made. Videos longer than `NUXT_VIDEO_MAX_DURATION` get no stream.
+
+### 10.2 Audio: AAC version and converted formats
+
+Safari plays Ogg and WebM audio only from version 18.4, few browsers play ALAC, and WAV or FLAC files are heavy to
+stream. When processing is on, SurgeMedia prepares an **AAC version** of these files after the upload: AAC-LC in an M4A
+file, 128 kbit/s in stereo or 64 kbit/s in mono, without any tag. The original is not modified.
+
+| File | `NUXT_AUDIO_RENDITION=auto` |
+| --- | --- |
+| MP3, M4A with AAC | No AAC version, and no job: the file already plays everywhere |
+| Ogg, WebM, M4A with ALAC and other codecs not played everywhere | AAC version |
+| WAV and FLAC | AAC version above 320 kbit/s, which is nearly always the case |
+| AIFF, WMA, AMR, raw AAC (ADTS), CAF, Matroska audio, 3GP audio | Accepted only while processing is on, and always converted, whatever the variable |
+
+- **Delivery**: the AAC version is `/m/<id>/v<version>/renditions/aac.m4a`, first in `sources` in the API, before the
+  original when browsers can play it. To offer the original as "high quality", take the source whose `rendition` is
+  `null`. The original of a converted format is served as a download only.
+- **While it is being prepared**, an Ogg or WAV file already plays from its original; a converted format has an empty
+  `sources` list and `processing.status` set to `pending`. `SmAudio` shows a message, then the player as soon as the
+  version is ready.
+- **Order and cost**: audio jobs go before waiting videos, and take about 1 second of one core per minute of sound; the
+  AAC version adds about 1 MB per minute of stereo sound to the storage.
+- **Limits**: 24 hours per file; copy-protected files (M4P, protected WMA) are refused at upload. The original of a
+  converted format keeps its tags (title, artist, software…), the AAC version has none: remove the tags before
+  uploading if the original must not reveal them.
+- **Existing files**: **Settings › Video and audio processing › Process existing media** also queues the audio files
+  that would benefit from an AAC version.
 
 ## 11. Reverse proxy, HTTPS and media domain
 
@@ -1073,7 +1104,7 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] `/api/health` monitored; logs collected; `/metrics` scraped with alerts, or an equivalent supervision (§ 14.1).
 - [ ] Traces, if enabled: sent over HTTPS or an internal network, and their recipient covered by your privacy records
       (§ 14.3).
-- [ ] Video processing: ffmpeg up to date, workers supervised and hardened (§ 10).
+- [ ] Video and audio processing: ffmpeg up to date, workers supervised and hardened (§ 10).
 - [ ] Webhooks: outgoing HTTPS allowed towards your applications; `NUXT_WEBHOOKS_ALLOWED_NETWORKS` limited to the
       internal networks that really receive webhooks, or empty (§ 7.12).
 - [ ] Adaptive streaming: CPU and storage planned, or `NUXT_VIDEO_HLS` tuned; CDN able to cache large files (§ 10.1, § 11.3).
@@ -1110,7 +1141,7 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
 1 MB more than was sent, with S3).
 
 - **SQLite** blocks the process during each query and while another process holds the write lock. Stay on SQLite
-  with **one web server process** and moderate traffic (an `external` video worker on the same machine is fine:
+  with **one web server process** and moderate traffic (an `external` worker on the same machine is fine:
   it writes rarely). The dashboard warns administrators when the SQLite database is under pressure (waits,
   slow operations, time spent in the database): that is the signal to move to PostgreSQL or MySQL.
 - **Beyond one process**: PostgreSQL or MySQL, shared storage (S3, or the same disk on every machine), then
@@ -1149,10 +1180,11 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   `/api/health`.
 - **Settings › Monitoring** shows open and recently resolved alerts and who is notified, then, for the web server that
   answers, whether traces are sent and when, how many were dropped, the log settings and whether `/metrics` is open.
-- The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
-  pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
-  problems (**Settings › Video processing**), open operations alerts (§ 14.5). Project owners and developers also see webhooks disabled by the server,
-  trashed media still requested and, past 100 refusals over yesterday and today, expired signed links still requested.
+- The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under pressure,
+  missing two-factor encryption key, administrators without two-factor authentication, video and audio processing
+  problems (**Settings › Video and audio processing**), open operations alerts (§ 14.5). Project owners and developers
+  also see webhooks disabled by the server, trashed media still requested and, past 100 refusals over yesterday and
+  today, expired signed links still requested.
 - The **Statistics** page shows what the server delivers: requests, `304` responses, bytes sent, bandwidth saved,
   streaming plays, refusals by code, robots (§ 7.13). The **API keys** tab of each project and the **Personal tokens**
   page show the API calls of each credential, by route, status and duration (§ 7.13).
@@ -1167,9 +1199,9 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
 
 With `NUXT_METRICS_TOKEN` set (§ 7.14), `GET /metrics` answers in the Prometheus text format, without any extra
 dependency. A missing or wrong token gets `401`; the route is never cached and never counted in the statistics.
-Prometheus adds the `instance` label: scrape **each process** (web servers and video workers, `WORKER_PORT`) as its own
+Prometheus adds the `instance` label: scrape **each process** (web servers and workers, `WORKER_PORT`) as its own
 target, since every process counts its own requests. When the database is unreachable, the answer takes about 4 seconds
-and leaves out what is read from it (video jobs, stored bytes, license); `surgemedia_alert_active` is still there.
+and leaves out what is read from it (processing jobs, stored bytes, license); `surgemedia_alert_active` is still there.
 
 | Metric | Type | Content |
 | --- | --- | --- |
@@ -1180,7 +1212,7 @@ and leaves out what is read from it (video jobs, stored bytes, license); `surgem
 | `surgemedia_delivery_saved_bytes_total` | counter | Bandwidth saved by derived files compared with the original |
 | `surgemedia_variant_generations_total` | counter | Derived files generated |
 | `surgemedia_processing_queue{state}` | gauge | Image processing queue of the process (`active`, `pending`) |
-| `surgemedia_video_jobs{state}` | gauge | Video jobs in the database by state (read every 15 s) |
+| `surgemedia_video_jobs{state}` | gauge | Video and audio processing jobs in the database by state (read every 15 s) |
 | `surgemedia_media_stored_bytes` | gauge | Bytes stored: originals, derived files and renditions (read every 5 min) |
 | `surgemedia_database_pressure_level` | gauge | SQLite pressure: 0 none, 1 information, 2 warning |
 | `surgemedia_license_days_remaining` | gauge | Days before the commercial license expires, when one is installed |
@@ -1194,9 +1226,9 @@ The repository provides examples in [`docker/monitoring/`](docker/monitoring/):
 
 - `prometheus.yml`: a scrape job that reads the token from a file (`credentials_file`), never from the configuration
   itself. Put the token in that file with mode `0600`, readable by Prometheus only.
-- `alerts.yml`: suggested rules: instance down for 5 minutes, more than 2 % of `5xx` responses, video queue stuck
-  for 30 minutes, event loop delay above 200 ms, SQLite under pressure, commercial license expiring within 30 days, and
-  any other operations alert opened by the server (§ 14.5). Adjust the thresholds to your traffic.
+- `alerts.yml`: suggested rules: instance down for 5 minutes, more than 2 % of `5xx` responses, processing queue stuck
+  for 30 minutes, event loop delay above 200 ms, SQLite under pressure, commercial license expiring within 30 days,
+  and any other operations alert opened by the server (§ 14.5). Adjust the thresholds to your traffic.
 - `grafana-dashboard.json`: a dashboard to import in Grafana (**Dashboards › New › Import**), with an `instance`
   variable: requests and errors by area, response time, bandwidth sent and saved, queues, event loop, memory, storage,
   SQLite pressure, license.
@@ -1210,7 +1242,7 @@ With `NUXT_LOG_FORMAT=json` (§ 7.15), every line is a JSON object, including th
 (`surge-media start`, `surge-media worker`) and the container's startup script:
 
 ```json
-{"time":"2026-12-23T09:14:02.113Z","level":"warn","event":"video.job.failed","msg":"Video job cm1… (media cm2…): TOO_LONG — … (final failure).","service":"surge-media","version":"0.5.0","role":"worker","instance":"web-1","jobId":"cm1…","mediaId":"cm2…","code":"TOO_LONG"}
+{"time":"2026-12-23T09:14:02.113Z","level":"warn","event":"video.job.failed","msg":"Processing job cm1… (media cm2…): TOO_LONG — … (final failure).","service":"surge-media","version":"0.5.0","role":"worker","instance":"web-1","jobId":"cm1…","mediaId":"cm2…","code":"TOO_LONG"}
 ```
 
 | Field | Content |
@@ -1281,7 +1313,7 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 
 SurgeMedia sends them in OTLP over HTTP, in JSON, to an OpenTelemetry Collector or to any tool that accepts this
 format, such as Jaeger or Grafana Tempo. If your tool only takes gRPC or Protobuf, put a Collector in between. Set
-the same variables on the web server and on the video workers: `surgemedia.role` tells them apart.
+the same variables on the web server and on the workers: `surgemedia.role` tells them apart.
 
 **What is traced**
 
@@ -1295,10 +1327,10 @@ Interface files (`/_nuxt/…`) are never traced. Reading a stored file is measur
 end of its transfer to the visitor.
 
 **What is kept.** SurgeMedia decides when the request ends. It keeps every `5xx` response, every request that logged
-an error or took longer than `NUXT_TRACING_SLOW_MS`, every video job and every webhook delivery; then a random share
-of the rest. Media delivery works differently, to stay cheap on a busy server: the draw comes first, and a request
-that is not drawn is not measured. If it ends with a `5xx`, its trace holds the request alone, without its steps.
-`/api/health` and `/metrics` are kept only when they fail or are slow.
+an error or took longer than `NUXT_TRACING_SLOW_MS`, every processing job and every webhook delivery; then a random
+share of the rest. Media delivery works differently, to stay cheap on a busy server: the draw comes first, and a
+request that is not drawn is not measured. If it ends with a `5xx`, its trace holds the request alone, without its
+steps. `/api/health` and `/metrics` are kept only when they fail or are slow.
 
 **From a log line to its trace.** With `NUXT_LOG_FORMAT=json`, the lines written during a traced request or job carry
 `trace_id` and `span_id`, so Grafana can open the trace of a line in one click (§ 14.4). API errors also carry the
@@ -1315,7 +1347,7 @@ lost up to 2 %. Raising the shares costs more, on the server and in your tracing
 **Personal data.** Traces leave your installation, so they hold neither client IP addresses, e-mail addresses, file
 names, titles, requested addresses, storage keys, headers nor request bodies. SQL queries appear with placeholders
 (`?`, `$1`), never with their values. Errors appear by code, without their message. Traces do hold internal
-identifiers (project, media, API credential, webhook, video job), the host name and the SQL text with table and
+identifiers (project, media, API credential, webhook, processing job), the host name and the SQL text with table and
 column names: if a third party hosts your tracing service, list it in your privacy records. SurgeMedia never sends
 trace headers to your webhooks, your S3 storage or your mail server.
 
@@ -1360,8 +1392,8 @@ it is over. Nothing to install or to turn on, except who receives the messages.
 | `storage.unreachable` | The media storage has not answered for 3 checks in a row |
 | `database.unreachable` | The database has not answered for 3 checks in a row |
 | `database.pressure` | The SQLite database is under pressure (§ 13) |
-| `video.stuck` | Video jobs have been waiting for 30 minutes and none is running |
-| `video.failures` | At least 5 video jobs failed for good in the last hour |
+| `video.stuck` | Video or audio processing jobs have been waiting for 30 minutes and none is running |
+| `video.failures` | At least 5 video or audio processing jobs failed for good in the last hour |
 | `webhooks.backlog` | More than 10,000 project webhook deliveries are waiting |
 | `http.errors` | At least 2 % of the responses of a server are `5xx` over 10 minutes, and at least 20 of them |
 | `license.expiring` | The commercial license expires within 30 days, or has expired |
@@ -1502,7 +1534,7 @@ The report starts with a list of **findings** (errors, warnings, information: mi
 migrations, unreachable database, unknown variables that are probably typos, missing ffmpeg, low disk space, license
 or declared use, a server probe in error, open alerts…), then describes the system, the configuration, the database, the
 storage, media processing, email, alerts, the license, the running server (its `/api/health` probe, queried locally)
-and the latest failed video jobs.
+and the latest failed processing jobs.
 
 It is built to be sent as is: **no secret** (only their length), **no personal data** (no email address, account,
 project or media name, IP address: only counts) and no content. Host names (public URL, database, S3, SMTP) are shown
@@ -1544,15 +1576,16 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | 429 `TRANSFORM_QUOTA` on `/m/` | 50 derivatives for this media version (reuse sizes or presets), or too many new transformations from one address (CDN: raise `NUXT_MEDIA_TRANSFORM_RATE_LIMIT`, list it in `NUXT_TRUST_PROXY`) |
 | A media item answers 404 or its download is cut, although it is listed in the administration | Its file is missing from the storage or incomplete (partial restore, other disk or bucket): the server log gives its storage key, once per hour and file. Restore it from the backup, or replace the file in the administration |
 | Private image broken on an external page after a secret change | Old links were signed with the previous secret: set it in `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET` for 7 days |
-| Upload refused with 415 | Format not accepted (HEIC, TIFF, SVG…), or MKV/AVI/… while video processing is inactive |
-| "Video processing disabled: ffmpeg not found or unusable" at startup | Install ffmpeg 6+ with `libx264` and `aac`, or set `NUXT_FFMPEG_PATH`/`NUXT_FFPROBE_PATH`, then restart |
+| Upload refused with 415 | Format not accepted (HEIC, TIFF, SVG…, copy-protected audio), or a format that needs converting (MKV, AVI, AIFF, WMA…) while processing is inactive (§ 10) |
+| "Video and audio processing disabled: …" at startup | Install ffmpeg 6+ with `libx264` and `aac`, or set `NUXT_FFMPEG_PATH`/`NUXT_FFPROBE_PATH`, then restart |
 | Settings: "no worker able to process has reported in the last 5 minutes" | No worker running, a worker on another database, or a worker stopped (see its log); allow 30 s after a worker starts |
 | Worker log: "media files not found in the configured storage" | Storage not shared with the web server: same bucket and prefix, or same disk at the same path |
-| A video has no adaptive streaming (`streaming` is `null`) | Shorter than `NUXT_VIDEO_HLS_MIN_DURATION`, under about 420 pixels on its short side (one rendition only), `NUXT_VIDEO_HLS=off`, or uploaded before: **Process existing videos** (§ 10.1) |
+| A video has no adaptive streaming (`streaming` is `null`) | Shorter than `NUXT_VIDEO_HLS_MIN_DURATION`, under about 420 pixels on its short side (one rendition only), `NUXT_VIDEO_HLS=off`, or uploaded before: **Process existing media** (§ 10.1) |
+| An audio file does not play in Safari or on an older phone | Ogg, WebM or ALAC file without its AAC version: turn processing on, then **Process existing media** (§ 10.2) |
 | Media page note "Adaptive streaming could not be produced" | A rendition over 2 GiB (long 1080p video) or an output rejected by the checks: the video still plays without it; lower `NUXT_VIDEO_HLS_LADDER` or run processing again |
 | HLS video does not play in Chrome on another site | Add `crossorigin="anonymous"` to `<video>` (delivery allows any origin) |
 | Video returns 503 `PROCESSING_PENDING` for a few seconds | Normal while a GPS data track is removed; if it lasts, no worker processes the queue |
-| "Cannot allocate memory" in a video job | `NUXT_VIDEO_MEMORY_LIMIT` reached (4K, 8K, HDR): raise it or lower `NUXT_VIDEO_THREADS` |
+| "Cannot allocate memory" in a processing job | `NUXT_VIDEO_MEMORY_LIMIT` reached (4K, 8K, HDR): raise it or lower `NUXT_VIDEO_THREADS` |
 | "No space left on device" in a job | `TMPDIR` full: plan space per simultaneous job (§ 10) |
 | Dashboard: "The SQLite database is under pressure" | Move to PostgreSQL or MySQL if the traffic lasts; never let several processes write to the same SQLite file (§ 13) |
 | No "Send by email" button | `NUXT_SMTP_HOST` or `NUXT_SMTP_FROM` missing; restart after setting them |

@@ -14,7 +14,7 @@ SurgeMedia est distribué sous forme d’**un paquet npm** (`@surge-media/core`)
 | Exécution | Node.js **24** ou Docker | L’image Docker embarque Node.js. |
 | Base de données | SQLite (intégrée), PostgreSQL, MySQL ou MariaDB | Une seule image pour toutes. |
 | Stockage | Disque local ou bucket compatible S3 | AWS S3, MinIO, Cloudflare R2, Scaleway, OVHcloud… |
-| Traitement vidéo (facultatif) | FFmpeg **6** ou plus | Inclus dans l’image Docker par défaut ; absent de la variante `slim`. |
+| Traitement des vidéos et des sons (facultatif) | FFmpeg **6** ou plus | Inclus dans l’image Docker par défaut ; absent de la variante `slim`. |
 
 ## Choisir sa base de données
 
@@ -80,14 +80,14 @@ Vous pouvez commencer avec SQLite et passer à PostgreSQL plus tard : la base d
 
    Les migrations sont appliquées au démarrage. Utilisez `DATABASE_URL=postgresql://…` ou `mysql://…` pour changer de base de données. Port 3000 déjà utilisé sur la machine : publiez-en un autre, par exemple `-p 127.0.0.1:8080:3000` (le conteneur écoute toujours sur 3000).
 
-2. Pour une image plus légère sans traitement vidéo, utilisez les étiquettes `-slim` (par exemple `ghcr.io/mahmoud-nb/surge-media:latest-slim`).
+2. Pour une image plus légère sans traitement des vidéos ni des sons, utilisez les étiquettes `-slim` (par exemple `ghcr.io/mahmoud-nb/surge-media:latest-slim`).
 
 </Steps>
 
 </TabItem>
 <TabItem label="Compose + PostgreSQL" icon="seti:config">
 
-Le dépôt fournit des fichiers Compose dans `docker/` : un serveur web, un processus de traitement vidéo et PostgreSQL 17.
+Le dépôt fournit des fichiers Compose dans `docker/` : un serveur web, un processus de travail et PostgreSQL 17.
 
 ```bash
 POSTGRES_PASSWORD='a-changer' \

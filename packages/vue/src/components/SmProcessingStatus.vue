@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * État du traitement d'une vidéo par le serveur : texte (porteur du sens) et icône fixe (aucune animation
+ * État du traitement d'une vidéo ou d'un son par le serveur : texte (porteur du sens) et icône fixe (aucune animation
  * continue, WCAG 2.2.2), barre de progression nommée pendant un réencodage, raison d'un échec. Annonce
  * polie (`role="status"`) aux seules transitions : début, fin, échec. Toute la logique est dans le client
  * (`PROCESSING_ICONS`, `processingProgress`, `processingReason`, `processingAnnouncementKey`).

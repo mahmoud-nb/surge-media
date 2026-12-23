@@ -1,10 +1,13 @@
+import { isProcessing } from '../processing'
 import type { Media, MediaSource, TextTrack } from '../types'
 import type { ImageSourceSet } from '../urls/image-sources'
 import type { DisplaySettings } from './settings'
+import { processingVisible } from './status'
 import { thumbnailImageStyle, thumbnailSource } from './thumbnail'
 
 /**
- * Logique d'un son dans le lecteur natif sans framework : sources (celles du serveur, sinon l'original), pochette,
+ * Logique d'un son dans le lecteur natif sans framework : sources (celles du serveur, sinon l'original), message sans
+ * source lisible (format converti dont la version AAC n'est pas prête, core 0.5.0 et suivants), pochette,
  * transcription synchronisée et styles en ligne. Les navigateurs n'affichent pas les répliques d'un `<audio>` : la
  * piste choisie est chargée en mode `hidden`, ses répliques sont lues dans `track.cues` et listées à côté du lecteur,
  * chacune comme un bouton qui place la lecture à son début ; `cuechange` suit la réplique en cours (WCAG 1.2.1).
@@ -14,6 +17,22 @@ import { thumbnailImageStyle, thumbnailSource } from './thumbnail'
 export function audioSources(media: Pick<Media, 'sources' | 'url' | 'mimeType' | 'size'>): MediaSource[] {
   if (media.sources.length > 0) return media.sources
   return [{ url: media.url, type: media.mimeType, width: null, height: null, bitrate: null, size: media.size, rendition: null }]
+}
+
+/**
+ * Le lecteur a-t-il quelque chose à lire ? Non pour un format converti (AIFF, WMA…) sans version AAC : conversion en
+ * attente, en cours ou en échec. Montrer alors `audioMessageKey` et l'état du traitement à la place du lecteur.
+ */
+export function audioPlayable(media: Pick<Media, 'sources' | 'processing'>): boolean {
+  return media.sources.length > 0 || !processingVisible(media.processing)
+}
+
+/**
+ * Message d'un son qui ne se lit pas ici : « sera lisible dès que… » pendant la préparation (format converti, ou
+ * original que ce navigateur ne lit pas), sinon « ne peut pas être lu ».
+ */
+export function audioMessageKey(media: Pick<Media, 'processing'>): 'audio.unavailable' | 'audio.noSource' {
+  return isProcessing(media) ? 'audio.noSource' : 'audio.unavailable'
 }
 
 /** Pochette carrée de `size` pixels CSS (recadrée sur le point d'intérêt) ; null pour un son sans pochette. */

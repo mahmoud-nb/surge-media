@@ -473,7 +473,7 @@ export const en: Messages = {
       auth: 'your own authentication',
       secret: 'server side only',
       videoRecipe: 'Native playback (native HLS, otherwise progressive files). SmVideo adds hls.js (Firefox), the ambient pause button, processing follow-up and retries.',
-      audioRecipe: 'Native player and cover. SmAudio adds the synced transcript (bindTranscript).',
+      audioRecipe: 'Native player and cover. SmAudio adds the synced transcript (bindTranscript) and the wait for a conversion (audioPlayable, watchMedia).',
       placeholder: 'Placeholder while loading (average color or ThumbHash), removed once the image is shown',
       analytics: 'views and playbacks, no cookie (core 0.4.0)',
     },

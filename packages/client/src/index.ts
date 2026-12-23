@@ -53,6 +53,8 @@ export {
   AUDIO_PLAYER_STYLE,
   audioCoverSource,
   audioCoverStyle,
+  audioMessageKey,
+  audioPlayable,
   audioSources,
   bindTranscript,
   cueSpeaker,

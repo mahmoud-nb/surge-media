@@ -66,6 +66,8 @@ const badge = computed(() => {
 })
 const alt = computed(() => props.alt ?? props.media.altText ?? '')
 const showStatus = computed(() => processingVisible(props.media.processing))
+/** Petite vignette sans image : l'icône de l'état prend la place de celle du genre (elles se chevaucheraient). */
+const statusOnly = computed(() => showStatus.value && !hasImage.value && props.size < 64)
 // Vignette carrée recadrée sur le point d'intérêt : la ThumbHash l'est de la même façon (rapport 1).
 const placeholder = usePlaceholder(
   () => placeholderStyle(props.media, resolvePlaceholderMode(props.placeholder, display.value.placeholder), { aspect: 1 }),
@@ -92,7 +94,7 @@ const placeholder = usePlaceholder(
       @error="failed = true"
     >
     <span v-else class="sm-thumbnail__placeholder" role="img" :aria-label="alt || kindLabel">
-      <component :is="icon" :size="iconSizes.kind" />
+      <component :is="icon" v-if="!statusOnly" :size="iconSizes.kind" />
     </span>
     <span v-if="badge && hasImage" class="sm-thumbnail__play" aria-hidden="true">
       <component :is="badge" :size="iconSizes.play" />
@@ -101,6 +103,6 @@ const placeholder = usePlaceholder(
       <span class="sm-thumbnail__duration" aria-hidden="true">{{ formatClock(props.media.duration) }}</span>
       <span :style="VISUALLY_HIDDEN">{{ t('thumbnail.duration', { duration: formatDuration(props.media.duration, locale) }) }}</span>
     </template>
-    <SmProcessingStatus v-if="showStatus" class="sm-thumbnail__status" :processing="props.media.processing" compact :live="false" />
+    <SmProcessingStatus v-if="showStatus" :class="{ 'sm-thumbnail__status': !statusOnly }" :processing="props.media.processing" compact :live="false" />
   </span>
 </template>
