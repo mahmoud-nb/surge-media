@@ -11,7 +11,7 @@ import {
 import { hasPosterImage } from '#shared/utils/media'
 import type { Media } from '../../generated/prisma/client'
 import { recordGeneration } from '../analytics/service'
-import { useMediaStorage } from '../storage'
+import { type MediaStorage, useMediaStorage } from '../storage'
 import { variantCache } from './cache'
 import { mediaError } from './errors'
 import { handlerFor } from './handlers'
@@ -23,6 +23,7 @@ import { runProcessing, useMediaProcessing } from './processing'
 import { planTransform, type TransformPlan, type TransformSource } from './transform-plan'
 import { useTransformSettings } from './transform-settings'
 import { log } from '../log'
+import { withSpan } from '../tracing'
 
 /**
  * Fichiers servis par /m/ : l'original, ou un dérivé (préréglage, paramètres libres) généré une fois
@@ -191,6 +192,15 @@ function isPlaceholderSource(plan: TransformPlan, source: TransformSource): bool
   return preview.ok && preview.plan.key === plan.key
 }
 
+/** Calcul d'un dérivé, une fois la place obtenue dans la file. */
+function transformed(derived: DerivedSource, plan: TransformPlan, storage: MediaStorage) {
+  return withSpan('image.transform', { 'surgemedia.transform': plan.key }, async (span) => {
+    const rendered = await derived.transform(await storage.getStream(derived.key), plan)
+    span?.set({ 'surgemedia.file.type': rendered.mimeType, 'surgemedia.file.size': rendered.data.length, 'surgemedia.image.width': rendered.width, 'surgemedia.image.height': rendered.height })
+    return rendered
+  })
+}
+
 async function renderVariant(
   media: Media,
   derived: DerivedSource,
@@ -201,7 +211,7 @@ async function renderVariant(
 ): Promise<DeliverableObject> {
   const storage = await useMediaStorage()
   // Le fichier source n'est ouvert qu'une fois la place obtenue dans la file.
-  const rendered = await runProcessing(async () => derived.transform(await storage.getStream(derived.key), plan))
+  const rendered = await runProcessing(() => transformed(derived, plan, storage))
   const key = variantKey(media.id, media.version, transformation, rendered.extension)
   await storage.put(key, Readable.from(rendered.data), { contentType: rendered.mimeType, size: rendered.data.length })
   recordGeneration(media.projectId)
@@ -250,7 +260,7 @@ export async function renderTransient(media: Media, transformation: Transformati
   const planned = planTransform(transformation, derived.source, format, useTransformSettings().maxDimension)
   if (!planned.ok) throw mediaError(400, 'INVALID_TRANSFORM', { detail: planned.message })
   const storage = await useMediaStorage()
-  const rendered = await runProcessing(async () => derived.transform(await storage.getStream(derived.key), planned.plan))
+  const rendered = await runProcessing(() => transformed(derived, planned.plan, storage))
   return { data: rendered.data, mimeType: rendered.mimeType, width: rendered.width, height: rendered.height, operation: planned.plan.key }
 }
 

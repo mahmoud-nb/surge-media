@@ -136,6 +136,14 @@ export default defineNuxtConfig({
       level: 'info', // error | warn | info | debug — NUXT_LOG_LEVEL
       requests: 'off', // off | errors (5xx et 429) | all : journal des requêtes, sans adresse IP — NUXT_LOG_REQUESTS
     },
+    // Traces OpenTelemetry (.claude/architecture-supervision.md § 4) : adresse du collecteur et jeton dans les variables
+    // normalisées OTEL_EXPORTER_OTLP_ENDPOINT et _HEADERS (server/lib/tracing/settings.ts) — NUXT_TRACING_*
+    tracing: {
+      enabled: 'off', // on | off — NUXT_TRACING_ENABLED
+      deliveryRatio: 0.01, // proportion des requêtes /m/ tracées (0 à 1) — NUXT_TRACING_DELIVERY_RATIO
+      slowMs: 1000, // au-delà (ms), la trace d'une requête est toujours gardée — NUXT_TRACING_SLOW_MS
+      trustParent: 'off', // on | off : suivre l'en-tête traceparent reçu — NUXT_TRACING_TRUST_PARENT
+    },
     // Rôle du processus : web | worker (processus de travail des vidéos : exécute les tâches, ne sert que
     // /api/health) — NUXT_SERVER_ROLE
     serverRole: 'web',

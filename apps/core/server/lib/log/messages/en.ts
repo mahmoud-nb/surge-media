@@ -14,6 +14,7 @@ export const en: Record<keyof typeof fr, string> = {
   'config.value.unknown': '{name}: unknown value "{value}" ({allowed}), "{fallback}" used.',
   'config.value.ignored': '{name}: unknown value "{value}" ({allowed}), ignored.',
   'config.integer.invalid': '{name}: invalid value "{value}" (integer from {min} to {max}), {fallback} used.',
+  'config.number.invalid': '{name}: invalid value "{value}" (number from {min} to {max}), {fallback} used.',
   'config.flag.invalid': '{name}: invalid value "{value}" (on or off), "{fallback}" used.',
   'config.timezone.unknown': '{name}: unknown time zone "{value}", UTC used.',
   'config.address.invalid': '{name}: "{value}" is not an IP address, a CIDR range, loopback or private (ignored).',
@@ -108,6 +109,12 @@ export const en: Record<keyof typeof fr, string> = {
   'webhook.delivery.failed': 'Webhooks: delivery {deliveryId} failed unexpectedly.',
   'webhook.delivery.send_failed': 'Webhooks: could not send delivery {deliveryId}.',
   'webhook.disabled.failed': 'Webhooks: follow-up of disabled endpoint {endpointId} not completed.',
+
+  'tracing.started': 'OpenTelemetry traces are sent to {endpoint}.',
+  'tracing.endpoint.missing': 'Traces are off: NUXT_TRACING_ENABLED is on, but OTEL_EXPORTER_OTLP_ENDPOINT is not set.',
+  'tracing.endpoint.invalid': 'Traces are off: OTEL_EXPORTER_OTLP_ENDPOINT (or …_TRACES_ENDPOINT) is not an http or https address.',
+  'tracing.protocol.unsupported': 'OTEL_EXPORTER_OTLP_PROTOCOL: "{protocol}" is not supported, traces are sent as http/json. Use an OpenTelemetry Collector if your service does not accept it.',
+  'tracing.spans.dropped': 'Traces: {count} span(s) dropped ({reason}).',
 
   'demo.login': 'Demo: sign-in ({userRole}).',
   'demo.legal.incomplete': 'Demo: incomplete legal information ({missing}); the legal pages show it as missing.',

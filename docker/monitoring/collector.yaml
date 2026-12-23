@@ -1,0 +1,63 @@
+# OpenTelemetry Collector pour SurgeMedia (setup.md, § 14.4) : traces reçues en OTLP, journaux lus chez Docker.
+extensions:
+  # Position de lecture des journaux, gardée d'un démarrage à l'autre.
+  file_storage:
+    directory: /var/lib/collector
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Journaux JSON de SurgeMedia (NUXT_LOG_FORMAT=json), tels que Docker les écrit (pilote « json-file », par défaut).
+  file_log:
+    include: [/var/lib/docker/containers/*/*-json.log]
+    start_at: end
+    storage: file_storage
+    include_file_name: false
+    operators:
+      - type: container
+        format: docker
+        add_metadata_from_filepath: false
+      # Les autres conteneurs de la machine sont ignorés.
+      - type: filter
+        expr: 'not (body matches "^{.*\"service\":\"surge-media\"")'
+      - type: json_parser
+        parse_from: body
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999Z07:00"
+        severity:
+          parse_from: attributes.level
+        trace:
+          trace_id:
+            parse_from: attributes.trace_id
+          span_id:
+            parse_from: attributes.span_id
+      - type: move
+        from: attributes.service
+        to: resource["service.name"]
+      # La ligne entière reste le corps du message : seuls les champs utiles à la recherche sont gardés à côté.
+      - type: retain
+        fields: [body, attributes.event, attributes.role, attributes.instance, attributes.requestId]
+
+exporters:
+  otlp_http/tempo:
+    endpoint: http://tempo:4318
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  extensions: [file_storage]
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [otlp_http/tempo]
+    logs:
+      receivers: [file_log]
+      exporters: [otlp_http/loki]

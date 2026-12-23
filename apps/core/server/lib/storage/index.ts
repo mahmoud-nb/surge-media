@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import type { Readable } from 'node:stream'
 import { Disk } from 'flydrive'
 import { createFlydriveStorage } from './flydrive'
+import { tracedStorage } from './traced'
 import type { MediaStorage, MediaStorageConfig } from './types'
 
 export { StorageFileMissing, type MediaStorage } from './types'
@@ -64,7 +65,7 @@ let storage: Promise<MediaStorage> | undefined
 
 /** Stockage des médias configuré (runtimeConfig.media.storage), créé au premier appel. */
 export function useMediaStorage(): Promise<MediaStorage> {
-  storage ??= createStorage(useRuntimeConfig().media.storage as MediaStorageConfig).catch((error: unknown) => {
+  storage ??= createStorage(useRuntimeConfig().media.storage as MediaStorageConfig).then(tracedStorage).catch((error: unknown) => {
     // Échec (dossier inaccessible, paramètre manquant…) : nouvel essai à l'appel suivant
     // plutôt qu'une erreur mémorisée jusqu'au redémarrage.
     storage = undefined

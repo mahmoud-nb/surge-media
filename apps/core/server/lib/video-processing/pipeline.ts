@@ -60,6 +60,7 @@ import { encodeTimeoutMs, isMissingTool, POSTER_TIMEOUT_MS, REMUX_TIMEOUT_MS, ty
 import type { VideoProcessingSettings } from './settings'
 import { parseWorkerId, useWorkerId } from './worker-id'
 import { log } from '../log'
+import { detached, type Span, withSpan, withTrace } from '../tracing'
 
 /**
  * Exécution d'une tâche vidéo prise dans la file (phase D3, architecture § 32, DD28 à DD31) :
@@ -115,6 +116,10 @@ class StepFailure extends Error {
   constructor(readonly failure: JobFailure) {
     super(failure.detail)
     this.name = 'StepFailure'
+  }
+
+  get code(): VideoJobErrorCode {
+    return this.failure.code
   }
 }
 
@@ -194,7 +199,8 @@ function trackProgress(lease: JobLease, onLost: () => void): ProgressTracker {
       again = true
       return
     }
-    writing = write().finally(() => {
+    // Hors de la trace de la tâche : une écriture toutes les 5 s, parfois pendant des heures.
+    writing = detached(write).finally(() => {
       writing = null
       if (again) {
         again = false
@@ -259,7 +265,7 @@ async function ffmpeg(settings: VideoProcessingSettings, args: string[], options
   let result: RunResult
   try {
     // Développement : ffmpeg reste dans le groupe du terminal, arrêté avec `nuxt dev` (run.ts, `detached`).
-    result = await runTool(settings.ffmpegPath, { args, memoryLimit: settings.memoryLimit, detached: !import.meta.dev, ...options })
+    result = await withSpan('ffmpeg', {}, () => runTool(settings.ffmpegPath, { args, memoryLimit: settings.memoryLimit, detached: !import.meta.dev, ...options }))
   }
   catch (error) {
     if (isMissingTool(error)) throw new VideoToolError('FFMPEG_UNAVAILABLE', 'ffmpeg introuvable ou impossible à lancer.')
@@ -550,7 +556,7 @@ function addWarning(result: JobResult, warning: VideoJobWarning): void {
 }
 
 /** Étapes d'une tâche, du contrôle du fichier à l'état final (voir l'en-tête). */
-async function processJob(lease: JobLease, context: JobContext): Promise<void> {
+async function processJob(lease: JobLease, context: JobContext, job?: Span): Promise<void> {
   const { settings, capabilities, dir, signal, progress } = context
   const found = await findMedia(lease.mediaId)
   if (!found || found.deletedAt || found.kind !== 'VIDEO' || found.storageKey !== lease.sourceKey) {
@@ -563,8 +569,9 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
 
   progress.step('probe')
   let source = await sourceFile(lease, dir, signal)
-  let probe = await runFfprobe(settings, container, source, signal)
+  let probe = await withSpan('video.probe', {}, () => runFfprobe(settings, container, source, signal))
   media = await applyProbeResult(media, lease, probe)
+  job?.set({ 'surgemedia.video.duration': probe.duration ?? undefined, 'surgemedia.video.width': probe.video?.width, 'surgemedia.video.height': probe.video?.height, 'surgemedia.video.codec': probe.video?.codec })
 
   const plan = planVideoJob({
     container,
@@ -598,7 +605,7 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
     }
   }
 
-  for (const step of plan.steps) {
+  const runStep = async (step: JobStep, span?: Span): Promise<void> => {
     const video = probe.video
     if (!video) throw fail('NO_VIDEO_TRACK', 'Aucune piste vidéo dans le fichier.')
     progress.step(step)
@@ -660,9 +667,10 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
           // absent ou erreur passagère : remontés tels quels (nouvel essai de toute la tâche).
           if (signal.aborted || !(error instanceof StepFailure) || error.failure.retryable) throw error
           log.warn('video.stream.failed', { jobId: lease.id, mediaId: lease.mediaId, code: error.failure.code, detail: error.failure.detail })
+          span?.set({ 'error.type': error.failure.code })
           addWarning(lease.result, 'streaming_failed')
           await rm(outputDir, { recursive: true, force: true }).catch(() => {})
-          continue
+          return
         }
         break
       }
@@ -739,6 +747,7 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
     }
     if (!lease.result.steps.includes(step)) lease.result.steps.push(step)
   }
+  for (const step of plan.steps) await withSpan(`video.${step === 'transcode' ? 'h264' : step}`, {}, span => runStep(step, span))
 
   // Trop longue : étapes sans réencodage faites (positions GPS retirées, affiche), puis échec sans nouvel essai.
   if (plan.failure) throw fail(plan.failure, planFailureDetail(plan, settings))
@@ -751,7 +760,12 @@ async function processJob(lease: JobLease, context: JobContext): Promise<void> {
  * Exécute une tâche prise (boucle runner.ts) ; `stop` = arrêt du processus. Ne rejette jamais, sauf
  * `RunnerHalt` (ffmpeg introuvable : la tâche est rendue à la file et la boucle de ce processus s'arrête).
  */
-export async function runVideoJob(lease: JobLease, stop: AbortSignal, settings: VideoProcessingSettings): Promise<void> {
+export function runVideoJob(lease: JobLease, stop: AbortSignal, settings: VideoProcessingSettings): Promise<void> {
+  const attributes = { 'surgemedia.video.job.id': lease.id, 'surgemedia.media.id': lease.mediaId, 'surgemedia.video.attempt': lease.attempts + 1 }
+  return withTrace('video.job', attributes, span => executeJob(lease, stop, settings, span))
+}
+
+async function executeJob(lease: JobLease, stop: AbortSignal, settings: VideoProcessingSettings, span?: Span): Promise<void> {
   const controller = new AbortController()
   const abort = (reason: unknown) => {
     if (!controller.signal.aborted) controller.abort(reason)
@@ -766,11 +780,12 @@ export async function runVideoJob(lease: JobLease, stop: AbortSignal, settings: 
     dir = await mkdtemp(join(tmpdir(), `${jobDirPrefix()}${lease.id.replace(/[^\w]/g, '')}-`))
     const capabilities = await useFfmpegCapabilities()
     if (!capabilities.ok) throw new VideoToolError('FFMPEG_UNAVAILABLE', 'ffmpeg introuvable ou inutilisable.')
-    await processJob(lease, { settings, capabilities, dir, signal: controller.signal, progress })
+    await processJob(lease, { settings, capabilities, dir, signal: controller.signal, progress }, span)
+    span?.set({ 'surgemedia.video.outcome': 'done' })
   }
   catch (error) {
     await progress.stop()
-    await settle(lease, error, controller.signal)
+    await settle(lease, error, controller.signal, span)
   }
   finally {
     await progress.stop()
@@ -780,15 +795,17 @@ export async function runVideoJob(lease: JobLease, stop: AbortSignal, settings: 
 }
 
 /** Suite d'une tâche interrompue ou en échec (voir l'en-tête). */
-async function settle(lease: JobLease, error: unknown, signal: AbortSignal): Promise<void> {
+async function settle(lease: JobLease, error: unknown, signal: AbortSignal, span?: Span): Promise<void> {
   const reason = signal.aborted ? signal.reason : null
   const result = lease.result
   try {
     if (reason instanceof RunnerStopping) {
+      span?.set({ 'surgemedia.video.outcome': 'released' })
       await releaseProcessingJob(lease, result)
       return
     }
     if (reason instanceof JobLost || error instanceof JobLost) {
+      span?.set({ 'surgemedia.video.outcome': 'lost' })
       // Tâche annulée (remplacement, corbeille, relance) ou reprise ailleurs : l'écriture, conditionnée au
       // bail, ne fait rien. Encore à nous (média modifié d'une façon imprévue) : essai compté, nouvel essai
       // différé puis échec définitif, l'état du média suivant chaque fois — jamais une vidéo laissée « en
@@ -802,6 +819,10 @@ async function settle(lease: JobLease, error: unknown, signal: AbortSignal): Pro
     }
     const failure = classifyFailure(error)
     const outcome = await failProcessingJob(lease, failure, result)
+    if (span) {
+      span.set({ 'error.type': failure.code, 'surgemedia.video.outcome': outcome })
+      span.failed = true
+    }
     if (outcome !== 'lost') {
       log.warn(outcome === 'retry' ? 'video.job.retry' : 'video.job.failed', { jobId: lease.id, mediaId: lease.mediaId, code: failure.code, detail: failure.detail })
     }

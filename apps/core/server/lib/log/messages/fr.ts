@@ -18,6 +18,7 @@ export const fr = {
   'config.value.unknown': '{name} : valeur « {value} » inconnue ({allowed}), « {fallback} » utilisé.',
   'config.value.ignored': '{name} : valeur « {value} » inconnue ({allowed}), ignorée.',
   'config.integer.invalid': '{name} : valeur « {value} » invalide (entier de {min} à {max}), {fallback} utilisé.',
+  'config.number.invalid': '{name} : valeur « {value} » invalide (nombre de {min} à {max}), {fallback} utilisé.',
   'config.flag.invalid': '{name} : valeur « {value} » invalide (on ou off), « {fallback} » utilisé.',
   'config.timezone.unknown': '{name} : fuseau « {value} » inconnu, UTC retenu.',
   'config.address.invalid': '{name} : « {value} » n\'est ni une adresse IP, ni une plage CIDR, ni loopback / private (ignoré).',
@@ -119,6 +120,13 @@ export const fr = {
   'webhook.delivery.failed': 'Webhooks : livraison {deliveryId} en erreur.',
   'webhook.delivery.send_failed': 'Webhooks : envoi de la livraison {deliveryId} impossible.',
   'webhook.disabled.failed': 'Webhooks : suites de la désactivation de {endpointId} non faites.',
+
+  // ─── Traces ─────────────────────────────────────────────────────────────────
+  'tracing.started': 'Traces OpenTelemetry envoyées à {endpoint}.',
+  'tracing.endpoint.missing': 'Traces coupées : NUXT_TRACING_ENABLED est actif, mais OTEL_EXPORTER_OTLP_ENDPOINT n\'est pas défini.',
+  'tracing.endpoint.invalid': 'Traces coupées : OTEL_EXPORTER_OTLP_ENDPOINT (ou …_TRACES_ENDPOINT) n\'est pas une adresse http ou https.',
+  'tracing.protocol.unsupported': 'OTEL_EXPORTER_OTLP_PROTOCOL : « {protocol} » non pris en charge, les traces partent en http/json. Passez par un OpenTelemetry Collector si votre service ne l\'accepte pas.',
+  'tracing.spans.dropped': 'Traces : {count} opération(s) abandonnée(s) ({reason}).',
 
   // ─── Mode démo ──────────────────────────────────────────────────────────────
   'demo.login': 'Démo : connexion ({userRole}).',

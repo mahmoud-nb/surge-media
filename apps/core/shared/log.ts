@@ -26,6 +26,9 @@ export interface LogIdentity {
   version?: string
   role?: string
   instance?: string
+  /** Trace en cours (noms de la convention OpenTelemetry pour les journaux hors OTLP). */
+  trace_id?: string
+  span_id?: string
 }
 
 /** Langue des messages : `SURGE_MEDIA_LANG`, comme la CLI et l'image Docker ; français par défaut. */
@@ -121,7 +124,7 @@ export function errorText(error: LoggedError): string {
 
 /** Champs jamais écrits en clair, même en cas d'oubli dans un appel. */
 const SENSITIVE_FIELD = /passw|secret|token$|authorization|cookie|signature|^sig$|e-?mail$|^ip$/i
-const RESERVED = new Set(['time', 'level', 'event', 'msg', 'service', 'version', 'role', 'instance', 'error'])
+const RESERVED = new Set(['time', 'level', 'event', 'msg', 'service', 'version', 'role', 'instance', 'trace_id', 'span_id', 'error'])
 const MAX_VALUE = 4096
 
 export interface LogEntry {

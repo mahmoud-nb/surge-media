@@ -3,7 +3,7 @@ import {
   ANALYTICS_MAX_RETENTION_DAYS,
   ANALYTICS_MIN_RETENTION_DAYS,
 } from '#shared/utils/analytics'
-import { switchValue } from '../webhooks/settings'
+import { switchValue } from '#shared/utils/switch'
 import { isValidTimeZone } from './calendar'
 import { log, type LogFunction } from '../log'
 

@@ -18,6 +18,7 @@ import { sendWebhook, type WebhookAttemptResult } from './send'
 import { secretKeyMaterial, useWebhookSettings } from './settings'
 import { signWebhook } from './signature'
 import { log } from '../log'
+import { detached, SPAN_KIND, withTrace } from '../tracing'
 
 /**
  * Boucle de livraison des webhooks (.claude/architecture-webhooks.md § 7.1, WH11, WH12) : tourne dans chaque processus
@@ -67,7 +68,17 @@ export interface DeliveryOptions {
  * Envoie une livraison prise et enregistre l'essai ; désactive la destination si c'est le verdict. Renvoie le
  * résultat de l'essai (affiché après un envoi de test).
  */
-export async function processDelivery(lease: DeliveryLease, options: DeliveryOptions = {}): Promise<WebhookAttemptResult> {
+export function processDelivery(lease: DeliveryLease, options: DeliveryOptions = {}): Promise<WebhookAttemptResult> {
+  const attributes = { 'surgemedia.webhook.delivery.id': lease.id, 'surgemedia.webhook.endpoint.id': lease.endpointId, 'surgemedia.webhook.attempt': lease.attempts + 1 }
+  return withTrace('webhook.deliver', attributes, async (span) => {
+    const result = await deliver(lease, options)
+    span?.set({ 'http.response.status_code': result.status ?? undefined, 'error.type': result.error ?? undefined })
+    if (span && !result.ok) span.failed = true
+    return result
+  }, SPAN_KIND.client)
+}
+
+async function deliver(lease: DeliveryLease, options: DeliveryOptions): Promise<WebhookAttemptResult> {
   const prisma = await usePrisma()
   const delivery = await prisma.webhookDelivery.findUnique({ where: { id: lease.id }, include: { event: true, endpoint: true } })
   if (!delivery) return failure('disabled')
@@ -236,7 +247,8 @@ export function startWebhookDispatcher(): Dispatcher {
       if (stopping) return
       if (timer) clearTimeout(timer)
       timer = null
-      void tick(true)
+      // Réveil par une requête : la boucle n'appartient pas à sa trace.
+      detached(() => void tick(true))
     },
     stop: async () => {
       stopping = true
