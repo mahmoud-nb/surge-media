@@ -1,0 +1,63 @@
+# Journaux et traces de SurgeMedia dans Grafana : à ajouter à l'un des deux autres fichiers. Guide : setup.md, § 14.4.
+#
+#   docker compose -f docker/compose.postgres.yaml -f docker/compose.monitoring.yaml up -d
+#
+# Dans docker/.env :
+#   GRAFANA_PASSWORD=…
+#   NUXT_LOG_FORMAT=json
+#   NUXT_TRACING_ENABLED=on
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318
+#
+# Grafana : http://localhost:3001, compte « admin ». Exemple pour un seul serveur : tout est stocké sur place, sans
+# authentification entre les conteneurs. Seul Grafana est publié, sur cette machine seulement.
+
+services:
+  # Reçoit les traces en OTLP, lit les journaux des conteneurs, envoie les unes à Tempo et les autres à Loki.
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    restart: unless-stopped
+    # Les journaux de Docker appartiennent à root. Le dossier est monté en lecture seule, mais il contient ceux de tous
+    # les conteneurs de la machine : seules les lignes de SurgeMedia sont gardées (collector.yaml).
+    user: "0:0"
+    command: ["--config=/etc/collector.yaml"]
+    volumes:
+      - ./monitoring/collector.yaml:/etc/collector.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - collector:/var/lib/collector
+    depends_on: [tempo, loki]
+
+  tempo:
+    image: grafana/tempo:2.10.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./monitoring/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/config.yaml:ro
+      - loki:/loki
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?GRAFANA_PASSWORD est requis}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/surge-media.yaml:ro
+      - grafana:/var/lib/grafana
+    depends_on: [tempo, loki]
+
+volumes:
+  collector:
+  tempo:
+  loki:
+  grafana:

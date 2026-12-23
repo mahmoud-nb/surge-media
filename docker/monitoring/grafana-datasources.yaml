@@ -1,0 +1,33 @@
+# Sources de données Grafana pour les traces et les journaux de SurgeMedia (setup.md, § 14.4), reliées entre elles.
+# Avec un Grafana existant : à copier dans provisioning/datasources/, adresses à adapter.
+apiVersion: 1
+
+datasources:
+  - name: SurgeMedia traces
+    uid: surge-media-tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      # D'une trace vers les lignes de journal de la même requête ou de la même tâche.
+      tracesToLogsV2:
+        datasourceUid: surge-media-loki
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        customQuery: true
+        query: '{service_name="surge-media"} | trace_id="$${__trace.traceId}"'
+
+  - name: SurgeMedia logs
+    uid: surge-media-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      # D'une ligne de journal vers sa trace.
+      derivedFields:
+        - name: Trace
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: surge-media-tempo
+          url: "$${__value.raw}"
+          urlDisplayLabel: Trace

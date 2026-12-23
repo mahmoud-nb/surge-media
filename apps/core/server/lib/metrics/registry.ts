@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
 import { useDatabasePressureMonitor } from '../database/pressure'
 import { useMediaProcessing } from '../media/processing'
+import { tracingExport } from '../tracing'
 import { createHistogram, histogramSamples, observe, type Histogram, type MetricFamily, type MetricSample } from './format'
 
 /**
@@ -165,6 +166,12 @@ export async function collectMetrics(inputs: ScrapeInputs): Promise<MetricFamily
     add('surgemedia_license_days_remaining', 'gauge', 'Days before the commercial license expires (negative once expired).', [{ value: Math.floor(days * 100) / 100 }])
   }
   if (inputs.flushMs !== null) add('surgemedia_analytics_flush_seconds', 'gauge', 'Duration of the last statistics flush of this process.', [{ value: inputs.flushMs / 1000 }])
+
+  const traces = tracingExport()
+  if (traces) {
+    add('surgemedia_tracing_exported_total', 'counter', 'Trace spans accepted by the OpenTelemetry collector.', [{ value: traces.sent }])
+    add('surgemedia_tracing_dropped_total', 'counter', 'Trace spans dropped: queue full, refused by the collector or retries exhausted.', [{ value: traces.dropped }])
+  }
 
   const loop = metrics.loop
   // Le minuteur mesure l'intervalle entier : on retire l'intervalle prévu (Windows ajoute encore ~10 ms de granularité).

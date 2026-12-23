@@ -67,6 +67,18 @@ useSeoMeta({ title: () => t('settings.meta.title') })
       <AdminAnalyticsSettings />
     </section>
 
+    <section id="monitoring" aria-labelledby="settings-monitoring-title" class="mt-12 grid scroll-mt-6 gap-4">
+      <div class="grid max-w-3xl gap-1">
+        <h2 id="settings-monitoring-title" class="text-xl font-semibold text-foreground">
+          {{ t('settings.monitoringSection.title') }}
+        </h2>
+        <p class="text-sm text-muted-foreground">
+          {{ t('settings.monitoringSection.description') }}
+        </p>
+      </div>
+      <AdminMonitoringSettings />
+    </section>
+
     <section id="license" aria-labelledby="settings-license-title" class="mt-12 grid scroll-mt-6 gap-4">
       <div class="grid max-w-3xl gap-1">
         <h2 id="settings-license-title" class="text-xl font-semibold text-foreground">

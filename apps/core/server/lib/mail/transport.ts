@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import nodemailer, { type Transporter } from 'nodemailer'
+import { SPAN_KIND, withSpan } from '../tracing'
 
 /**
  * Envoi d'e-mails par SMTP (nodemailer), configuré par NUXT_SMTP_* (runtimeConfig.smtp, côté serveur
@@ -72,5 +73,5 @@ function transporterFor(config: SmtpConfig): Transporter {
 export async function sendMail(event: H3Event | undefined, message: MailMessage): Promise<void> {
   const config = smtpConfig(event)
   if (!config.host || !config.from) throw new Error('SMTP non configuré')
-  await transporterFor(config).sendMail({ from: config.from, ...message })
+  await withSpan('smtp.send', {}, () => transporterFor(config).sendMail({ from: config.from, ...message }), SPAN_KIND.client)
 }

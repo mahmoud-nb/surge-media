@@ -49,6 +49,11 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
   // Supervision : jeton de GET /metrics, journaux (.claude/architecture-supervision.md § 3).
   ...spec('install', 'secret', ['NUXT_METRICS_TOKEN']),
   ...spec('install', 'shown', ['NUXT_LOG_FORMAT', 'NUXT_LOG_LEVEL', 'NUXT_LOG_REQUESTS']),
+  // Traces (§ 4.6) : adresse du collecteur, jeton du service dans les en-têtes.
+  ...spec('install', 'shown', ['NUXT_TRACING_ENABLED', 'NUXT_TRACING_DELIVERY_RATIO', 'NUXT_TRACING_SLOW_MS', 'NUXT_TRACING_TRUST_PARENT', 'OTEL_SERVICE_NAME', 'OTEL_TRACES_SAMPLER', 'OTEL_TRACES_SAMPLER_ARG', 'OTEL_SDK_DISABLED', 'OTEL_EXPORTER_OTLP_PROTOCOL', 'OTEL_EXPORTER_OTLP_TRACES_PROTOCOL', 'OTEL_EXPORTER_OTLP_COMPRESSION', 'OTEL_EXPORTER_OTLP_TRACES_COMPRESSION', 'OTEL_EXPORTER_OTLP_TIMEOUT', 'OTEL_EXPORTER_OTLP_TRACES_TIMEOUT']),
+  ...spec('install', 'host', ['OTEL_EXPORTER_OTLP_ENDPOINT', 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT']),
+  ...spec('install', 'personal', ['OTEL_RESOURCE_ATTRIBUTES']),
+  ...spec('install', 'secret', ['OTEL_EXPORTER_OTLP_HEADERS', 'OTEL_EXPORTER_OTLP_TRACES_HEADERS']),
   ...spec('mail', 'host', ['NUXT_SMTP_HOST']),
   ...spec('mail', 'shown', ['NUXT_SMTP_PORT', 'NUXT_SMTP_SECURE']),
   ...spec('mail', 'personal', ['NUXT_SMTP_USER', 'NUXT_SMTP_FROM']),
@@ -66,7 +71,7 @@ export const DIAGNOSE_VARIABLES: readonly VariableSpec[] = [
 const BY_NAME = new Map(DIAGNOSE_VARIABLES.map(item => [item.name, item]))
 
 /** Variables lisibles dans un fichier (secrets Docker, `NOM_FILE=/run/secrets/…`), comme docker/entrypoint.sh. */
-export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY', 'NUXT_METRICS_TOKEN'] as const
+export const FILE_VARIABLES = ['DATABASE_URL', 'NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MEDIA_PREVIOUS_SIGNING_SECRET', 'NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID', 'NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY', 'NUXT_SMTP_PASSWORD', 'NUXT_BOOTSTRAP_ADMIN_PASSWORD', 'NUXT_MFA_ENCRYPTION_KEY', 'NUXT_LICENSE_KEY', 'NUXT_METRICS_TOKEN', 'OTEL_EXPORTER_OTLP_HEADERS'] as const
 /** Secrets que l'image génère et garde dans son volume quand ils manquent (docker/entrypoint.sh, `ensure_secret`). */
 export const GENERATED_SECRETS = ['NUXT_APP_SECRET', 'NUXT_SESSION_PASSWORD', 'NUXT_MEDIA_SIGNING_SECRET', 'NUXT_MFA_ENCRYPTION_KEY'] as const
 

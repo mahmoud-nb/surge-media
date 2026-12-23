@@ -167,6 +167,17 @@ export function renderMarkdown(report: DiagnoseReport, t: Translate, locale: Loc
     [t('diagnose.mail.from'), yesNo(mail.from)],
   ])
 
+  // ─── Traces ───────────────────────────────────────────────────────────────
+  const { tracing } = report
+  heading('diagnose.section.tracing')
+  if (tracing.disabledBy) lines.push(t(`diagnose.tracing.off.${tracing.disabledBy}`))
+  else {
+    table([
+      [t('diagnose.tracing.endpoint'), code(tracing.endpoint ?? '')],
+      [t('diagnose.tracing.test'), tracing.accepted ? t('diagnose.tracing.accepted') : t('diagnose.tracing.refused', { reason: tracing.error ?? `HTTP ${String(tracing.httpStatus)}` })],
+    ])
+  }
+
   // ─── Licence ──────────────────────────────────────────────────────────────
   heading('diagnose.section.license')
   if (!report.license.ok) lines.push(t('diagnose.license.unreadable', { error: report.license.error }))
