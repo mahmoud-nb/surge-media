@@ -1,3 +1,4 @@
+import { switchValue } from '#shared/utils/switch'
 import { WEBHOOK_DEFAULT_RETENTION_DAYS } from '#shared/utils/webhooks'
 import type { TrustedProxies } from '../http/client-ip'
 import { allowedNetworks } from './network'
@@ -19,15 +20,6 @@ export interface WebhookSettings {
   retentionDays: number
   /** Cause d'une coupure, pour l'interface et le diagnostic. */
   disabledBy: 'setting' | 'demo' | null
-}
-
-/** on / off, et les écritures que destr transforme en booléen ou nombre. Absent : `fallback`. */
-export function switchValue(value: unknown, fallback: boolean): boolean {
-  if (value === undefined || value === null || value === '') return fallback
-  const text = String(value).trim().toLowerCase()
-  if (['off', 'false', '0', 'no'].includes(text)) return false
-  if (['on', 'true', '1', 'yes'].includes(text)) return true
-  return fallback
 }
 
 export function resolveWebhookSettings(config: { enabled?: unknown, dispatch?: unknown, allowedNetworks?: unknown, retentionDays?: unknown } | undefined, demo: boolean, warn: LogFunction = () => {}): WebhookSettings {

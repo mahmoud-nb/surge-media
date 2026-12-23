@@ -104,6 +104,13 @@ export function computeFindings(report: Omit<DiagnoseReport, 'findings'>, variab
   const { mail } = report
   if (Boolean(mail.host) !== mail.from) add('info', 'smtpIncomplete')
 
+  // ─── Traces ───────────────────────────────────────────────────────────────
+  const { tracing } = report
+  if (tracing.disabledBy === 'endpoint_missing' || tracing.disabledBy === 'endpoint_invalid') add('warning', 'tracingEndpoint')
+  else if (tracing.accepted === false) {
+    add('warning', tracing.httpStatus === null ? 'tracingUnreachable' : 'tracingRefused', { url: tracing.endpoint ?? '', reason: tracing.error ?? `HTTP ${String(tracing.httpStatus)}` })
+  }
+
   // ─── Licence ──────────────────────────────────────────────────────────────
   if (report.license.ok) {
     const license = report.license.data

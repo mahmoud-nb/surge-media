@@ -11,7 +11,8 @@ export { MASK }
 const SENSITIVE_PARAM = /pass|secret|token|key|sig|auth|credential/i
 
 /**
- * URL affichable : mot de passe et paramètres sensibles masqués (`?sslpassword=…`, `?token=…`). Une valeur qui
+ * URL affichable : mot de passe et paramètres sensibles masqués (`?sslpassword=…`, `?token=…`), et le nom
+ * d'utilisateur d'une adresse web, où les services de supervision placent leur jeton. Une valeur qui
  * n'est pas une URL (`file:./data/surge-media.db`, liste d'adresses) est rendue telle quelle.
  */
 export function maskConnectionUrl(value: string): string {
@@ -26,7 +27,9 @@ export function maskConnectionUrl(value: string): string {
   if (!parsed.host) return value
   const sensitive = [...parsed.searchParams.keys()].filter(name => SENSITIVE_PARAM.test(name))
   // Rien à masquer : la valeur reste telle qu'écrite (URL.toString() ajouterait par exemple une barre finale).
-  if (!parsed.password && !sensitive.length) return value
+  const webUser = parsed.username !== '' && /^https?:$/.test(parsed.protocol)
+  if (!parsed.password && !webUser && !sensitive.length) return value
+  if (webUser) parsed.username = MASK
   if (parsed.password) parsed.password = MASK
   for (const name of sensitive) parsed.searchParams.set(name, MASK)
   return parsed.toString()

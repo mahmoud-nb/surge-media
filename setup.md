@@ -166,8 +166,8 @@ When the database is not reachable yet (database container still starting), migr
 - Sensitive variables can be read from files (Docker or Kubernetes secrets) with the `_FILE` suffix:
   `DATABASE_URL`, `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET`, `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET`,
   `NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID`, `NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY`, `NUXT_SMTP_PASSWORD`,
-  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`. Example:
-  `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
+  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`,
+  `OTEL_EXPORTER_OTLP_HEADERS`. Example: `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
 - Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running video job is
   handed back to the queue cleanly.
 
@@ -729,6 +729,26 @@ Every process (web server, video workers) serves its own metrics with the same t
 
 Set `SURGE_MEDIA_LANG=en` (§ 7.1) for messages in English.
 
+### 7.16 Traces (OpenTelemetry)
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_TRACING_ENABLED` | `off` | `on`: record traces and send them (§ 14.3). An `OTEL_*` variable alone turns nothing on |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Address of the collector, such as `http://localhost:4318`. SurgeMedia adds `/v1/traces` |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | empty | Full address for traces, used as is. Takes precedence over the previous one |
+| `OTEL_EXPORTER_OTLP_HEADERS` | empty | **Secret.** Headers to send, such as the token of your service: `authorization=Bearer%20…`. Separate them with commas; write a space as `%20` |
+| `OTEL_TRACES_SAMPLER_ARG` | `0.1` | Share of requests kept, from 0 to 1, except media delivery |
+| `NUXT_TRACING_DELIVERY_RATIO` | `0.01` | Share of `/m/` requests traced, from 0 to 1 |
+| `NUXT_TRACING_SLOW_MS` | `1000` | Requests that take longer (ms) are always kept |
+| `NUXT_TRACING_TRUST_PARENT` | `off` | `on`: continue the trace of the caller (`traceparent` header). Only behind a proxy or an application you trust |
+| `OTEL_SERVICE_NAME` | `surge-media` | Service name shown in your tool |
+| `OTEL_RESOURCE_ATTRIBUTES` | empty | Extra attributes, such as `deployment.environment.name=production` |
+
+These standard variables are honoured too: `OTEL_EXPORTER_OTLP_TIMEOUT` (ms, 10,000 by default),
+`OTEL_EXPORTER_OTLP_COMPRESSION` (`gzip` by default, or `none`), `OTEL_TRACES_SAMPLER` (`always_on`, `always_off`)
+and `OTEL_SDK_DISABLED`. SurgeMedia only sends OTLP over HTTP in JSON: with another `OTEL_EXPORTER_OTLP_PROTOCOL`, it
+logs a warning and sends JSON anyway.
+
 ## 8. Database
 
 | Provider | `DATABASE_URL` example | Use it for |
@@ -1034,6 +1054,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] Database: PostgreSQL or MySQL if more than one process or sustained traffic (§ 13).
 - [ ] Backups of the database, the media storage and the secrets, with a restore test (§ 15).
 - [ ] `/api/health` monitored; logs collected; `/metrics` scraped with alerts, or an equivalent supervision (§ 14.1).
+- [ ] Traces, if enabled: sent over HTTPS or an internal network, and their recipient covered by your privacy records
+      (§ 14.3).
 - [ ] Video processing: ffmpeg up to date, workers supervised and hardened (§ 10).
 - [ ] Webhooks: outgoing HTTPS allowed towards your applications; `NUXT_WEBHOOKS_ALLOWED_NETWORKS` limited to the
       internal networks that really receive webhooks, or empty (§ 7.12).
@@ -1103,6 +1125,8 @@ each rendition with open-ended ranges that it interrupts when it switches; the s
   balancer. `videoProcessing` never changes the status (`null` values in `off` mode).
 - Logs go to the standard output and standard error: `docker logs`, `journalctl`, or your log collector, as text or
   JSON, in French or English (§ 14.2).
+- **Settings › Monitoring** shows, for the web server that answers, whether traces are sent and when, how many were
+  dropped, the log settings and whether `/metrics` is open.
 - The administration dashboard shows warnings to administrators: bootstrap variables still set, SQLite under
   pressure, missing two-factor encryption key, administrators without two-factor authentication, video processing
   problems (**Settings › Video processing**). Project owners and developers also see webhooks disabled by the server,
@@ -1139,6 +1163,7 @@ target, since every process counts its own requests.
 | `surgemedia_license_days_remaining` | gauge | Days before the commercial license expires, when one is installed |
 | `surgemedia_analytics_flush_seconds` | gauge | Duration of the last statistics write of the process |
 | `nodejs_eventloop_delay_seconds{quantile}` | summary | Event loop delay since the previous scrape (0.5, 0.99, max): a blocked process, often a busy SQLite database, shows here first |
+| `surgemedia_tracing_exported_total`, `surgemedia_tracing_dropped_total` | counter | Trace spans accepted by the collector, and dropped, when traces are on (§ 14.3) |
 | `process_*`, `nodejs_heap_*` | gauge, counter | Memory, CPU time, open files, start time |
 
 The repository provides examples in [`docker/monitoring/`](docker/monitoring/):
@@ -1170,6 +1195,7 @@ With `NUXT_LOG_FORMAT=json` (§ 7.15), every line is a JSON object, including th
 | `event` | **Stable code**, whatever the language. Filter and alert on it, never on the message |
 | `msg` | Message in the language of `SURGE_MEDIA_LANG` |
 | `service`, `version`, `role`, `instance` | `surge-media`, version, `web` or `worker`, host name |
+| `trace_id`, `span_id` | Trace of the request or job, when traces are on (§ 14.3). A line can refer to a trace that was not kept; an error always leads to one |
 | `error` | `name`, `code`, `message`, `stack` and `cause`, when an error is involved |
 | Other fields | Identifiers and values of the event: `mediaId`, `jobId`, `userId`, `requestId`… |
 
@@ -1186,6 +1212,7 @@ Events are grouped by prefix:
 | `media.*`, `storage.*`, `upload.*`, `delivery.*` | `delivery.file.missing`, `storage.delete.failed` |
 | `video.*` | `video.runner.disabled`, `video.job.retry`, `video.job.failed` |
 | `webhook.*`, `demo.*` | `webhook.queue.failed`, `demo.reset.started` |
+| `tracing.*` | `tracing.started`, `tracing.endpoint.missing`, `tracing.spans.dropped` |
 | `console`, `process.warning` | Lines written by the framework, a library or Node.js |
 
 The full list is in the source code
@@ -1215,6 +1242,87 @@ accounts and media appear by identifier. Free text from an error (mail server, d
 addresses, tokens, signatures and the values sent to the database. It can still quote something unexpected: read a
 log before sharing it, or use `surge-media diagnose --log` (§ 17.1), which also removes IP addresses and accepts
 both formats.
+
+### 14.3 Traces (OpenTelemetry)
+
+A trace shows where the time of one request or one job went: each database query, storage access, image
+transformation, wait in the processing queue, ffmpeg step or webhook delivery, with its duration. Traces are off by
+default. Two variables turn them on:
+
+```bash
+NUXT_TRACING_ENABLED=on
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+```
+
+SurgeMedia sends them in OTLP over HTTP, in JSON, to an OpenTelemetry Collector or to any tool that accepts this
+format, such as Jaeger or Grafana Tempo. If your tool only takes gRPC or Protobuf, put a Collector in between. Set
+the same variables on the web server and on the video workers: `surgemedia.role` tells them apart.
+
+**What is traced**
+
+| Trace | Steps |
+| --- | --- |
+| Request, named after its route (`GET /api/v1/projects/:projectId/media`) | `prisma:client:operation`, `prisma:client:db_query`, `prisma:client:transaction`, `storage.*`, `processing.wait`, `image.transform`, `media.receive`, `media.analyse`, `media.prepare`, `smtp.send` |
+| `video.job` | `video.probe`, `video.sanitize`, `video.repair`, `video.hls`, `video.h264`, `video.av1`, `video.poster`, `video.verify`, and `ffmpeg` under each of them |
+| `webhook.deliver` | Database queries of the attempt |
+
+Interface files (`/_nuxt/…`) are never traced. Reading a stored file is measured until its first bytes, not until the
+end of its transfer to the visitor.
+
+**What is kept.** SurgeMedia decides when the request ends. It keeps every `5xx` response, every request that logged
+an error or took longer than `NUXT_TRACING_SLOW_MS`, every video job and every webhook delivery; then a random share
+of the rest. Media delivery works differently, to stay cheap on a busy server: the draw comes first, and a request
+that is not drawn is not measured. If it ends with a `5xx`, its trace holds the request alone, without its steps.
+`/api/health` and `/metrics` are kept only when they fail or are slow.
+
+**From a log line to its trace.** With `NUXT_LOG_FORMAT=json`, the lines written during a traced request or job carry
+`trace_id` and `span_id`, so Grafana can open the trace of a line in one click (§ 14.4). API errors also carry the
+`requestId` returned to the caller (`surgemedia.request.id` in the trace).
+
+**When the collector is down,** requests are not slowed. Spans wait in memory (4,096 at most) and are sent again
+after a temporary failure, up to 5 times; then they are dropped and counted. A `tracing.spans.dropped` warning is
+logged at most every 15 minutes. On shutdown, the last spans are sent within 5 seconds. Check the setup with
+**Settings › Monitoring** or `surge-media diagnose`, which sends an empty request to the collector.
+
+**Cost.** In our test with the default settings, `304` responses on `/m/` lost no measurable throughput and API lists
+lost up to 2 %. Raising the shares costs more, on the server and in your tracing service.
+
+**Personal data.** Traces leave your installation, so they hold neither client IP addresses, e-mail addresses, file
+names, titles, requested addresses, storage keys, headers nor request bodies. SQL queries appear with placeholders
+(`?`, `$1`), never with their values. Errors appear by code, without their message. Traces do hold internal
+identifiers (project, media, API credential, webhook, video job), the host name and the SQL text with table and
+column names: if a third party hosts your tracing service, list it in your privacy records. SurgeMedia never sends
+trace headers to your webhooks, your S3 storage or your mail server.
+
+### 14.4 Example: logs and traces in Grafana
+
+[`docker/compose.monitoring.yaml`](docker/compose.monitoring.yaml) adds an OpenTelemetry Collector, Tempo (traces),
+Loki (logs) and Grafana to one of the two other Compose files, on the same server. In `docker/.env`:
+
+```bash
+GRAFANA_PASSWORD=<a strong password>
+NUXT_LOG_FORMAT=json
+NUXT_TRACING_ENABLED=on
+OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318
+```
+
+```bash
+docker compose -f docker/compose.postgres.yaml -f docker/compose.monitoring.yaml up -d
+```
+
+Open `http://localhost:3001` (account `admin`), then **Explore**. The two data sources are linked: in the details of
+a log line, **Trace** opens its trace; in a trace, **Related logs** opens its log lines. To list the log lines of
+SurgeMedia, enter `{service_name="surge-media"}`.
+
+- The Collector reads the log files Docker writes on a Linux server (`json-file` driver, the default). It runs as root,
+  with read-only access to the logs of **every** container of the machine, and only keeps the lines of SurgeMedia.
+  To avoid that access, remove the `file_log` receiver and send the logs with the tool you already use.
+- Traces are kept for 14 days and logs for 30 days (`tempo.yaml`, `loki.yaml` in
+  [`docker/monitoring/`](docker/monitoring/)).
+- Nothing but Grafana is published, on `127.0.0.1` only. The containers talk to each other without authentication:
+  keep this example to a single server.
+- With an existing Grafana, copy `grafana-datasources.yaml` into its `provisioning/datasources/` directory and adapt
+  the addresses.
 
 ## 15. Backup and restore
 

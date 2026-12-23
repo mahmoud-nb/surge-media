@@ -20,7 +20,8 @@ import {
   type WebhookStore,
 } from '../server/lib/webhooks/queue'
 import { sendWebhook } from '../server/lib/webhooks/send'
-import { resolveWebhookSettings, switchValue } from '../server/lib/webhooks/settings'
+import { switchValue } from '#shared/utils/switch'
+import { resolveWebhookSettings } from '../server/lib/webhooks/settings'
 import { generateWebhookSecret, signWebhook, webhookSignature, webhookSignatureMatches } from '../server/lib/webhooks/signature'
 import { createWebhookSchema, updateWebhookSchema } from '../shared/schemas/webhooks'
 import { WEBHOOK_EVENT_SCHEMAS, webhookEventSchema } from '../shared/schemas/webhook-events'

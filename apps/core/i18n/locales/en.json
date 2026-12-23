@@ -2681,6 +2681,68 @@
         "invalid": "Not counted: the NUXT_ANALYTICS_GEOIP_DB file is not a readable MMDB database"
       }
     },
+    "monitoringSection": {
+      "title": "Monitoring",
+      "description": "What this server sends to your monitoring tools. These settings come from environment variables."
+    },
+    "monitoring": {
+      "on": "On",
+      "off": "Off",
+      "loadError": "The monitoring status could not be loaded.",
+      "refresh": "Refresh",
+      "traces": {
+        "title": "OpenTelemetry traces",
+        "disabledBy": {
+          "setting": "NUXT_TRACING_ENABLED is not on: no trace is recorded or sent.",
+          "sdk_disabled": "OTEL_SDK_DISABLED turns traces off, although NUXT_TRACING_ENABLED is on.",
+          "endpoint_missing": "NUXT_TRACING_ENABLED is on, but OTEL_EXPORTER_OTLP_ENDPOINT is not set.",
+          "endpoint_invalid": "NUXT_TRACING_ENABLED is on, but OTEL_EXPORTER_OTLP_ENDPOINT is not an http or https address."
+        },
+        "failureTitle": "The last delivery failed",
+        "reasons": {
+          "timeout": "The collector did not respond in time.",
+          "network": "The collector cannot be reached.",
+          "queue_full": "Too many traces are waiting: the most recent ones are dropped.",
+          "rejected": "The collector refused some of the traces.",
+          "other": "Response or error: {reason}. Check the address and the token."
+        },
+        "endpoint": "Address",
+        "service": "Service name",
+        "kept": "Requests kept",
+        "keptValue": "{ratio}, delivery {delivery}",
+        "lastSent": "Last delivery",
+        "never": "None yet",
+        "counts": "Spans since startup",
+        "countsValue": "{sent} sent, {dropped} dropped",
+        "hint": "5xx errors, requests longer than {slow} ms, video jobs and webhooks are always kept. For delivery, duration is only measured on sampled requests."
+      },
+      "logs": {
+        "title": "Logs",
+        "format": {
+          "label": "Format",
+          "text": "Text",
+          "json": "JSON"
+        },
+        "level": {
+          "label": "Lowest level",
+          "error": "Errors",
+          "warn": "Warnings",
+          "info": "Information",
+          "debug": "Debug details"
+        },
+        "requests": {
+          "label": "Requests",
+          "off": "Not logged",
+          "errors": "5xx and 429 errors",
+          "all": "All"
+        }
+      },
+      "metrics": {
+        "title": "Metrics (/metrics)",
+        "enabledText": "Prometheus can read the metrics of this server with the NUXT_METRICS_TOKEN token.",
+        "disabledText": "NUXT_METRICS_TOKEN is not set: the route answers 404."
+      }
+    },
     "license": {
       "title": "License",
       "description": "This installation's commercial license and the paid features it enables. Without a license, the Community edition remains complete for managing and delivering media.",

@@ -75,6 +75,7 @@ import type { VideoProbe } from './video/probe'
 import { mediaPlaceholder } from './placeholder'
 import { hasDerivedFiles, mediaFocalPoint, pregenerateVariants } from './variants'
 import { log } from '../log'
+import { withSpan } from '../tracing'
 
 /**
  * Logique métier des médias. Indépendante du stockage physique (MediaStorage) et du genre
@@ -485,7 +486,15 @@ export interface AnalyzedUpload {
  * une vidéo → vidéo…), puis le type définitif doit être accepté (une restriction n'est jamais élargie) et
  * respecter la limite de son genre (`options.maxSizeFor` : 413 après la réception complète).
  */
-export async function analyzeUpload(upload: ReceivedUpload, options: UploadOptions = {}): Promise<AnalyzedUpload> {
+export function analyzeUpload(upload: ReceivedUpload, options: UploadOptions = {}): Promise<AnalyzedUpload> {
+  return withSpan('media.analyse', { 'surgemedia.file.size': upload.size }, async (span) => {
+    const analyzed = await analyze(upload, options)
+    span?.set({ 'surgemedia.media.kind': analyzed.kind, 'surgemedia.file.type': analyzed.mimeType })
+    return analyzed
+  })
+}
+
+async function analyze(upload: ReceivedUpload, options: UploadOptions): Promise<AnalyzedUpload> {
   const sniffed = await sniffMimeType(upload.path)
   const accepted = options.acceptedTypes ?? acceptedMimeTypes(await videoProcessingActive())
   const possible = sniffed ? possibleMimeTypes(sniffed) : []
@@ -529,8 +538,10 @@ export async function analyzeUpload(upload: ReceivedUpload, options: UploadOptio
 /** Préparation du gestionnaire (vidéos, sons), ou fichier reçu stocké tel quel. */
 async function prepareOriginal(upload: ReceivedUpload, analyzed: AnalyzedUpload): Promise<PreparedMedia> {
   const handler = handlerFor(analyzed.kind)
-  if (!handler?.prepare) return { inspected: analyzed.inspected, file: null }
-  return handler.prepare(upload.path, analyzed.mimeType, analyzed.inspected)
+  const prepare = handler?.prepare
+  if (!prepare) return { inspected: analyzed.inspected, file: null }
+  return withSpan('media.prepare', { 'surgemedia.media.kind': analyzed.kind, 'surgemedia.file.type': analyzed.mimeType }, async () =>
+    prepare.call(handler, upload.path, analyzed.mimeType, analyzed.inspected))
 }
 
 /** Fichier écrit dans le stockage : clé, taille et empreinte du fichier **stocké** (préparé ou non). */

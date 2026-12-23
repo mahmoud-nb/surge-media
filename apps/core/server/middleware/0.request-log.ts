@@ -2,6 +2,8 @@ import { Socket } from 'node:net'
 import { apiCallerKey } from '../lib/analytics/api'
 import { log, logSettings } from '../lib/log'
 import { requestArea } from '../lib/metrics/format'
+import { mediaIdOf } from '../lib/tracing/http'
+import { runInSpan } from '../lib/tracing/tracer'
 
 /**
  * Journal des requêtes (NUXT_LOG_REQUESTS : `off` par défaut, `errors` ou `all`) : une ligne à la fermeture de la
@@ -27,7 +29,8 @@ export default defineEventHandler((event) => {
     const failed = status >= 500 || status === 429
     if (!failed && (requests === 'errors' || PROBES.has(path))) return
     const area = requestArea(path)
-    log[failed ? 'warn' : 'info']('http.request', {
+    // Hors du contexte de la requête : la trace est reprise de l'événement.
+    runInSpan(event.context.tracingSpan, () => log[failed ? 'warn' : 'info']('http.request', {
       method: event.method,
       route: (event.context.matchedRoute as { path?: string } | undefined)?.path ?? '-',
       area,
@@ -40,11 +43,6 @@ export default defineEventHandler((event) => {
       projectId: event.context.apiProjectId,
       mediaId: area === 'delivery' ? mediaIdOf(path) : undefined,
       credential: area === 'api' ? apiCallerKey(event.context.apiPrincipal ?? event.context.apiCaller) : undefined,
-    })
+    }))
   })
 })
-
-/** Premier segment de `/m/<id>/…`, s'il a la forme d'un identifiant. */
-function mediaIdOf(path: string): string | undefined {
-  return /^\/m\/([a-z0-9]{8,40})(?:\/|$)/i.exec(path)?.[1]
-}

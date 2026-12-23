@@ -13,6 +13,7 @@ import {
   LOG_LEVELS,
   LOG_SERVICE,
 } from '#shared/log'
+import { contextSpan, keepCurrentTrace } from '../tracing/tracer'
 import { en } from './messages/en'
 import { fr } from './messages/fr'
 
@@ -98,13 +99,19 @@ export function logMessage(event: LogEvent, fields: LogFields = {}, locale: LogL
     .replace(/([.…])\.$/, '$1')
 }
 
-/** Ligne JSON sur la sortie du niveau : `error` et `warn` sur la sortie d'erreur, comme `console`. */
+/**
+ * Ligne JSON sur la sortie du niveau : `error` et `warn` sur la sortie d'erreur, comme `console`. Écrite pendant une
+ * requête ou une tâche tracée, elle en porte les identifiants.
+ */
 export function writeJson(entry: LogEntry): void {
   const stream = entry.level === 'error' || entry.level === 'warn' ? process.stderr : process.stdout
-  stream.write(`${jsonLogLine(entry, identity)}\n`)
+  const span = contextSpan()
+  const owner = span ? { ...identity, trace_id: span.trace.traceId, span_id: span.spanId } : identity
+  stream.write(`${jsonLogLine(entry, owner)}\n`)
 }
 
 function write(level: LogLevel, event: LogEvent, fields: LogFields | undefined, error: unknown): void {
+  if (level === 'error') keepCurrentTrace()
   if (!levelEnabled(level)) return
   const msg = logMessage(event, fields)
   if (settings.format === 'json') {
