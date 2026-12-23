@@ -1295,12 +1295,14 @@
         "hls": "Streaming adaptatif (HLS)",
         "transcode": "Conversion H.264",
         "av1": "Conversion AV1",
+        "audio": "Conversion AAC",
         "poster": "Extraction de l'image d'affiche",
         "verify": "Vérification du résultat"
       },
       "previousError": "Échec de l'essai précédent. {message}",
       "errors": {
         "NO_VIDEO_TRACK": "Le fichier ne contient aucune piste vidéo.",
+        "NO_AUDIO_TRACK": "Le fichier ne contient aucun son lisible.",
         "UNREADABLE": "Le fichier est illisible ou endommagé : il n'a pas pu être analysé.",
         "CONVERSION_FAILED": "La conversion a échoué, ou la version produite n'a pas passé la vérification.",
         "TOO_LONG": "La vidéo dépasse la durée maximale de traitement fixée sur le serveur : aucune version compatible n'a été produite.",

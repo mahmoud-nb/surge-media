@@ -19,8 +19,9 @@ interface Rendition {
   name: string
   container: string
   codecs: string
-  width: number
-  height: number
+  /** null pour un son. */
+  width: number | null
+  height: number | null
   duration: number
   bitrate: number
   size: number
@@ -117,7 +118,7 @@ const pendingText = computed(() => (nextAttempt.value ? t('media.processing.retr
  * Erreurs dont le détail du serveur (texte fixe de pipeline.ts) ne fait que répéter le message traduit
  * (« Aucune piste vidéo dans le fichier. ») : détail masqué.
  */
-const PLAIN_DETAIL_CODES: ReadonlySet<string> = new Set(['NO_VIDEO_TRACK', 'SOURCE_MISSING'])
+const PLAIN_DETAIL_CODES: ReadonlySet<string> = new Set(['NO_VIDEO_TRACK', 'NO_AUDIO_TRACK', 'SOURCE_MISSING'])
 
 const failure = computed(() => {
   if (props.state !== 'FAILED') return null
@@ -140,7 +141,7 @@ const warnings = computed(() => (job.value?.warnings ?? [])
 
 // ─── Rendus ──────────────────────────────────────────────────────────────────
 
-const CONTAINER_LABELS: Record<string, string> = { mp4: 'MP4', webm: 'WebM' }
+const CONTAINER_LABELS: Record<string, string> = { mp4: 'MP4', webm: 'WebM', m4a: 'M4A' }
 
 /** « MP4 · H.264 / AAC » : conteneur et codecs (noms propres, identiques dans toutes les langues). */
 function formatLabel(rendition: Rendition): string {
@@ -366,7 +367,7 @@ watch(
             {{ rendition.format }}
           </p>
           <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <div class="grid gap-0.5">
+            <div v-if="rendition.width !== null" class="grid gap-0.5">
               <dt class="text-muted-foreground">
                 {{ t('media.processing.renditions.definition') }}
               </dt>

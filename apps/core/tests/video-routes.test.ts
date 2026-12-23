@@ -1,5 +1,6 @@
 import type { H3Event } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AUDIO_PRIORITY, BACKFILL_PRIORITY } from '../shared/utils/video-processing'
 import type { Media, MediaJob, MediaRendition } from '../server/generated/prisma/client'
 import { checkSignature } from '../server/lib/media/signing'
 import { PROCESSING_INCLUDE } from '../server/lib/media/sources'
@@ -244,6 +245,7 @@ describe('POST /api/admin/media/:id/process (requestProcessing)', () => {
 
   it.each([
     ['image', { kind: 'IMAGE', mimeType: 'image/jpeg' }, true, { statusCode: 422, data: { code: 'KIND_MISMATCH' } }],
+    ['son lu partout', { kind: 'AUDIO', mimeType: 'audio/mpeg', processingState: null, metadata: { container: 'mp3', audioCodec: 'mp3', playback: 'broad' } }, true, { statusCode: 422, data: { code: 'KIND_MISMATCH' } }],
     ['corbeille', { deletedAt: NOW }, true, { statusCode: 409, data: { code: 'IN_TRASH' } }],
     ['traitement inactif', {}, false, { statusCode: 409, data: { code: 'PROCESSING_DISABLED' } }],
   ] as const)('%s : refusé avant toute écriture', async (_label, fields, active, error) => {
@@ -252,6 +254,12 @@ describe('POST /api/admin/media/:id/process (requestProcessing)', () => {
     await expect(call(processRoute, fakeEvent())).rejects.toMatchObject(error)
     expect(prisma.$transaction).not.toHaveBeenCalled()
     expect(notifyJobQueued).not.toHaveBeenCalled()
+  })
+
+  it('son qui a besoin d\'un rendu : tâche créée devant les vidéos en attente (AUDIO_PRIORITY)', async () => {
+    const prisma = fakePrisma(video({ kind: 'AUDIO', mimeType: 'audio/ogg', processingState: null, metadata: { container: 'ogg', audioCodec: 'opus', playback: 'variable' } } as Partial<Media>))
+    await call(processRoute, fakeEvent())
+    expect(prisma.tx.mediaJob.create).toHaveBeenCalledWith({ data: expect.objectContaining({ mediaId: id, priority: AUDIO_PRIORITY }) })
   })
 
   it('fichier remplacé entre-temps : 409 VERSION_CONFLICT, aucune tâche créée ni annoncée', async () => {
@@ -269,10 +277,11 @@ describe('POST /api/admin/media/:id/process (requestProcessing)', () => {
 describe('POST /api/admin/video-processing/backfill', () => {
   const backfillRoute = () => import('../server/api/admin/video-processing/backfill.post')
 
-  /** Vidéos jamais traitées lues par le service ; les relectures d'espace (processingChanged) renvoient p1. */
-  function candidates(prisma: ReturnType<typeof fakePrisma>, ids: string[]): void {
+  /** Médias jamais traités lus par le service ; les relectures d'espace (processingChanged) renvoient p1. */
+  function candidates(prisma: ReturnType<typeof fakePrisma>, ids: string[], sounds: unknown[] = []): void {
     prisma.media.findMany.mockImplementation(async (args: unknown) => {
-      const { select, where } = args as { select: Record<string, boolean>, where: { id?: { in?: string[] } } }
+      const { select, where } = args as { select: Record<string, boolean>, where: { kind?: string, id?: { in?: string[] } } }
+      if (where.kind === 'AUDIO') return sounds
       if (select.projectId) return (where.id?.in ?? []).map(() => ({ projectId: 'p1' }))
       return ids.map(mediaId => ({ id: mediaId, storageKey: `originals/${mediaId}.mp4`, metadata: null }))
     })
@@ -305,6 +314,21 @@ describe('POST /api/admin/video-processing/backfill', () => {
     expect(audit).toHaveBeenCalledWith(event, { action: 'media.processing_backfill', data: { count: 1 } })
     expect(mediaChanged).toHaveBeenCalledWith(['v1'], { type: 'project', id: 'p1' })
     expect(notifyJobQueued).toHaveBeenCalledTimes(1)
+  })
+
+  it('sons (audio A2) : une tâche pour ceux qu\'un rendu AAC sert, après les imports ; un MP3 est laissé tel quel', async () => {
+    const prisma = fakePrisma()
+    const sound = (soundId: string, metadata: object) => ({ id: soundId, kind: 'AUDIO', storageKey: `originals/${soundId}`, metadata })
+    candidates(prisma, [], [
+      sound('a1', { container: 'mp3', audioCodec: 'mp3', playback: 'broad' }),
+      sound('a2', { container: 'ogg', audioCodec: 'opus', playback: 'variable' }),
+    ])
+    const event = fakeEvent()
+    expect(await call(backfillRoute, event)).toEqual({ count: 1 })
+    expect(prisma.tx.media.updateMany).toHaveBeenCalledWith({ where: { id: 'a2', storageKey: 'originals/a2', processingState: null, deletedAt: null }, data: { processingState: 'PENDING' } })
+    expect(prisma.tx.mediaJob.create).toHaveBeenCalledTimes(1)
+    expect(prisma.tx.mediaJob.create).toHaveBeenCalledWith({ data: expect.objectContaining({ mediaId: 'a2', priority: BACKFILL_PRIORITY + 1 }) })
+    expect(mediaChanged).toHaveBeenCalledWith(['a2'], { type: 'project', id: 'p1' })
   })
 
   it('erreur en route : l\'erreur remonte, les tâches déjà créées sont journalisées (`partial`) et annoncées', async () => {

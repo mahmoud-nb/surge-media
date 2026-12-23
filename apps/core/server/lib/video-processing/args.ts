@@ -1,4 +1,5 @@
 import { isAbsolute, join } from 'node:path'
+import type { AudioContainer } from '#shared/utils/audio'
 import { VIDEO_MAX_DIMENSION, type VideoContainer, type VideoHdrTransfer } from '#shared/utils/video'
 import { HLS_AUDIO_NAME, HLS_SEGMENT_DURATION, type X264Preset } from '#shared/utils/video-processing'
 import type { HlsRung } from './hls'
@@ -36,6 +37,38 @@ export const INPUT_FORMATS: Readonly<Record<VideoContainer, string>> = {
   'wmv': 'asf',
 }
 
+/** Format d'entrée imposé pour chaque conteneur audio (audio A2). */
+export const AUDIO_INPUT_FORMATS: Readonly<Record<AudioContainer, string>> = {
+  'mp3': 'mp3',
+  'm4a': 'mov',
+  'ogg': 'ogg',
+  'webm': 'matroska',
+  'wav': 'wav',
+  'flac': 'flac',
+  'aiff': 'aiff',
+  'wma': 'asf',
+  'amr': 'amr',
+  'aac': 'aac',
+  'caf': 'caf',
+  'mka': 'matroska',
+  '3gp': 'mov',
+}
+
+/**
+ * Décodeurs autorisés pour un son (`-codec_whitelist`, audio A2, DA31) : un CAF, un Matroska ou un WAV peut
+ * désigner n'importe lequel des quelque deux cents décodeurs audio de ffmpeg, dont beaucoup ne servent plus à
+ * personne et ne sont presque jamais relus (faille du décodeur Shorten, CVE-2026-65704). Tout autre codec est
+ * refusé (`UNREADABLE`). Les décodeurs d'images et de texte servent à l'analyse seule : ffprobe ouvre aussi la
+ * pochette et les paroles ou sous-titres, et refuserait le fichier entier sans eux ; le rendu ne lit que le son.
+ */
+export const AUDIO_DECODERS = [
+  'aac', 'aac_latm', 'mp3', 'mp3float', 'flac', 'alac', 'opus', 'libopus', 'vorbis', 'libvorbis', 'ac3', 'eac3',
+  'wmav1', 'wmav2', 'wmapro', 'wmalossless', 'wmavoice', 'amrnb', 'amrwb', 'gsm_ms',
+  'pcm_s16be', 'pcm_s16le', 'pcm_s24be', 'pcm_s24le', 'pcm_s32be', 'pcm_s32le', 'pcm_f32be', 'pcm_f32le', 'pcm_f64be', 'pcm_f64le',
+  'pcm_u8', 'pcm_s8', 'pcm_alaw', 'pcm_mulaw', 'adpcm_ms', 'adpcm_ima_wav', 'adpcm_ima_qt',
+] as const
+const SIDE_DECODERS = ['mjpeg', 'png', 'gif', 'bmp', 'webp', 'mov_text', 'subrip', 'srt', 'ass', 'ssa', 'webvtt', 'text'] as const
+
 /** Pixels d'une image décodée au plus (`-max_pixels`) : 16 384 × 16 384, comme le lecteur de D1. */
 export const MAX_DECODED_PIXELS = VIDEO_MAX_DIMENSION * VIDEO_MAX_DIMENSION
 /**
@@ -71,6 +104,11 @@ export const MAX_RENDITION_FPS = 60
  * décodeur, si. Toujours en tête de la chaîne : avant toute mise à l'échelle.
  */
 export const DEINTERLACE_FILTER = 'bwdif=mode=send_frame:parity=auto:deint=interlaced'
+/** Rendu AAC d'un son (DA21) : débits d'un son stéréo et d'un son mono. */
+const AAC_STEREO_BITRATE = '128k'
+const AAC_MONO_BITRATE = '64k'
+/** Pochette copiée d'un son : la normalisation refuse de toute façon une image démesurée. */
+export const COVER_MAX_SIZE = 32 * 1024 * 1024
 const AUDIO_CHANNELS = '2'
 const AUDIO_SAMPLE_RATE = '48000'
 const H264_AUDIO_BITRATE = '128k'
@@ -105,10 +143,15 @@ function globalArgs(threads: number): string[] {
  * image décodée bornée, protocole `file` seul, format imposé, références externes d'un MOV/MP4 (`dref`)
  * refusées explicitement (désactivées par défaut depuis longtemps, jamais à réactiver).
  */
-function demuxerArgs(container: VideoContainer): string[] {
-  const args = ['-max_pixels', String(MAX_DECODED_PIXELS), '-protocol_whitelist', 'file', '-f', INPUT_FORMATS[container]]
-  if (INPUT_FORMATS[container] === 'mov') args.push('-enable_drefs', '0')
+function demuxerArgs(format: string): string[] {
+  const args = ['-max_pixels', String(MAX_DECODED_PIXELS), '-protocol_whitelist', 'file', '-f', format]
+  if (format === 'mov') args.push('-enable_drefs', '0')
   return args
+}
+
+/** Règles d'ouverture d'un son : celles des vidéos, plus la liste des décodeurs autorisés. */
+function audioDemuxerArgs(container: AudioContainer): string[] {
+  return ['-codec_whitelist', [...AUDIO_DECODERS, ...SIDE_DECODERS].join(','), ...demuxerArgs(AUDIO_INPUT_FORMATS[container])]
 }
 
 /**
@@ -116,7 +159,7 @@ function demuxerArgs(container: VideoContainer): string[] {
  * (s) avant `-i` (déplacement rapide par les images clés, pour l'affiche).
  */
 export function inputArgs(container: VideoContainer, input: string, options: { threads: number, seek?: number }): string[] {
-  const args = ['-threads', threadCount(options.threads), ...demuxerArgs(container)]
+  const args = ['-threads', threadCount(options.threads), ...demuxerArgs(INPUT_FORMATS[container])]
   if (options.seek !== undefined && options.seek > 0) args.push('-ss', seconds(options.seek))
   args.push('-i', fileUrl(input))
   return args
@@ -133,7 +176,12 @@ function seconds(value: number): string {
 
 /** Analyse JSON des flux et du format (ffprobe), format imposé. */
 export function ffprobeArgs(container: VideoContainer, input: string): string[] {
-  return ['-v', 'error', '-hide_banner', ...demuxerArgs(container), '-print_format', 'json', '-show_format', '-show_streams', '-i', fileUrl(input)]
+  return ['-v', 'error', '-hide_banner', ...demuxerArgs(INPUT_FORMATS[container]), '-print_format', 'json', '-show_format', '-show_streams', '-i', fileUrl(input)]
+}
+
+/** Même analyse pour un son. */
+export function audioFfprobeArgs(container: AudioContainer, input: string): string[] {
+  return ['-v', 'error', '-hide_banner', ...audioDemuxerArgs(container), '-print_format', 'json', '-show_format', '-show_streams', '-i', fileUrl(input)]
 }
 
 // ─── Filtres ─────────────────────────────────────────────────────────────────
@@ -466,5 +514,50 @@ export function webmRepairArgs(options: { input: string, output: string, video: 
     '-map', `0:${options.video}`, ...options.audio.flatMap(index => ['-map', `0:${index}`]),
     '-c', 'copy', '-map_chapters', '-1', '-sn', '-dn',
     ...outputArgs('webm', options.output),
+  ]
+}
+
+// ─── Sons (audio A2, .claude/architecture-audio-a2.md § 5) ───────────────────
+
+export interface AudioRenditionOptions {
+  input: string
+  container: AudioContainer
+  output: string
+  /** Flux son retenu (index ffprobe). */
+  audio: number
+  /** Son déjà en AAC lisible partout : remis dans un M4A sans réencodage. */
+  copy: boolean
+  /** Canaux du rendu : un son mono reste mono, tout autre devient stéréo. */
+  channels: 1 | 2
+}
+
+/**
+ * Rendu AAC d'un son : AAC-LC dans un M4A « faststart », 48 kHz, stéréo à 128 kbit/s ou mono à 64 kbit/s, ou copie.
+ * Rien d'autre dans le fichier : ni balise, ni chapitre, ni pochette ; `-bitexact` évite aussi le nom de ffmpeg.
+ * Un seul fil : l'encodeur n'en utilise pas plus. Progression sur la sortie standard.
+ */
+export function audioRenditionArgs(options: AudioRenditionOptions): string[] {
+  const codec = options.copy
+    ? ['-c:a', 'copy']
+    : ['-c:a', 'aac', '-b:a', options.channels === 1 ? AAC_MONO_BITRATE : AAC_STEREO_BITRATE, '-ac', String(options.channels), '-ar', AUDIO_SAMPLE_RATE]
+  return [
+    ...globalArgs(1),
+    '-threads', '1', ...audioDemuxerArgs(options.container), '-i', fileUrl(options.input),
+    '-map', `0:${options.audio}`, '-map_metadata', '-1', '-map_chapters', '-1', '-vn', '-sn', '-dn',
+    ...codec,
+    '-bitexact', '-movflags', '+faststart',
+    '-progress', 'pipe:1', '-nostats',
+    ...outputArgs('ipod', options.output),
+  ]
+}
+
+/** Pochette jointe d'un son, copiée telle quelle (aucun décodage par ffmpeg) : normalisée ensuite comme une affiche. */
+export function audioCoverArgs(options: { input: string, container: AudioContainer, output: string, picture: number }): string[] {
+  return [
+    ...globalArgs(1),
+    '-threads', '1', ...audioDemuxerArgs(options.container), '-i', fileUrl(options.input),
+    '-map', `0:${options.picture}`, '-map_metadata', '-1', '-an', '-sn', '-dn',
+    '-c', 'copy', '-frames:v', '1', '-update', '1',
+    ...outputArgs('image2', options.output, COVER_MAX_SIZE),
   ]
 }

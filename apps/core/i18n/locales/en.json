@@ -1295,12 +1295,14 @@
         "hls": "Adaptive streaming (HLS)",
         "transcode": "H.264 conversion",
         "av1": "AV1 conversion",
+        "audio": "AAC conversion",
         "poster": "Extracting the poster image",
         "verify": "Checking the result"
       },
       "previousError": "Previous attempt failed. {message}",
       "errors": {
         "NO_VIDEO_TRACK": "The file contains no video track.",
+        "NO_AUDIO_TRACK": "The file contains no readable sound.",
         "UNREADABLE": "The file is unreadable or damaged: it could not be analyzed.",
         "CONVERSION_FAILED": "The conversion failed, or the version produced did not pass verification.",
         "TOO_LONG": "The video exceeds the maximum processing duration set on the server: no compatible version was produced.",

@@ -14,10 +14,12 @@ export type TransformFormat = 'jpg' | 'png' | 'webp' | 'avif'
 export type TransformPolicy = 'open' | 'signed' | 'presets'
 export type TokenScope = 'project:read' | 'media:read' | 'media:upload' | 'media:write' | 'media:delete' | 'tags:manage' | 'stats:read'
 export type TextTrackKind = 'subtitles' | 'captions' | 'descriptions' | 'chapters'
-export type RenditionName = 'av1' | 'h264'
+/** Rendu produit par le serveur : `av1` ou `h264` pour une vidéo, `aac` pour un son (core 0.5.0 et suivants). */
+export type RenditionName = 'av1' | 'h264' | 'aac'
 export type ProcessingStatus = 'pending' | 'processing' | 'ready' | 'failed'
 export type ProcessingError
   = | 'NO_VIDEO_TRACK'
+    | 'NO_AUDIO_TRACK'
     | 'UNREADABLE'
     | 'CONVERSION_FAILED'
     | 'TOO_LONG'

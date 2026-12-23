@@ -63,8 +63,8 @@ export function trackPath(media: Pick<UrlSource, 'id' | 'version'>, trackId: str
 }
 
 /**
- * Rendu d'une vidéo produit par ffmpeg (phase D3, élément `<source>`) : nom de fichier fixe
- * (`h264.mp4`, `av1.webm`), servi sous la version courante du média comme l'original.
+ * Rendu d'une vidéo ou d'un son produit par ffmpeg (phase D3, élément `<source>`) : nom de fichier fixe
+ * (`h264.mp4`, `av1.webm`, `aac.m4a`), servi sous la version courante du média comme l'original.
  */
 export function renditionPath(media: Pick<UrlSource, 'id' | 'version'>, name: RenditionName): string {
   return `/m/${media.id}/v${media.version}/renditions/${name}.${RENDITION_FORMATS[name].container}`
@@ -104,7 +104,7 @@ export interface AdminMediaPaths {
   previewUrl: string | null
   posterUrl: string | null
   trackUrls: string[]
-  /** Rendus d'une vidéo (phase D3), par nom : seulement ceux demandés (`renditionNames`). */
+  /** Rendus d'une vidéo ou d'un son (phase D3), par nom : seulement ceux demandés (`renditionNames`). */
   renditions: Partial<Record<RenditionName, string>>
   /** Liste principale du streaming (phase D4), signée comme l'original ; à n'afficher que si la vidéo a un paquet. */
   streamUrl: string

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ACCEPTED_MIME_TYPES, acceptedMimeTypes, CONVERTED_MIME_TYPES } from '../shared/utils/media'
+import { ACCEPTED_MIME_TYPES, acceptedMimeTypes, CONVERTED_AUDIO_TYPES, CONVERTED_MIME_TYPES, CONVERTED_VIDEO_TYPES } from '../shared/utils/media'
 import { codecLabel, videoMetadata, videoPlayback, videoSourceType } from '../shared/utils/video'
 import { videoHandler } from '../server/lib/media/handlers/video'
 import { largestSize, resolveUploadSizes, rulesFor, uploadRules } from '../server/lib/media/limits'
@@ -516,8 +516,8 @@ describe('vidéos converties (D3)', () => {
   it('conteneur d\'un type détecté', () => {
     expect(convertedContainerFor('video/x-matroska')).toBe('mkv')
     expect(convertedContainerFor('video/3gpp2')).toBe('3gp')
-    for (const mimeType of CONVERTED_MIME_TYPES) expect(convertedContainerFor(mimeType)).not.toBeNull()
-    for (const mimeType of ['video/mp4', 'video/quicktime', 'video/webm', 'image/png', 'constructor', '__proto__']) {
+    for (const mimeType of Object.keys(CONVERTED_VIDEO_TYPES)) expect(convertedContainerFor(mimeType)).not.toBeNull()
+    for (const mimeType of ['audio/aiff', 'video/mp4', 'video/quicktime', 'video/webm', 'image/png', 'constructor', '__proto__']) {
       expect(convertedContainerFor(mimeType)).toBeNull()
     }
   })
@@ -530,9 +530,22 @@ describe('vidéos converties (D3)', () => {
     await expect(probe(mp4(), 'constructor')).rejects.toMatchObject({ reason: 'unreadable' })
   })
 
-  it('à l\'envoi : rien de lu, tout inconnu jusqu\'à l\'analyse par ffprobe, aucune préparation', async () => {
-    // Chemin inexistant : la preuve qu'aucun octet n'est lu.
-    const inspected = await videoHandler.inspect('/nonexistent/surge-media/clip.mkv', 'video/x-matroska')
+  it('à l\'envoi : tout inconnu jusqu\'à l\'analyse par ffprobe, aucune préparation', async () => {
+    // En-têtes lus pour écarter un son (audio A2), jamais recopiés ; illisibles ici : la tâche tranchera.
+    const dir = await mkdtemp(join(tmpdir(), 'surge-media-converted-'))
+    const path = join(dir, 'clip.bin')
+    let inspected: Awaited<ReturnType<typeof videoHandler.inspect>>
+    try {
+      await writeFile(path, Buffer.alloc(64, 1))
+      inspected = await videoHandler.inspect(path, 'video/x-matroska')
+      for (const mimeType of Object.keys(CONVERTED_VIDEO_TYPES)) {
+        const { metadata } = await videoHandler.inspect(path, mimeType)
+        expect(videoMetadata(metadata)).toMatchObject({ container: convertedContainerFor(mimeType), playback: 'none', videoCodec: null })
+      }
+    }
+    finally {
+      await rm(dir, { recursive: true, force: true })
+    }
     expect(inspected).toEqual({
       width: null,
       height: null,
@@ -558,10 +571,6 @@ describe('vidéos converties (D3)', () => {
     expect(await videoHandler.prepare!('/nonexistent/surge-media/clip.mkv', 'video/x-matroska', inspected)).toEqual({ inspected, file: null })
     // Relue depuis la colonne JSON : identique, jamais lue par `<video>`.
     expect(videoMetadata(JSON.parse(JSON.stringify(inspected.metadata)))).toEqual(convertedVideoMetadata('mkv'))
-    for (const mimeType of CONVERTED_MIME_TYPES) {
-      const { metadata } = await videoHandler.inspect('/nonexistent', mimeType)
-      expect(videoMetadata(metadata)).toMatchObject({ container: convertedContainerFor(mimeType), playback: 'none', videoCodec: null })
-    }
   })
 })
 
@@ -650,10 +659,11 @@ describe('limites d\'envoi par genre', () => {
     expect(rulesFor(sizes, ['video/x-matroska', 'video/mp4'], undefined, active).acceptedTypes).toEqual(['video/mp4', 'video/x-matroska'])
     // Affiche : seules des images, même quand l'installation accepte les vidéos converties.
     expect(rulesFor(sizes, ['image/jpeg', 'image/png'], undefined, active).acceptedTypes).toEqual(['image/jpeg', 'image/png'])
-    // Sans restriction : tous les types de l'installation ; limite des vidéos pour les formats convertis.
+    // Sans restriction : tous les types de l'installation ; limite de leur genre pour les formats convertis.
     const all = rulesFor(sizes, undefined, undefined, active)
     expect(all.acceptedTypes).toEqual(active)
-    for (const type of CONVERTED_MIME_TYPES) expect(all.maxSizeFor(type)).toBe(1000)
+    for (const type of Object.keys(CONVERTED_VIDEO_TYPES)) expect(all.maxSizeFor(type)).toBe(1000)
+    for (const type of Object.keys(CONVERTED_AUDIO_TYPES)) expect(all.maxSizeFor(type)).toBe(all.maxSizeFor('audio/mpeg'))
     expect(largestSize(all)).toBe(1000)
     expect(rulesFor(sizes, ['video/ogg'], 500, active).maxSizeFor('video/ogg')).toBe(500)
   })

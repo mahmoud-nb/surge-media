@@ -1,4 +1,4 @@
-import { AUDIO_CONTAINER_BY_MIME, type AudioContainer, type AudioPreparation } from '#shared/utils/audio'
+import { AUDIO_CONTAINER_BY_MIME, type AudioPreparation, isConvertedAudioContainer, type PlayableAudioContainer } from '#shared/utils/audio'
 import { checkMovedChunks, planIsoBmff, plannedSource, PreparationSkip } from '../video/prepare'
 import { type ByteSource, VideoProbeError } from '../video/source'
 import { AudioProbeError } from './analysis'
@@ -58,7 +58,7 @@ async function planM4a(source: ByteSource): Promise<AudioRewrite | null> {
   }
 }
 
-const PLANNERS: Record<AudioContainer, (source: ByteSource) => Promise<AudioRewrite | null>> = {
+const PLANNERS: Record<PlayableAudioContainer, (source: ByteSource) => Promise<AudioRewrite | null>> = {
   mp3: planMpeg,
   m4a: planM4a,
   ogg: planOgg,
@@ -95,7 +95,7 @@ async function verify(source: ByteSource, rewrite: AudioRewrite, mimeType: strin
 /** Prépare un son (type détecté ou réaffecté) : plan vérifié, rien à faire, ou raison de le garder tel quel. */
 export async function prepareAudio(source: ByteSource, mimeType: string): Promise<AudioPreparationOutcome> {
   const container = Object.hasOwn(AUDIO_CONTAINER_BY_MIME, mimeType) ? AUDIO_CONTAINER_BY_MIME[mimeType]! : null
-  if (!container) return { status: 'skipped', reason: `not an audio type (${mimeType})` }
+  if (!container || isConvertedAudioContainer(container)) return { status: 'skipped', reason: `not an audio type (${mimeType})` }
   const plan = PLANNERS[container]
   try {
     const rewrite = await plan(source)

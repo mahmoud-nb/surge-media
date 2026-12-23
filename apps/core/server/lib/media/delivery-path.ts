@@ -8,7 +8,7 @@ import {
   type Transformation,
   type TransformLimits,
 } from '#shared/utils/transforms'
-import { RENDITION_FORMATS, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
+import { type RenditionContainer, RENDITION_FORMATS, RENDITION_NAMES, type RenditionName } from '#shared/utils/video-processing'
 import { MASTER_PLAYLIST, parseStreamFile, STREAM_SEGMENT, type StreamFileTarget } from './streaming'
 
 /**
@@ -19,8 +19,8 @@ import { MASTER_PLAYLIST, parseStreamFile, STREAM_SEGMENT, type StreamFileTarget
  *   <id>/v<n>/<préréglage>/<nom>.<format>  préréglage nommé
  *   <id>/v<n>/<paramètres>/<nom>.<format>  transformation libre (clé_valeur, …)
  *   <id>/v<n>/tracks/<piste>.vtt            piste de texte d'une vidéo (phase D2)
- *   <id>/v<n>/renditions/<rendu>.<ext>      rendu d'une vidéo produit par ffmpeg (phase D3) :
- *                                          `h264.mp4` ou `av1.webm`, rien d'autre
+ *   <id>/v<n>/renditions/<rendu>.<ext>      rendu produit par ffmpeg : `h264.mp4` ou `av1.webm` pour une
+ *                                          vidéo (phase D3), `aac.m4a` pour un son (audio A2), rien d'autre
  *   <id>/v<n>/hls/master.m3u8               liste principale du streaming (phase D4), générée à la demande
  *   <id>/hls/<paquet>/[<jeton>/]<nom>.<ext> fichier d'un paquet de streaming, hors version (streaming.ts)
  *
@@ -30,7 +30,7 @@ import { MASTER_PLAYLIST, parseStreamFile, STREAM_SEGMENT, type StreamFileTarget
 
 /** Segment des pistes de texte dans les chemins de diffusion. */
 export const TRACKS_SEGMENT = 'tracks'
-/** Segment des rendus d'une vidéo dans les chemins de diffusion (nom de préréglage réservé). */
+/** Segment des rendus d'une vidéo ou d'un son dans les chemins de diffusion (nom de préréglage réservé). */
 export const RENDITIONS_SEGMENT = 'renditions'
 
 interface TargetBase {
@@ -43,7 +43,7 @@ interface TargetBase {
 export type DeliveryTarget
   = | TargetBase & { kind: 'original' }
     | TargetBase & { kind: 'track', trackId: string }
-    | TargetBase & { kind: 'rendition', name: RenditionName, container: 'mp4' | 'webm' }
+    | TargetBase & { kind: 'rendition', name: RenditionName, container: RenditionContainer }
     | TargetBase & { kind: 'stream-master' }
     | TargetBase & { kind: 'preset', preset: string, format: TransformFormat }
     | TargetBase & { kind: 'transform', transformation: Transformation, canonical: string, format: TransformFormat }
@@ -66,7 +66,7 @@ export interface DeliveryPathOptions extends TransformLimits {
  * Rendu désigné par un nom de fichier `<rendu>.<ext>` : seulement les noms connus, chacun dans son seul
  * conteneur (une seule URL par fichier, et aucun nom inventé ne va jusqu'à la base).
  */
-function renditionFile(filename: string): { name: RenditionName, container: 'mp4' | 'webm' } | null {
+function renditionFile(filename: string): { name: RenditionName, container: RenditionContainer } | null {
   const name = RENDITION_NAMES.find(candidate => filename === `${candidate}.${RENDITION_FORMATS[candidate].container}`)
   return name ? { name, container: RENDITION_FORMATS[name].container } : null
 }

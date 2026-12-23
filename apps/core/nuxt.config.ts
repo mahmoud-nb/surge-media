@@ -172,6 +172,10 @@ export default defineNuxtConfig({
       hlsMinDuration: 30, // s : en auto, pas de streaming en dessous — NUXT_VIDEO_HLS_MIN_DURATION
       hlsLadder: '1080,720,480,360', // définitions produites (petit côté) — NUXT_VIDEO_HLS_LADDER
     },
+    // Sons : même traitement que les vidéos (NUXT_VIDEO_PROCESSING), .claude/architecture-audio-a2.md
+    audio: {
+      rendition: 'auto', // rendu AAC : auto | always | never (sauf formats convertis) — NUXT_AUDIO_RENDITION
+    },
     // Médias — variables NUXT_MEDIA_* (voir .env.example et setup.md § 7.4 et § 7.5).
     media: {
       maxUploadSize: 25 * 1024 * 1024, // images, octets — NUXT_MEDIA_MAX_UPLOAD_SIZE

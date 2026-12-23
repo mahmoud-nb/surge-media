@@ -69,6 +69,33 @@ export function isAdtsHeader(buffer: Buffer, offset = 0): boolean {
   return offset + 2 <= buffer.length && buffer[offset] === 0xFF && (buffer[offset + 1]! & 0xF6) === 0xF0
 }
 
+export interface AdtsFrameHeader {
+  /** Position dans la table des fréquences d'échantillonnage (0 à 12). */
+  rate: number
+  profile: number
+  /** Octets de la trame, en-tête compris. */
+  length: number
+}
+
+/**
+ * En-tête de trame ADTS (ISO/IEC 13818-7, 14496-3) à `offset`, ou null s'il n'est pas valide : fréquence non
+ * réservée, trame plus longue que son en-tête (7 octets, 9 avec un contrôle). Les deux bits de couche, à 0,
+ * sont interdits dans un MP3 : les deux formats ne se confondent pas.
+ */
+export function adtsFrameHeader(buffer: Buffer, offset = 0): AdtsFrameHeader | null {
+  if (offset < 0 || offset + 7 > buffer.length || !isAdtsHeader(buffer, offset)) return null
+  const rate = (buffer[offset + 2]! >> 2) & 0x0F
+  if (rate > 12) return null
+  const length = ((buffer[offset + 3]! & 0x03) << 11) | (buffer[offset + 4]! << 3) | (buffer[offset + 5]! >> 5)
+  const header = buffer[offset + 1]! & 0x01 ? 7 : 9
+  return length > header ? { rate, profile: buffer[offset + 2]! >> 6, length } : null
+}
+
+/** Deux trames ADTS d'un même flux (profil et fréquence identiques). */
+export function sameAdtsStream(a: AdtsFrameHeader, b: AdtsFrameHeader): boolean {
+  return a.rate === b.rate && a.profile === b.profile
+}
+
 export interface Id3Header {
   /** Version principale : 2, 3 ou 4. */
   major: number

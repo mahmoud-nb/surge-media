@@ -250,12 +250,13 @@ export type ContentDispositionType = 'inline' | 'attachment'
 /**
  * Disposition de l'original. Une vidéo d'un format converti (MKV, AVI…, phase D3) n'est jamais lue par
  * `<video>` ni par le navigateur : proposée en téléchargement plutôt qu'affichée en lecteur cassé (la
- * lecture passe par son rendu H.264). Le type MIME suffit avant l'analyse par ffprobe ; `playback: none`
+ * lecture passe par son rendu H.264) ; de même un son d'un format converti (AIFF, WMA…, audio A2), lu par son rendu
+ * AAC. Le type MIME suffit avant l'analyse par ffprobe ; `playback: none`
  * couvre toute autre vidéo déclarée illisible par ses métadonnées.
  */
 export function originalDisposition(media: { kind: string, mimeType: string, metadata: unknown }): ContentDispositionType {
-  if (media.kind !== 'VIDEO') return 'inline'
-  return CONVERTED_MIME_TYPES.includes(media.mimeType) || videoMetadata(media.metadata)?.playback === 'none' ? 'attachment' : 'inline'
+  if (CONVERTED_MIME_TYPES.includes(media.mimeType)) return 'attachment'
+  return media.kind === 'VIDEO' && videoMetadata(media.metadata)?.playback === 'none' ? 'attachment' : 'inline'
 }
 
 /** En-tête Content-Disposition (affichage dans le navigateur ou téléchargement, nom lisible si téléchargé). */
