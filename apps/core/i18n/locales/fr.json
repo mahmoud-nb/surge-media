@@ -11,7 +11,8 @@
     "login": "Se connecter"
   },
   "footer": {
-    "text": "SurgeMedia · plateforme open source et auto-hébergée de gestion des médias."
+    "text": "SurgeMedia · plateforme open source et auto-hébergée de gestion des médias.",
+    "version": "Version {version}"
   },
   "theme": {
     "label": "Thème",

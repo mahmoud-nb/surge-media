@@ -11,7 +11,8 @@
     "login": "Sign in"
   },
   "footer": {
-    "text": "SurgeMedia · open-source, self-hosted media management platform."
+    "text": "SurgeMedia · open-source, self-hosted media management platform.",
+    "version": "Version {version}"
   },
   "theme": {
     "label": "Theme",
