@@ -132,7 +132,7 @@ curl -X POST "https://media.example.com/api/v1/projects/$PROJECT/signed-urls" \
   -H "Authorization: Bearer $SURGE_MEDIA_SECRET_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "expiresIn": 600, "items": [
-        { "mediaId": "k7d2m9qz", "preset": "card", "format": "webp" },
+        { "mediaId": "k7d2m9qz", "target": "preset", "preset": "card", "format": "webp" },
         { "mediaId": "p1x8w3rt", "target": "file" } ] }'
 ```
 
