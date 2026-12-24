@@ -89,7 +89,8 @@ async function onLogout() {
     </nav>
 
     <div class="mt-auto grid gap-4 border-t border-border pt-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <!-- Une seule ligne, même quand la barre de défilement réduit la largeur : écart de 4 px, icône alignée sur l'avatar. -->
+      <div class="-ml-1.5 flex items-center gap-1">
         <AppLocaleSwitcher placement="top" />
         <AppThemeSwitcher />
       </div>

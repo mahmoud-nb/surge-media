@@ -10,8 +10,8 @@ SurgeMedia est conçu « API d’abord » : tout ce que l’administration fa
 | Paquet | Pour | Licence | État |
 | --- | --- | --- | --- |
 | `@surge-media/core` | Serveur : administration, API REST, diffusion, traitements | BUSL-1.1 | **Disponible** |
-| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge ; intégrations d’images pour Nuxt Image, Next.js et Astro | MIT | **Disponible** (0.3) |
-| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | **Disponible** (0.3) |
+| `@surge-media/client` | Tout environnement JavaScript : navigateur, Node.js, edge ; intégrations d’images pour Nuxt Image, Next.js et Astro | MIT | **Disponible** |
+| `@surge-media/vue` | Vue 3.5+, Nuxt compris | MIT | **Disponible** |
 | `@surge-media/nuxt` | Module Nuxt (auto-imports, route des jetons) | MIT | Plus tard (Nuxt fonctionne dès aujourd’hui avec `@surge-media/vue`) |
 | `@surge-media/react` | React, Next.js | MIT | Prévu. `next/image` fonctionne déjà avec le [chargeur](../image-components/#nextjs) du client |
 | `@surge-media/svelte` | Svelte, SvelteKit | MIT | Prévu |

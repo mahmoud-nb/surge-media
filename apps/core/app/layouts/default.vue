@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { version } from '~~/package.json'
+
 /** Mise en page publique (accueil, connexion, erreurs), avec le bandeau du mode démo s'il est actif. */
 const { t } = useI18n()
 const route = useRoute()
@@ -36,9 +38,12 @@ const { loggedIn } = useAuth()
     </main>
 
     <footer class="border-t border-border">
-      <p class="mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
-        {{ t('footer.text') }}
-      </p>
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted-foreground sm:px-6">
+        <p>{{ t('footer.text') }}</p>
+        <p class="ml-auto">
+          {{ t('footer.version', { version }) }}
+        </p>
+      </div>
     </footer>
   </div>
 </template>

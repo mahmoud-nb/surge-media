@@ -6,7 +6,9 @@
  */
 export function useAppHead(): void {
   const { t } = useI18n()
-  const localeHead = useLocaleHead()
+  // Seuls lang et dir servent : sans `seo: false`, le module réclame une adresse de base pour les balises hreflang
+  // et canonical, et écrit un avertissement dans les journaux à chaque page rendue.
+  const localeHead = useLocaleHead({ seo: false })
 
   useHead(computed(() => ({
     htmlAttrs: {
