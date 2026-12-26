@@ -1615,7 +1615,19 @@
     "incorrect": "Incorrect password.",
     "tooManyAttempts": "Too many attempts. Try again in {minutes} min.",
     "trustDevice": "Trust this device for {days} day | Trust this device for {days} days",
-    "trustDeviceHint": "Sensitive actions will no longer ask for your password in this browser. Do not check this on a shared computer."
+    "trustDeviceHint": "Sensitive actions will no longer ask for your password in this browser. Do not check this on a shared computer.",
+    "sso": {
+      "title": "Confirm your identity",
+      "trustDeviceHint": "Sensitive actions will no longer ask for confirmation in this browser. Do not check this on a shared computer.",
+      "description": "This action is sensitive. Sign in again with {name} to continue; you will not be asked again for 10 minutes.",
+      "impossible": "This action is sensitive, but your account currently has no way to confirm your identity: no password, and no sign-in through the provider. Ask an administrator for a password link.",
+      "alternative": "You can also confirm without a password:",
+      "confirm": "Confirm with {name}",
+      "waiting": "Sign in in the {name} window. Your action will continue on its own.",
+      "reopen": "Open the window again",
+      "blocked": "Your browser blocked the window.",
+      "openTab": "Continue in a new tab"
+    }
   },
   "scopes": {
     "project": {
@@ -3974,6 +3986,330 @@
       "expiring": "It expires on {date}.",
       "grace": "It expired on {date}; paid features stay active until {end}.",
       "expired": "It expired on {date}; paid features are disabled."
+    }
+  },
+  "sso": {
+    "provider": "your identity provider",
+    "login": {
+      "button": "Sign in with {name}",
+      "or": "or with your password",
+      "emergency": "Emergency account: use a password",
+      "noAccount": "No access? Contact an administrator in your organization.",
+      "linkRestricted": "An account already exists with this address, but it is not linked to {name}. Contact an administrator."
+    },
+    "done": {
+      "title": "Identity confirmed",
+      "failedTitle": "Confirmation failed",
+      "close": "You can close this window and go back to SurgeMedia: your action continues.",
+      "failedClose": "Close this window, then try again from SurgeMedia."
+    },
+    "results": {
+      "confirmed": "Your identity is confirmed.",
+      "linked": "Your account is linked. You can now sign in with {name}.",
+      "tested": "Test complete.",
+      "unavailable": "Signing in with {name} is not available. Use your password, or tell an administrator.",
+      "expired": "Signing in took too long, or started in another browser. Try again.",
+      "denied": "Sign-in cancelled, or refused by {name}. If you did not cancel anything, ask your IT team for access.",
+      "provider_error": "No valid response from {name}. Try again in a moment; if it keeps happening, tell an administrator.",
+      "rate_limited": "Too many attempts. Try again in a few minutes.",
+      "domain_refused": "Your email address is not in an allowed domain. Check that you are using your work account.",
+      "email_unverified": "Your email address is missing or not verified by {name}, so sign-in is refused. Contact your IT team.",
+      "no_account": "No SurgeMedia account matches your identity. Ask an administrator for an invitation.",
+      "link_required": "An account already exists with this address. Sign in with your password, then link it from “My account”.",
+      "account_inactive": "This account is disabled. Contact an administrator.",
+      "no_role": "None of your groups gives access to SurgeMedia. Contact an administrator.",
+      "identity_taken": "Cannot link: this identity is already used by another account, or your account is already linked to another one.",
+      "identity_mismatch": "The identity you used is not the one linked to your account. Try again with the right one.",
+      "reauth_unproven": "The new sign-in was not proven by {name}. Try again; if it keeps happening, tell an administrator.",
+      "signed_out": "Your session has ended. Sign in again, then retry."
+    },
+    "unavailable": {
+      "demo": "In the demo, signing in through an identity provider is turned off.",
+      "not_configured": "No identity provider is saved.",
+      "site_url": "The public address of this installation (NUXT_SITE_URL) is not configured: the provider would not know where to send users back.",
+      "license": "No current license covers this feature, and the declared usage is not “Evaluation”.",
+      "secret_missing": "The client secret is missing.",
+      "secret_unreadable": "The saved client secret cannot be read: the encryption key (NUXT_MFA_ENCRYPTION_KEY) is missing or has changed. Enter it again.",
+      "disabled": "Signing in through the identity provider is not enabled."
+    },
+    "errors": {
+      "SSO_UNAVAILABLE": "Signing in through the identity provider is not available.",
+      "SSO_ENCRYPTION_KEY_MISSING": "The encryption key NUXT_MFA_ENCRYPTION_KEY is not configured: the client secret cannot be saved here. Configure it, or provide the secret through NUXT_SSO_CLIENT_SECRET.",
+      "SSO_ISSUER_INSECURE": "The provider address must start with https://. http:// is only accepted for a fully local trial.",
+      "SSO_PROVIDER_UNREACHABLE": "The identity provider cannot be reached.",
+      "SSO_TEST_REQUIRED": "A successful test is required. If sign-in is already enabled, turn it off first: save, test, then enable it again.",
+      "SSO_SELF_NOT_LINKED": "Link your own account first, from “My account”: otherwise you could no longer sign in.",
+      "SSO_EMERGENCY_REQUIRED": "At least one emergency account is required: an active administrator, with a password and two-factor authentication. You choose it on the account page.",
+      "SSO_EMERGENCY_LAST": "Not possible: this is the last emergency account.",
+      "SSO_ALREADY_LINKED": "This account is already linked.",
+      "SSO_NOT_LINKED": "This account is not linked.",
+      "SSO_ONLY_METHOD": "Cannot unlink: this is the only way to sign in to this account.",
+      "SSO_ROLE_MANAGED": "The role of this account comes from the identity provider: change it there.",
+      "SSO_PASSWORD_RESTRICTED": "Password sign-in is reserved for emergency accounts: a password link would be useless.",
+      "SSO_INVITATION_UNREACHABLE": "This person could not sign in: address outside the allowed domains, or Administrator role."
+    },
+    "failures": {
+      "unreachable": "The provider did not respond. Check its address, the network and its certificate.",
+      "discovery_invalid": "This address does not lead to a valid OpenID Connect provider. Copy the exact “issuer” address, without adding anything.",
+      "access_denied": "Sign-in was cancelled, or the provider refuses this person. Check that they have access to the application there.",
+      "authorization_error": "The provider refused the request. Check the declared redirect address and the scopes.",
+      "client_refused": "The client ID or the client secret is refused.",
+      "code_refused": "The provider refused the sign-in code. Check the redirect address, then try again.",
+      "token_rejected": "The token received is not valid. Try once more; if it keeps happening, check the provider address, the client ID and the clocks of both servers.",
+      "userinfo_failed": "The provider did not give the person's information."
+    },
+    "refusals": {
+      "hosted_domain": "they do not belong to an allowed Google organization",
+      "domain": "their address is not in an allowed domain",
+      "email_missing": "the provider did not send an email address",
+      "email_unverified": "their address is not verified by the provider",
+      "account_inactive": "their SurgeMedia account is disabled",
+      "admin_account": "an administrator account exists with this address, and its owner must link it from “My account”",
+      "other_identity": "the account with this address is linked to another identity, which an administrator must unlink first",
+      "no_account": "no account has this address, and automatic creation is off",
+      "create_group": "none of their groups allows an account to be created",
+      "groups_missing": "the provider did not send their groups",
+      "groups_overage": "they have too many groups, so the provider did not send them. Use application roles, or limit the groups sent",
+      "role_unmatched": "none of their groups matches a role"
+    },
+    "validation": {
+      "issuer": "Enter a complete address starting with https://, without parameters.",
+      "sharedTenant": "This address is open to every Microsoft organization. Use the one for your tenant: https://login.microsoftonline.com/YOUR-TENANT/v2.0.",
+      "scope": "A scope contains no spaces or quotes.",
+      "offline": "“offline_access” is not accepted: SurgeMedia keeps no provider token.",
+      "domain": "Enter domains such as example.com, without “www” or a full address.",
+      "googleDomain": "With Google, enter at least one domain: otherwise any Google account could get in.",
+      "groupsClaim": "Say where to read the groups, for example groups.",
+      "roleMapping": "Add at least one group and its role.",
+      "createCondition": "Limit automatic creation: enter an allowed domain, a group, or let the provider give the roles."
+    },
+    "settings": {
+      "title": "Single sign-on (SSO)",
+      "description": "Your users sign in to the administration with their company account (OpenID Connect): Microsoft Entra ID, Google Workspace, Okta, Keycloak…",
+      "loadError": "These settings could not be loaded.",
+      "state": {
+        "title": "Sign-in status",
+        "active": "On",
+        "broken": "Not working",
+        "off": "Off",
+        "none": "Not set up",
+        "activeText": "The sign-in page offers {name}.",
+        "password": {
+          "all": "Passwords still work for every account.",
+          "emergency": "Passwords are reserved for emergency accounts."
+        },
+        "brokenTitle": "Signing in through the identity provider no longer works",
+        "brokenText": "In the meantime, passwords are accepted for every account.",
+        "offText": "The settings are saved. Run a test, then enable sign-in.",
+        "noneText": "Register SurgeMedia with your provider using the redirect address below, then fill in the settings.",
+        "linked": "Linked accounts",
+        "linkedCount": "No accounts | {count} account | {count} accounts",
+        "tested": "Last successful test",
+        "neverTested": "None for these settings"
+      },
+      "evaluationTitle": "Single sign-on under evaluation",
+      "evaluation": "It works without a license because the declared usage is “Evaluation”. A Business license is required in production.",
+      "licenseTitle": "A license is required to enable this feature",
+      "license": "It is part of the Business plan. To try it for free and without a key, declare the “Evaluation” usage.",
+      "licenseLink": "License and declared usage",
+      "otherHostTitle": "You are not at the public address of SurgeMedia",
+      "otherHost": "You are using {here}, but the provider will send users to {site} (NUXT_SITE_URL). Open SurgeMedia at that address to run the test.",
+      "redirectUri": "Redirect address to register with the provider",
+      "redirectUriHint": "“Confidential” web application, with a client secret. Some providers call it “redirect URI” or “callback URL”.",
+      "providerTitle": "Identity provider",
+      "name": "Display name",
+      "nameHint": "On the “Sign in with…” button. For example: Microsoft, or your company name.",
+      "issuer": "Provider address (issuer)",
+      "issuerHint": "For example https://login.microsoftonline.com/YOUR-TENANT/v2.0, https://accounts.google.com or https://keycloak.example.com/realms/company.",
+      "clientId": "Client ID",
+      "clientIdHint": "Given by the provider when you create the application.",
+      "clientSecret": "Client secret",
+      "clientSecretHint": "Stored encrypted, and never shown again. You must enter it again if the address or the client ID changes.",
+      "clientSecretKept": "A secret is saved. Leave empty to keep it.",
+      "secretFromEnv": "The client secret comes from the server's NUXT_SSO_CLIENT_SECRET variable.",
+      "secretExpiresAt": "Client secret end date",
+      "secretExpiresAtHint": "Optional. Reminder on the dashboard {days} days before: an expired secret blocks every sign-in through the provider.",
+      "scopes": "Additional scopes",
+      "scopesHint": "Optional, separated by spaces. openid, email and profile are always requested. Example: groups (Okta).",
+      "accountsTitle": "Accounts",
+      "accountsText": "Someone who is already linked always gets their account back. These settings decide what happens at the first sign-in.",
+      "domains": "Allowed domains",
+      "domainsHint": "One per line, for example example.com. An existing account is linked by its email address only if it is in one of these domains. Administrators link their own account themselves.",
+      "trustEmails": "This provider's addresses can be trusted",
+      "trustEmailsHint": "Turn on only if it does not verify addresses (Entra ID, for example) and nobody can change their own there.",
+      "autoCreate": "Create accounts automatically",
+      "autoCreateHint": "At the first sign-in, without an invitation. The new account is an Editor, unless the provider gives the roles.",
+      "createGroups": "Groups allowed to create an account",
+      "createGroupsHint": "Optional, one per line. Only members of one of these groups can then get an account.",
+      "rolesTitle": "Roles",
+      "roleModes": {
+        "legend": "Who gives the role?",
+        "manual": {
+          "label": "You, in SurgeMedia",
+          "description": "The role is set on each account page."
+        },
+        "claim": {
+          "label": "The identity provider",
+          "description": "The role follows the groups, read again at each sign-in. Without a known group, sign-in is refused."
+        }
+      },
+      "groupsClaim": "Where to read the groups",
+      "groupsClaimHint": "Name of the claim that holds them: usually groups, roles (Entra ID application roles), or realm_access.roles (Keycloak).",
+      "mapping": {
+        "legend": "Role mapping",
+        "hint": "Value sent by the provider: the group name, or its ID with Entra ID. If several rows match, the highest role wins.",
+        "value": "Group",
+        "role": "Role",
+        "row": "row {number}",
+        "add": "Add a mapping",
+        "remove": "Remove the mapping: {value}"
+      },
+      "securityTitle": "Sensitive actions and passwords",
+      "reauth": {
+        "legend": "Sensitive actions",
+        "hint": "Without a password, people confirm sensitive actions (secret keys, roles, members…) at the provider.",
+        "login": {
+          "label": "New sign-in required",
+          "description": "Recommended. The provider must prove that the person has just signed in."
+        },
+        "round_trip": {
+          "label": "Going through the provider is enough",
+          "description": "For providers that cannot prove it, such as Google. A session already open there is then enough: less safe if a computer is left unlocked."
+        },
+        "google": "Google cannot enforce a new sign-in: sensitive actions would always be refused. Choose “Going through the provider is enough”."
+      },
+      "passwordLogin": {
+        "legend": "Password sign-in",
+        "all": {
+          "label": "Every account",
+          "description": "Both the password and the provider are offered."
+        },
+        "emergency": {
+          "label": "Emergency accounts only",
+          "description": "Everyone else always goes through the provider. If the feature can no longer be used, passwords come back for everyone."
+        }
+      },
+      "requirements": {
+        "title": "Before reserving passwords for emergency accounts:",
+        "done": "Done:",
+        "missing": "To do:",
+        "selfLinked": "your own account is linked (“My account”)",
+        "emergency": "an emergency account is ready: administrator, with a password and two-factor authentication (set on the account page)",
+        "unlinkedAdmins": "{count} administrator is not linked yet and could no longer sign in. | {count} administrators are not linked yet and could no longer sign in."
+      },
+      "saved": "Settings saved.",
+      "savedToTest": "Settings saved. Now run a test, further down.",
+      "testTitle": "Test and activation",
+      "testText": "The test sends you to the provider, then shows what it answered. It creates no account and opens no session. A successful test is required before enabling sign-in.",
+      "dirty": "Some changes are not saved: save them to continue.",
+      "test": "Test sign-in",
+      "testAgain": "Test again",
+      "enable": "Enable sign-in",
+      "enabled": "The sign-in page now offers {name}.",
+      "disable": "Turn off sign-in",
+      "disableTitle": "Turn off sign-in through the identity provider?",
+      "disableText": "Nobody will be able to sign in with {name} any more. Passwords will be accepted for every account. The settings and linked accounts are kept.",
+      "disabled": "Signing in with {name} is off. Passwords are accepted for every account.",
+      "withoutPassword": "{count} account has no password: it will need a link, generated on its page. | {count} accounts have no password: they will need a link, generated on their page.",
+      "remove": "Delete the settings",
+      "removeTitle": "Delete these settings?",
+      "removeText": "The settings and the client secret are deleted, and passwords work again for everyone. Accounts stay linked: the links will be used if you save the same provider again.",
+      "removed": "Settings deleted."
+    },
+    "test": {
+      "at": "Test of {date}.",
+      "failed": "The test failed",
+      "succeeded": "The test succeeded",
+      "succeededText": "The provider answered and its answer is valid: you can enable sign-in.",
+      "outcomeTitle": "If this person signed in now",
+      "outcomes": {
+        "sign-in": "They would get the account {account}, with the role {role}.",
+        "link": "The account {account} would be linked, with the role {role}.",
+        "create": "The account {account} would be created, with the role {role}.",
+        "refuse": "Sign-in refused: {reason}."
+      },
+      "warningsTitle": "To check",
+      "warnings": {
+        "roleKept": "The role given by the provider would not be applied: it would remove the last administrator or the last emergency account.",
+        "emailUntrusted": "The provider does not verify the email address: no account will be linked or created by address, unless you turn on “This provider's addresses can be trusted”.",
+        "emailMissing": "No email address received: no account will be linked or created by address.",
+        "noAuthTime": "The provider does not say when the person signed in: sensitive actions could be refused. Try one; if it is refused, choose “Going through the provider is enough”.",
+        "groupsMissing": "No “{claim}” data received: the groups cannot be read. Add them to the ID token at the provider."
+      },
+      "claims": "Data received",
+      "claimsHint": "Visible to you only, deleted after one hour.",
+      "claimName": "Name",
+      "claimValue": "Value"
+    },
+    "account": {
+      "title": "Single sign-on (SSO)",
+      "description": "Sign in with {name}, without a SurgeMedia password.",
+      "on": "Account linked",
+      "off": "Account not linked",
+      "since": "Linked on {date}.",
+      "otherEmail": "Address known to {name}: {email}.",
+      "inactive": "This way of signing in is not working at the moment.",
+      "onlyMethod": "Your account cannot be unlinked: you would lose your only way to sign in.",
+      "link": "Link to {name}",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink your account?",
+      "unlinkText": "You will no longer be able to sign in with {name}, only with your password. Your open sessions stay open.",
+      "unlinked": "Your account is unlinked.",
+      "mfaNote": "Your account signs in without a password: the second factor is handled by your identity provider."
+    },
+    "users": {
+      "label": "Single sign-on",
+      "linkedOn": "Linked on {date}",
+      "notLinked": "Not linked",
+      "noPassword": "None (signs in through the provider)",
+      "unlink": "Unlink from the identity provider",
+      "unlinkTitle": "Unlink this account?",
+      "unlinkText": "{email} will no longer be recognized by {name}, and sessions opened this way will be closed. Do this if the person has left, if their address was given to someone else, or if their account was created again at the provider.",
+      "unlinked": "Account unlinked. Sessions opened through the provider are closed.",
+      "roleManaged": "The role is given by {name}, at each sign-in: change it there.",
+      "passwordRestricted": "Password sign-in is reserved for emergency accounts: this person signs in with {name}.",
+      "emergency": "Emergency account",
+      "emergencyHint": "Keeps password sign-in when it is reserved for emergency accounts. Give it a long password and two-factor authentication: administrators are then told about each of its sign-ins.",
+      "created": "The account {email} has been created. There is no link to send: the person signs in with {name}, from the sign-in page.",
+      "createDescription": "Create the account: the person will find it at their first sign-in.",
+      "invitationNote": "No link will be generated: the person signs in with {name}, from the sign-in page. Their address must be in an allowed domain.",
+      "adminUnreachable": "An administrator cannot be linked automatically. Invite the person with another role, then change it after their first sign-in.",
+      "domainUnreachable": "This address is not in an allowed domain: the person could not sign in."
+    },
+    "dashboard": {
+      "link": "Single sign-on settings",
+      "secretTitle": "Identity provider client secret",
+      "secretExpiring": "It expires today: renew it at the provider, otherwise every sign-in this way will stop. | It expires in {count} day: renew it at the provider, otherwise every sign-in this way will stop. | It expires in {count} days: renew it at the provider, otherwise every sign-in this way will stop.",
+      "secretExpired": "The end date has passed. Save the new secret, and its date."
+    },
+    "audit": {
+      "section": "Single sign-on",
+      "enabled": "Single sign-on enabled",
+      "disabled": "Single sign-on turned off",
+      "removed": "Single sign-on settings deleted",
+      "passwordLogin": "Password: {value}",
+      "byProvider": "By the identity provider",
+      "bySelf": "By the account owner",
+      "byAdmin": "By an administrator",
+      "byEmail": "By email address, at sign-in",
+      "emergencyOn": "Emergency account",
+      "emergencyOff": "No longer an emergency account",
+      "fields": {
+        "name": "display name",
+        "issuer": "provider address",
+        "clientId": "client ID",
+        "clientSecret": "client secret",
+        "secretExpiresAt": "secret end date",
+        "scopes": "scopes",
+        "domains": "domains",
+        "trustEmails": "trusted addresses",
+        "autoCreate": "automatic creation",
+        "groupsClaim": "group claim",
+        "createGroups": "allowed groups",
+        "roleMode": "role source",
+        "roleMapping": "role mapping",
+        "reauth": "sensitive actions"
+      }
     }
   }
 }
