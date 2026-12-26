@@ -142,10 +142,15 @@ async function currentSessionRecord(event: H3Event) {
  */
 export async function requireRecentPassword(event: H3Event): Promise<User> {
   const user = await requireAuth(event)
-  const session = await currentSessionRecord(event)
-  if (!session) throw authError(403, 'REAUTH_REQUIRED')
-  if (isRecentlyVerified(session.passwordVerifiedAt) || await findTrustedDevice(event, user)) return user
+  if (await recentlyConfirmed(event, user)) return user
   throw authError(403, 'REAUTH_REQUIRED')
+}
+
+/** Une action sensible serait-elle acceptée maintenant, sans nouvelle confirmation ? */
+export async function recentlyConfirmed(event: H3Event, user: User): Promise<boolean> {
+  const session = await currentSessionRecord(event)
+  if (!session) return false
+  return isRecentlyVerified(session.passwordVerifiedAt) || await findTrustedDevice(event, user) !== null
 }
 
 /** Note une saisie réussie du mot de passe pour la session courante ; renvoie sa date. */

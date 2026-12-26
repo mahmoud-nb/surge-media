@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * « Mon compte » (tous les rôles) : identité, double authentification — activer (application puis
+ * « Mon compte » (tous les rôles) : identité, lien avec le fournisseur d'identité (SSO), double authentification — activer (application puis
  * codes de secours), régénérer les codes, désactiver avec un code —, rapport mensuel des statistiques et, pour un
  * administrateur, alertes d'exploitation. Actions en mode sudo (dialogue de confirmation du mot de passe au besoin).
  * Architecture : .claude/architecture-mfa.md § 6.
@@ -22,6 +22,9 @@ const demoAccount = computed(() => demo.value?.protectedAccount ?? false)
 useSeoMeta({ title: () => t('account.meta.title') })
 
 const { data: mfa, refresh } = await useApiFetch('/api/auth/mfa')
+
+/** Compte sans connexion par mot de passe (SSO) : le second facteur est chez le fournisseur, rien à activer ici. */
+const mfaUseless = computed(() => Boolean(mfa.value && !mfa.value.passwordLogin && !mfa.value.enabled))
 
 const mode = ref<'idle' | 'setup' | 'codes'>('idle')
 const codes = ref<string[]>([])
@@ -140,6 +143,8 @@ async function onDisable() {
       </dl>
     </section>
 
+    <AdminSsoAccount />
+
     <section aria-labelledby="account-mfa-title" class="mt-12 grid max-w-3xl gap-4">
       <div class="grid gap-1">
         <div class="flex flex-wrap items-center gap-3">
@@ -150,13 +155,13 @@ async function onDisable() {
             <ShieldCheck aria-hidden="true" class="size-3.5" />
             {{ t('account.mfa.statusOn', { date: enabledDate }) }}
           </UiBadge>
-          <UiBadge v-else-if="mfa" variant="neutral">
+          <UiBadge v-else-if="mfa && !mfaUseless" variant="neutral">
             <ShieldOff aria-hidden="true" class="size-3.5" />
             {{ t('account.mfa.statusOff') }}
           </UiBadge>
         </div>
         <p class="text-sm text-muted-foreground">
-          {{ t('account.mfa.description') }}
+          {{ mfa && !mfa.passwordLogin ? t('sso.account.mfaNote') : t('account.mfa.description') }}
         </p>
       </div>
 
@@ -168,10 +173,10 @@ async function onDisable() {
         <UiAlert v-if="demoAccount" variant="info">
           {{ t('demo.account.mfa') }}
         </UiAlert>
-        <UiAlert v-else-if="!mfa.available && !mfa.enabled" variant="warning">
+        <UiAlert v-else-if="!mfa.available && !mfa.enabled && !mfaUseless" variant="warning">
           {{ t('account.mfa.unavailable') }}
         </UiAlert>
-        <UiAlert v-else-if="mfa.required && !mfa.enabled" variant="warning">
+        <UiAlert v-else-if="mfa.required && !mfa.enabled && !mfaUseless" variant="warning">
           {{ t('account.mfa.required') }}
         </UiAlert>
 
@@ -198,14 +203,14 @@ async function onDisable() {
           </p>
         </template>
 
-        <div v-else-if="mfa.available && !demoAccount">
+        <div v-else-if="mfa.available && !mfaUseless && !demoAccount">
           <UiButton @click="startSetup">
             <ShieldCheck aria-hidden="true" />
             {{ t('account.mfa.enable') }}
           </UiButton>
         </div>
 
-        <p class="border-t border-border pt-4 text-sm text-muted-foreground">
+        <p class="text-sm text-muted-foreground" :class="{ 'border-t border-border pt-4': !mfaUseless }">
           {{ t('account.mfa.devices') }}
           <NuxtLink to="/admin" class="font-medium text-primary underline underline-offset-4">
             {{ t('account.mfa.devicesLink') }}

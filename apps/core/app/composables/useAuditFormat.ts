@@ -98,12 +98,18 @@ export function useAuditFormat() {
         return [
           t('audit.details.role', { role: t(`roles.${text(data.role)}.label`) }),
           Array.isArray(data.projects) && data.projects.length ? t('audit.details.projects', { names: data.projects.map(text).join(', ') }) : null,
+          data.by === 'sso' ? t('sso.audit.byProvider') : null,
         ].filter(Boolean).join(' · ')
       case 'user.updated':
         return [
           change.role ? t('audit.details.change', { from: t(`roles.${text(change.role.from)}.label`), to: t(`roles.${text(change.role.to)}.label`) }) : null,
           change.isActive ? t(change.isActive.to ? 'audit.details.activated' : 'audit.details.deactivated') : null,
+          change.emergencyLogin ? t(change.emergencyLogin.to ? 'sso.audit.emergencyOn' : 'sso.audit.emergencyOff') : null,
+          data.by === 'sso' ? t('sso.audit.byProvider') : null,
         ].filter(Boolean).join(' · ') || null
+      case 'user.sso_linked':
+      case 'user.sso_unlinked':
+        return t(data.by === 'self' ? 'sso.audit.bySelf' : data.by === 'admin' ? 'sso.audit.byAdmin' : 'sso.audit.byEmail')
       case 'user.device_trusted':
         return t('audit.details.deviceTrusted', { days: Number(data.days ?? 0) }, Number(data.days ?? 0))
       case 'user.devices_revoked':
@@ -136,6 +142,16 @@ export function useAuditFormat() {
           t('audit.details.tagMedia', { count: Number(data.mediaCount ?? 0) }, Number(data.mediaCount ?? 0)),
         ].join(' · ')
       case 'settings.updated':
+        if (data.section === 'sso') {
+          if (data.removed) return t('sso.audit.removed')
+          const fields = Array.isArray(data.fields) ? data.fields.map(text).filter(field => !['enabled', 'passwordLogin'].includes(field) && te(`sso.audit.fields.${field}`)) : []
+          return [
+            // Premier enregistrement : valeurs par défaut des deux côtés, rien n'a été arrêté.
+            change.ssoEnabled && change.ssoEnabled.from !== change.ssoEnabled.to ? t(change.ssoEnabled.to ? 'sso.audit.enabled' : 'sso.audit.disabled') : null,
+            change.ssoPasswordLogin && change.ssoPasswordLogin.from !== change.ssoPasswordLogin.to ? t('sso.audit.passwordLogin', { value: t(`sso.settings.passwordLogin.${text(change.ssoPasswordLogin.to)}.label`) }) : null,
+            fields.length ? t('audit.details.fields', { fields: fields.map(field => t(`sso.audit.fields.${field}`)).join(', ') }) : null,
+          ].filter(Boolean).join(' · ') || t('sso.audit.section')
+        }
         if (change.mfaPolicy) {
           return t('audit.details.mfaPolicy', {
             from: t(`settings.security.policies.${text(change.mfaPolicy.from)}.label`),
