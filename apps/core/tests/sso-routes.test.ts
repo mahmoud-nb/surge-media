@@ -81,6 +81,8 @@ beforeAll(async () => {
     ['get', '/api/auth/sso/link', () => import('../server/api/auth/sso/link.get')],
     ['post', '/api/auth/sso/link', () => import('../server/api/auth/sso/link.post')],
     ['delete', '/api/auth/sso/link', () => import('../server/api/auth/sso/link.delete')],
+    ['get', '/api/auth/mfa', () => import('../server/api/auth/mfa/index.get')],
+    ['get', '/api/admin/status', () => import('../server/api/admin/status.get')],
     ['post', '/api/auth/login', () => import('../server/api/auth/login.post')],
     ['post', '/api/auth/confirm-password', () => import('../server/api/auth/confirm-password.post')],
     ['get', '/api/admin/sso', () => import('../server/api/admin/sso/index.get')],
@@ -88,6 +90,7 @@ beforeAll(async () => {
     ['delete', '/api/admin/sso', () => import('../server/api/admin/sso/index.delete')],
     ['post', '/api/admin/sso/test', () => import('../server/api/admin/sso/test.post')],
     ['post', '/api/admin/users', () => import('../server/api/admin/users/index.post')],
+    ['get', '/api/admin/users/:id', () => import('../server/api/admin/users/[id].get')],
     ['patch', '/api/admin/users/:id', () => import('../server/api/admin/users/[id].patch')],
     ['delete', '/api/admin/users/:id/sso', () => import('../server/api/admin/users/[id]/sso.delete')],
     ['post', '/api/admin/users/:id/password-link', () => import('../server/api/admin/users/[id]/password-link.post')],
@@ -291,8 +294,12 @@ describe('confirmation d\'une action sensible', () => {
     await expect(confirm({ auth_time: seconds() - 600 })).resolves.toMatchObject({ location: '/sso/done?sso=reauth_unproven' })
     await expect(confirm({ sub: 'someone-else', auth_time: seconds() })).resolves.toMatchObject({ location: '/sso/done?sso=identity_mismatch' })
     await expect(browser.send('POST', '/sensitive')).resolves.toMatchObject({ status: 403 })
+    // Ce que lit la boîte de confirmation au retour sur la page, si le message de la fenêtre s'est perdu.
+    await expect(browser.get('/api/auth/sso/link')).resolves.toMatchObject({ body: { confirm: { password: false, sso: true, done: false } } })
     await expect(confirm({ auth_time: seconds() })).resolves.toMatchObject({ location: '/sso/done?sso=confirmed' })
     await expect(browser.send('POST', '/sensitive')).resolves.toMatchObject({ status: 200 })
+    await expect(browser.get('/api/auth/sso/link')).resolves.toMatchObject({ body: { confirm: { done: true } } })
+    await expect(browser.get('/api/auth/mfa')).resolves.toMatchObject({ body: { enabled: false, passwordLogin: false } })
     await expect(prisma.session.count()).resolves.toBe(1)
   })
 
@@ -464,6 +471,17 @@ describe('mot de passe réservé aux comptes de secours', () => {
     state.licensed = true
     return { admin, emergency, browser }
   }
+
+  it('écrans : fiche des comptes, invitation et tableau de bord disent si le mot de passe sert', async () => {
+    const { admin, emergency, browser } = await restricted()
+    await expect(browser.get(`/api/admin/users/${admin.id}`)).resolves.toMatchObject({ body: { signIn: { provider: 'Example', active: true, passwordAllowed: false } } })
+    await expect(browser.get(`/api/admin/users/${emergency.id}`)).resolves.toMatchObject({ body: { signIn: { passwordAllowed: true }, user: { emergencyLogin: true } } })
+    await expect(browser.get('/api/admin/status')).resolves.toMatchObject({ body: { sso: { enabled: true, active: true, unavailable: null, secretDaysLeft: null } } })
+    state.licensed = false
+    await expect(browser.get(`/api/admin/users/${admin.id}`)).resolves.toMatchObject({ body: { signIn: { active: false, passwordAllowed: true } } })
+    await expect(browser.get('/api/admin/status')).resolves.toMatchObject({ body: { sso: { enabled: true, active: false, unavailable: 'license' } } })
+    await expect(browser.get('/api/admin/sso')).resolves.toMatchObject({ body: { licensed: false } })
+  })
 
   it('refusé aux autres comptes, comme un mauvais mot de passe ; rendu si la licence ne couvre plus le SSO', async () => {
     await restricted()

@@ -1,5 +1,5 @@
 import { type SsoSettings, type StoredSso, storedSsoSchema } from '#shared/schemas/sso'
-import type { SsoResultCode } from '#shared/utils/sso'
+import type { SsoTestResult } from '#shared/utils/sso'
 import type { PrismaClient } from '../../generated/prisma/client'
 import { openSecret, SecretBoxError, sealSecret } from '../crypto/secret-box'
 import { log } from '../log'
@@ -64,31 +64,6 @@ export function changedSsoFields(previous: SsoSettings | null, next: SsoSettings
 }
 
 // ─── Résultat d'un essai ─────────────────────────────────────────────────────
-
-export interface SsoTestResult {
-  at: string
-  /** Administrateur qui a fait l'essai : lui seul voit le résultat. */
-  userId: string
-  /** Le fournisseur a répondu et son jeton est valable : l'activation est possible. */
-  ok: boolean
-  /** Échec chez le fournisseur : raison (SsoProviderReason) et code court. */
-  failure: { reason: string, detail: string | null } | null
-  /** Revendications reçues, raccourcies. */
-  claims: { name: string, value: string }[]
-  /** Ce que donnerait une connexion avec cette identité. */
-  outcome: {
-    action: SsoAccountPlan['action']
-    code: SsoResultCode | null
-    reason: string | null
-    account: string | null
-    role: string | null
-    roleKept: boolean
-  } | null
-  email: string | null
-  emailTrusted: boolean
-  /** Le fournisseur donne la date de connexion : la confirmation des actions sensibles pourra être prouvée. */
-  authTime: string | null
-}
 
 const CLAIM_MAX_LENGTH = 300
 /** Sans intérêt pour l'administrateur : dates techniques, empreintes, anti-rejeu. */
