@@ -2053,7 +2053,10 @@
         "mfa_disabled": "Double authentification désactivée",
         "mfa_reset": "Double authentification réinitialisée",
         "mfa_recovery_used": "Code de secours utilisé",
-        "mfa_recovery_regenerated": "Codes de secours régénérés"
+        "mfa_recovery_regenerated": "Codes de secours régénérés",
+        "sso_linked": "Compte relié au fournisseur d'identité",
+        "sso_unlinked": "Compte délié du fournisseur d'identité",
+        "emergency_login": "Connexion d'un compte de secours"
       },
       "preset": {
         "created": "Préréglage créé",
@@ -3279,6 +3282,12 @@
         "intro": "Les alertes d'exploitation de {site} peuvent vous parvenir à cette adresse. Ce message ne signale aucun problème.",
         "message": "Message d'essai : les alertes d'exploitation arrivent bien ici."
       }
+    },
+    "emergencyLogin": {
+      "subject": "{app} : connexion du compte de secours {account}",
+      "heading": "Compte de secours utilisé",
+      "intro": "Le compte de secours {account} s'est connecté par mot de passe le {date}, alors que la connexion passe normalement par votre fournisseur d'identité.",
+      "next": "Si cette connexion n'était pas prévue, désactivez ce compte sans attendre et consultez le journal d'audit."
     },
     "credentialExpiring": {
       "subject": "{app} : « {name} » expire bientôt",

@@ -26,6 +26,9 @@ export const en: Record<keyof typeof fr, string> = {
   'account.bootstrap.leftover': 'An account already exists: remove NUXT_BOOTSTRAP_ADMIN_EMAIL and NUXT_BOOTSTRAP_ADMIN_PASSWORD from the environment.',
   'account.bootstrap.refused': 'Bootstrap refused: NUXT_BOOTSTRAP_ADMIN_PASSWORD must be at least {min} characters long.',
   'account.mfa.unreadable': 'Two-factor authentication: secret of account {userId} unreadable ({reason}). Check NUXT_MFA_ENCRYPTION_KEY; as a last resort: surge-media user mfa-reset.',
+  'account.sso.refused': 'SSO: "{purpose}" flow refused, reason {reason}.',
+  'account.sso.role_kept': 'SSO: the role given by the provider to account {userId} is not applied, it would remove the last administrator or the last emergency account.',
+  'account.sso.settings_invalid': 'SSO: settings in the database cannot be read ({fields}), sign-in with the provider is off. Save them again in the administration.',
   'credential.last_used.failed': 'Last use of a credential not recorded.',
   'delegated_token.quota.failed': 'Upload counter of a delegated token not released.',
   'delegated_token.purge.failed': 'Could not purge delegated token counters.',
@@ -34,6 +37,7 @@ export const en: Record<keyof typeof fr, string> = {
 
   'mail.password_link.failed': 'Could not send e-mail (password link, account {userId}).',
   'mail.mfa_notice.failed': 'Could not send e-mail (two-factor authentication, account {userId}).',
+  'mail.emergency_login.failed': 'E-mail about an emergency account sign-in not sent.',
   'mail.webhook_disabled.failed': 'Could not send e-mail (webhook disabled, account {userId}).',
   'mail.stats_report.retry': 'Monthly report not sent (account {userId}), retrying in one hour.',
   'mail.stats_report.failed': 'Monthly report not sent (account {userId}), giving up after {attempts} attempts.',

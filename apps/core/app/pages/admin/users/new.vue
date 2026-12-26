@@ -83,7 +83,7 @@ async function onSubmit() {
     flash.set({
       variant: 'success',
       message: t(isAdmin.value ? 'users.create.success' : 'users.create.inviteSuccess', { email: user.email }),
-      payload: { invitation: { ...invitation, email: user.email } },
+      payload: invitation ? { invitation: { ...invitation, email: user.email } } : undefined,
     })
     await navigateTo(`/admin/users/${user.id}`)
   }

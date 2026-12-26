@@ -1,15 +1,15 @@
 /**
  * Statut d'un compte, déduit de la base :
- *  - `active`   : mot de passe défini, compte actif ;
- *  - `invited`  : compte actif, invitation pas encore acceptée (aucun mot de passe) ;
+ *  - `active`   : compte actif, avec un mot de passe ou relié au fournisseur d'identité (SSO) ;
+ *  - `invited`  : compte actif, invitation pas encore acceptée (ni mot de passe, ni identité) ;
  *  - `inactive` : compte désactivé (connexion impossible, sessions révoquées).
  */
 export const USER_STATUSES = ['active', 'invited', 'inactive'] as const
 export type UserStatus = (typeof USER_STATUSES)[number]
 
-export function userStatus(user: { isActive: boolean, hasPassword: boolean }): UserStatus {
+export function userStatus(user: { isActive: boolean, hasPassword: boolean, hasIdentity: boolean }): UserStatus {
   if (!user.isActive) return 'inactive'
-  return user.hasPassword ? 'active' : 'invited'
+  return user.hasPassword || user.hasIdentity ? 'active' : 'invited'
 }
 
 /**

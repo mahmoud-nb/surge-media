@@ -6,9 +6,10 @@ import type { Prisma, User } from '../generated/prisma/client'
 /** Relations jointes à un compte pour sa représentation publique. */
 export const USER_SUMMARY_INCLUDE = {
   invitedBy: { select: { id: true, name: true, email: true } },
+  _count: { select: { identities: true } },
 } satisfies Prisma.UserInclude
 
-type UserWithInviter = User & { invitedBy?: { id: string, name: string | null, email: string } | null }
+type UserWithInviter = User & { invitedBy?: { id: string, name: string | null, email: string } | null, _count: { identities: number } }
 
 /** Représentation publique d'un compte (jamais d'empreinte de mot de passe). */
 export function toUserSummary(user: UserWithInviter) {
@@ -19,10 +20,14 @@ export function toUserSummary(user: UserWithInviter) {
     role: user.role,
     locale: user.locale,
     isActive: user.isActive,
-    status: userStatus({ isActive: user.isActive, hasPassword: user.passwordHash !== null }),
+    status: userStatus({ isActive: user.isActive, hasPassword: user.passwordHash !== null, hasIdentity: user._count.identities > 0 }),
     lastLoginAt: user.lastLoginAt,
     /** Double authentification active (jamais le secret). */
     mfaEnabled: user.mfaSecret !== null,
+    /** Moyens de connexion : mot de passe, fournisseur d'identité ; compte de secours (mot de passe toujours permis). */
+    hasPassword: user.passwordHash !== null,
+    ssoLinked: user._count.identities > 0,
+    emergencyLogin: user.emergencyLogin,
     createdAt: user.createdAt,
     /** Auteur de l'invitation (null : compte d'amorçage, ou auteur supprimé). */
     invitedBy: user.invitedBy ?? null,
@@ -32,8 +37,8 @@ export function toUserSummary(user: UserWithInviter) {
 export type UserSummary = ReturnType<typeof toUserSummary>
 
 const STATUS_FILTERS: Record<UserStatus, Prisma.UserWhereInput> = {
-  active: { isActive: true, passwordHash: { not: null } },
-  invited: { isActive: true, passwordHash: null },
+  active: { isActive: true, OR: [{ passwordHash: { not: null } }, { identities: { some: {} } }] },
+  invited: { isActive: true, passwordHash: null, identities: { none: {} } },
   inactive: { isActive: false },
 }
 

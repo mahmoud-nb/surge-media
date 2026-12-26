@@ -15,12 +15,14 @@ export interface IssuedPasswordLink {
 }
 
 /**
- * Crée un lien à usage unique (invitation si aucun mot de passe, sinon réinitialisation).
+ * Crée un lien à usage unique : invitation si le compte n'a jamais servi (ni mot de passe, ni identité du fournisseur),
+ * sinon réinitialisation.
  * Les liens encore valables du même compte sont annulés : un seul lien actif à la fois.
  */
 export async function issuePasswordLink(user: User, createdById: string): Promise<IssuedPasswordLink> {
   const prisma = await usePrisma()
-  const purpose: PasswordTokenPurpose = user.passwordHash ? 'RESET' : 'INVITATION'
+  const accepted = user.passwordHash !== null || await prisma.userIdentity.count({ where: { userId: user.id } }) > 0
+  const purpose: PasswordTokenPurpose = accepted ? 'RESET' : 'INVITATION'
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + TOKEN_TTL_MS[purpose])
 

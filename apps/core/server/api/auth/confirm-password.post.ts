@@ -25,7 +25,8 @@ export default defineEventHandler(async (event) => {
   let correct: boolean
   let failed = false
   try {
-    correct = user.passwordHash !== null && await verifyUserPassword(user.passwordHash, password)
+    // Un mot de passe qui n'ouvre plus de session (SSO) ne confirme rien non plus.
+    correct = user.passwordHash !== null && await verifyUserPassword(user.passwordHash, password) && await passwordLoginAllowed(event, user)
     failed = !correct
   }
   finally {

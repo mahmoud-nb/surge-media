@@ -119,7 +119,7 @@ export async function dashboardData(event: H3Event, user: User) {
         prisma.user.groupBy({ by: ['role'], where: userScope, _count: { _all: true } }),
         prisma.user.count({ where: { ...userScope, isActive: false } }),
         prisma.user.findMany({
-          where: { ...userScope, isActive: true, passwordHash: null },
+          where: { ...userScope, isActive: true, passwordHash: null, identities: { none: {} } },
           select: { id: true, passwordTokens: { where: { usedAt: null, expiresAt: { gt: now } }, select: { id: true }, take: 1 } },
         }),
       ])

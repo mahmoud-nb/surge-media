@@ -53,6 +53,8 @@ model User {
   mfaEnabledAt DateTime?
   /// Dernier pas TOTP accepté : un code déjà utilisé est refusé (anti-rejeu)
   mfaLastStep  Int?
+  /// Compte de secours : garde la connexion par mot de passe quand elle est réservée à ces comptes (SSO)
+  emergencyLogin Boolean  @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -70,9 +72,31 @@ model User {
   opsAlerts            OpsAlertSubscription?
   trustedDevices       TrustedDevice[]
   mfaRecoveryCodes     MfaRecoveryCode[]
+  identities           UserIdentity[]
   createdWebhooks      WebhookEndpoint[] @relation("WebhookEndpointCreatedBy")
 
   @@index([invitedById])
+}
+
+/// Identité chez un fournisseur OpenID Connect (SSO), reliée à un compte (server/lib/sso/). Le compte se retrouve par
+/// `identityKey`, jamais par l'adresse e-mail. Aucun jeton du fournisseur n'est conservé.
+model UserIdentity {
+  id          String    @id @default(cuid())
+  userId      String
+  /// SHA-256 de « issuer \0 subject » : deux `sub` peuvent ne différer que par la casse, que MySQL ignore par défaut
+  identityKey String    @unique
+  /// Émetteur (`iss`) et identifiant de la personne chez lui (`sub`), tronqués à 191 caractères : seule l'empreinte fait foi
+  issuer      String
+  subject     String
+  /// Adresse reçue à la dernière connexion (affichage seulement)
+  email       String?
+  createdAt   DateTime  @default(now())
+  lastLoginAt DateTime?
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([userId])
 }
 
 /// Code de secours de la double authentification : empreinte SHA-256, usage unique
@@ -123,13 +147,18 @@ model Session {
   expiresAt          DateTime
   createdAt          DateTime @default(now())
   lastSeenAt         DateTime @default(now())
-  /// Dernière saisie du mot de passe (connexion ou confirmation) : actions sensibles (« mode sudo »)
+  /// Dernière preuve d'identité (mot de passe, ou nouvelle connexion chez le fournisseur) : actions sensibles
+  /// (« mode sudo »). Session ouverte par le SSO : date de connexion chez le fournisseur, jamais « maintenant »
   passwordVerifiedAt DateTime @default(now())
+  /// Identité du fournisseur qui a ouvert la session ; null : mot de passe
+  identityId         String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identity UserIdentity? @relation(fields: [identityId], references: [id], onDelete: SetNull)
 
   @@index([userId])
   @@index([expiresAt])
+  @@index([identityId])
 }
 
 enum PasswordTokenPurpose {
