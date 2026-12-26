@@ -3,13 +3,14 @@ import { invalidateUserCredentials } from '../../../lib/access/credentials'
 import { membershipNormalization } from '../../../lib/projects/service'
 
 /**
- * PATCH /api/admin/users/:id — { name?, role?, isActive? }.
- * 403 SELF_ACTION (son propre rôle ou sa désactivation) · 409 LAST_ADMIN · 403 REAUTH_REQUIRED (rôle ou statut
- * changé : mode sudo ; le nom seul n'en demande pas).
+ * PATCH /api/admin/users/:id — { name?, role?, isActive?, emergencyLogin? }.
+ * 403 SELF_ACTION (son propre rôle ou sa désactivation) · 409 LAST_ADMIN · 409 SSO_ROLE_MANAGED (rôle donné par le
+ * fournisseur d'identité) · 409 SSO_EMERGENCY_LAST (dernier compte de secours) · 403 REAUTH_REQUIRED (rôle, statut ou
+ * compte de secours changé : mode sudo ; le nom seul n'en demande pas).
  * Désactiver un compte ferme immédiatement toutes ses sessions ; un changement de rôle
  * s'applique à la requête suivante (le rôle est relu en base à chaque vérification) et ramène
  * ses adhésions aux projets dans les bornes du nouveau rôle (même transaction).
- * Changements de rôle et de statut inscrits au journal d'audit.
+ * Changements de rôle, de statut et de compte de secours inscrits au journal d'audit.
  */
 export default defineEventHandler(async (event) => {
   const actor = await requireAuth(event, 'users:manage')
@@ -19,7 +20,10 @@ export default defineEventHandler(async (event) => {
   await assertUserChangeAllowed(actor, target, { role: input.role, isActive: input.isActive })
   const roleChanged = input.role !== undefined && input.role !== target.role
   const statusChanged = input.isActive !== undefined && input.isActive !== target.isActive
-  if (roleChanged || statusChanged) await requireRecentPassword(event)
+  const emergencyChanged = input.emergencyLogin !== undefined && input.emergencyLogin !== target.emergencyLogin
+  if (roleChanged && await roleManagedBySso(event, target.id)) throw ssoError(409, 'SSO_ROLE_MANAGED')
+  await assertEmergencyAccessKept(event, target, { role: input.role, isActive: input.isActive, emergencyLogin: input.emergencyLogin })
+  if (roleChanged || statusChanged || emergencyChanged) await requireRecentPassword(event)
 
   const prisma = await usePrisma()
   const [user] = await prisma.$transaction([
@@ -38,6 +42,7 @@ export default defineEventHandler(async (event) => {
   const changes: Record<string, { from: unknown, to: unknown }> = {}
   if (roleChanged) changes.role = { from: target.role, to: input.role }
   if (statusChanged) changes.isActive = { from: target.isActive, to: input.isActive }
+  if (emergencyChanged) changes.emergencyLogin = { from: target.emergencyLogin, to: input.emergencyLogin }
   if (Object.keys(changes).length) {
     await recordAudit(event, { action: 'user.updated', targetType: 'user', targetId: target.id, data: { label: target.email, changes } })
   }

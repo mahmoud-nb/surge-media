@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import type { H3Event } from 'h3'
-import { deriveSecret } from 'nuxt/server'
 import type { User as SessionUser } from '#auth-utils'
 import { MFA_CHALLENGE_SECONDS, MFA_SETUP_SECONDS, mfaRequiredFor, normalizeTotpCode, parseMfaPolicy, type MfaErrorCode, type MfaLoginStep, type MfaPolicy } from '#shared/utils/mfa'
 import { EMAIL_LOCALES, type EmailLocale } from '#shared/utils/users'
@@ -11,6 +10,7 @@ import { generateRecoveryCodes, hashRecoveryCode, normalizeRecoveryCode } from '
 import { MFA_KEY_MIN_LENGTH, MfaSecretError, openMfaSecret, sealMfaSecret } from '../lib/mfa/secret-box'
 import { base32Decode, base32Encode, verifyTotp } from '../lib/mfa/totp'
 import { log, withoutStack } from '../lib/log'
+import type { SealedCookie } from './sealed-cookie'
 
 /**
  * Double authentification (TOTP) de l'administration — architecture : .claude/architecture-mfa.md.
@@ -58,9 +58,13 @@ export async function writeMfaPolicy(policy: MfaPolicy): Promise<void> {
   await prisma.setting.upsert({ where: { key: POLICY_SETTING_KEY }, create: { key: POLICY_SETTING_KEY, value: policy }, update: { value: policy } })
 }
 
-/** La politique exige-t-elle la double authentification de ce compte ? (Jamais sans clé : personne n'est bloqué.) */
+/**
+ * La politique exige-t-elle la double authentification de ce compte ? (Jamais sans clé : personne n'est bloqué.) Un
+ * compte de secours l'a toujours quand la connexion par mot de passe lui est réservée (SSO).
+ */
 export async function mfaRequiredForUser(event: H3Event, user: User): Promise<boolean> {
-  return mfaAvailable(event) && mfaRequiredFor(user.role, await readMfaPolicy())
+  if (!mfaAvailable(event)) return false
+  return mfaRequiredFor(user.role, await readMfaPolicy()) || (user.emergencyLogin && await passwordLoginRestricted(event))
 }
 
 /** Émetteur affiché par l'application d'authentification : « SurgeMedia (hôte de l'installation) ». */
@@ -77,45 +81,19 @@ export function mfaIssuer(event: H3Event): string {
 // ─── Cookies scellés : défi de connexion et configuration en cours ──────────
 
 /** Clé des cookies du défi et de la configuration MFA, dérivée de NUXT_APP_SECRET (distincte de celle des sessions). */
-export const MFA_COOKIE_SECRET_PURPOSE = 'surge-media:mfa-cookies'
+const MFA_COOKIE_SECRET_PURPOSE = 'surge-media:mfa-cookies'
 
-async function sealedCookie(event: H3Event, name: string, maxAge: number) {
-  const config = useRuntimeConfig(event).session
-  return {
-    name,
-    password: await deriveSecret(MFA_COOKIE_SECRET_PURPOSE),
-    maxAge,
-    cookie: { httpOnly: true, secure: !config.cookie || config.cookie.secure !== false, sameSite: 'strict' as const, path: '/api/auth' },
-  }
-}
-
-async function readSealed<T extends { expiresAt: number }>(event: H3Event, name: string, maxAge: number): Promise<T | null> {
-  // Pas de cookie : ne pas appeler useSession, qui en poserait un vide.
-  if (!getCookie(event, name)) return null
-  const session = await useSession<Partial<T>>(event, await sealedCookie(event, name, maxAge))
-  const data = session.data as Partial<T>
-  return data.expiresAt && data.expiresAt > Date.now() ? data as T : null
-}
-
-async function writeSealed<T extends object>(event: H3Event, name: string, maxAge: number, data: T): Promise<void> {
-  const session = await useSession<T>(event, await sealedCookie(event, name, maxAge))
-  await session.clear()
-  await session.update(data)
-}
-
-async function clearSealed(event: H3Event, name: string, maxAge: number): Promise<void> {
-  if (!getCookie(event, name)) return
-  const session = await useSession(event, await sealedCookie(event, name, maxAge))
-  await session.clear()
-}
+const mfaCookie = (name: string, maxAge: number): SealedCookie => ({ name, purpose: MFA_COOKIE_SECRET_PURPOSE, maxAge, path: '/api/auth', sameSite: 'strict' })
+const CHALLENGE = mfaCookie(CHALLENGE_COOKIE, MFA_CHALLENGE_SECONDS)
+const SETUP = mfaCookie(SETUP_COOKIE, MFA_SETUP_SECONDS)
 
 export function readMfaChallenge(event: H3Event): Promise<MfaChallenge | null> {
-  return readSealed<MfaChallenge>(event, CHALLENGE_COOKIE, MFA_CHALLENGE_SECONDS)
+  return readSealedCookie<MfaChallenge>(event, CHALLENGE)
 }
 
 async function startMfaChallenge(event: H3Event, user: User, kind: MfaLoginStep): Promise<void> {
-  await clearSealed(event, SETUP_COOKIE, MFA_SETUP_SECONDS)
-  await writeSealed<MfaChallenge>(event, CHALLENGE_COOKIE, MFA_CHALLENGE_SECONDS, {
+  await clearSealedCookie(event, SETUP)
+  await writeSealedCookie<MfaChallenge>(event, CHALLENGE, {
     userId: user.id,
     kind,
     challengeId: randomUUID(),
@@ -124,7 +102,7 @@ async function startMfaChallenge(event: H3Event, user: User, kind: MfaLoginStep)
 }
 
 export function clearMfaChallenge(event: H3Event): Promise<void> {
-  return clearSealed(event, CHALLENGE_COOKIE, MFA_CHALLENGE_SECONDS)
+  return clearSealedCookie(event, CHALLENGE)
 }
 
 /** Compte du défi en cours (actif, et du type attendu), ou 410 MFA_CHALLENGE_EXPIRED. */
@@ -142,7 +120,7 @@ export async function requireMfaChallenge(event: H3Event, kind: MfaLoginStep): P
 
 /** Nouveau secret en attente de confirmation, pour ce compte. */
 export async function startMfaSetup(event: H3Event, user: User, secret: Buffer): Promise<void> {
-  await writeSealed<MfaSetup>(event, SETUP_COOKIE, MFA_SETUP_SECONDS, {
+  await writeSealedCookie<MfaSetup>(event, SETUP, {
     userId: user.id,
     secret: base32Encode(secret),
     expiresAt: Date.now() + MFA_SETUP_SECONDS * 1000,
@@ -151,14 +129,14 @@ export async function startMfaSetup(event: H3Event, user: User, secret: Buffer):
 
 /** Secret en attente de ce compte, ou 410 MFA_SETUP_EXPIRED. */
 export async function requireMfaSetup(event: H3Event, user: User): Promise<Buffer> {
-  const setup = await readSealed<MfaSetup>(event, SETUP_COOKIE, MFA_SETUP_SECONDS)
+  const setup = await readSealedCookie<MfaSetup>(event, SETUP)
   const secret = setup?.userId === user.id ? base32Decode(setup.secret) : null
   if (!secret) throw mfaError(410, 'MFA_SETUP_EXPIRED')
   return secret
 }
 
 export function clearMfaSetup(event: H3Event): Promise<void> {
-  return clearSealed(event, SETUP_COOKIE, MFA_SETUP_SECONDS)
+  return clearSealedCookie(event, SETUP)
 }
 
 /**
@@ -321,7 +299,7 @@ export async function continueLogin(event: H3Event, user: User): Promise<{ user:
     await startMfaChallenge(event, user, 'setup')
     return { mfa: 'setup' }
   }
-  await startSession(event, user)
+  await startPasswordSession(event, user)
   return { user: toSessionUser(user) }
 }
 

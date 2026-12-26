@@ -162,13 +162,13 @@ export async function deleteProject(access: SpaceAccess, mediaOnDelete: ProjectM
 
 // ─── Membres ─────────────────────────────────────────────────────────────────
 
-const MEMBER_USER = { select: { id: true, name: true, email: true, role: true, isActive: true, passwordHash: true } } as const
-type MemberWithUser = { role: ProjectRole, createdAt: Date, user: { id: string, name: string | null, email: string, role: Role, isActive: boolean, passwordHash: string | null } }
+const MEMBER_USER = { select: { id: true, name: true, email: true, role: true, isActive: true, passwordHash: true, _count: { select: { identities: true } } } } as const
+type MemberWithUser = { role: ProjectRole, createdAt: Date, user: { id: string, name: string | null, email: string, role: Role, isActive: boolean, passwordHash: string | null, _count: { identities: number } } }
 
 function toMemberSummary(member: MemberWithUser) {
-  const { passwordHash, ...user } = member.user
+  const { passwordHash, _count, ...user } = member.user
   return {
-    user: { ...user, status: userStatus({ isActive: user.isActive, hasPassword: passwordHash !== null }) },
+    user: { ...user, status: userStatus({ isActive: user.isActive, hasPassword: passwordHash !== null, hasIdentity: _count.identities > 0 }) },
     role: member.role,
     /** Rôle réellement exercé (plafonné par le rôle de plateforme ; OWNER pour un ADMIN). */
     effectiveRole: effectiveProjectRole(user.role, member.role),
