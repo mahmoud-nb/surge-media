@@ -390,6 +390,7 @@ export function ssoInvitationReachable(settings: StoredSso, input: { email: stri
 /** Ce que voit l'administrateur : jamais le secret, seulement d'où il vient et s'il se lit. */
 export async function ssoAdminView(event: H3Event, user: User) {
   const { settings: stored, clientSecret, secretSource, unavailable, evaluation, redirectUri } = await ssoContext(event, { fresh: true })
+  const { allowed: licensed } = await ssoLicense(event)
   const prisma = await usePrisma()
   const { secret: _secret, testedAt = null, ...settings } = stored ?? { secret: null }
   const linkedHere = { identities: stored ? { some: { issuer: stored.issuer.slice(0, 191) } } : { some: {} } } satisfies Prisma.UserWhereInput
@@ -407,6 +408,8 @@ export async function ssoAdminView(event: H3Event, user: User) {
     active: unavailable === null,
     unavailable,
     evaluation,
+    /** Licence ou évaluation : permet d'activer, à savoir avant de remplir les réglages. */
+    licensed: licensed && !demoEnabled(),
     redirectUri,
     settings: stored ? settings as SsoSettings : null,
     secret: { source: secretSource, readable: clientSecret !== null, encryptionKey: mfaAvailable(event) },

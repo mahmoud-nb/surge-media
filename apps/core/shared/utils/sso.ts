@@ -83,6 +83,32 @@ export const SSO_RESULT_CODES = [
 ] as const
 export type SsoResultCode = (typeof SSO_RESULT_CODES)[number]
 
+/** Résultat d'un essai des réglages, gardé une heure (server/lib/sso/settings.ts). */
+export interface SsoTestResult {
+  at: string
+  /** Administrateur qui a fait l'essai : lui seul voit le résultat. */
+  userId: string
+  /** Le fournisseur a répondu et son jeton est valable : l'activation est possible. */
+  ok: boolean
+  /** Échec chez le fournisseur : raison (SsoProviderReason) et code court. */
+  failure: { reason: string, detail: string | null } | null
+  /** Revendications reçues, raccourcies. */
+  claims: { name: string, value: string }[]
+  /** Ce que donnerait une connexion avec cette identité. */
+  outcome: {
+    action: 'sign-in' | 'link' | 'create' | 'refuse'
+    code: SsoResultCode | null
+    reason: string | null
+    account: string | null
+    role: string | null
+    roleKept: boolean
+  } | null
+  email: string | null
+  emailTrusted: boolean
+  /** Le fournisseur donne la date de connexion : la confirmation des actions sensibles pourra être prouvée. */
+  authTime: string | null
+}
+
 const LOOPBACK_HOST = /^(?:localhost|(?:[a-z0-9-]+\.)+localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i
 
 /** L'adresse désigne-t-elle cet ordinateur ? (`http://` n'y passe par aucun réseau.) */

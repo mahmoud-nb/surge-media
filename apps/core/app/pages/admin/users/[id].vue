@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, KeyRound, LogOut, MonitorX, ShieldOff, Trash2 } from '@lucide/vue'
+import { ArrowLeft, KeyRound, Link2Off, LogOut, MonitorX, ShieldOff, Trash2 } from '@lucide/vue'
 import { NAME_MAX_LENGTH, updateUserSchema } from '#shared/schemas/users'
+import { SSO_ERROR_CODES } from '#shared/utils/sso'
 
 /**
- * Fiche d'un compte. Administrateur (users:manage) : profil, rôle, statut, liens, sessions et
- * suppression. Gestionnaire (users:invite) : fiche en lecture d'un compte qu'il a invité, avec un
+ * Fiche d'un compte. Administrateur (users:manage) : profil, rôle, statut, liens, sessions, lien avec le fournisseur
+ * d'identité (SSO), compte de secours et suppression. Gestionnaire (users:invite) : fiche en lecture d'un compte qu'il a invité, avec un
  * nouveau lien d'invitation tant qu'elle n'est pas acceptée.
  */
 definePageMeta({ layout: 'admin', permission: 'users:invite' })
@@ -23,6 +24,7 @@ interface StatusMessage {
 
 const { t, locale } = useI18n()
 const { errorFallback } = useDemoErrors()
+const { ssoErrorMessage } = useSso()
 const route = useRoute()
 const { $api } = useNuxtApp()
 const { user: currentUser, refresh: refreshSession, can } = useAuth()
@@ -38,6 +40,11 @@ if (error.value?.statusCode === 404) {
 
 const user = computed(() => data.value?.user)
 const isSelf = computed(() => user.value?.id === currentUser.value?.id)
+const providerName = computed(() => data.value?.signIn.provider ?? t('sso.provider'))
+/** Rôle donné par le fournisseur d'identité : il se change chez lui. */
+const roleManaged = computed(() => data.value?.sso?.roleManaged ?? false)
+/** Compte de secours : seulement si un fournisseur est réglé, ou pour retirer un choix ancien. */
+const showEmergency = computed(() => Boolean(data.value?.signIn.provider || user.value?.emergencyLogin))
 const displayName = computed(() => user.value?.name || user.value?.email || '')
 
 useSeoMeta({ title: () => displayName.value || t('users.list.title') })
@@ -48,15 +55,16 @@ function userErrorMessage(err: unknown): string {
   if (code === 'SELF_ACTION') return t('users.errors.selfAction')
   if (code === 'LAST_ADMIN') return t('users.errors.lastAdmin')
   if (code === 'INVITATION_ACCEPTED') return t('users.errors.invitationAccepted')
+  if ((SSO_ERROR_CODES as readonly string[]).includes(code ?? '')) return ssoErrorMessage(err)
   return errorFallback(err)
 }
 
 // ─── Profil ──────────────────────────────────────────────────────────────────
 
 const FIELD_IDS = { name: 'user-name', role: 'user-role' } as const
-const form = reactive<{ name: string, role: Role | '', isActive: boolean }>({ name: '', role: '', isActive: true })
+const form = reactive<{ name: string, role: Role | '', isActive: boolean, emergencyLogin: boolean }>({ name: '', role: '', isActive: true, emergencyLogin: false })
 watch(user, (value) => {
-  if (value) Object.assign(form, { name: value.name ?? '', role: value.role, isActive: value.isActive })
+  if (value) Object.assign(form, { name: value.name ?? '', role: value.role, isActive: value.isActive, emergencyLogin: value.emergencyLogin })
 }, { immediate: true })
 
 const { validate, message, clear } = useFormValidation(updateUserSchema, FIELD_IDS)
@@ -67,8 +75,8 @@ const saving = ref(false)
 
 async function saveProfile() {
   profileStatus.value = null
-  // Son propre compte : seul le nom est modifiable (le serveur l'impose aussi).
-  const input = validate(isSelf.value ? { name: form.name } : { ...form })
+  // Son propre compte : ni rôle, ni désactivation (le serveur l'impose aussi).
+  const input = validate(isSelf.value ? { name: form.name, emergencyLogin: form.emergencyLogin } : { ...form })
   if (!input) return
 
   saving.value = true
@@ -135,6 +143,28 @@ async function resetMfa() {
   }
   finally {
     resettingMfa.value = false
+  }
+}
+
+// ─── Fournisseur d'identité (SSO) : délier le compte (mode sudo) ─────────────
+
+const unlinkOpen = ref(false)
+const unlinking = ref(false)
+
+async function unlinkSso() {
+  accessStatus.value = null
+  unlinking.value = true
+  try {
+    await reauth.run(() => $api(`/api/admin/users/${userId.value}/sso`, { method: 'DELETE' }))
+    accessStatus.value = { variant: 'success', message: t('sso.users.unlinked') }
+    await refresh()
+  }
+  catch (err) {
+    if (!isReauthCancelled(err)) accessStatus.value = { variant: 'error', message: userErrorMessage(err) }
+  }
+  finally {
+    unlinkOpen.value = false
+    unlinking.value = false
   }
 }
 
@@ -282,9 +312,9 @@ async function deleteUser() {
               :id="FIELD_IDS.role"
               v-model="form.role"
               :legend="t('users.fields.role')"
-              :hint="isSelf ? t('users.edit.selfRoleHint') : undefined"
+              :hint="isSelf ? t('users.edit.selfRoleHint') : roleManaged ? t('sso.users.roleManaged', { name: providerName }) : undefined"
               :error="message('role')"
-              :disabled="isSelf"
+              :disabled="isSelf || roleManaged"
             />
 
             <UiSwitch
@@ -293,6 +323,8 @@ async function deleteUser() {
               :description="isSelf ? t('users.edit.selfActiveHint') : t('users.fields.activeHint')"
               :disabled="isSelf"
             />
+
+            <UiSwitch v-if="showEmergency" v-model="form.emergencyLogin" :label="t('sso.users.emergency')" :description="t('sso.users.emergencyHint')" />
 
             <div class="flex justify-end">
               <UiButton type="submit" :loading="saving">
@@ -332,15 +364,29 @@ async function deleteUser() {
           </h2>
 
           <dl class="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div class="grid gap-1">
+            <div class="grid content-start gap-1">
               <dt class="text-muted-foreground">
                 {{ t('users.access.password') }}
               </dt>
               <dd class="font-medium text-foreground">
-                {{ user.status === 'invited' ? t('users.access.passwordPending') : t('users.access.passwordSet') }}
+                {{ user.hasPassword ? t('users.access.passwordSet') : user.ssoLinked ? t('sso.users.noPassword') : t('users.access.passwordPending') }}
               </dd>
             </div>
-            <div class="grid gap-1">
+            <div v-if="isAdmin && (data.sso || data.signIn.provider)" class="grid content-start gap-1">
+              <dt class="text-muted-foreground">
+                {{ t('sso.users.label') }}
+              </dt>
+              <dd class="font-medium text-foreground">
+                <template v-if="data.sso">
+                  {{ t('sso.users.linkedOn', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(data.sso.createdAt)) }) }}
+                  <span v-if="data.sso.email && data.sso.email !== user.email" class="block font-normal break-all text-muted-foreground">{{ data.sso.email }}</span>
+                </template>
+                <template v-else>
+                  {{ t('sso.users.notLinked') }}
+                </template>
+              </dd>
+            </div>
+            <div class="grid content-start gap-1">
               <dt class="text-muted-foreground">
                 {{ t('users.columns.lastLogin') }}
               </dt>
@@ -349,7 +395,7 @@ async function deleteUser() {
                 <span v-else>{{ t('users.list.never') }}</span>
               </dd>
             </div>
-            <div v-if="isAdmin" class="grid gap-1">
+            <div v-if="isAdmin" class="grid content-start gap-1">
               <dt class="text-muted-foreground">
                 {{ t('users.access.sessions') }}
               </dt>
@@ -357,7 +403,7 @@ async function deleteUser() {
                 {{ data.activeSessions }}
               </dd>
             </div>
-            <div v-if="data.trustedDevices !== null" class="grid gap-1">
+            <div v-if="data.trustedDevices !== null" class="grid content-start gap-1">
               <dt class="text-muted-foreground">
                 {{ t('users.access.trustedDevices') }}
               </dt>
@@ -365,7 +411,7 @@ async function deleteUser() {
                 {{ data.trustedDevices }}
               </dd>
             </div>
-            <div class="grid gap-1">
+            <div class="grid content-start gap-1">
               <dt class="text-muted-foreground">
                 {{ t('users.mfa.label') }}
               </dt>
@@ -396,8 +442,11 @@ async function deleteUser() {
           <p v-if="!isAdmin && user.status === 'active'" class="mt-4 text-sm text-muted-foreground">
             {{ t('users.access.invitationAccepted') }}
           </p>
-          <div v-if="isAdmin || user.status === 'invited'" class="mt-5 flex flex-wrap gap-3">
-            <UiButton variant="outline" :disabled="!user.isActive" :loading="generating" @click="generateLink">
+          <p v-if="!data.signIn.passwordAllowed" class="mt-4 text-sm text-muted-foreground">
+            {{ t('sso.users.passwordRestricted', { name: providerName }) }}
+          </p>
+          <div v-if="isAdmin || (user.status === 'invited' && data.signIn.passwordAllowed)" class="mt-5 flex flex-wrap gap-3">
+            <UiButton v-if="data.signIn.passwordAllowed" variant="outline" :disabled="!user.isActive" :loading="generating" @click="generateLink">
               <KeyRound aria-hidden="true" />
               {{ user.status === 'invited' ? t('users.access.newInvitation') : t('users.access.resetLink') }}
             </UiButton>
@@ -413,7 +462,21 @@ async function deleteUser() {
               <ShieldOff aria-hidden="true" />
               {{ t('users.mfa.reset') }}
             </UiButton>
+            <UiButton v-if="data.sso && !isSelf" variant="outline" @click="unlinkOpen = true">
+              <Link2Off aria-hidden="true" />
+              {{ t('sso.users.unlink') }}
+            </UiButton>
           </div>
+          <UiDialog v-model:open="unlinkOpen" :title="t('sso.users.unlinkTitle')" :description="t('sso.users.unlinkText', { email: user.email, name: providerName })">
+            <template #actions>
+              <UiButton variant="outline" autofocus @click="unlinkOpen = false">
+                {{ t('common.cancel') }}
+              </UiButton>
+              <UiButton variant="destructive" :loading="unlinking" @click="unlinkSso">
+                {{ t('sso.users.unlink') }}
+              </UiButton>
+            </template>
+          </UiDialog>
           <UiDialog
             v-model:open="mfaResetOpen"
             :title="t('users.mfa.resetTitle')"

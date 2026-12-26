@@ -21,6 +21,12 @@ const { data: status } = await useFetch('/api/admin/status', {
 const { data, error, refresh } = await useApiFetch('/api/admin/dashboard')
 // Double authentification du compte connecté : rappel tant qu'elle est inactive, codes de secours bas.
 const { data: mfa } = await useApiFetch('/api/auth/mfa')
+// Connexion par le fournisseur d'identité : activée mais hors service, secret client bientôt échu.
+const { unavailableMessage } = useSso()
+const ssoSecretDays = computed(() => {
+  const sso = status.value?.sso
+  return sso?.enabled && sso.secretDaysLeft !== null && sso.secretDaysLeft <= SSO_SECRET_REMINDER_DAYS ? sso.secretDaysLeft : null
+})
 // Mode démo : pas de rappel de double authentification (politique en lecture seule, comptes partagés).
 const demo = useDemoInfo()
 
@@ -164,7 +170,25 @@ const cards = computed<Card[]>(() => {
         {{ t('admin.dashboard.mfa.policyLink') }}
       </NuxtLink>
     </UiAlert>
-    <UiAlert v-if="mfa?.available && !mfa.enabled && !demo?.protectedAccount" variant="info" :title="t('admin.dashboard.mfa.enableTitle')" class="mb-6">
+    <UiAlert v-if="status?.sso?.enabled && status.sso.unavailable" variant="warning" :title="t('sso.settings.state.brokenTitle')" class="mb-6">
+      {{ unavailableMessage(status.sso.unavailable) }} {{ t('sso.settings.state.brokenText') }}
+      <NuxtLink to="/admin/settings#sso" class="font-medium underline underline-offset-4">
+        {{ t('sso.dashboard.link') }}
+      </NuxtLink>
+    </UiAlert>
+    <UiAlert v-if="ssoSecretDays !== null" variant="warning" :title="t('sso.dashboard.secretTitle')" class="mb-6">
+      {{ ssoSecretDays < 0 ? t('sso.dashboard.secretExpired') : t('sso.dashboard.secretExpiring', { count: ssoSecretDays }, ssoSecretDays) }}
+      <NuxtLink to="/admin/settings#sso" class="font-medium underline underline-offset-4">
+        {{ t('sso.dashboard.link') }}
+      </NuxtLink>
+    </UiAlert>
+    <UiAlert v-if="status?.sso?.active && status.sso.evaluation" variant="info" :title="t('sso.settings.evaluationTitle')" class="mb-6">
+      {{ t('sso.settings.evaluation') }}
+      <NuxtLink to="/admin/settings#license" class="font-medium underline underline-offset-4">
+        {{ t('sso.settings.licenseLink') }}
+      </NuxtLink>
+    </UiAlert>
+    <UiAlert v-if="mfa?.available && mfa.passwordLogin && !mfa.enabled && !demo?.protectedAccount" variant="info" :title="t('admin.dashboard.mfa.enableTitle')" class="mb-6">
       {{ t('admin.dashboard.mfa.enable') }}
       <NuxtLink to="/admin/account" class="font-medium underline underline-offset-4">
         {{ t('admin.dashboard.mfa.accountLink') }}
