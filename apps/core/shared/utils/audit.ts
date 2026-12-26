@@ -48,6 +48,12 @@ export const AUDIT_ACTIONS = [
   'user.mfa_reset',
   'user.mfa_recovery_used',
   'user.mfa_recovery_regenerated',
+  // SSO (.claude/architecture-sso.md) : identité du fournisseur reliée ou déliée, data.by = sso (à la connexion) | self |
+  // admin ; connexion d'un compte de secours quand le mot de passe leur est réservé. `user.created` et
+  // `user.updated` portent data.by = sso quand le fournisseur en est l'origine.
+  'user.sso_linked',
+  'user.sso_unlinked',
+  'user.emergency_login',
   'preset.created',
   'preset.updated',
   'preset.deleted',
