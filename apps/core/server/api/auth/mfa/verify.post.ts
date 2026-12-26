@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
 
   attempts.succeed()
   await clearMfaChallenge(event)
-  await startSession(event, user)
+  await startPasswordSession(event, user)
   event.context.authUser = user
 
   if (proof.remaining !== undefined) {

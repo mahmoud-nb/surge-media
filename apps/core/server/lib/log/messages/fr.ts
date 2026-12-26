@@ -31,6 +31,9 @@ export const fr = {
   'account.bootstrap.leftover': 'Un compte existe déjà : supprimez NUXT_BOOTSTRAP_ADMIN_EMAIL et NUXT_BOOTSTRAP_ADMIN_PASSWORD de l\'environnement.',
   'account.bootstrap.refused': 'Amorçage refusé : NUXT_BOOTSTRAP_ADMIN_PASSWORD doit contenir au moins {min} caractères.',
   'account.mfa.unreadable': 'Double authentification : secret du compte {userId} illisible ({reason}). Vérifiez NUXT_MFA_ENCRYPTION_KEY ; en dernier recours : surge-media user mfa-reset.',
+  'account.sso.refused': 'SSO : parcours « {purpose} » refusé, raison {reason}.',
+  'account.sso.role_kept': 'SSO : le rôle donné par le fournisseur au compte {userId} n\'est pas appliqué, il retirerait le dernier administrateur ou le dernier compte de secours.',
+  'account.sso.settings_invalid': 'SSO : réglages illisibles en base ({fields}), connexion par le fournisseur arrêtée. Enregistrez-les de nouveau dans l\'administration.',
   'credential.last_used.failed': 'Dernière utilisation d\'un identifiant non enregistrée.',
   'delegated_token.quota.failed': 'Compteur d\'envois d\'un jeton délégué non libéré.',
   'delegated_token.purge.failed': 'Purge des compteurs de jetons délégués impossible.',
@@ -40,6 +43,7 @@ export const fr = {
   // ─── E-mails ────────────────────────────────────────────────────────────────
   'mail.password_link.failed': 'Envoi d\'e-mail impossible (lien de mot de passe, compte {userId}).',
   'mail.mfa_notice.failed': 'Envoi d\'e-mail impossible (double authentification, compte {userId}).',
+  'mail.emergency_login.failed': 'E-mail signalant la connexion d\'un compte de secours non envoyé.',
   'mail.webhook_disabled.failed': 'Envoi d\'e-mail impossible (webhook désactivé, compte {userId}).',
   'mail.stats_report.retry': 'Rapport mensuel non envoyé (compte {userId}), nouvel essai dans une heure.',
   'mail.stats_report.failed': 'Rapport mensuel non envoyé (compte {userId}), abandon après {attempts} essais.',

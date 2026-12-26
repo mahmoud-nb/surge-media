@@ -2053,7 +2053,10 @@
         "mfa_disabled": "Two-factor authentication disabled",
         "mfa_reset": "Two-factor authentication reset",
         "mfa_recovery_used": "Recovery code used",
-        "mfa_recovery_regenerated": "Recovery codes regenerated"
+        "mfa_recovery_regenerated": "Recovery codes regenerated",
+        "sso_linked": "Account linked to the identity provider",
+        "sso_unlinked": "Account unlinked from the identity provider",
+        "emergency_login": "Emergency account sign-in"
       },
       "preset": {
         "created": "Preset created",
@@ -3279,6 +3282,12 @@
         "intro": "Operations alerts from {site} can reach you at this address. This message does not report any problem.",
         "message": "Test message: operations alerts do arrive here."
       }
+    },
+    "emergencyLogin": {
+      "subject": "{app}: sign-in with the emergency account {account}",
+      "heading": "Emergency account used",
+      "intro": "The emergency account {account} signed in with its password on {date}, although sign-in normally goes through your identity provider.",
+      "next": "If this sign-in was not planned, deactivate the account right away and check the audit log."
     },
     "credentialExpiring": {
       "subject": "{app}: “{name}” expires soon",

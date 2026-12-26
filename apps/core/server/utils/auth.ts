@@ -29,11 +29,25 @@ export function toSessionUser(user: User): SessionUser {
   return { id: user.id, email: user.email, name: user.name, role: user.role, locale: user.locale }
 }
 
+/** Preuve qui ouvre la session, quand ce n'est pas le mot de passe : identité du fournisseur et date de sa saisie. */
+export interface SessionIdentity {
+  identityId: string
+  /** Date de saisie chez le fournisseur ; null s'il ne la donne pas : les actions sensibles demanderont une confirmation. */
+  verifiedAt: Date | null
+}
+
+/** Date de saisie annoncée par le fournisseur, au plus maintenant ; une date passée si elle manque ou n'est pas crédible. */
+function providerVerifiedAt(verifiedAt: Date | null, now: Date): Date {
+  if (!verifiedAt || verifiedAt.getTime() > now.getTime() + SSO_CLOCK_SKEW_SECONDS * 1000) return new Date(0)
+  return verifiedAt < now ? verifiedAt : now
+}
+
 /**
  * Ouvre une session d'administration : enregistrement en base (révocable) et cookie
  * scellé HTTP-only. `replaceUserSession` régénère le cookie (anti-fixation de session).
+ * Après un mot de passe : `startPasswordSession` ; après le SSO : avec `identity`.
  */
-export async function startSession(event: H3Event, user: User): Promise<void> {
+export async function startSession(event: H3Event, user: User, identity?: SessionIdentity): Promise<void> {
   const prisma = await usePrisma()
   const token = randomBytes(32).toString('base64url')
   const maxAge = useRuntimeConfig(event).session.maxAge ?? DEFAULT_SESSION_MAX_AGE
@@ -47,10 +61,18 @@ export async function startSession(event: H3Event, user: User): Promise<void> {
       expiresAt: new Date(now.getTime() + maxAge * 1000),
       ipAddress: getRequestIP(event)?.slice(0, 191),
       userAgent: getRequestHeader(event, 'user-agent')?.slice(0, 191),
+      // Une connexion SSO peut être silencieuse : elle ne vaut jamais saisie « maintenant » (défaut de la colonne).
+      ...(identity ? { identityId: identity.identityId, passwordVerifiedAt: providerVerifiedAt(identity.verifiedAt, now) } : {}),
     },
   })
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } })
   await replaceUserSession(event, { user: toSessionUser(user), secure: { token }, loggedInAt: now.getTime() })
+}
+
+/** Session ouverte par un mot de passe (et son second facteur) ; signale celle d'un compte de secours. */
+export async function startPasswordSession(event: H3Event, user: User): Promise<void> {
+  await startSession(event, user)
+  await reportEmergencyLogin(event, user)
 }
 
 /** Valide la session en base et renvoie l'utilisateur à jour, ou null (expirée, révoquée, compte désactivé). */
