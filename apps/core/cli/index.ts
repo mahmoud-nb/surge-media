@@ -8,6 +8,8 @@
  *   surge-media db migrate  appliquer les migrations en attente
  *   surge-media db reset    recréer la base (éventuellement avec un autre fournisseur)
  *   surge-media user mfa-reset <e-mail> | --all   réinitialiser la double authentification (secours de l'exploitant)
+ *   surge-media user password-link <e-mail>       lien à usage unique pour choisir un mot de passe (secours de l'exploitant)
+ *   surge-media sso disable                       arrêter la connexion par le fournisseur d'identité (mots de passe de retour)
  *   surge-media license clock-reset               ramener le repère de la date de référence des licences à l'horloge
  *   surge-media license usage [usage]             afficher ou déclarer l'usage de l'instance (evaluation, community, commercial)
  *   surge-media diagnose [--out <fichier>]        rapport sans secret pour le support (Markdown, ou JSON avec --json)
@@ -31,9 +33,10 @@ import { DEFAULT_CONCURRENCY, runImportPlan, runImportRedirects, runImportRun } 
 import { isInsideNodeModules, packageVersion, resolveLocation } from './lib/project'
 import { runLicenseClockReset } from './license'
 import { DEFAULT_WEB_PORT, DEFAULT_WORKER_PORT, runServer } from './server'
+import { runSsoDisable } from './sso'
 import { runStatsPurge } from './stats'
 import { runLicenseUsage } from './usage'
-import { runMfaReset } from './user'
+import { runMfaReset, runPasswordLink } from './user'
 
 const t = createTranslator(detectLocale(langFromArgv(process.argv)))
 
@@ -109,6 +112,24 @@ const mfaReset = defineCommand({
     yes: { type: 'boolean', alias: 'y', description: t('args.yes') },
   },
   run: ({ args }) => runMfaReset(context(args.cwd), args),
+})
+
+const passwordLink = defineCommand({
+  meta: { name: 'password-link', description: t('command.user.passwordLink') },
+  args: {
+    ...commonArgs,
+    email: { type: 'positional', required: false, description: t('args.email'), valueHint: 'email' },
+  },
+  run: ({ args }) => runPasswordLink(context(args.cwd), args),
+})
+
+const ssoDisable = defineCommand({
+  meta: { name: 'disable', description: t('command.sso.disable') },
+  args: {
+    ...commonArgs,
+    yes: { type: 'boolean', alias: 'y', description: t('args.yes') },
+  },
+  run: ({ args }) => runSsoDisable(context(args.cwd), args),
 })
 
 const licenseClockReset = defineCommand({
@@ -245,7 +266,11 @@ const main = defineCommand({
     }),
     user: defineCommand({
       meta: { name: 'user', description: t('command.user') },
-      subCommands: { 'mfa-reset': mfaReset },
+      subCommands: { 'mfa-reset': mfaReset, 'password-link': passwordLink },
+    }),
+    sso: defineCommand({
+      meta: { name: 'sso', description: t('command.sso') },
+      subCommands: { disable: ssoDisable },
     }),
     diagnose,
     license: defineCommand({
