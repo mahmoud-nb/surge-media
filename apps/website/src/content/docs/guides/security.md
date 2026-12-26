@@ -90,9 +90,10 @@ In every case, outputs are capped (4,096 px by default), images are never upscal
 
 - Passwords hashed with **argon2id**; sessions stored server-side and revocable by an administrator.
 - **Two-factor authentication (TOTP)**: each account turns it on from **My account** with any authenticator app and receives ten single-use recovery codes. Administrators can require it for administrators or for everyone (**Settings › Security**). Secrets are encrypted in the database; every change is recorded in the audit log and reported to the account holder by email. The server operator can reset it from the command line (`surge-media user mfa-reset`).
-- **Sudo mode**: sensitive actions ask for the password again (valid for 10 minutes), such as creating a secret key or a personal token, changing project members, changing a user's role or status, issuing a password link, or deleting an account or a project. Users can mark a device as trusted.
+- **[Single sign-on](../single-sign-on/)** (Business plan and above): your teams sign in with their company account through OpenID Connect. Passwords can then be reserved for emergency accounts.
+- **Sudo mode**: sensitive actions ask for the password again (valid for 10 minutes), such as creating a secret key or a personal token, changing project members, changing a user's role or status, issuing a password link, or deleting an account or a project. People who sign in without a password confirm at their identity provider. Users can mark a device as trusted.
 - Login and password confirmation are rate-limited, even when many attempts arrive at once; repeated failures lock further attempts temporarily.
-- Invitations and password resets use single-use, expiring links.
+- Invitations and password resets use single-use, expiring links. If the last administrator forgets their password, the server operator creates a link with `surge-media user password-link`.
 
 ## Audit log
 
@@ -113,5 +114,6 @@ Administrators get a searchable **audit log** of sensitive actions (project and 
 
 ## Related
 
+- [Single sign-on (SSO)](../single-sign-on/)
 - [Roles and responsibilities](../roles/)
 - [Architecture & APIs](../architecture/)

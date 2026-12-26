@@ -1,11 +1,6 @@
 import { randomBytes } from 'node:crypto'
+import { PASSWORD_LINK_TTL_MS } from '#shared/utils/users'
 import type { PasswordToken, PasswordTokenPurpose, User } from '../generated/prisma/client'
-
-/** Durée de validité des liens : une invitation peut attendre, une réinitialisation non. */
-const TOKEN_TTL_MS: Record<PasswordTokenPurpose, number> = {
-  INVITATION: 7 * 24 * 60 * 60_000,
-  RESET: 24 * 60 * 60_000,
-}
 
 export interface IssuedPasswordLink {
   /** Chemin relatif de la page de saisie (`/password/<jeton>`), à préfixer par l'origine publique. */
@@ -18,13 +13,14 @@ export interface IssuedPasswordLink {
  * Crée un lien à usage unique : invitation si le compte n'a jamais servi (ni mot de passe, ni identité du fournisseur),
  * sinon réinitialisation.
  * Les liens encore valables du même compte sont annulés : un seul lien actif à la fois.
+ * Mêmes règles, en SQL, dans la commande `surge-media user password-link` (cli/user.ts).
  */
 export async function issuePasswordLink(user: User, createdById: string): Promise<IssuedPasswordLink> {
   const prisma = await usePrisma()
   const accepted = user.passwordHash !== null || await prisma.userIdentity.count({ where: { userId: user.id } }) > 0
   const purpose: PasswordTokenPurpose = accepted ? 'RESET' : 'INVITATION'
   const token = randomBytes(32).toString('base64url')
-  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS[purpose])
+  const expiresAt = new Date(Date.now() + PASSWORD_LINK_TTL_MS[purpose])
 
   await prisma.$transaction([
     prisma.passwordToken.deleteMany({ where: { userId: user.id, usedAt: null } }),

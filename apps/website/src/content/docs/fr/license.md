@@ -21,7 +21,13 @@ SurgeMedia est distribué sous **Business Source License 1.1** (identifiant SPDX
 
 ## Fonctions qui exigent une clé de licence
 
-**Aucune aujourd’hui.** Les fonctions réservées aux offres payantes (authentification unique, export du journal d’audit vers un SIEM…) seront listées ici à leur sortie. Elles s’activent par une clé de licence installée dans **Réglages › Licence** ou dans la variable `NUXT_LICENSE_KEY`, vérifiée sur votre serveur sans aucun appel extérieur. Tout le reste — gestion et diffusion des médias, API, administration — ne dépend jamais d’une clé.
+| Fonction | Offres | Depuis |
+| --- | --- | --- |
+| [Authentification unique](../guides/single-sign-on/) pour l’administration | Business et supérieures | 0.6.0 |
+
+La clé n’est nécessaire que pour l’**usage en production** : le développement, les tests et l’évaluation restent gratuits, sans clé. Les autres fonctions réservées aux offres payantes, comme l’export du journal d’audit vers un SIEM, seront listées ici à leur sortie.
+
+Ces fonctions s’activent par une clé de licence installée dans **Réglages › Licence** ou dans la variable `NUXT_LICENSE_KEY`, vérifiée sur votre serveur sans aucun appel extérieur. Tout le reste — gestion et diffusion des médias, API, administration — ne dépend jamais d’une clé.
 
 ## Librairies front-end
 
