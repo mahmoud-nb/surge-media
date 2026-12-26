@@ -10,6 +10,8 @@ import { createUserSchema } from '#shared/schemas/users'
  *   - le rôle de projet doit être attribuable au rôle invité — 422 ROLE_NOT_ASSIGNABLE.
  * Rattacher à des projets revient à ajouter des membres : confirmation récente du mot de passe
  * exigée (403 REAUTH_REQUIRED). 409 EMAIL_TAKEN si l'adresse existe.
+ * Mot de passe réservé aux comptes de secours (SSO) : aucun lien (`invitation` null), l'invité se connecte par le
+ * fournisseur ; 409 SSO_INVITATION_UNREACHABLE s'il ne pourrait pas être relié (administrateur, domaine non autorisé).
  */
 export default defineEventHandler(async (event) => {
   const actor = await requireAuth(event, 'users:invite')
@@ -32,6 +34,9 @@ export default defineEventHandler(async (event) => {
   }
   if (projects.length) await requireRecentPassword(event)
 
+  const ssoOnly = await passwordLoginRestricted(event)
+  if (ssoOnly && !ssoInvitationReachable((await ssoContext(event)).settings!, input)) throw ssoError(409, 'SSO_INVITATION_UNREACHABLE')
+
   const prisma = await usePrisma()
   let user
   try {
@@ -51,7 +56,7 @@ export default defineEventHandler(async (event) => {
     throw error
   }
 
-  const invitation = await issuePasswordLink(user, actor.id)
+  const invitation = ssoOnly ? null : await issuePasswordLink(user, actor.id)
   await recordAudit(event, {
     action: 'user.created',
     targetType: 'user',

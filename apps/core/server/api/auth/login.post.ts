@@ -26,6 +26,10 @@ async function authenticate(event: H3Event, email: string, password: string): Pr
   if (!user.isActive || !user.passwordHash) {
     return verifyDummyPassword(password).then(() => null)
   }
+  // Mot de passe réservé aux comptes de secours (SSO) : même réponse et même durée qu'un mauvais mot de passe.
+  if (!await passwordLoginAllowed(event, user)) {
+    return verifyDummyPassword(password).then(() => null)
+  }
   return (await verifyUserPassword(user.passwordHash, password)) ? user : null
 }
 
