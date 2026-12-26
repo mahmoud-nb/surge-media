@@ -51,7 +51,7 @@ import { SALES_URL, orderUrl } from '../../lib/site';
   >
     - Everything in Pro
     - **5 production instances**
-    - **Single sign-on** (OpenID Connect, SAML) for the administration (planned; delivered on request, with a date set in your order)
+    - **[Single sign-on](../guides/single-sign-on/)** for the administration: OpenID Connect (Entra ID, Google, Okta, Keycloak); SAML on request
     - Purchase orders accepted
   </PricingPlan>
   <PricingPlan
@@ -111,7 +111,7 @@ import { SALES_URL, orderUrl } from '../../lib/site';
 | Development, testing and staging instances | Unlimited | Unlimited | Unlimited | Unlimited |
 | Production instances | Unlimited | 2 | 5 | 15 (unlimited above USD 1B) |
 | Every media feature (API, admin, images, videos, two-factor authentication) | ✓ | ✓ | ✓ | ✓ |
-| Single sign-on for the administration (planned) | — | — | ✓ | ✓ |
+| Single sign-on for the administration (OpenID Connect) | — | — | ✓ | ✓ |
 | Audit log export to a SIEM (planned) | — | — | — | ✓ |
 | Support | Community | Priority | Priority | Enterprise, SLA |
 | Long-term support (LTS) version | — | — | — | ✓ |
@@ -155,7 +155,7 @@ Order by email: we reply with an invoice and, once it is paid, a license file th
 
 ### Is SurgeMedia open source?
 
-Not in the OSI sense, at least not today. SurgeMedia is **source-available** under the Business Source License 1.1: you can read, modify and self-host the code, and use it in production for free unless an exclusion applies (revenue above USD 500k, a competing hosted service, or a licensed feature used without a key, though no such feature exists today). Each version converts to the **Apache License 2.0** three years after its release.
+Not in the OSI sense, at least not today. SurgeMedia is **source-available** under the Business Source License 1.1: you can read, modify and self-host the code, and use it in production for free unless an exclusion applies (revenue above USD 500k, a competing hosted service, or a [licensed feature](../license/#features-that-require-a-license-key) used without a key: single sign-on is the only one today). Each version converts to the **Apache License 2.0** three years after its release.
 
 ### Do the front-end components need a license?
 

@@ -166,8 +166,8 @@ When the database is not reachable yet (database container still starting), migr
 - Sensitive variables can be read from files (Docker or Kubernetes secrets) with the `_FILE` suffix:
   `DATABASE_URL`, `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET`, `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET`,
   `NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID`, `NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY`, `NUXT_SMTP_PASSWORD`,
-  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_LICENSE_KEY`, `NUXT_METRICS_TOKEN`,
-  `OTEL_EXPORTER_OTLP_HEADERS`, `NUXT_ALERTS_WEBHOOK_SECRET`. Example:
+  `NUXT_BOOTSTRAP_ADMIN_PASSWORD`, `NUXT_MFA_ENCRYPTION_KEY`, `NUXT_SSO_CLIENT_SECRET`, `NUXT_LICENSE_KEY`,
+  `NUXT_METRICS_TOKEN`, `OTEL_EXPORTER_OTLP_HEADERS`, `NUXT_ALERTS_WEBHOOK_SECRET`. Example:
   `NUXT_SMTP_PASSWORD_FILE=/run/secrets/smtp_password`.
 - Allow 30 seconds for shutdown (`--stop-timeout 30`, `stop_grace_period: 30s`) so a running job is
   handed back to the queue cleanly.
@@ -262,14 +262,22 @@ For video and audio processing in `external` mode, add a second unit running `su
 | `db migrate` | Apply pending migrations (after each update) |
 | `db reset` | Recreate the database schema, **deleting its data** (confirmation required; `--yes` to skip it) |
 | `user mfa-reset <email>` | Reset an account's two-factor authentication (lost phone and recovery codes, including the last administrator); `--all` for every account when `NUXT_MFA_ENCRYPTION_KEY` is lost; `--yes` to skip the confirmation |
+| `user password-link <email>` | Create a single-use link to choose an account's password: last administrator who forgot theirs, emergency account (§ 7.18). Valid 24 hours (7 days for an account that was never used). The current password works until the link is used; using it closes the sessions of the account. Recorded in the audit log, without the link |
+| `sso disable` | Turn off single sign-on when the identity provider is down or badly configured: password sign-in comes back for everyone, without a restart (§ 7.18). Settings and linked accounts are kept; recorded in the audit log; `--yes` to skip the confirmation (required in a script, without a terminal) |
 | `license clock-reset` | Bring the license reference-time mark back to this machine's clock, after the server clock ran ahead by mistake (§ 7.10); recorded in the audit log; `--yes` to skip the confirmation |
-| `license usage [evaluation\|community\|commercial]` | Show the declared use of the instance, or declare it (§ 7.10); declaring the same value again confirms it; recorded in the audit log. With Docker: `docker compose exec surge-media node node_modules/@surge-media/core/dist/cli/index.mjs license usage community` |
+| `license usage [evaluation\|community\|commercial]` | Show the declared use of the instance, or declare it (§ 7.10); declaring the same value again confirms it; recorded in the audit log |
 | `diagnose` | Print a support report without secrets (§ 17.1): version, configuration, database and migrations, storage, tools, license, running server, recent failures. `--out <file>` (mode 0600), `--json`, `--anonymize` (hides host names and the licensee), `--log <file>` (appends the redacted end of an exported log, `--lines`), `--url` or `--no-server` for the health probe. Read-only |
 | `import plan --from <directory\|s3://bucket/prefix>` | Scan a directory or an S3 bucket of existing media and write a CSV manifest, one line per file (§ 9.1). No SurgeMedia server needed. `--out <manifest.csv>`, `--folders-from-path`, `--force`; for a bucket: `--s3-endpoint`, `--s3-region`, `--s3-path-style` |
 | `import run <manifest.csv>` | Upload the files of a manifest to a project through the API (§ 9.1): resumable, without duplicates. API key in `SURGE_MEDIA_API_KEY` or `--key-file`. `--dry-run`, `--project`, `--root`, `--url`, `--create-folders`, `--create-tags`, `--concurrency`, `--visibility`, `--public-url`, `--no-dedupe`, `--retry-rejected`, `--reset-state`, `--json`; for `s3://` sources: `--s3-endpoint`, `--s3-region`, `--s3-path-style` |
 | `import redirects <mapping.csv>` | Write the 301 redirects from the former addresses to the imported media (§ 9.1). `--format nginx\|caddy\|apache\|cloudflare\|json`, `--prefix`, `--origin`, `--out <file>`, `--force` |
 | `demo snapshot --out <file.tar.gz>` | Capture the demo's reference content (database and media) into an archive, server running or not (§ 7.11); SQLite and local storage only. `--with-stats`: each restore writes a year of simulated statistics |
 | `demo restore --from <file.tar.gz>` | Replace the database and media with those of a demo archive, server stopped (§ 7.11). Only with `NUXT_DEMO_MODE=true`, and never over a database that does not come from a demo snapshot |
+
+With Docker, run a command in the web server's container:
+
+```bash
+docker compose exec surge-media node node_modules/@surge-media/core/dist/cli/index.mjs user password-link admin@example.com
+```
 
 Every command accepts `--cwd <directory>` (installation directory, default: the current one) and `--lang en`
 (or `SURGE_MEDIA_LANG=en`; French is the default). `npx surge-media --help` lists the options. The CLI refuses an
@@ -295,6 +303,12 @@ the accounts concerned set it up during their next sign-in, before reaching the 
 code step skips the code for `NUXT_PUBLIC_TRUSTED_DEVICE_DAYS` days. An administrator can reset another account's
 two-factor authentication from its page; the server operator can do it with `surge-media user mfa-reset` (§ 5.3).
 Account holders are notified by email of every change when SMTP is configured.
+
+**Forgotten password.** An administrator creates a reset link from the account's page. When the last administrator has
+forgotten theirs, the server operator creates one with `surge-media user password-link <email>` (§ 5.3).
+
+**Single sign-on.** Your users can sign in with their company account (Microsoft Entra ID, Google Workspace, Okta,
+Keycloak…): § 7.18.
 
 ## 7. Configuration reference
 
@@ -331,7 +345,7 @@ over `.env`.
 | `NUXT_PUBLIC_TRUSTED_DEVICE_DAYS` | `15` | Days during which a browser marked "Trust this device" is not asked again for the password before sensitive actions (365 maximum, `0` disables the option) |
 | `NUXT_MEDIA_SIGNING_SECRET` | generated | Secret of signed media URLs and delegated tokens. Changing it invalidates links already shared |
 | `NUXT_MEDIA_PREVIOUS_SIGNING_SECRET` | — | Previous signing secret, still accepted during a rotation (keep it 7 days) |
-| `NUXT_MFA_ENCRYPTION_KEY` | generated | Encrypts two-factor secrets and webhook signing secrets in the database (32 characters minimum). Back it up: if it is lost or changed, codes can no longer be checked and every account must set two-factor authentication up again (`surge-media user mfa-reset --all`). Missing: two-factor authentication cannot be turned on. Webhooks stop sending without it: restore the key, or change the secret of each webhook |
+| `NUXT_MFA_ENCRYPTION_KEY` | generated | Encrypts two-factor secrets, webhook signing secrets and the single sign-on client secret in the database (32 characters minimum). Back it up: if it is lost or changed, codes can no longer be checked and every account must set two-factor authentication up again (`surge-media user mfa-reset --all`). Missing: two-factor authentication cannot be turned on. Webhooks stop sending without it: restore the key, or change the secret of each webhook. Single sign-on stops too, and passwords are accepted again: restore the key, or enter the client secret again |
 | `NUXT_BOOTSTRAP_ADMIN_EMAIL`, `NUXT_BOOTSTRAP_ADMIN_PASSWORD` | — | First administrator (§ 6); remove after the first sign-in |
 
 "Generated" means: by `surge-media init` (npm) or on the container's first start (Docker), and never replaced
@@ -770,6 +784,133 @@ node -e "console.log('whsec_' + require('node:crypto').randomBytes(32).toString(
 Alerts by email need no variable of their own: each administrator subscribes in **My account**, once SMTP is configured
 (§ 7.8).
 
+### 7.18 Single sign-on (SSO)
+
+Your users sign in to the administration with their company account, through **OpenID Connect** and the authorization
+code flow with PKCE. One identity provider per installation. SAML is not supported: Keycloak or Authentik can bridge a
+SAML directory to OpenID Connect.
+
+**License.** Single sign-on requires a license key that covers it (Business plan and above) for production use. To try
+it in full, free and without a key, declare the use of the instance as **Evaluation** (§ 7.10). If the license ends,
+passwords come back for everyone after the 30-day grace period: nobody is locked out.
+
+Everything is set in **Settings › Single sign-on (SSO)**; one variable is optional:
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `NUXT_SSO_CLIENT_SECRET` | — | **Secret** of the application registered with the provider, for those who want no secret in the database. Takes precedence over the one entered in the settings; a change needs a restart |
+
+#### Before you start
+
+- `NUXT_SITE_URL` is the public HTTPS address of the installation: the provider sends people back to
+  `<NUXT_SITE_URL>/api/auth/sso/callback`. The settings page shows this address, ready to copy.
+- The server reaches the provider over HTTPS. A provider on your internal network is allowed. If its certificate comes
+  from an internal authority, give that authority to Node.js: `NODE_EXTRA_CA_CERTS=/path/to/ca.pem` (with Docker, mount
+  the file in the container).
+- `NUXT_MFA_ENCRYPTION_KEY` is set (§ 7.3): it encrypts the client secret. Not needed with `NUXT_SSO_CLIENT_SECRET`.
+- The clocks of the server and of the provider are synchronized (NTP): 30 seconds of difference are tolerated.
+
+#### Turning it on
+
+1. Register SurgeMedia with your provider as a **web application with a client secret** ("confidential" client), using
+   the redirect address above (values for each provider below).
+2. In **Settings › Single sign-on (SSO)**, enter the display name, the provider address (issuer), the client ID and the
+   client secret. Enter the end date of the secret too: the dashboard warns 30 days before. An expired secret stops every
+   sign-in through the provider.
+3. List the **allowed domains** (`example.com`). At the first sign-in, an existing account is linked by its email address
+   when that address is in one of these domains and verified by the provider. Administrators are never linked this way:
+   each one signs in with their password, then uses **My account › Single sign-on (SSO)**.
+4. Save, then **Test sign-in**: the page shows what the provider sent and which account and role would result. The test
+   creates nothing and opens no session.
+5. **Enable sign-in**. The sign-in page now offers "Sign in with …"; passwords keep working.
+
+Accounts are not created automatically unless you turn it on, for the allowed domains or for some groups. A new account
+is an Editor and belongs to no project. A person who signs in through the provider is not asked for a SurgeMedia
+two-factor code: the second factor is the provider's responsibility.
+
+**Roles** are set in SurgeMedia by default. They can come from the provider instead: name the data ("claim") that holds
+the groups, then map each group to a role. The role is read again at each sign-in; without a known group, sign-in is
+refused. Project members are always managed in SurgeMedia.
+
+#### Values for each provider
+
+| Provider | Issuer | Sensitive actions | Groups |
+| --- | --- | --- | --- |
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant ID>/v2.0` | New sign-in required, with the optional claim `auth_time` | `roles` (application roles) |
+| Google Workspace | `https://accounts.google.com` | Going through the provider is enough | None sent by Google |
+| Okta | `https://<your-domain>.okta.com` | New sign-in required | `groups`, with the additional scope `groups` |
+| Keycloak | `https://<host>/realms/<realm>` | New sign-in required | `groups` (mapper to add), or `realm_access.roles` |
+
+The integration is tested with Keycloak 26. The steps for the other providers follow their documentation: the built-in
+test tells you what is missing.
+
+**Microsoft Entra ID** ([admin center](https://entra.microsoft.com))
+
+1. **Entra ID › App registrations › New registration**. Supported account types: **Single tenant only**. The addresses
+   shared by all organizations (`common`, `organizations`, `consumers`) are refused.
+2. **Authentication › Add Redirect URI › Web**: the redirect address of SurgeMedia.
+3. **Certificates & secrets › Client secrets › New client secret**: copy its **Value** at once, it is never displayed
+   again. A client secret lasts 24 months at most.
+4. **Token configuration › Add optional claim › ID**: `auth_time`. Without it, sensitive actions are refused to people who
+   have no password.
+5. Entra ID does not say whether an address is verified. In SurgeMedia, turn on **This provider's addresses can be
+   trusted**, only if people cannot change their own address in your directory.
+6. To give roles from Entra ID, prefer **App roles** (**Create app role**, then **Enterprise apps › Users and groups** to
+   assign them) and enter `roles` in **Where to read the groups**: map the **Value** of each role. Groups work too
+   (`groups` claim, by object ID), but Entra ID stops sending them beyond 200 groups per person: sign-in is then refused.
+
+**Google Workspace** ([Google Cloud console](https://console.cloud.google.com/auth/clients))
+
+1. Create a client of type **Web application**, with the redirect address of SurgeMedia as an authorized redirect URI.
+   Restrict the audience of the application to your organization (**Internal**).
+2. In SurgeMedia, the **allowed domains** are required: SurgeMedia checks the organization stated by Google (`hd`), so a
+   personal Gmail account is refused.
+3. Google cannot enforce a new sign-in: choose **Going through the provider is enough** for sensitive actions. A Google
+   session left open on an unlocked computer is then enough to confirm them.
+
+**Okta** (Admin Console)
+
+1. **Applications › Create App Integration › OIDC - OpenID Connect › Web Application**, with the redirect address of
+   SurgeMedia in **Sign-in redirect URIs**. Under **Assignments**, limit access to the groups concerned.
+2. Copy the client ID and the client secret from the **General** tab.
+3. For roles: **Sign On › OpenID Connect ID Token › Edit**, a **Group claims filter** named `groups` that keeps the useful
+   groups only (100 at most). In SurgeMedia, add the scope `groups` in **Additional scopes**.
+4. With a custom authorization server, the issuer is `https://<your-domain>.okta.com/oauth2/<server ID>`.
+
+**Keycloak** (your realm)
+
+1. **Clients › Create client**, type **OpenID Connect**. Turn on **Client authentication**, keep **Standard flow** only,
+   and enter the redirect address of SurgeMedia in **Valid redirect URIs**.
+2. Copy the client secret from the **Credentials** tab.
+3. For roles, in the **Client scopes** tab of this client: **`<client>-dedicated` › Add mapper › By configuration › Group Membership**, with the token
+   claim name `groups`, **Full group path** off and **Add to ID token** on.
+
+#### Emergency accounts
+
+By default, passwords keep working for every account. You can reserve them for **emergency accounts** (**Password
+sign-in › Emergency accounts only**), so that everyone else always goes through the provider. SurgeMedia then requires at
+least one emergency account ready to use: an active administrator, with a password and two-factor authentication
+(**Emergency account** on the account's page). Keep its password and recovery codes in a safe place, away from the
+provider. Each of its sign-ins is recorded in the audit log and reported to administrators by email (§ 7.8).
+
+If the provider no longer answers, only emergency accounts can sign in; open sessions, media delivery and the API are not
+affected. If no emergency account is usable either, two commands on the server give access back (§ 5.3):
+
+```bash
+npx surge-media sso disable                          # passwords work again for every account
+npx surge-media user password-link admin@example.com # new password for this account, if needed
+```
+
+#### When someone leaves
+
+Disabling a person at the provider stops their next sign-in, but SurgeMedia is not told about it:
+
+1. Disable or delete the account at the provider.
+2. In SurgeMedia, open the person's page (**Users**) and turn the account off: its sessions close at once and its personal
+   access tokens stop working. Without this step, an open session lasts until its end (12 hours, `NUXT_SESSION_MAX_AGE`),
+   and **personal access tokens keep working**.
+3. Replace the secret API keys the person knew (project › **API keys**): they belong to the project, not to the person.
+
 ## 8. Database
 
 | Provider | `DATABASE_URL` example | Use it for |
@@ -1096,6 +1237,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] `NUXT_TRUST_PROXY` matches your proxies and CDN (§ 11.3).
 - [ ] Bootstrap variables removed after the first sign-in (§ 6).
 - [ ] Two-factor authentication required at least for administrators (**Settings › Security**, § 6).
+- [ ] Single sign-on, if used: an emergency account ready and tested, end date of the client secret entered, and turning
+      the SurgeMedia account off included in your leaver procedure (§ 7.18).
 - [ ] `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET` and `NUXT_MFA_ENCRYPTION_KEY` stored safely, identical
       on every process, and included in backups.
 - [ ] Upload size and timeouts aligned between SurgeMedia and the proxy (§ 11.1); enough space in `TMPDIR`.
@@ -1120,10 +1263,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
       applies to you (**Settings › License**, § 7.10 and § 19).
 - [ ] `NUXT_DEMO_MODE` not set: demo mode is for a public demo instance only (§ 7.11).
 
-Not available yet (factor this into your security assessment): single sign-on (SSO) for the
-administration, a password recovery command when every administrator has forgotten their password (a lost second
-factor is covered by `surge-media user mfa-reset`), and shared rate limits across instances (each process counts
-its own).
+Not available yet (factor this into your security assessment): SAML and automatic account provisioning (SCIM) for the
+administration, and shared rate limits across instances (each process counts its own).
 
 ## 13. Scaling
 
@@ -1554,6 +1695,12 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | First sign-in refused | A user already exists, the bootstrap variables are missing, or the password has fewer than 12 characters (the server logs the reason at startup) |
 | Two-factor code always refused | The phone's clock is off (codes change every 30 s): turn on automatic time; a code cannot be used twice |
 | "Two-factor authentication is unavailable on this server" | `NUXT_MFA_ENCRYPTION_KEY` missing or changed: restore the backed-up key; if it is lost, `surge-media user mfa-reset --all` and every account sets it up again |
+| Last administrator's password forgotten | `surge-media user password-link <email>` on the server (§ 5.3), then open the link |
+| Single sign-on: "The provider refused the request" or a redirect error at the provider | The redirect address registered at the provider must be exactly `<NUXT_SITE_URL>/api/auth/sso/callback` (scheme, host, port, no trailing slash) |
+| Single sign-on: "The provider did not respond" | Outgoing HTTPS blocked, wrong issuer, or internal certificate authority: set `NODE_EXTRA_CA_CERTS` (§ 7.18) |
+| Single sign-on: every sign-in refused overnight | Client secret expired at the provider: enter the new one, with its end date. Meanwhile, an emergency account, or `surge-media sso disable` |
+| Single sign-on: a sign-in is refused, without a clear reason for the person | The server log gives the reason (`account.sso.refused`); **Test sign-in** in the settings shows what the provider sends |
+| Single sign-on: sensitive actions always refused | The provider does not send `auth_time`: add it (Entra ID), or choose **Going through the provider is enough** (Google) |
 | Phone and recovery codes lost | An administrator resets it from the account's page; for the last administrator, `surge-media user mfa-reset <email>` on the server |
 | License refused: "not signed with a key this version recognizes" | The license needs a newer SurgeMedia version: update, or write to the licensing contact |
 | "Server clock behind" (Settings › License, dashboard) | Fix the system time (NTP). If it was the clock that had run ahead by mistake, run `surge-media license clock-reset` once it is right (§ 7.10) |
@@ -1630,8 +1777,9 @@ license:
   without a valid key (these cases require a commercial license);
 - each version becomes available under the Apache License 2.0 three years after its first release.
 
-No feature requires a license key yet. Features reserved for paid plans (single sign-on, audit log export to a
-SIEM…) will be listed on the [license page](https://mahmoud-nb.github.io/surge-media/license/) when they ship.
+**Single sign-on (§ 7.18) requires a license key** in production, whatever your revenue; it is free for development,
+testing and evaluation. It is the only such feature today: the
+[license page](https://mahmoud-nb.github.io/surge-media/license/) keeps the list.
 A commercial license is installed in **Settings › License** or with `NUXT_LICENSE_KEY` (§ 7.10); media delivery,
 the API and the administration never depend on it. The same page records the declared use of the instance and
 can prepare an optional registration email (§ 7.10).

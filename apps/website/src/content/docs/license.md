@@ -21,7 +21,13 @@ SurgeMedia is distributed under the **Business Source License 1.1** (SPDX identi
 
 ## Features that require a license key
 
-**None today.** Features reserved for paid plans (single sign-on, audit log export to a SIEM…) will be listed here when they ship. They are enabled by a license key installed in **Settings › License** or in the `NUXT_LICENSE_KEY` variable, verified on your server without any outside call. Everything else — media management, delivery, API, administration — never depends on a key.
+| Feature | Plans | Since |
+| --- | --- | --- |
+| [Single sign-on](../guides/single-sign-on/) for the administration | Business and above | 0.6.0 |
+
+The key is required for **production use** only: development, testing and evaluation stay free, without a key. Other features reserved for paid plans, such as the audit log export to a SIEM, will be listed here when they ship.
+
+These features are enabled by a license key installed in **Settings › License** or in the `NUXT_LICENSE_KEY` variable, verified on your server without any outside call. Everything else — media management, delivery, API, administration — never depends on a key.
 
 ## Front-end libraries
 

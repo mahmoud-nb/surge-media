@@ -70,7 +70,7 @@ Out of scope:
 - headers that the documentation leaves to the reverse proxy, such as `Strict-Transport-Security`;
 - volumetric denial of service and the exhaustion of documented rate limits;
 - attacks that require an administrator account, access to the server or to the database;
-- documented missing features, such as single sign-on: they are feature requests, not vulnerabilities;
+- documented missing features, such as SAML sign-in: they are feature requests, not vulnerabilities;
 - social engineering and physical attacks.
 
 ## Testing guidelines

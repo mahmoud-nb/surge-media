@@ -12,6 +12,12 @@ export function userStatus(user: { isActive: boolean, hasPassword: boolean, hasI
   return user.hasPassword || user.hasIdentity ? 'active' : 'invited'
 }
 
+/** Durée de validité des liens de mot de passe : une invitation peut attendre, une réinitialisation non. */
+export const PASSWORD_LINK_TTL_MS = {
+  INVITATION: 7 * 24 * 60 * 60_000,
+  RESET: 24 * 60 * 60_000,
+} as const
+
 /**
  * Langues des e-mails envoyés aux comptes (celle de l'interface de l'expéditeur) : les langues de
  * l'interface (nuxt.config.ts › i18n.locales), textes `mail.*` des fichiers de traduction.

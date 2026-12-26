@@ -90,9 +90,10 @@ Dans tous les cas, les sorties sont plafonnées (4 096 px par défaut), les imag
 
 - Mots de passe hachés avec **argon2id** ; sessions stockées côté serveur et révocables par un administrateur.
 - **Double authentification (TOTP)** : chaque compte l’active depuis **Mon compte** avec n’importe quelle application d’authentification et reçoit dix codes de secours à usage unique. Les administrateurs peuvent l’exiger des administrateurs ou de tous (**Réglages › Sécurité**). Les secrets sont chiffrés en base ; chaque changement est inscrit au journal d’audit et signalé par e-mail au titulaire du compte. L’exploitant du serveur peut la réinitialiser en ligne de commande (`surge-media user mfa-reset`).
-- **Mode sudo** : les actions sensibles redemandent le mot de passe (valable 10 minutes), par exemple créer une clé secrète ou un jeton personnel, modifier les membres d’un projet, changer le rôle ou le statut d’un utilisateur, émettre un lien de mot de passe, supprimer un compte ou un projet. Les utilisateurs peuvent déclarer un appareil de confiance.
+- **[Authentification unique](../single-sign-on/)** (offre Business et supérieures) : vos équipes se connectent avec leur compte d’entreprise, grâce à OpenID Connect. Le mot de passe peut alors être réservé à des comptes de secours.
+- **Mode sudo** : les actions sensibles redemandent le mot de passe (valable 10 minutes), par exemple créer une clé secrète ou un jeton personnel, modifier les membres d’un projet, changer le rôle ou le statut d’un utilisateur, émettre un lien de mot de passe, supprimer un compte ou un projet. Une personne sans mot de passe confirme chez son fournisseur d’identité. Les utilisateurs peuvent déclarer un appareil de confiance.
 - La connexion et la confirmation du mot de passe sont limitées en débit, même si de nombreux essais arrivent en même temps ; les échecs répétés bloquent temporairement les nouvelles tentatives.
-- Les invitations et réinitialisations de mot de passe passent par des liens à usage unique et à durée limitée.
+- Les invitations et réinitialisations de mot de passe passent par des liens à usage unique et à durée limitée. Si le dernier administrateur oublie son mot de passe, l’exploitant du serveur crée un lien avec `surge-media user password-link`.
 
 ## Journal d’audit
 
@@ -113,5 +114,6 @@ Les administrateurs disposent d’un **journal d’audit** filtrable des actions
 
 ## Voir aussi
 
+- [Authentification unique (SSO)](../single-sign-on/)
 - [Rôles et responsabilités](../roles/)
 - [Architecture et API](../architecture/)
