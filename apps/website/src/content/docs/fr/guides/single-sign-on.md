@@ -119,7 +119,9 @@ Ne sautez pas la deuxième étape. SurgeMedia n’est pas prévenu quand un comp
 
 - **Fournisseur en panne** : plus personne ne peut se connecter, sauf les comptes de secours. Les sessions ouvertes, la diffusion des médias et l’API continuent.
 - **Licence terminée** : après la période de grâce de 30 jours, le mot de passe revient pour tous. Personne ne reste dehors.
-- **Un seul fournisseur** par installation. Se déconnecter de SurgeMedia ne déconnecte pas du fournisseur.
+- **Un seul fournisseur** par installation.
+- **Se déconnecter** de SurgeMedia ne ferme pas la session du fournisseur : le bouton de connexion peut donc rouvrir le même compte sans rien demander. La page de connexion le rappelle. Sur un ordinateur partagé, déconnectez-vous aussi du fournisseur.
+- **Changer de compte** : le lien **Utiliser un autre compte**, sous le bouton de connexion, demande au fournisseur de laisser choisir le compte ou de redemander la connexion.
 - **Les visiteurs de vos sites** ne sont pas concernés : votre application les identifie et leur donne des [jetons délégués](../security/#envois-directs-avec-les-jetons-délégués).
 
 Le [guide d’installation](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#718-single-sign-on-sso) (en anglais) couvre le côté serveur : autorité de certification interne, secret client hors de la base, dépannage.

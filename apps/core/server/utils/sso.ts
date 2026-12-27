@@ -193,12 +193,12 @@ function logRefusal(purpose: SsoPurpose, reason: string, detail: string | null =
  * Prépare un parcours : cookie scellé posé, adresse du fournisseur rendue. 409 SSO_UNAVAILABLE (avec `reason`) ou 502
  * SSO_PROVIDER_UNREACHABLE.
  */
-export async function startSsoFlow(event: H3Event, purpose: SsoPurpose, flow: Pick<SsoFlow, 'userId' | 'redirect' | 'trustDevice'> = {}): Promise<string> {
+export async function startSsoFlow(event: H3Event, purpose: SsoPurpose, flow: Pick<SsoFlow, 'userId' | 'redirect' | 'trustDevice'> = {}, switchAccount = false): Promise<string> {
   const ready = await readySso(event, purpose)
   if ('reason' in ready) throw ssoError(409, 'SSO_UNAVAILABLE', { reason: ready.reason })
   const { settings, redirectUri } = ready.sso
   try {
-    const { url, ...secrets } = await buildSsoAuthorization(await ssoClient(ready.sso), { redirectUri, settings, purpose })
+    const { url, ...secrets } = await buildSsoAuthorization(await ssoClient(ready.sso), { redirectUri, settings, purpose, switchAccount })
     const startedAt = Date.now()
     await writeSealedCookie<SsoFlow>(event, FLOW_COOKIE, { ...flow, ...secrets, purpose, startedAt, expiresAt: startedAt + SSO_FLOW_SECONDS * 1000 })
     return url

@@ -84,6 +84,7 @@ beforeAll(async () => {
     ['get', '/api/auth/mfa', () => import('../server/api/auth/mfa/index.get')],
     ['get', '/api/admin/status', () => import('../server/api/admin/status.get')],
     ['post', '/api/auth/login', () => import('../server/api/auth/login.post')],
+    ['post', '/api/auth/logout', () => import('../server/api/auth/logout.post')],
     ['post', '/api/auth/confirm-password', () => import('../server/api/auth/confirm-password.post')],
     ['get', '/api/admin/sso', () => import('../server/api/admin/sso/index.get')],
     ['put', '/api/admin/sso', () => import('../server/api/admin/sso/index.put')],
@@ -223,6 +224,30 @@ describe('connexion', () => {
     await other.get('/api/auth/sso/start')
     await expect(other.get(callback)).resolves.toMatchObject({ location: '/login?sso=expired' })
     await expect(other.get('/whoami')).resolves.toMatchObject({ status: 401 })
+  })
+
+  it('autre compte : le fournisseur redemande qui se connecte, page demandée gardée', async () => {
+    await createUser()
+    await activate()
+    const browser = new Browser()
+    const start = async (query: string) => (await browser.get(`/api/auth/sso/start${query}`)).location
+    expect(new URL(await start('')).searchParams.has('prompt')).toBe(false)
+    expect(new URL(await start('?switchAccount=peut-être')).searchParams.has('prompt')).toBe(false)
+    const authorization = await start('?redirect=/admin/tags&switchAccount=true')
+    expect(new URL(authorization).searchParams.get('prompt')).toBe('login')
+    await expect(browser.through(authorization, jane())).resolves.toMatchObject({ location: '/admin/tags' })
+  })
+
+  it('déconnexion : dit si la session venait du fournisseur, qui garde la sienne', async () => {
+    await createUser()
+    await activate()
+    const browser = new Browser()
+    await browser.sso(jane())
+    await expect(browser.send('POST', '/api/auth/logout')).resolves.toMatchObject({ body: { loggedOut: true, providerSession: true } })
+    await expect(browser.get('/whoami')).resolves.toMatchObject({ status: 401 })
+    await browser.login('jane@example.com')
+    await expect(browser.send('POST', '/api/auth/logout')).resolves.toMatchObject({ body: { loggedOut: true, providerSession: false } })
+    await expect(new Browser().send('POST', '/api/auth/logout')).resolves.toMatchObject({ body: { loggedOut: true, providerSession: false } })
   })
 
   it('refus : code connu dans l\'adresse, page demandée gardée, aucune session', async () => {

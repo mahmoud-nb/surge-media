@@ -3992,6 +3992,8 @@
     "provider": "votre fournisseur d'identité",
     "login": {
       "button": "Se connecter avec {name}",
+      "switchAccount": "Utiliser un autre compte {name}",
+      "signedOut": "Votre session SurgeMedia est fermée, mais celle de {name} peut rester ouverte dans ce navigateur. Sur un ordinateur partagé, fermez-la aussi.",
       "or": "ou avec votre mot de passe",
       "emergency": "Compte de secours : utiliser un mot de passe",
       "noAccount": "Pas d'accès ? Adressez-vous à un administrateur de votre organisation.",

@@ -93,6 +93,14 @@ export async function resolveSession(session: Partial<UserSession>): Promise<Use
   return record.user
 }
 
+/** Session ouverte par le fournisseur d'identité ? Il garde alors la sienne après une déconnexion de SurgeMedia. */
+export async function isProviderSession(session: Partial<UserSession>): Promise<boolean> {
+  const token = session.secure?.token
+  if (!token) return false
+  const prisma = await usePrisma()
+  return await prisma.session.count({ where: { tokenHash: hashToken(token), identityId: { not: null } } }) > 0
+}
+
 /** Supprime la session en base (déconnexion, révocation). */
 export async function revokeSession(session: Partial<UserSession>): Promise<void> {
   const token = session.secure?.token
