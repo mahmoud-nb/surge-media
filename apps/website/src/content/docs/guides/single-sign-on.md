@@ -119,7 +119,9 @@ Do not skip the second step. SurgeMedia is not told when an account is disabled 
 
 - **Provider down**: nobody new can sign in, except emergency accounts. Open sessions, media delivery and the API continue.
 - **License ended**: after the 30-day grace period, passwords work again for everyone. Nobody is locked out.
-- **One provider** per installation. Signing out of SurgeMedia does not sign out of the provider.
+- **One provider** per installation.
+- **Signing out** of SurgeMedia does not close the provider's session: the sign-in button may reopen the same account without asking anything. The sign-in page says so. On a shared computer, sign out of the provider too.
+- **Changing accounts**: the **Use another account** link, under the sign-in button, asks the provider to let you choose the account or to ask for the sign-in again.
 - **Visitors of your sites** are not concerned: your application signs them in, and gives them [delegated tokens](../security/#direct-uploads-with-delegated-tokens).
 
 The [installation guide](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#718-single-sign-on-sso) covers the server side: internal certificate authority, client secret kept out of the database, troubleshooting.

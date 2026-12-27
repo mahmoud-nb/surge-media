@@ -4,8 +4,9 @@
  * l'application ou code de secours ; si la politique l'exige d'un compte qui ne l'a pas, configuration
  * de l'application et codes de secours avant d'entrer (server/utils/mfa.ts). Le focus va au titre de
  * chaque nouvelle étape. Fournisseur d'identité (SSO) en service : son bouton d'abord, puis le mot de passe, replié
- * s'il est réservé aux comptes de secours ; un parcours refusé y revient avec `?sso=<code>`. En mode démo, les comptes de démonstration sont affichés sous le formulaire, avec un
- * bouton qui le remplit.
+ * s'il est réservé aux comptes de secours ; un parcours refusé y revient avec `?sso=<code>`, et la déconnexion d'une
+ * session ouverte par le fournisseur avec `?signedOut=sso` (la sienne reste ouverte). En mode démo, les comptes de
+ * démonstration sont affichés sous le formulaire, avec un bouton qui le remplit.
  */
 import { LogIn } from '@lucide/vue'
 import { loginSchema, type LoginInput } from '#shared/schemas/auth'
@@ -39,10 +40,12 @@ const { resultCode, resultMessage } = useSso()
 const emergencyOnly = computed(() => sso.value?.passwordLogin === 'emergency')
 const passwordOpen = ref(!emergencyOnly.value)
 
-const ssoStart = computed(() => {
+/** Départ chez le fournisseur ; `switchAccount` : sans reprendre le compte déjà ouvert chez lui. */
+function ssoStart(switchAccount = false): string {
   const redirect = safeAdminRedirect(route.query.redirect)
-  return `/api/auth/sso/start${redirect === '/admin' ? '' : `?${new URLSearchParams({ redirect })}`}`
-})
+  const query = new URLSearchParams({ ...(redirect === '/admin' ? {} : { redirect }), ...(switchAccount ? { switchAccount: 'true' } : {}) }).toString()
+  return `/api/auth/sso/start${query && `?${query}`}`
+}
 
 const ssoError = computed(() => {
   const code = resultCode()
@@ -77,6 +80,7 @@ function fillDemoAccount(account: { email: string, password: string }) {
 const notice = computed(() => {
   if (route.query.passwordSet === '1') return { variant: 'success' as const, message: t('login.notices.passwordSet') }
   if (route.query.expired === '1') return { variant: 'info' as const, message: t('login.notices.expired') }
+  if (route.query.signedOut === 'sso' && sso.value?.active) return { variant: 'info' as const, message: t('sso.login.signedOut', { name: sso.value.name }) }
   return null
 })
 
@@ -228,10 +232,15 @@ function onEnabled(result: { recoveryCodes: string[] }) {
           </UiAlert>
 
           <div v-if="sso?.active" class="mt-6 grid gap-5">
-            <UiButton :to="ssoStart" external size="lg" class="h-auto min-h-12 w-full py-2 text-center whitespace-normal">
-              <LogIn aria-hidden="true" />
-              {{ t('sso.login.button', { name: sso.name }) }}
-            </UiButton>
+            <div class="grid gap-2">
+              <UiButton :to="ssoStart()" external size="lg" class="h-auto min-h-12 w-full py-2 text-center whitespace-normal">
+                <LogIn aria-hidden="true" />
+                {{ t('sso.login.button', { name: sso.name }) }}
+              </UiButton>
+              <UiButton :to="ssoStart(true)" external variant="ghost" size="sm" class="h-auto min-h-8 justify-self-center py-1 text-center whitespace-normal">
+                {{ t('sso.login.switchAccount', { name: sso.name }) }}
+              </UiButton>
+            </div>
             <UiButton
               v-if="emergencyOnly"
               variant="ghost"

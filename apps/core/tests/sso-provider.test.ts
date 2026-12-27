@@ -94,8 +94,8 @@ describe('réponse du fournisseur', () => {
 })
 
 describe('demande de connexion', () => {
-  const authorization = async (purpose: 'login' | 'confirm', change: object = {}) =>
-    new URL((await buildSsoAuthorization(await useSsoClient(options()), { redirectUri: REDIRECT_URI, purpose, settings: { ...settings, issuer: provider.issuer, ...change } })).url).searchParams
+  const authorization = async (purpose: 'login' | 'confirm', change: object = {}, switchAccount = false) =>
+    new URL((await buildSsoAuthorization(await useSsoClient(options()), { redirectUri: REDIRECT_URI, purpose, switchAccount, settings: { ...settings, issuer: provider.issuer, ...change } })).url).searchParams
 
   it('PKCE, state et nonce, sans portée d\'accès permanent', async () => {
     const query = await authorization('login', { scopes: ['groups'] })
@@ -111,6 +111,23 @@ describe('demande de connexion', () => {
     expect([strict.get('prompt'), strict.get('max_age')]).toEqual(['login', '0'])
     expect((await authorization('confirm', { reauth: 'round_trip' })).has('prompt')).toBe(false)
     expect((await authorization('confirm', { reauth: 'round_trip', issuer: 'https://accounts.google.com' })).get('prompt')).toBe('select_account')
+  })
+
+  it('autre compte : page de choix si le fournisseur en a une, sinon nouvelle saisie ; connexion seulement', async () => {
+    // Keycloak n'annonce pas `select_account`, l'ignore et reconnecterait la même personne.
+    provider.discovery = { prompt_values_supported: ['none', 'login', 'consent'] }
+    expect((await authorization('login', {}, true)).get('prompt')).toBe('login')
+    for (const issuer of ['https://accounts.google.com', 'https://login.microsoftonline.com/0a1b/v2.0']) {
+      expect((await authorization('login', { issuer }, true)).get('prompt')).toBe('select_account')
+    }
+    expect((await authorization('confirm', { reauth: 'round_trip' }, true)).has('prompt')).toBe(false)
+
+    forgetSsoClient()
+    provider.discovery = { prompt_values_supported: ['login', 'select_account'] }
+    expect((await authorization('login', {}, true)).get('prompt')).toBe('select_account')
+    forgetSsoClient()
+    provider.discovery = {}
+    expect((await authorization('login', {}, true)).get('prompt')).toBe('login')
   })
 })
 
