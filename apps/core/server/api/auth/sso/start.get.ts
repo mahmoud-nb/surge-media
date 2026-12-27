@@ -6,13 +6,14 @@ import { clientRateKey } from '../../../lib/http/client-ip'
 const starts = createRateLimiter({ max: 200, windowMs: 5 * 60_000 })
 
 /**
- * GET /api/auth/sso/start — ?purpose=login|confirm&redirect=/admin/…&trustDevice=true : pose le cookie du parcours et
- * envoie le navigateur chez le fournisseur (302). `confirm` : nouvelle preuve d'identité avant une action sensible, pour
- * le compte connecté, dans une petite fenêtre ouverte par l'administration (jamais depuis un autre site : 403).
+ * GET /api/auth/sso/start — ?purpose=login|confirm&redirect=/admin/…&trustDevice=true&switchAccount=true : pose le cookie
+ * du parcours et envoie le navigateur chez le fournisseur (302). `switchAccount` : « Utiliser un autre compte ».
+ * `confirm` : nouvelle preuve d'identité avant une action sensible, pour le compte connecté, dans une petite fenêtre
+ * ouverte par l'administration (jamais depuis un autre site : 403).
  * Un empêchement ramène à la page du parcours avec `?sso=<code>`.
  */
 export default defineEventHandler(async (event) => {
-  const { purpose, redirect, trustDevice } = await getValidatedQuery(event, query => ssoStartQuerySchema.parse(query))
+  const { purpose, redirect, trustDevice, switchAccount } = await getValidatedQuery(event, query => ssoStartQuerySchema.parse(query))
   const target = safeAdminRedirect(redirect)
   if (purpose === 'confirm' && !['same-origin', 'none', undefined].includes(getRequestHeader(event, 'sec-fetch-site'))) {
     throw createError({ statusCode: 403, statusMessage: 'Cross-origin request blocked' })
@@ -26,7 +27,7 @@ export default defineEventHandler(async (event) => {
   if (purpose === 'confirm' && !user) return sendRedirect(event, ssoResultPath(purpose, 'signed_out'))
 
   try {
-    return await sendRedirect(event, await startSsoFlow(event, purpose, user ? { userId: user.id, trustDevice } : { redirect: target }))
+    return await sendRedirect(event, await startSsoFlow(event, purpose, user ? { userId: user.id, trustDevice } : { redirect: target }, switchAccount))
   }
   catch (error) {
     const code = (error as { data?: { code?: SsoErrorCode } }).data?.code

@@ -99,4 +99,6 @@ export const ssoStartQuerySchema = z.object({
   purpose: z.enum(['login', 'confirm']).catch('login'),
   redirect: z.string().max(2048).optional().catch(undefined),
   trustDevice: z.stringbool().catch(false),
+  /** Connexion : demander un autre compte que celui déjà ouvert chez le fournisseur. */
+  switchAccount: z.stringbool().catch(false),
 })

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as oidc from 'openid-client'
 import type { SsoSettings } from '#shared/schemas/sso'
-import { isGoogleIssuer, isLoopbackUrl, SSO_CLOCK_SKEW_SECONDS, type SsoPurpose, type SsoReauthMode } from '#shared/utils/sso'
+import { isGoogleIssuer, isLoopbackUrl, isMicrosoftIssuer, SSO_CLOCK_SKEW_SECONDS, type SsoPurpose, type SsoReauthMode } from '#shared/utils/sso'
 import { mergeClaims, missingClaims, type SsoClaims } from './claims'
 import { createSsoFetch, SSO_TIMEOUT_SECONDS } from './http'
 
@@ -146,6 +146,8 @@ export interface SsoAuthorizationInput {
   redirectUri: string
   settings: Pick<SsoSettings, 'issuer' | 'scopes' | 'reauth'>
   purpose: SsoPurpose
+  /** Connexion avec un autre compte que celui déjà ouvert chez le fournisseur. */
+  switchAccount?: boolean
 }
 
 /** Paramètres d'une nouvelle saisie, selon ce que sait faire le fournisseur (SO13, SO14). */
@@ -153,6 +155,17 @@ function reauthParameters(issuer: string, mode: SsoReauthMode): Record<string, s
   if (mode === 'login') return { prompt: 'login', max_age: '0' }
   // Google : seule façon documentée d'obtenir un geste de l'utilisateur.
   return isGoogleIssuer(issuer) ? { prompt: 'select_account' } : {}
+}
+
+/**
+ * « Utiliser un autre compte » : la page de choix du compte si le fournisseur en a une (Microsoft et Google la documentent
+ * sans l'annoncer), sinon une nouvelle saisie. Keycloak, par exemple, ignore `select_account` sans le dire et
+ * reconnecterait la même personne.
+ */
+function switchParameters(client: oidc.Configuration, issuer: string): Record<string, string> {
+  const announced = client.serverMetadata().prompt_values_supported
+  const chooser = isGoogleIssuer(issuer) || isMicrosoftIssuer(issuer) || (Array.isArray(announced) && announced.includes('select_account'))
+  return { prompt: chooser ? 'select_account' : 'login' }
 }
 
 export async function buildSsoAuthorization(client: oidc.Configuration, input: SsoAuthorizationInput): Promise<SsoAuthorization> {
@@ -167,6 +180,7 @@ export async function buildSsoAuthorization(client: oidc.Configuration, input: S
     code_challenge: await oidc.calculatePKCECodeChallenge(codeVerifier),
     code_challenge_method: 'S256',
     ...(input.purpose === 'confirm' ? reauthParameters(input.settings.issuer, input.settings.reauth) : {}),
+    ...(input.purpose === 'login' && input.switchAccount ? switchParameters(client, input.settings.issuer) : {}),
   })
   return { url: url.href, state, nonce, codeVerifier }
 }

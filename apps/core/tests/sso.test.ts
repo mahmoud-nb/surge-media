@@ -75,8 +75,8 @@ describe('réglages', () => {
   })
 
   it('départ d\'un parcours : seulement connexion ou confirmation', () => {
-    expect(ssoStartQuerySchema.parse({ purpose: 'link', redirect: ['a'], trustDevice: 'maybe' })).toEqual({ purpose: 'login', redirect: undefined, trustDevice: false })
-    expect(ssoStartQuerySchema.parse({ purpose: 'confirm', trustDevice: 'true' })).toMatchObject({ purpose: 'confirm', trustDevice: true })
+    expect(ssoStartQuerySchema.parse({ purpose: 'link', redirect: ['a'], trustDevice: 'maybe' })).toEqual({ purpose: 'login', redirect: undefined, trustDevice: false, switchAccount: false })
+    expect(ssoStartQuerySchema.parse({ purpose: 'confirm', trustDevice: 'true' })).toMatchObject({ purpose: 'confirm', trustDevice: true, switchAccount: false })
   })
 
   it('jours avant la fin du secret', () => {

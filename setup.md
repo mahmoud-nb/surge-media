@@ -824,6 +824,12 @@ Everything is set in **Settings › Single sign-on (SSO)**; one variable is opti
    creates nothing and opens no session.
 5. **Enable sign-in**. The sign-in page now offers "Sign in with …"; passwords keep working.
 
+Signing out of SurgeMedia does not close the session of the provider, so "Sign in with …" may reopen the same account
+without asking anything: the sign-in page says so after signing out. "Use another … account", under the button, sends
+`prompt=select_account` to Microsoft, Google and the providers that announce it, and `prompt=login` to the others. With
+Keycloak, the page then asks for the password of the current account: **Restart login**, next to its name, lets you enter
+another one.
+
 Accounts are not created automatically unless you turn it on, for the allowed domains or for some groups. A new account
 is an Editor and belongs to no project. A person who signs in through the provider is not asked for a SurgeMedia
 two-factor code: the second factor is the provider's responsibility.
