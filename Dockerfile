@@ -15,7 +15,7 @@
 # Node.js 24 sur Debian 13 « trixie » : ffmpeg 7.1 (Debian 12 « bookworm » n'a que ffmpeg 5.1, refusé par SurgeMedia).
 # Condensé de l'index multi-architecture (amd64, arm64) : la build ne change pas si l'étiquette est republiée ;
 # Dependabot (écosystème docker) propose le nouveau condensé quand l'étiquette avance (correctifs de Node et Debian).
-FROM node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS base
 
 # ─── Build : dépendances, clients Prisma, serveur Nuxt, paquet npm ──────────────────────────────────────────
 FROM base AS build
