@@ -71,10 +71,10 @@
   "devDependencies": {
     "@nuxt/eslint-config": "1.17.0",
     "@nuxt/image": "2.2.1",
-    "astro": "7.5.1",
+    "astro": "7.5.3",
     "eslint": "^10.17.0",
     "publint": "^0.3.25",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.11",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vitest": "^5.1.1",
