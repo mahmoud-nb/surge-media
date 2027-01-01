@@ -134,7 +134,8 @@ repository). It works in the current directory, or the one given by `--cwd`:
 | `diagnose` | print a support report without secrets (`--out`, `--json`, `--anonymize`, `--log`) |
 | `demo snapshot` / `demo restore` | capture and restore the reference content of a public demo instance |
 
-The CLI speaks French and English: `--lang en`, or `SURGE_MEDIA_LANG=en`.
+In a script, add `--yes` to the commands that ask for a confirmation: without an answer, they change nothing and exit
+with code 1. The CLI speaks French and English: `--lang en`, or `SURGE_MEDIA_LANG=en`.
 
 Every build contains a Prisma client for each database provider, so switching providers needs no rebuild:
 configure and migrate the new database with `init` (or `db reset`), then restart. Data is not transferred between

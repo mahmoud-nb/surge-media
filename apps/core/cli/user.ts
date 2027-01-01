@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import { cancel, confirm, intro, isCancel, log, outro } from '@clack/prompts'
+import { cancel, intro, log, outro } from '@clack/prompts'
 import { PASSWORD_LINK_TTL_MS } from '../shared/utils/users'
 import type { CliContext } from './database'
 import { readEnvFile } from './lib/env-file'
 import { openInstanceSqlClient } from './lib/instance-sql'
 import { ENV_FILE } from './lib/project'
+import { confirmed } from './lib/prompt'
 import type { SqlClient } from './lib/sql-client'
 import { readSsoFields } from './sso'
 
@@ -43,13 +44,7 @@ export async function runMfaReset(ctx: CliContext, args: { email?: string, all?:
     }
 
     log.info(targets.map(user => `• ${user.email}`).join('\n'))
-    if (!args.yes) {
-      const confirmed = await confirm({ message: t('mfaReset.confirm', { count: targets.length }), initialValue: false })
-      if (isCancel(confirmed) || !confirmed) {
-        cancel(t('cancelled'))
-        return
-      }
-    }
+    if (!args.yes && !await confirmed(ctx, t('mfaReset.confirm', { count: targets.length }))) return
 
     const now = new Date()
     await db.transaction(async () => {
