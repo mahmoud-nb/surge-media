@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
+import { createPublicKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { licenseInstallSchema, licenseUsageSchema, type LicensePayload } from '#shared/schemas/license'
 import {
@@ -149,6 +149,15 @@ describe('vérification de la licence', () => {
     ['charge en tableau', [payload()]],
   ])('refuse une charge incomplète ou incohérente (%s)', (_, body) => {
     expect(verifyLicense(signRaw(HEADER, body), KEYS)).toEqual({ ok: false, reason: Array.isArray(body) ? 'malformed' : 'payload' })
+  })
+
+  it('clés de production : bien formées, identifiants distincts, celle de 2026 gardée', () => {
+    expect(LICENSE_PUBLIC_KEYS.map(key => key.kid)).toEqual(['surge-up-2026-1', 'surge-up-2027-1'])
+    for (const { x } of LICENSE_PUBLIC_KEYS) {
+      expect(Buffer.from(x, 'base64url')).toHaveLength(32)
+      expect(createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x }, format: 'jwk' }).export({ format: 'jwk' }).x).toBe(x)
+    }
+    expect(new Set(LICENSE_PUBLIC_KEYS.map(key => key.x)).size).toBe(LICENSE_PUBLIC_KEYS.length)
   })
 
   it('n\'accepte la clé de développement qu\'en développement', () => {
