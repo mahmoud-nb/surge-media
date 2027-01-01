@@ -120,6 +120,8 @@ export default {
       'pnpm i18n:check',
       'pnpm db:migration --check',
     ],
+    // Sans lui, l'en-tête du CHANGELOG est écrit deux fois sous Windows.
+    'after:bump': 'node ../../packages/scripts/changelog-eol.mjs CHANGELOG.md',
     'after:release': 'echo "v${version} : publiez la release GitHub pour lancer la publication (npm, GHCR)."',
   },
 } satisfies Config
