@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { cancel, confirm, intro, isCancel, log, outro } from '@clack/prompts'
+import { cancel, intro, log, outro } from '@clack/prompts'
 import { LICENSE_CLOCK_SETTING_KEY, parseLicenseClock } from '../shared/utils/license'
 import type { CliContext } from './database'
 import { openInstanceSqlClient } from './lib/instance-sql'
+import { confirmed } from './lib/prompt'
 import type { SqlClient } from './lib/sql-client'
 
 /**
@@ -40,13 +41,7 @@ export async function runLicenseClockReset(ctx: CliContext, args: { yes?: boolea
     }
 
     log.info(t('licenseClock.ahead', { mark: markIso, now: now.toISOString() }))
-    if (!args.yes) {
-      const confirmed = await confirm({ message: t('licenseClock.confirm', { now: now.toISOString() }), initialValue: false })
-      if (isCancel(confirmed) || !confirmed) {
-        cancel(t('cancelled'))
-        return
-      }
-    }
+    if (!args.yes && !await confirmed(ctx, t('licenseClock.confirm', { now: now.toISOString() }))) return
 
     await db.transaction(async () => {
       await db.run(`UPDATE ${q('Setting')} SET ${q('value')} = ?, ${q('updatedAt')} = ? WHERE ${q('key')} = ?`, [JSON.stringify(now.getTime()), db.date(now), LICENSE_CLOCK_SETTING_KEY])
