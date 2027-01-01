@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { cancel, confirm, intro, isCancel, log, outro } from '@clack/prompts'
+import { cancel, intro, log, outro } from '@clack/prompts'
 import type { CliContext } from './database'
 import { openInstanceSqlClient } from './lib/instance-sql'
+import { confirmed } from './lib/prompt'
 import type { SqlClient } from './lib/sql-client'
 
 /**
@@ -59,15 +60,7 @@ export async function runSsoDisable(ctx: CliContext, args: { yes?: boolean }): P
     }
 
     log.info(t('ssoDisable.current', { name: String(current.name ?? ''), issuer: String(current.issuer ?? '') }))
-    if (!args.yes) {
-      // Script ou « docker compose exec -T » : sans terminal, la question resterait sans réponse et la commande semblerait réussie.
-      if (!process.stdin.isTTY) fail(t('ssoDisable.needsYes'))
-      const confirmed = await confirm({ message: t('ssoDisable.confirm'), initialValue: false })
-      if (isCancel(confirmed) || !confirmed) {
-        cancel(t('cancelled'))
-        return
-      }
-    }
+    if (!args.yes && !await confirmed(ctx, t('ssoDisable.confirm'))) return
 
     const now = new Date()
     await db.transaction(async () => {

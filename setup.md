@@ -263,7 +263,7 @@ For video and audio processing in `external` mode, add a second unit running `su
 | `db reset` | Recreate the database schema, **deleting its data** (confirmation required; `--yes` to skip it) |
 | `user mfa-reset <email>` | Reset an account's two-factor authentication (lost phone and recovery codes, including the last administrator); `--all` for every account when `NUXT_MFA_ENCRYPTION_KEY` is lost; `--yes` to skip the confirmation |
 | `user password-link <email>` | Create a single-use link to choose an account's password: last administrator who forgot theirs, emergency account (§ 7.18). Valid 24 hours (7 days for an account that was never used). The current password works until the link is used; using it closes the sessions of the account. Recorded in the audit log, without the link |
-| `sso disable` | Turn off single sign-on when the identity provider is down or badly configured: password sign-in comes back for everyone, without a restart (§ 7.18). Settings and linked accounts are kept; recorded in the audit log; `--yes` to skip the confirmation (required in a script, without a terminal) |
+| `sso disable` | Turn off single sign-on when the identity provider is down or badly configured: password sign-in comes back for everyone, without a restart (§ 7.18). Settings and linked accounts are kept; recorded in the audit log; `--yes` to skip the confirmation |
 | `license clock-reset` | Bring the license reference-time mark back to this machine's clock, after the server clock ran ahead by mistake (§ 7.10); recorded in the audit log; `--yes` to skip the confirmation |
 | `license usage [evaluation\|community\|commercial]` | Show the declared use of the instance, or declare it (§ 7.10); declaring the same value again confirms it; recorded in the audit log |
 | `diagnose` | Print a support report without secrets (§ 17.1): version, configuration, database and migrations, storage, tools, license, running server, recent failures. `--out <file>` (mode 0600), `--json`, `--anonymize` (hides host names and the licensee), `--log <file>` (appends the redacted end of an exported log, `--lines`), `--url` or `--no-server` for the health probe. Read-only |
@@ -278,6 +278,9 @@ With Docker, run a command in the web server's container:
 ```bash
 docker compose exec surge-media node node_modules/@surge-media/core/dist/cli/index.mjs user password-link admin@example.com
 ```
+
+In a script, add `--yes` to the commands that ask for a confirmation. If a confirmation gets no answer, the command changes
+nothing and exits with code 1.
 
 Every command accepts `--cwd <directory>` (installation directory, default: the current one) and `--lang en`
 (or `SURGE_MEDIA_LANG=en`; French is the default). `npx surge-media --help` lists the options. The CLI refuses an

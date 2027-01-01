@@ -1,12 +1,20 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CliContext } from '../cli/database'
+import { runInit, runReset, type CliContext } from '../cli/database'
+import { runDemoRestore, runDemoSnapshot } from '../cli/demo'
 import { createTranslator } from '../cli/i18n'
+import { answerTo, NO_ANSWER } from '../cli/lib/prompt'
+import { runLicenseClockReset } from '../cli/license'
 import { runSsoDisable } from '../cli/sso'
-import { runPasswordLink } from '../cli/user'
+import { runStatsPurge } from '../cli/stats'
+import { initUsageStep } from '../cli/usage'
+import { runMfaReset, runPasswordLink } from '../cli/user'
 import type { PrismaClient } from '../server/generated/prisma/client'
+import { DEMO_REFERENCE_SETTING_KEY } from '../shared/utils/demo'
+import { LICENSE_CLOCK_SETTING_KEY } from '../shared/utils/license'
 import { memoryDatabase } from './fixtures/sqlite'
 
 /**
@@ -14,10 +22,10 @@ import { memoryDatabase } from './fixtures/sqlite'
  * est relu par les fonctions du serveur (liens de mot de passe, réglages du SSO).
  */
 
-const prompts = vi.hoisted(() => ({ lines: [] as string[], confirm: vi.fn(async () => true) }))
+const prompts = vi.hoisted(() => ({ lines: [] as string[], confirm: vi.fn(async () => true), select: vi.fn(async () => 'later') }))
 vi.mock('@clack/prompts', () => {
   const push = (text: string) => void prompts.lines.push(text)
-  return { intro: push, outro: push, cancel: push, log: { info: push, warn: push, success: push }, confirm: prompts.confirm, isCancel: () => false }
+  return { intro: push, outro: push, cancel: push, note: push, log: { info: push, warn: push, success: push }, confirm: prompts.confirm, select: prompts.select, isCancel: () => false }
 })
 
 const SITE = 'https://media.example.com'
@@ -28,7 +36,7 @@ const ctx: CliContext = { t: createTranslator('fr'), packageDir: join(import.met
 let prisma: PrismaClient
 let tokens: typeof import('../server/utils/password-tokens')
 let printed: string[]
-const { isTTY } = process.stdin
+let stdin: PassThrough
 
 beforeAll(async () => {
   prisma = await memoryDatabase(`file:${join(TMP, 'test.db')}`) as unknown as PrismaClient
@@ -37,13 +45,13 @@ beforeAll(async () => {
   tokens = await import('../server/utils/password-tokens')
 })
 afterAll(async () => {
-  process.stdin.isTTY = isTTY
   await prisma.$disconnect()
   rmSync(TMP, { recursive: true, force: true })
 })
 
 beforeEach(async () => {
-  process.stdin.isTTY = true
+  stdin = new PassThrough()
+  vi.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin)
   for (const name of ['DATABASE_PROVIDER', 'DATABASE_URL', 'DATABASE_URL_FILE', 'NUXT_SITE_URL']) vi.stubEnv(name, '')
   writeFileSync(join(TMP, '.env'), `DATABASE_PROVIDER="sqlite"\nDATABASE_URL="file:./test.db"\nNUXT_SITE_URL="${SITE}/"\n`)
   prompts.lines.length = 0
@@ -60,6 +68,11 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks())
 
 const t = ctx.t
+/** Script sans réponse : l'entrée se termine pendant que la question attend. */
+const unanswered = () => {
+  stdin.resume().end()
+  return new Promise<never>(() => {})
+}
 const tokenOf = (link: string) => link.trim().split('/password/')[1]!
 
 describe('surge-media user password-link', () => {
@@ -175,15 +188,6 @@ describe('surge-media sso disable', () => {
     expect(await prisma.auditEvent.count()).toBe(0)
   })
 
-  it('échoue sans terminal ni --yes, au lieu de sembler réussir', async () => {
-    await prisma.setting.create({ data: { key: 'sso', value: SSO } })
-    process.stdin.isTTY = false
-    await expect(runSsoDisable(ctx, {})).rejects.toThrow('exit')
-    expect(prompts.lines.at(-1)).toBe(t('ssoDisable.needsYes'))
-    expect(prompts.confirm).not.toHaveBeenCalled()
-    expect((await prisma.setting.findUniqueOrThrow({ where: { key: 'sso' } })).value).toEqual(SSO)
-  })
-
   it('garde un réglage changé pendant la confirmation', async () => {
     await prisma.setting.create({ data: { key: 'sso', value: SSO } })
     prompts.confirm.mockImplementation(async () => {
@@ -192,5 +196,61 @@ describe('surge-media sso disable', () => {
     })
     await runSsoDisable(ctx, {})
     expect((await prisma.setting.findUniqueOrThrow({ where: { key: 'sso' } })).value).toEqual({ ...SSO, name: 'Nouveau nom', enabled: false })
+  })
+})
+
+describe('question sans réponse (script, tâche planifiée)', () => {
+  const database = { provider: 'sqlite', url: 'file:./test.db' }
+  const archive = join(TMP, 'demo.tar.gz')
+
+  it.each<[string, () => Promise<void>]>([
+    ['init', () => runInit(ctx, { ...database, siteUrl: 'https://autre.example.com' })],
+    ['db reset', () => runReset(ctx, database)],
+    ['user mfa-reset', () => runMfaReset(ctx, { email: 'admin@example.com' })],
+    ['sso disable', () => runSsoDisable(ctx, {})],
+    ['license clock-reset', () => runLicenseClockReset(ctx, {})],
+    ['stats purge', () => runStatsPurge(ctx, { all: true })],
+    ['demo snapshot', () => runDemoSnapshot(ctx, { out: archive })],
+    ['demo restore', () => runDemoRestore(ctx, { from: archive })],
+  ])('%s échoue sans rien changer, au lieu de sembler réussir', async (_, run) => {
+    const env = join(TMP, '.env')
+    writeFileSync(env, `${readFileSync(env, 'utf8')}NUXT_DEMO_MODE="true"\n`)
+    writeFileSync(archive, 'déjà là')
+    await prisma.user.create({ data: { email: 'admin@example.com', role: 'ADMIN', mfaSecret: 'v1.a.b.c', mfaEnabledAt: new Date() } })
+    await prisma.setting.createMany({ data: [
+      { key: 'sso', value: SSO },
+      { key: LICENSE_CLOCK_SETTING_KEY, value: Date.now() + 86_400_000 },
+      { key: DEMO_REFERENCE_SETTING_KEY, value: Date.now() },
+    ] })
+    const state = async () => ({ users: await prisma.user.findMany(), settings: await prisma.setting.findMany({ orderBy: { key: 'asc' } }), audit: await prisma.auditEvent.count(), env: readFileSync(env, 'utf8'), archive: readFileSync(archive, 'utf8') })
+    const before = await state()
+
+    prompts.confirm.mockImplementation(unanswered)
+    await expect(run()).rejects.toThrow('exit')
+    expect(process.exit).toHaveBeenCalledWith(1)
+    expect(prompts.confirm).toHaveBeenCalledOnce()
+    expect(prompts.lines.at(-1)).toBe(t('needsYes'))
+    expect(await state()).toEqual(before)
+  })
+
+  it('usage non déclaré à la fin de init : comme « Plus tard », la base est déjà prête', async () => {
+    prompts.select.mockImplementation(unanswered)
+    await initUsageStep(ctx, {})
+    expect(prompts.lines.at(-1)).toBe(t('usage.later'))
+    expect(process.exit).not.toHaveBeenCalled()
+    expect(await prisma.setting.count()).toBe(0)
+  })
+
+  it('accepte la réponse envoyée par un script, même si l\'entrée se termine juste après', async () => {
+    const answer = new Promise<boolean>(resolve => stdin.once('data', () => resolve(true)))
+    stdin.end('y\n')
+    expect(await answerTo(answer)).toBe(true)
+    expect(stdin.listenerCount('end')).toBe(0)
+  })
+
+  it('entrée déjà terminée par une question précédente : pas d\'attente', async () => {
+    stdin.resume().end()
+    await new Promise(resolve => stdin.once('end', resolve))
+    expect(await answerTo(new Promise(() => {}))).toBe(NO_ANSWER)
   })
 })

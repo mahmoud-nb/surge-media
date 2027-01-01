@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { cancel, confirm, intro, isCancel, log, outro } from '@clack/prompts'
+import { cancel, intro, log, outro } from '@clack/prompts'
 import { DEFAULT_SQLITE_URL, isDatabaseProvider } from '../shared/database'
 import { API_USAGE, MEDIA_USAGE, SPACE_USAGE, USAGE_BREAKDOWN } from '../server/lib/analytics/flush'
 import { buildIncrementStatement, buildLastServedStatement, chunk } from '../server/lib/analytics/sql'
@@ -20,6 +20,7 @@ import { type DemoManifest, move, parseDemoManifest, runTar, safeArchiveName } f
 import { buildDemoStats, type DemoMedia } from './lib/demo-stats'
 import { readEnvFile } from './lib/env-file'
 import { ENV_FILE, packageVersion } from './lib/project'
+import { confirmed } from './lib/prompt'
 import { openSqlClient, type SqlClient } from './lib/sql-client'
 import { SERVER_ENTRY } from './server'
 
@@ -121,13 +122,7 @@ export async function runDemoSnapshot(ctx: CliContext, args: { out?: string, wit
   const mediaName = basename(target.media)
   if (!safeArchiveName(mediaName)) fail(t('demo.mediaName', { name: mediaName }))
 
-  if (existsSync(out) && !args.yes) {
-    const confirmed = await confirm({ message: t('demo.overwrite', { path: out }), initialValue: false })
-    if (isCancel(confirmed) || !confirmed) {
-      cancel(t('cancelled'))
-      return
-    }
-  }
+  if (existsSync(out) && !args.yes && !await confirmed(ctx, t('demo.overwrite', { path: out }))) return
 
   await mkdir(dirname(out), { recursive: true })
   const work = await mkdtemp(join(dirname(out), '.surge-media-snapshot-'))
@@ -247,13 +242,7 @@ export async function runDemoRestore(ctx: CliContext, args: { from?: string, yes
     if (await demoReferenceOf(ctx, target.database) === null) fail(t('demo.notDemoDatabase', { path: target.database }))
   }
 
-  if (!args.yes) {
-    const confirmed = await confirm({ message: t('demo.restoreConfirm', { database: target.database, media: target.media }), initialValue: false })
-    if (isCancel(confirmed) || !confirmed) {
-      cancel(t('cancelled'))
-      return
-    }
-  }
+  if (!args.yes && !await confirmed(ctx, t('demo.restoreConfirm', { database: target.database, media: target.media }))) return
 
   await mkdir(dirname(target.database), { recursive: true })
   const work = await mkdtemp(join(dirname(target.database), '.surge-media-restore-'))
