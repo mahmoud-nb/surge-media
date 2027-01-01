@@ -9,6 +9,8 @@ import type { LicensePublicKey } from './token'
 export const LICENSE_PUBLIC_KEYS: readonly LicensePublicKey[] = [
   // Clé de production 2026, générée par l'éditeur le 2026-10-30 (`keygen` de l'outil d'émission).
   { kid: 'surge-up-2026-1', x: 'q5lYJqUDyi2pYWDsL3mEm790DC5vgFYLAjrwsqEYigI' },
+  // Clé de production 2027, générée par l'éditeur le 2027-01-01. Les versions antérieures à la 0.6.0 ne la connaissent pas.
+  { kid: 'surge-up-2027-1', x: 'yEFSIgZVK2ZB9xgi5a_RyVn3lPTZkZO740HT-CEIaGQ' },
 ]
 
 /**
