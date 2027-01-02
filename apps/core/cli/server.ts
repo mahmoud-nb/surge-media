@@ -1,10 +1,13 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { jsonLogLine, LOG_SERVICE, type LogFields, type LogLevel } from '#shared/log'
+import { readDatabaseEnv } from '../shared/database'
 import type { CliContext } from './database'
 import { langFromArgv } from './i18n'
 import { readEnvFile } from './lib/env-file'
+import { readStartupMigrations } from './lib/migrations'
 import { sqliteDriverError } from './lib/native'
 import { checkPort, findFreePort, listenHost, parsePort } from './lib/port'
 import { ENV_FILE, packageVersion } from './lib/project'
@@ -27,6 +30,8 @@ import { ENV_FILE, packageVersion } from './lib/project'
  *     sortie repris. Sous Windows, `child.kill` termine le processus brutalement (sans crochet `close` :
  *     tâche non rendue, essai compté) : rien n'est transmis. Le Ctrl+C de la console parvient de lui-même
  *     au processus enfant (même console), qui s'arrête proprement ; la CLI attend seulement sa fin.
+ *   - base en retard sur la version installée : avertissement avec le nombre de migrations en attente et la commande à
+ *     lancer, sans bloquer le démarrage. L'image Docker lance le serveur sans passer par la CLI et migre elle-même.
  * Avec NUXT_LOG_FORMAT=json, les lignes de la CLI sont au même format que celles du serveur qu'elle lance ; `--lang`
  * donne aussi la langue des messages du serveur (SURGE_MEDIA_LANG).
  * Pas de `VAR=x commande` dans les scripts : la syntaxe n'existe pas sous Windows.
@@ -37,9 +42,16 @@ export const SERVER_ENTRY = '.output/server/index.mjs'
 export const DEFAULT_WEB_PORT = '3000'
 export const DEFAULT_WORKER_PORT = '3001'
 
+/**
+ * Temps laissé à la base pour donner l'état de ses migrations avant le lancement du serveur (ms). Quelques
+ * millisecondes suffisent d'ordinaire ; une base lente ou injoignable ne retarde pas plus le démarrage, et
+ * l'avertissement s'affiche alors à sa réponse.
+ */
+const MIGRATIONS_WAIT_MS = 1_000
+
 export type ServerRole = 'web' | 'worker'
 
-type Say = (level: LogLevel, event: string, msg: string, fields?: LogFields) => void
+export type Say = (level: LogLevel, event: string, msg: string, fields?: LogFields) => void
 
 /** Écrit une ligne comme le serveur le fera ensuite : texte, ou JSON (NUXT_LOG_FORMAT). */
 function createSay(format: string | undefined, role: ServerRole, version: string): Say {
@@ -79,6 +91,7 @@ export async function runServer(ctx: CliContext, role: ServerRole, args: { port?
   }
 
   say('info', 'server.starting', t(role === 'web' ? 'step.serverStarting' : 'step.workerStarting', { port }), { port })
+  await Promise.race([warnPendingMigrations(ctx, { ...env, ...process.env }, say), sleep(MIGRATIONS_WAIT_MS)])
   const lang = langFromArgv(process.argv)
   // Option donnée seulement si le fichier existe : Node.js annoncerait son absence sur une ligne de texte.
   const child = spawn(process.execPath, [...(existsSync(envFile) ? [`--env-file=${envFile}`] : []), entry], {
@@ -110,6 +123,31 @@ export async function runServer(ctx: CliContext, role: ServerRole, args: { port?
   process.off('SIGINT', forward)
   process.off('SIGTERM', forward)
   process.exit(code)
+}
+
+/**
+ * Base sans toutes les migrations de la version installée : sans cet avertissement, /api/health répond 200 et seules
+ * les erreurs Prisma du journal (P2022, colonne absente) expliquent l'échec de la connexion. Rien si la base est à
+ * jour, si son état est illisible ou si sa configuration est invalide (le serveur la refuse lui-même). `env` : les
+ * variables que recevra le serveur.
+ */
+export async function warnPendingMigrations(ctx: CliContext, env: Record<string, string | undefined>, say: Say): Promise<void> {
+  let database: ReturnType<typeof readDatabaseEnv>
+  try {
+    database = readDatabaseEnv(env)
+  }
+  catch {
+    return
+  }
+  const migrations = await readStartupMigrations({ ...database, packageDir: ctx.packageDir, instanceDir: ctx.instanceDir, serverEntry: SERVER_ENTRY })
+  if (!migrations) return
+  const failed = migrations.failed.length
+  const pending = migrations.pending.length
+  if (failed) say('warn', 'database.migrations.failed', ctx.t('diagnose.finding.migrationsFailed', { count: failed }), { count: failed })
+  if (pending) {
+    const key = database.provider === 'sqlite' ? 'warn.migrationsPendingSqlite' : 'warn.migrationsPending'
+    say('warn', 'database.migrations.pending', ctx.t(key, { count: pending }), { count: pending })
+  }
 }
 
 /**
