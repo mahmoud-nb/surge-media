@@ -57,13 +57,6 @@ released together with the same version — are documented in this file. Version
 * **deps:** bump the patch-updates group across 1 directory with 8 updates ([1b36862](https://github.com/mahmoud-nb/surge-media/commit/1b3686251faf8478fadd67c3438559557c18efee))
 * **deps:** bump the patch-updates group across 5 directories with 9 updates ([#107](https://github.com/mahmoud-nb/surge-media/issues/107)) ([6df2225](https://github.com/mahmoud-nb/surge-media/commit/6df2225f38e2e36b247960d954a42af2aba77c09))
 
-# Changelog
-
-All notable changes to the SurgeMedia front-end libraries — `@surge-media/client` and `@surge-media/vue`,
-released together with the same version — are documented in this file. Versions follow
-[Semantic Versioning](https://semver.org); entries are generated from
-[Conventional Commits](https://www.conventionalcommits.org) by `pnpm release:libs`.
-
 ## [0.2.0](https://github.com/mahmoud-nb/surge-media/compare/libs-v0.1.0...libs-v0.2.0) (2026-12-08)
 
 ### Features
