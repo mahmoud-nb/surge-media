@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { accessSync, closeSync, constants, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs'
+import { accessSync, closeSync, constants, existsSync, fstatSync, openSync, readFileSync, readSync, statfsSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { cpus, freemem, platform, release, tmpdir, totalmem, arch } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -22,6 +22,7 @@ import { displayedUrl, resolveTracingSettings } from '../../../server/lib/tracin
 import type { CliContext } from '../../database'
 import { SERVER_ENTRY } from '../../server'
 import { readEnvFile } from '../env-file'
+import { compareMigrations, migrationDirs, readMigrationRows } from '../migrations'
 import { ENV_FILE, packageVersion } from '../project'
 import { openSqlClient, type SqlClient } from '../sql-client'
 import { computeFindings } from './findings'
@@ -36,7 +37,6 @@ import {
   type FailedJob,
   type LicenseInfo,
   type LogsInfo,
-  type MigrationsInfo,
   type ProcessingInfo,
   type Section,
   type ServerInfo,
@@ -218,40 +218,6 @@ interface DatabaseResult {
 
 const NO_ALERTS: DatabaseResult['alerts'] = { subscribers: null, open: null }
 
-function migrationDirs(packageDir: string, provider: DatabaseProvider): string[] | null {
-  const dir = join(packageDir, 'prisma', 'migrations', provider)
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && existsSync(join(dir, entry.name, 'migration.sql')))
-      .map(entry => entry.name)
-      .sort()
-  }
-  catch {
-    return null
-  }
-}
-
-async function readMigrations(db: SqlClient, available: string[] | null): Promise<MigrationsInfo | null> {
-  const q = db.quote
-  let rows: Array<{ migration_name: string, finished_at: unknown, rolled_back_at: unknown }> = []
-  try {
-    rows = await db.query(`SELECT ${q('migration_name')}, ${q('finished_at')}, ${q('rolled_back_at')} FROM ${q('_prisma_migrations')}`)
-  }
-  catch {
-    // Table absente : base neuve, aucune migration appliquée.
-  }
-  const applied = new Set(rows.filter(row => row.finished_at !== null && row.rolled_back_at === null).map(row => row.migration_name))
-  const failed = rows.filter(row => row.finished_at === null && row.rolled_back_at === null).map(row => row.migration_name)
-  if (!available) return { available: 0, applied: applied.size, pending: [], failed, unknown: [] }
-  return {
-    available: available.length,
-    applied: applied.size,
-    pending: available.filter(name => !applied.has(name) && !failed.includes(name)),
-    failed,
-    unknown: [...applied].filter(name => !available.includes(name)).sort(),
-  }
-}
-
 async function serverVersion(db: SqlClient): Promise<string | null> {
   try {
     if (db.provider === 'sqlite') return `SQLite ${String((await db.query<{ v: string }>('SELECT sqlite_version() AS v'))[0]?.v ?? '')}`
@@ -400,7 +366,8 @@ async function collectDatabase(ctx: CliContext, provider: DatabaseProvider, url:
           url: shownUrl,
           serverVersion: await serverVersion(db),
           latencyMs,
-          migrations: await readMigrations(db, migrationDirs(ctx.packageDir, provider)),
+          // Table absente : base neuve, aucune migration appliquée.
+          migrations: compareMigrations(await readMigrationRows(db).catch(() => []), migrationDirs(ctx.packageDir, provider)),
           counts,
           sqlite,
         },

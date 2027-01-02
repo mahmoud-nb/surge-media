@@ -143,6 +143,8 @@ export const en: Record<MessageKey, string> = {
   'warn.portDefaultBusy': 'Port {busy} is already in use: free port {port} is proposed.',
   'warn.portBusy': 'Port {port} is in use right now (another application, or SurgeMedia already running): "surge-media start" will fail until it is free.',
   'warn.portDenied': 'Port {port} requires administrator rights (ports below 1024 on Linux and macOS): "surge-media start" will fail without them.',
+  'warn.migrationsPending': 'The database is not up to date. Pending migrations: {count}. Sign-in and the administration may fail: run "surge-media db migrate", then restart SurgeMedia.',
+  'warn.migrationsPendingSqlite': 'The database is not up to date. Pending migrations: {count}. Sign-in and the administration may fail: stop SurgeMedia, run "surge-media db migrate", then start it again.',
 
   'confirm.apply': 'Apply this configuration?',
   'confirm.reset': 'Do you confirm the permanent deletion of the data?',

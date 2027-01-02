@@ -1717,6 +1717,9 @@ docker compose -f docker/compose.postgres.yaml up -d   # the server applies migr
 Update the web server and the workers to the same version. Downgrading is not supported once new migrations
 have run: restore the backup instead.
 
+If migrations are still pending, `surge-media start` and `surge-media worker` start anyway, with a warning that gives
+their number and the command to run.
+
 Some updates finish in the background after the restart. Since 0.3.0, the web server computes the loading
 placeholder (ThumbHash and average color) of existing images, and of videos and audio files with a poster, one
 media item at a time and only while no image work is waiting. The startup log gives the number of media items

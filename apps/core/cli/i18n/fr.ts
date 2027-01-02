@@ -144,6 +144,8 @@ export const fr = {
   'warn.portDefaultBusy': 'Le port {busy} est déjà utilisé : le port {port}, libre, est proposé.',
   'warn.portBusy': 'Le port {port} est utilisé en ce moment (autre application, ou SurgeMedia déjà lancé) : « surge-media start » échouera tant qu\'il ne sera pas libre.',
   'warn.portDenied': 'Le port {port} exige des droits d\'administrateur (ports inférieurs à 1024 sous Linux et macOS) : « surge-media start » échouera sans eux.',
+  'warn.migrationsPending': 'La base de données n\'est pas à jour. Migrations en attente : {count}. La connexion et l\'administration risquent d\'échouer : lancez « surge-media db migrate », puis redémarrez SurgeMedia.',
+  'warn.migrationsPendingSqlite': 'La base de données n\'est pas à jour. Migrations en attente : {count}. La connexion et l\'administration risquent d\'échouer : arrêtez SurgeMedia, lancez « surge-media db migrate », puis redémarrez.',
 
   'confirm.apply': 'Appliquer cette configuration ?',
   'confirm.reset': 'Confirmez-vous la suppression définitive des données ?',

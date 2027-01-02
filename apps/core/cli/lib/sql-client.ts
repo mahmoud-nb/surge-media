@@ -84,11 +84,14 @@ export async function openSqlClient(options: { provider: DatabaseProvider, url: 
 
   if (options.provider === 'postgresql') {
     const pg = await loadServerModule<{ Client: new (config: { connectionString: string }) => {
+      on: (event: 'error', listener: () => void) => unknown
       connect: () => Promise<void>
       query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[], rowCount: number | null }>
       end: () => Promise<void>
     } }>(options.packageDir, options.serverEntry, 'pg')
     const client = new pg.Client({ connectionString: options.url })
+    // Coupure de la connexion : sans écouteur, pg arrêterait le processus. La requête en cours est rejetée de toute façon.
+    client.on('error', () => {})
     await client.connect()
     const numbered = (sql: string) => {
       let index = 0
