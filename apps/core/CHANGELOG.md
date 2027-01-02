@@ -5,6 +5,12 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.6.1](https://github.com/mahmoud-nb/surge-media/compare/v0.6.0...v0.6.1) (2027-01-02)
+
+### Bug Fixes
+
+* **core:** Encrypt migrations like the server and reconnect to MySQL 8 after a restart ([#159](https://github.com/mahmoud-nb/surge-media/issues/159)) ([ca694e0](https://github.com/mahmoud-nb/surge-media/commit/ca694e09321fcecc525395e59da50ff3416e36bb))
+
 ## [0.6.0](https://github.com/mahmoud-nb/surge-media/compare/v0.5.0...v0.6.0) (2027-01-01)
 
 ### Features
