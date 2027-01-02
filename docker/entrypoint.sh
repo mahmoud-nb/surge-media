@@ -167,6 +167,11 @@ migrate() {
       continue
     fi
     printf '%s\n' "$output" | log_lines error container.migration
+    # Mêmes textes dans cli/database.ts (DATABASE_TLS_ERROR).
+    if printf '%s' "$output" | grep -qE 'P1011|Client asked for SSL|insecure transport'; then
+      complain "Connexion chiffrée (TLS) à la base refusée : certificat non reconnu, nom d'hôte différent, ou TLS absent de la base ou de DATABASE_URL (setup.md, § 8.1)." \
+        "Encrypted (TLS) connection to the database refused: unknown certificate, different host name, or TLS missing from the database or from DATABASE_URL (setup.md, § 8.1)."
+    fi
     complain "Échec des migrations." "Migrations failed."
     exit 1
   done

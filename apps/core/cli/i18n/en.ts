@@ -191,6 +191,7 @@ export const en: Record<MessageKey, string> = {
   'error.urlMissingNonInteractive': '--url is required for {provider} in non-interactive mode.',
   'error.notConfigured': 'Database not configured: run "surge-media init" first.',
   'error.command': '"{command}" failed',
+  'error.databaseTls': 'Encrypted (TLS) connection to the database refused: unknown certificate, different host name, or TLS missing from the database or from DATABASE_URL (setup.md, § 8.1).',
   'error.buildMissing': 'Built server not found ({path}): run "pnpm build" first.',
   'error.invalidPort': 'Invalid port "{value}" (integer from 1 to 65535).',
   'error.portBusy': 'Port {port} is already in use (another application, or SurgeMedia already running). Free it, or choose another port with --port or the {variable} variable in the .env file.',
