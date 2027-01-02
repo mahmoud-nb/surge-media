@@ -23,6 +23,7 @@ const rules: UploadRules = {
     { mimeType: 'video/x-matroska', extension: 'mkv', kind: 'video', maxSize: 5000, converted: true },
   ],
   remaining: 5,
+  resumable: { chunkSize: 16 * 1024 * 1024 },
   visibility: null,
   folderId: null,
 }

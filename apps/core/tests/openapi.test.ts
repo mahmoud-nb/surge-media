@@ -22,7 +22,7 @@ function routeFiles(dir: string): string[] {
 function routeOf(file: string): RouteMetaEntry {
   const segments = relative(API_DIR, file).split(sep)
   const name = segments.pop()!.replace(/\.ts$/, '')
-  const method = /\.(get|post|put|patch|delete)$/.exec(name)?.[1]
+  const method = /\.(get|head|post|put|patch|delete)$/.exec(name)?.[1]
   const base = method ? name.slice(0, -(method.length + 1)) : name
   const parts = [...segments, ...(base === 'index' ? [] : [base])].map(part =>
     part === '[...]' ? '**' : part.replace(/^\[(\w+)\]$/, ':$1'))
@@ -91,6 +91,11 @@ describe('spécification OpenAPI générée depuis les routes', () => {
       'POST /projects/{projectId}/tags',
       'PATCH /projects/{projectId}/tags/{tagId}',
       'DELETE /projects/{projectId}/tags/{tagId}',
+      'POST /projects/{projectId}/uploads',
+      'GET /projects/{projectId}/uploads/{uploadId}',
+      'HEAD /projects/{projectId}/uploads/{uploadId}',
+      'PATCH /projects/{projectId}/uploads/{uploadId}',
+      'DELETE /projects/{projectId}/uploads/{uploadId}',
     ])
   })
 
@@ -105,7 +110,7 @@ describe('spécification OpenAPI générée depuis les routes', () => {
     expect(Object.keys(fr.components.schemas).sort()).toEqual([
       'DelegatedToken', 'DelegatedTokenClaims', 'ErrorCatalog', 'Folder', 'FolderList', 'HlsStream', 'Me', 'Media', 'MediaCreatedEvent', 'MediaDeletedEvent', 'MediaList', 'MediaProcessing',
       'MediaProcessingCompletedEvent', 'MediaProcessingFailedEvent', 'MediaRestoredEvent', 'MediaSource', 'MediaStats', 'MediaStreaming', 'MediaTagsBulkResult', 'MediaTrashedEvent', 'MediaUpdatedEvent', 'Preset', 'PresetList', 'Problem',
-      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'Stats', 'StatsBreakdown', 'StatsMediaList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints',
+      'Project', 'ProjectList', 'SignedUrl', 'SignedUrlError', 'SignedUrlList', 'Stats', 'StatsBreakdown', 'StatsMediaList', 'StreamVariant', 'Tag', 'TagList', 'TagRef', 'TextTrack', 'TextTrackList', 'UploadConstraints', 'UploadSession',
       'WebhookActor', 'WebhookDeletedMedia', 'WebhookMedia', 'WebhookTestEvent',
     ])
   })

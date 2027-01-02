@@ -108,6 +108,7 @@ describe('règles d\'envoi effectives (GET /me, ED29)', () => {
         { mimeType: 'video/mp4', extension: 'mp4', kind: 'video', maxSize: 10 * MIB, converted: false },
       ],
       remaining: 2,
+      resumable: { chunkSize: 16 * MIB },
       visibility: 'private',
       folderId: 'cmfolder0001',
     })
@@ -122,7 +123,7 @@ describe('règles d\'envoi effectives (GET /me, ED29)', () => {
       user: null,
       project: { id: 'p1', name: 'Site', slug: 'site', archived: false },
       access: null,
-      upload: { types: [{ mimeType: 'image/png', extension: 'png', kind: 'image', maxSize: 100, converted: false }], remaining: 5, visibility: null, folderId: null },
+      upload: { types: [{ mimeType: 'image/png', extension: 'png', kind: 'image', maxSize: 100, converted: false }], remaining: 5, resumable: { chunkSize: 16 * MIB }, visibility: null, folderId: null },
     }
     expect(apiMeSchema.safeParse(me).success).toBe(true)
     expect(apiMeSchema.safeParse({ ...me, upload: null }).success).toBe(true)

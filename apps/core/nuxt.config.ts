@@ -188,6 +188,11 @@ export default defineNuxtConfig({
       maxAudioUploadSize: 512 * 1024 * 1024, // sons, octets, 2 147 483 647 au plus — NUXT_MEDIA_MAX_AUDIO_UPLOAD_SIZE
       // Délai (s) pour recevoir une requête entière (envois longs) ; Node coupe sinon à 300 s — NUXT_MEDIA_UPLOAD_TIMEOUT
       uploadTimeout: 3600,
+      // Envois reprenables (architecture-resumable-uploads) : taille d'un morceau en octets, 1 à 95 Mio, sous la limite
+      // de corps du mandataire — NUXT_MEDIA_UPLOAD_CHUNK_SIZE
+      uploadChunkSize: 16 * 1024 * 1024,
+      uploadStagingRoot: '', // dossier local des morceaux ; vide = stockage des médias — NUXT_MEDIA_UPLOAD_STAGING_ROOT
+      uploadStagingMax: 10 * 1024 * 1024 * 1024, // volume total des envois en attente, octets — NUXT_MEDIA_UPLOAD_STAGING_MAX
       // Préparation des MP4/MOV à l'envoi : index en tête, métadonnées d'origine (lieu, appareil) retirées ;
       // « faststart », « metadata », les deux, ou « none » — NUXT_MEDIA_VIDEO_PREPARE
       videoPrepare: 'faststart,metadata',

@@ -25,6 +25,8 @@ export interface ProblemExtensions {
   tags?: string[]
   /** Média du projet qui porte déjà la référence d'origine (SOURCE_REF_EXISTS). */
   mediaId?: string
+  /** Octets déjà reçus : où reprendre l'envoi (UPLOAD_OFFSET_MISMATCH). */
+  offset?: number
 }
 
 export interface ProblemOptions {
@@ -90,6 +92,18 @@ function problemDetail(code: ApiErrorCode, data: Record<string, unknown>): strin
       return 'The file was replaced by another request in the meantime.'
     case 'SOURCE_REF_EXISTS':
       return 'An active media item of this project already carries this source reference (see mediaId): nothing was created.'
+    case 'UPLOAD_NOT_FOUND':
+      return typeof data.detail === 'string' ? data.detail : 'No such upload for this credential, or it expired 24 hours after its last received data: start a new one.'
+    case 'UPLOAD_OFFSET_MISMATCH':
+      return 'The server holds another number of bytes (see offset and the Upload-Offset header): resume from there.'
+    case 'UPLOAD_IN_PROGRESS':
+      return 'The file is complete and being turned into a media item: read the upload again in a few seconds.'
+    case 'TOO_MANY_UPLOADS':
+      return typeof data.max === 'number' ? `${data.max} uploads are already open: complete or cancel some of them first.` : undefined
+    case 'UPLOAD_STORAGE_FULL':
+      return 'The space reserved for pending uploads is used up for now: retry later, nothing received is lost.'
+    case 'CHECKSUM_MISMATCH':
+      return 'The received file does not match the announced size or SHA-256 checksum: start a new upload.'
     case 'FOLDER_NOT_FOUND':
       return 'No such folder in this space.'
     case 'FOLDER_NAME_TAKEN':
@@ -134,6 +148,7 @@ function problemExtensions(code: ApiErrorCode, data: Record<string, unknown>): P
   if (code === 'UPLOAD_TIMEOUT' && Number.isInteger(data.timeout)) return { timeout: data.timeout as number }
   if (code === 'TAG_NOT_FOUND' && Array.isArray(data.tags)) return { tags: data.tags.filter(tag => typeof tag === 'string') }
   if (code === 'SOURCE_REF_EXISTS' && typeof data.mediaId === 'string') return { mediaId: data.mediaId }
+  if (code === 'UPLOAD_OFFSET_MISMATCH' && Number.isInteger(data.offset)) return { offset: data.offset as number }
   return undefined
 }
 

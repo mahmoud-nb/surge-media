@@ -183,7 +183,7 @@ describe('rendu serveur', () => {
     expect(pending).toContain('accept="image/*,video/*,audio/*"')
     expect(pending).toMatch(/<input id="([^"]+)"[^>]*type="file"[\s\S]*<label for="\1" class="sm-uploader__button"><!--\[-->Choisir des fichiers<!--\]--><\/label>/)
     expect(pending).not.toContain('aria-describedby')
-    const rules = { types: [{ mimeType: 'image/png', extension: 'png', kind: 'image', maxSize: 2048, converted: false }], remaining: null, visibility: null, folderId: null }
+    const rules = { types: [{ mimeType: 'image/png', extension: 'png', kind: 'image', maxSize: 2048, converted: false }], remaining: null, resumable: { chunkSize: 16 * 1024 * 1024 }, visibility: null, folderId: null }
     const ready = await render(SmUploader, { rules, multiple: false }, { client, loadProject: false, locale: 'en' })
     expect(ready).toContain('accept="image/png,.png"')
     expect(ready).toContain('Choose a file')

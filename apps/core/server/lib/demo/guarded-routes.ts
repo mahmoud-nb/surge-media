@@ -15,6 +15,8 @@ export type DemoTarget
     | { kind: 'member' }
   /** Médias désignés par le champ `ids` du corps (classement en lot). */
     | { kind: 'body-ids', resource: 'media' }
+  /** Média désigné par le champ `mediaId` du corps (remplacement par un envoi reprenable) ; absent : permis. */
+    | { kind: 'body-media' }
   /** Compte de la session (ses propres réglages de double authentification). */
     | { kind: 'session' }
   /** Réglage global de l'installation : toujours refusé en démo. */
@@ -49,6 +51,7 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'DELETE', path: '/api/admin/media/:id/tracks/:trackId', target: media('id') },
   { method: 'PATCH', path: '/api/admin/media/:id/tracks/:trackId', target: media('id') },
   { method: 'PUT', path: '/api/admin/media/:id/tracks/:trackId/file', target: media('id') },
+  { method: 'POST', path: '/api/admin/uploads', target: { kind: 'body-media' } },
   // Dossiers, préréglages, projets et ce qui en dépend.
   { method: 'DELETE', path: '/api/admin/folders/:id', target: { kind: 'param', resource: 'folder', param: 'id' } },
   { method: 'PATCH', path: '/api/admin/folders/:id', target: { kind: 'param', resource: 'folder', param: 'id' } },
@@ -117,6 +120,7 @@ export const DEMO_GUARDED_ROUTES: readonly DemoGuardedRoute[] = [
   { method: 'POST', path: '/api/v1/projects/:projectId/media/:mediaId/tracks', target: media('mediaId') },
   { method: 'DELETE', path: '/api/v1/projects/:projectId/media/:mediaId/tracks/:trackId', target: media('mediaId') },
   { method: 'PATCH', path: '/api/v1/projects/:projectId/media/:mediaId/tracks/:trackId', target: media('mediaId') },
+  { method: 'POST', path: '/api/v1/projects/:projectId/uploads', target: { kind: 'body-media' } },
   { method: 'DELETE', path: '/api/v1/projects/:projectId/tags/:tagId', target: { kind: 'param', resource: 'tag', param: 'tagId' } },
   { method: 'PATCH', path: '/api/v1/projects/:projectId/tags/:tagId', target: { kind: 'param', resource: 'tag', param: 'tagId' } },
 ]
@@ -135,6 +139,8 @@ export const DEMO_ALLOWED_WRITES: readonly string[] = [
   'POST /api/admin/projects/:id/origins',
   'POST /api/admin/tags',
   'POST /api/admin/tokens',
+  'PATCH /api/admin/uploads/:id',
+  'DELETE /api/admin/uploads/:id',
   'POST /api/admin/users',
   'POST /api/auth/confirm-password',
   'POST /api/auth/login',
@@ -150,6 +156,8 @@ export const DEMO_ALLOWED_WRITES: readonly string[] = [
   'POST /api/v1/projects/:projectId/media/:mediaId/signed-url',
   'POST /api/v1/projects/:projectId/signed-urls',
   'POST /api/v1/projects/:projectId/tags',
+  'PATCH /api/v1/projects/:projectId/uploads/:uploadId',
+  'DELETE /api/v1/projects/:projectId/uploads/:uploadId',
 ]
 
 interface CompiledRoute {
