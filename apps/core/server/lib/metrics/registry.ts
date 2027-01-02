@@ -6,6 +6,7 @@ import { useDatabasePressureMonitor } from '../database/pressure'
 import { withDeadline } from '../deadline'
 import { useMediaProcessing } from '../media/processing'
 import { tracingExport } from '../tracing'
+import { OPEN_STATUSES } from '../uploads/sessions'
 import { createHistogram, histogramSamples, observe, type Histogram, type MetricFamily, type MetricSample } from './format'
 
 /**
@@ -81,8 +82,11 @@ const STORED_TTL_MS = 5 * 60_000
 /** Lectures en base d'une collecte : base injoignable, le reste part quand même avant l'abandon de Prometheus (10 s). */
 export const SCRAPE_DATABASE_TIMEOUT_MS = 4000
 
+const UPLOADS_TTL_MS = 15_000
+
 let jobsCache: { at: number, value: Record<string, number> } | null = null
 let storedCache: { at: number, value: Record<string, number> } | null = null
+let uploadsCache: { at: number, value: Record<string, number> } | null = null
 
 async function readJobs(now: number): Promise<Record<string, number>> {
   if (jobsCache && now - jobsCache.at < JOBS_TTL_MS) return jobsCache.value
@@ -104,6 +108,20 @@ async function readStored(now: number): Promise<Record<string, number>> {
   ])
   const value = { original: Number(media._sum.size ?? 0), variant: Number(variants._sum.size ?? 0), rendition: Number(renditions._sum.size ?? 0) }
   storedCache = { at: now, value }
+  return value
+}
+
+/** Envois reprenables ouverts : nombre par état, et octets déjà rangés (`bytes`). */
+async function readUploads(now: number): Promise<Record<string, number>> {
+  if (uploadsCache && now - uploadsCache.at < UPLOADS_TTL_MS) return uploadsCache.value
+  const prisma = await usePrisma()
+  const rows = await prisma.uploadSession.groupBy({ by: ['status'], where: { status: { in: [...OPEN_STATUSES] } }, _count: { _all: true }, _sum: { offset: true } })
+  const value: Record<string, number> = { bytes: 0, ...Object.fromEntries(OPEN_STATUSES.map(status => [status, 0])) }
+  for (const row of rows) {
+    value[row.status] = row._count._all
+    value.bytes! += Number(row._sum.offset ?? 0)
+  }
+  uploadsCache = { at: now, value }
   return value
 }
 
@@ -156,9 +174,13 @@ export async function collectMetrics(inputs: ScrapeInputs): Promise<MetricFamily
     { labels: { state: 'pending' }, value: processing.pending },
   ])
 
-  const [jobs, stored] = await Promise.all([readJobs, readStored].map(read => withDeadline(() => read(now), SCRAPE_DATABASE_TIMEOUT_MS).catch(() => null)))
+  const [jobs, stored, uploads] = await Promise.all([readJobs, readStored, readUploads].map(read => withDeadline(() => read(now), SCRAPE_DATABASE_TIMEOUT_MS).catch(() => null)))
   if (jobs) add('surgemedia_video_jobs', 'gauge', 'Video and audio processing jobs in the database, by state (cached 15 s).', JOB_STATES.map(status => ({ labels: { state: status.toLowerCase() }, value: jobs[status] ?? 0 })))
   if (stored) add('surgemedia_media_stored_bytes', 'gauge', 'Bytes stored for originals (trash included), image derivatives and video renditions (cached 5 min).', Object.entries(stored).map(([kind, value]) => ({ labels: { kind }, value })))
+  if (uploads) {
+    add('surgemedia_upload_sessions', 'gauge', 'Open resumable uploads, by state (cached 15 s).', OPEN_STATUSES.map(status => ({ labels: { state: status.toLowerCase() }, value: uploads[status] ?? 0 })))
+    add('surgemedia_upload_pending_bytes', 'gauge', 'Bytes of open resumable uploads held in the staging storage (cached 15 s).', [{ value: uploads.bytes ?? 0 }])
+  }
 
   const pressure = useDatabasePressureMonitor()
   if (pressure) {

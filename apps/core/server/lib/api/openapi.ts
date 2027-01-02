@@ -45,6 +45,8 @@ import {
   apiTextTrackSchema,
   apiTextTrackUpdateSchema,
   apiUploadConstraintsSchema,
+  apiUploadCreateSchema,
+  apiUploadSessionSchema,
   delegatedTokenClaimsSchema,
 } from '#shared/schemas/api'
 import {
@@ -70,6 +72,7 @@ import {
   webhookMediaSchema,
   webhookTestEventSchema,
 } from '#shared/schemas/webhook-events'
+import { PARTIAL_UPLOAD_TYPE } from '#shared/utils/uploads'
 import { API_ERRORS, type ApiCredentialType, type ApiErrorCode, type OpenApiLang } from '#shared/utils/api'
 import { WEBHOOK_EVENT_TYPES, WEBHOOK_MAX_ATTEMPTS, type WebhookEventType } from '#shared/utils/webhooks'
 
@@ -111,7 +114,7 @@ export interface OpenApiOptions {
 }
 
 const API_PREFIX = '/api/v1'
-const METHODS = ['get', 'post', 'put', 'patch', 'delete']
+const METHODS = ['get', 'head', 'post', 'put', 'patch', 'delete']
 const methodRank = (method: string) => (METHODS.includes(method) ? METHODS.indexOf(method) : METHODS.length)
 
 // ─── Textes ──────────────────────────────────────────────────────────────────
@@ -153,6 +156,7 @@ const TAGS = [
   texts({ 'name': 'identity', 'x-displayName': 'Identité', 'description': 'Identifiant utilisé et ses droits.' }, { 'x-displayName': 'Identity', 'description': 'The credential in use and its rights.' }),
   texts({ 'name': 'projects', 'x-displayName': 'Projets', 'description': 'Projets accessibles à l\'identifiant.' }, { 'x-displayName': 'Projects', 'description': 'Projects the credential can access.' }),
   texts({ 'name': 'media', 'x-displayName': 'Médias', 'description': 'Liste, recherche, envoi, modification et diffusion des médias d\'un projet.' }, { 'x-displayName': 'Media', 'description': 'List, search, upload, update and deliver the media of a project.' }),
+  texts({ 'name': 'uploads', 'x-displayName': 'Envois reprenables', 'description': 'Envoi d\'un gros fichier en morceaux, repris après une coupure (voir « Envois reprenables » dans l\'introduction).' }, { 'x-displayName': 'Resumable uploads', 'description': 'Upload of a large file in pieces, resumed after an interruption (see “Resumable uploads” in the introduction).' }),
   texts({ 'name': 'folders', 'x-displayName': 'Dossiers', 'description': 'Arborescence des dossiers d\'un projet.' }, { 'x-displayName': 'Folders', 'description': 'Folder tree of a project.' }),
   texts({ 'name': 'tags', 'x-displayName': 'Étiquettes', 'description': 'Étiquettes des médias : globales (communes à l\'installation) et propres au projet ; filtre `tags` de la liste des médias.' }, { 'x-displayName': 'Tags', 'description': 'Media tags: global ones (shared by the installation) and those of the project; `tags` filter of the media list.' }),
   texts({ 'name': 'transformations', 'x-displayName': 'Transformations', 'description': 'Préréglages et politique des transformations d\'images par URL de diffusion.' }, { 'x-displayName': 'Transformations', 'description': 'Presets and policy of image transformations through delivery URLs.' }),
@@ -184,6 +188,38 @@ Les clés secrètes et les jetons personnels sont **refusés depuis un navigateu
 - Listes paginées par curseur (\`nextCursor\`) ; \`ETag\` et \`If-None-Match\` → \`304\` sur les lectures.
 - Débit limité par identifiant : en-têtes \`RateLimit\` et \`RateLimit-Policy\`, \`429\` avec \`Retry-After\` au-delà.
 - Chaque réponse porte \`X-Request-Id\` (aussi \`requestId\` des erreurs).
+
+## Envois reprenables
+Un gros fichier s'envoie en **morceaux** : une coupure ne fait perdre que le morceau en cours, et chaque requête reste sous la limite d'un intermédiaire (100 Mo chez Cloudflare, par exemple). À préférer pour un fichier plus grand que \`upload.resumable.chunkSize\` (\`GET /me\`, 16 Mio par défaut) ; l'envoi en une requête reste le plus simple pour les autres.
+
+1. \`POST /projects/{projectId}/uploads\` annonce le fichier et les champs du média ; la réponse donne \`id\` et \`chunkSize\`.
+2. \`PATCH …/uploads/{uploadId}\` envoie les octets à partir de \`Upload-Offset\`, en \`application/partial-upload\` ; \`Upload-Complete: ?1\` accompagne le dernier morceau, et sa réponse est le média.
+3. Après une coupure, \`GET …/uploads/{uploadId}\` donne l'\`offset\` d'où repartir.
+
+\`\`\`js
+const headers = { Authorization: \`Bearer \${token}\` }
+const uploads = \`\${api}/projects/\${projectId}/uploads\`
+const opened = await fetch(uploads, {
+  method: 'POST',
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ filename: file.name, size: file.size, title: 'Ma vidéo' }),
+})
+let { id, offset, chunkSize } = await opened.json()
+let media
+while (!media) {
+  const end = Math.min(offset + chunkSize, file.size)
+  const response = await fetch(\`\${uploads}/\${id}\`, {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/partial-upload', 'Upload-Offset': String(offset), 'Upload-Complete': end === file.size ? '?1' : '?0' },
+    body: file.slice(offset, end),
+  })
+  if (response.status === 200 || response.status === 201) media = await response.json()
+  else if (response.status === 204 || response.status === 409) offset = Number(response.headers.get('Upload-Offset') ?? offset)
+  else throw new Error((await response.json()).code)
+}
+\`\`\`
+
+Cet exemple ne reprend pas après une coupure. Pour cela : après toute erreur réseau, ou un \`502\`, \`503\` ou \`504\`, attendez quelques secondes (de plus en plus), relisez l'envoi et repartez de son \`offset\`. Trois règles évitent les pièges : un \`409 UPLOAD_OFFSET_MISMATCH\` n'est pas un échec (prenez l'\`offset\` de la réponse) ; un fichier complet dont la fin a échoué se relance par un \`PATCH\` **vide** au dernier décalage ; une dernière réponse perdue se retrouve en lisant l'envoi jusqu'à \`completed\` (\`mediaId\`) ou \`failed\`. Un jeton délégué peut expirer pendant l'envoi : un jeton renouvelé pour le même \`subject\` le continue.
 
 ## Diffusion des médias
 Les champs \`url\` et \`previewUrl\` sont des adresses absolues, utilisables telles quelles (\`<img src>\`) : permanentes et mises en cache pour un média public, signées et temporaires pour un média privé. Un lien signé à la demande s'obtient avec \`POST …/signed-url\` (ou \`POST …/signed-urls\` pour tout un lot).
@@ -318,6 +354,38 @@ Secret keys and personal tokens are **rejected from a browser** (\`SECRET_IN_BRO
 - Lists are paginated with a cursor (\`nextCursor\`); \`ETag\` and \`If-None-Match\` → \`304\` on reads.
 - Rate limited per credential: \`RateLimit\` and \`RateLimit-Policy\` headers, \`429\` with \`Retry-After\` beyond.
 - Every response carries \`X-Request-Id\` (also the \`requestId\` of errors).
+
+## Resumable uploads
+A large file is sent in **pieces**: an interruption only loses the piece being sent, and every request stays under the limit of an intermediary (100 MB at Cloudflare, for instance). Preferable for a file larger than \`upload.resumable.chunkSize\` (\`GET /me\`, 16 MiB by default); a single-request upload remains the simplest way for the others.
+
+1. \`POST /projects/{projectId}/uploads\` announces the file and the fields of the media item; the response gives \`id\` and \`chunkSize\`.
+2. \`PATCH …/uploads/{uploadId}\` sends the bytes from \`Upload-Offset\` on, as \`application/partial-upload\`; \`Upload-Complete: ?1\` goes with the last piece, whose response is the media item.
+3. After an interruption, \`GET …/uploads/{uploadId}\` gives the \`offset\` to resume from.
+
+\`\`\`js
+const headers = { Authorization: \`Bearer \${token}\` }
+const uploads = \`\${api}/projects/\${projectId}/uploads\`
+const opened = await fetch(uploads, {
+  method: 'POST',
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ filename: file.name, size: file.size, title: 'My video' }),
+})
+let { id, offset, chunkSize } = await opened.json()
+let media
+while (!media) {
+  const end = Math.min(offset + chunkSize, file.size)
+  const response = await fetch(\`\${uploads}/\${id}\`, {
+    method: 'PATCH',
+    headers: { ...headers, 'Content-Type': 'application/partial-upload', 'Upload-Offset': String(offset), 'Upload-Complete': end === file.size ? '?1' : '?0' },
+    body: file.slice(offset, end),
+  })
+  if (response.status === 200 || response.status === 201) media = await response.json()
+  else if (response.status === 204 || response.status === 409) offset = Number(response.headers.get('Upload-Offset') ?? offset)
+  else throw new Error((await response.json()).code)
+}
+\`\`\`
+
+This example does not resume after an interruption. To do so: after any network error, or a \`502\`, \`503\` or \`504\`, wait a few seconds (longer each time), read the upload again and resume from its \`offset\`. Three rules avoid the pitfalls: a \`409 UPLOAD_OFFSET_MISMATCH\` is not a failure (take the \`offset\` of the response); a complete file whose completion failed is run again by an **empty** \`PATCH\` at the last offset; a lost last response is recovered by reading the upload until \`completed\` (\`mediaId\`) or \`failed\`. A delegated token may expire during the upload: a token renewed for the same \`subject\` carries on with it.
 
 ## Media delivery
 The \`url\` and \`previewUrl\` fields are absolute addresses, usable as is (\`<img src>\`): permanent and cached for a public media item, signed and temporary for a private one. An on-demand signed link comes from \`POST …/signed-url\` (or \`POST …/signed-urls\` for a whole batch).
@@ -597,6 +665,7 @@ function buildComponents() {
   registry.add(apiErrorCatalogSchema, { id: 'ErrorCatalog' })
   registry.add(apiProblemSchema, { id: 'Problem' })
   registry.add(webhookActorSchema, { id: 'WebhookActor' })
+  registry.add(apiUploadSessionSchema, { id: 'UploadSession' })
   registry.add(webhookMediaSchema, { id: 'WebhookMedia' })
   registry.add(webhookDeletedMediaSchema, { id: 'WebhookDeletedMedia' })
   for (const { schema, id } of Object.values(WEBHOOK_OPERATIONS)) registry.add(schema, { id })
@@ -608,6 +677,7 @@ function buildComponents() {
     content: jsonContent(ref('schemas', schema)),
   })
   const etag = { ETag: ref('headers', 'ETag') }
+  const uploadHeaders = { 'Upload-Offset': ref('headers', 'UploadOffset'), 'Upload-Complete': ref('headers', 'UploadComplete'), 'Upload-Limit': ref('headers', 'UploadLimit') }
 
   return {
     securitySchemes: {
@@ -625,6 +695,20 @@ function buildComponents() {
       projectId: { name: 'projectId', in: 'path', required: true, ...t('Identifiant du projet.', 'Project id.'), schema: { type: 'string' } },
       mediaId: { name: 'mediaId', in: 'path', required: true, ...t('Identifiant du média.', 'Media item id.'), schema: { type: 'string' } },
       folderId: { name: 'folderId', in: 'path', required: true, ...t('Identifiant du dossier.', 'Folder id.'), schema: { type: 'string' } },
+      uploadId: { name: 'uploadId', in: 'path', required: true, ...t('Identifiant de l\'envoi.', 'Upload id.'), schema: { type: 'string' } },
+      uploadOffset: {
+        name: 'Upload-Offset',
+        in: 'header',
+        required: true,
+        ...t('Position du premier octet envoyé : le nombre d\'octets déjà reçus par le serveur.', 'Position of the first byte sent: the number of bytes already received by the server.'),
+        schema: { type: 'integer', minimum: 0 },
+      },
+      uploadComplete: {
+        name: 'Upload-Complete',
+        in: 'header',
+        ...t('`?1` avec le dernier morceau (ou seul, pour relancer la fin) ; `?0` par défaut.', '`?1` with the last piece (or alone, to run the completion again); `?0` by default.'),
+        schema: { type: 'string', enum: ['?0', '?1'], default: '?0' },
+      },
       trackId: { name: 'trackId', in: 'path', required: true, ...t('Identifiant de la piste de texte.', 'Text track id.'), schema: { type: 'string' } },
       tagId: { name: 'tagId', in: 'path', required: true, ...t('Identifiant de l\'étiquette.', 'Tag id.'), schema: { type: 'string' } },
       dimension: { name: 'dimension', in: 'path', required: true, ...t('Dimension de la répartition.', 'Breakdown dimension.'), schema: { type: 'string', enum: [...ANALYTICS_DIMENSIONS] } },
@@ -656,12 +740,22 @@ function buildComponents() {
     headers: {
       ETag: { ...t('Étiquette de version (faible), à renvoyer dans `If-None-Match`.', 'Weak version tag, to send back in `If-None-Match`.'), schema: { type: 'string' } },
       Location: { ...t('URL du média dans l\'API.', 'URL of the media item in the API.'), schema: { type: 'string', format: 'uri' } },
+      UploadLocation: { ...t('URL de l\'envoi dans l\'API.', 'URL of the upload in the API.'), schema: { type: 'string', format: 'uri' } },
+      UploadOffset: { ...t('Octets reçus et gardés.', 'Bytes received and kept.'), schema: { type: 'integer' } },
+      UploadComplete: { ...t('`?1` une fois le média créé, `?0` avant.', '`?1` once the media item exists, `?0` before.'), schema: { type: 'string', enum: ['?0', '?1'] } },
+      UploadLimit: { ...t('Bornes d\'un morceau en octets (`max-append-size`, `min-append-size`) et secondes restantes avant l\'oubli de l\'envoi (`max-age`).', 'Bounds of a piece in bytes (`max-append-size`, `min-append-size`) and seconds left before the upload is forgotten (`max-age`).'), schema: { type: 'string' } },
       RetryAfter: { ...t('Secondes à attendre avant de réessayer.', 'Seconds to wait before retrying.'), schema: { type: 'integer' } },
       WWWAuthenticate: { ...t('Schéma attendu (`Bearer`, RFC 6750).', 'Expected scheme (`Bearer`, RFC 6750).'), schema: { type: 'string' } },
     },
     requestBodies: {
       MediaUpload: multipartBody(true, t('Fichier et champs du nouveau média.', 'File and fields of the new media item.')),
       FileReplace: multipartBody(false, t('Nouveau fichier.', 'New file.')),
+      UploadCreate: jsonBody(apiUploadCreateSchema, true, t('Fichier annoncé et champs du média.', 'Announced file and fields of the media item.')),
+      UploadPiece: {
+        required: false,
+        ...t('Octets bruts du morceau ; corps vide pour relancer la fin d\'un fichier complet.', 'Raw bytes of the piece; empty body to run the completion of a complete file again.'),
+        content: { [PARTIAL_UPLOAD_TYPE]: { schema: { type: 'string', format: 'binary' } } },
+      },
       PosterUpload: posterBody(),
       TrackUpload: trackBody(),
       TrackUpdate: jsonBody(apiTextTrackUpdateSchema, true, t('Champs de la piste à modifier.', 'Track fields to update.')),
@@ -684,6 +778,9 @@ function buildComponents() {
       MediaList: json('MediaList', t('Page de médias.', 'Page of media.'), etag),
       Media: json('Media', t('Média.', 'Media item.'), etag),
       MediaCreated: json('Media', t('Média créé.', 'Media item created.'), { ...etag, Location: ref('headers', 'Location') }),
+      UploadCreated: json('UploadSession', t('Envoi ouvert.', 'Upload opened.'), { ...uploadHeaders, Location: ref('headers', 'UploadLocation') }),
+      UploadSession: json('UploadSession', t('État de l\'envoi.', 'State of the upload.'), uploadHeaders),
+      UploadProgress: { ...t('Où en est l\'envoi, dans les en-têtes.', 'Progress of the upload, in the headers.'), headers: uploadHeaders },
       TextTrack: json('TextTrack', t('Piste de texte.', 'Text track.')),
       TextTrackCreated: json('TextTrack', t('Piste de texte créée.', 'Text track created.')),
       TextTrackList: json('TextTrackList', t('Pistes de texte de la vidéo.', 'Text tracks of the video.')),
@@ -765,8 +862,8 @@ function authErrors(credentials: ApiCredentialType[]): ApiErrorCode[] {
   return codes
 }
 
-/** Corps de fichier lus en flux (multipart) ; tout autre corps est lu en mémoire, borné (server/lib/http/body.ts). */
-const UPLOAD_BODIES = new Set(['MediaUpload', 'FileReplace', 'PosterUpload', 'TrackUpload'])
+/** Corps de fichier lus en flux (multipart, morceau d'un envoi reprenable) ; tout autre corps est lu en mémoire, borné (server/lib/http/body.ts). */
+const UPLOAD_BODIES = new Set(['MediaUpload', 'FileReplace', 'PosterUpload', 'TrackUpload', 'UploadPiece'])
 
 /** Erreurs de lecture du corps : envoi interrompu par inactivité, ou corps JSON trop volumineux ou trop lent. */
 function bodyErrors(requestBody: unknown): ApiErrorCode[] {

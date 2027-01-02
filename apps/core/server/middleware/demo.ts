@@ -63,6 +63,11 @@ async function protectedResource(event: H3Event, route: DemoGuardedRoute, params
       }
       return null
     }
+    case 'body-media': {
+      const mediaId = await readBody(event).then((body: { mediaId?: unknown } | null) => body?.mediaId, () => null)
+      const createdAt = typeof mediaId === 'string' ? await createdAtOf('media', mediaId) : null
+      return createdAt && await isDemoReferenceItem(createdAt) ? 'media' : null
+    }
     case 'param': {
       const createdAt = await createdAtOf(target.resource, params[target.param]!)
       return createdAt && await isDemoReferenceItem(createdAt) ? target.resource : null

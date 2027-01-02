@@ -33,6 +33,7 @@ export const API_ERRORS = {
   PRESET_NOT_FOUND: { status: 404, title: 'Preset not found' },
   TRACK_NOT_FOUND: { status: 404, title: 'Text track not found' },
   TAG_NOT_FOUND: { status: 404, title: 'Tag not found' },
+  UPLOAD_NOT_FOUND: { status: 404, title: 'Upload not found' },
   METHOD_NOT_ALLOWED: { status: 405, title: 'Method not allowed' },
   REQUEST_TIMEOUT: { status: 408, title: 'Request timeout' },
   UPLOAD_TIMEOUT: { status: 408, title: 'Upload timeout' },
@@ -45,6 +46,8 @@ export const API_ERRORS = {
   TAG_SLUG_TAKEN: { status: 409, title: 'Tag slug already used' },
   TAG_LIMIT_REACHED: { status: 409, title: 'Tag limit reached' },
   SOURCE_REF_EXISTS: { status: 409, title: 'Source reference already imported' },
+  UPLOAD_OFFSET_MISMATCH: { status: 409, title: 'Upload offset mismatch' },
+  UPLOAD_IN_PROGRESS: { status: 409, title: 'Upload being completed' },
   FILE_TOO_LARGE: { status: 413, title: 'File too large' },
   BODY_TOO_LARGE: { status: 413, title: 'Request body too large' },
   UNSUPPORTED_TYPE: { status: 415, title: 'Unsupported media type' },
@@ -55,11 +58,14 @@ export const API_ERRORS = {
   FOLDER_DEPTH_EXCEEDED: { status: 422, title: 'Folder depth exceeded' },
   FOLDER_CYCLE: { status: 422, title: 'Folder cycle' },
   TOO_MANY_TAGS: { status: 422, title: 'Too many tags' },
+  CHECKSUM_MISMATCH: { status: 422, title: 'Checksum mismatch' },
   RATE_LIMITED: { status: 429, title: 'Too many requests' },
   TRANSFORM_QUOTA: { status: 429, title: 'Transformation quota reached' },
   DEMO_QUOTA: { status: 429, title: 'Demo upload quota reached' },
+  TOO_MANY_UPLOADS: { status: 429, title: 'Too many open uploads' },
   INTERNAL_ERROR: { status: 500, title: 'Internal server error' },
   SERVER_BUSY: { status: 503, title: 'Server busy' },
+  UPLOAD_STORAGE_FULL: { status: 503, title: 'No room left for pending uploads' },
 } as const satisfies Record<string, { status: number, title: string }>
 
 export type ApiErrorCode = keyof typeof API_ERRORS

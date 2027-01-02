@@ -24,6 +24,7 @@ export const fr = {
   'config.address.invalid': '{name} : « {value} » n\'est ni une adresse IP, ni une plage CIDR, ni loopback / private (ignoré).',
   'config.upload_size.invalid': 'Limite d\'envoi {kind} invalide ({value}) : {fallback} octets.',
   'config.upload_size.capped': 'Limite d\'envoi {kind} ramenée au plafond de {max} octets (Media.size, entier 32 bits).',
+  'config.upload_session.adjusted': '{name} : valeur « {value} » invalide ou hors bornes, {used} octets utilisés.',
   'config.site_url.missing': 'NUXT_SITE_URL non défini : les URL absolues sont déduites de chaque requête. Définissez l\'URL publique de l\'installation (ex. https://media.example.com).',
 
   // ─── Comptes, accès ─────────────────────────────────────────────────────────
@@ -91,6 +92,12 @@ export const fr = {
   'storage.cleanup.failed': 'Fichiers remplacés du média {mediaId} non supprimés du stockage ({target}).',
   'storage.delete.failed': 'Fichiers du média {mediaId} non supprimés du stockage.',
   'upload.temp.failed': 'Fichier temporaire non supprimé ({directory}).',
+  'upload.session.storage_full': 'Envois reprenables : place insuffisante pour {needed} octets ({pending} déjà en attente, plafond {max}, libres sur le disque : {free}).',
+  'upload.session.completion_failed': 'Envoi {uploadId} : fichier reçu, mais média non créé ({code}) ; les morceaux sont gardés et la fin peut être relancée.',
+  'upload.session.lease_failed': 'Envoi {uploadId} : état de la fin d\'envoi non enregistré.',
+  'upload.session.cleanup_failed': 'Envoi {uploadId} : morceaux non supprimés du stockage, la purge réessaiera.',
+  'upload.session.purged': 'Envois reprenables expirés supprimés : {count}.',
+  'upload.session.purge_failed': 'Purge des envois reprenables impossible.',
   'delivery.file.missing': 'Diffusion : fichier absent du stockage : {storageKey}.',
   'delivery.file.truncated': 'Diffusion : fichier tronqué ({received} octets lus sur {expected}) : {storageKey}.',
   'delivery.file.interrupted': 'Diffusion : lecture interrompue : {storageKey}.',

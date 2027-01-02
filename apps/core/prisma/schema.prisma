@@ -486,6 +486,74 @@ model DelegatedTokenUsage {
   @@index([expiresAt])
 }
 
+enum UploadStatus {
+  RECEIVING // morceaux attendus, ou fichier complet dont la fin d'envoi est à relancer
+  COMPLETING // fin d'envoi en cours (bail renouvelé)
+  COMPLETED // média créé ou remplacé
+  FAILED // refus définitif (errorCode) : morceaux supprimés
+}
+
+/// Envoi reprenable (.claude/architecture-resumable-uploads.md) : fichier reçu en morceaux, puis confié au circuit
+/// d'envoi habituel. Sans clé étrangère vers le projet, le compte, la clé ou le média : une suppression en cascade
+/// laisserait des morceaux orphelins dans le stockage ; la ligne expire seule, et la purge supprime ses morceaux.
+model UploadSession {
+  /// 128 bits aléatoires en hexadécimal (jamais un identifiant devinable)
+  id           String       @id
+  /// Espace du média : projet, ou null pour la bibliothèque de l'organisation
+  projectId    String?
+  /// Auteur, seul à pouvoir continuer : « user:<id> », « token:<id> » ou « delegated:<émetteur>:<sujet> »
+  owner        String
+  /// Identifiant d'API (émetteur pour un jeton délégué) ; null pour l'administration
+  tokenId      String?
+  /// Jeton délégué qui a ouvert l'envoi (jti) : place à rendre (maxFiles) si l'envoi échoue
+  grantId      String?
+  /// Média à créer (identifiant réservé à l'ouverture : une fin d'envoi rejouée ne crée pas de doublon) ou à remplacer
+  mediaId      String
+  replaces     Boolean      @default(false)
+  filename     String
+  /// Taille annoncée, en octets ; l'envoi est complet quand offset = size
+  size         Int
+  /// Empreinte SHA-256 annoncée, vérifiée à la fin ; null = non annoncée
+  checksum     String?
+  /// Date de modification du fichier sur le poste de l'utilisateur (reconnaître le fichier choisi à nouveau)
+  lastModified DateTime?
+  /// Champs du média et règles figés à l'ouverture (étiquettes, référence d'origine, contraintes du jeton)
+  request      Json
+  /// Taille maximale d'un morceau, figée à l'ouverture
+  chunkSize    Int
+  /// Octets reçus et rangés
+  offset       Int          @default(0)
+  status       UploadStatus @default(RECEIVING)
+  /// Fin d'envoi : processus qui la tient et échéance de son bail (au-delà, elle peut être relancée)
+  lockedBy     String?
+  leaseUntil   DateTime?
+  /// Code du refus définitif (catalogue des erreurs de l'API)
+  errorCode    String?
+  createdAt    DateTime     @default(now())
+  /// Purge : 24 h après la dernière donnée reçue, ou après la fin
+  expiresAt    DateTime
+
+  pieces UploadPiece[]
+
+  @@index([owner, status])
+  @@index([tokenId, status])
+  @@index([grantId, status])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+/// Morceau reçu d'un envoi reprenable : un objet immuable du stockage ; (envoi, décalage) unique
+model UploadPiece {
+  sessionId  String
+  offset     Int
+  size       Int
+  storageKey String
+
+  session UploadSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, offset])
+}
+
 /// Compteur de révision d'un espace (« project:<id> », « library ») : incrémenté par toute écriture
 /// de médias dans l'espace ; entre dans les ETag des listes de l'API (cache « générationnel »).
 model CacheRevision {

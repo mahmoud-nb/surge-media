@@ -24,9 +24,11 @@ import { DELEGATED_TOKEN_SCOPES, TOKEN_SCOPES } from '../utils/permissions'
 import { MEDIA_TAG_LIMIT, TAG_BULK_MAX, TAG_COLORS, TAG_DEFAULT_MATCH, TAG_FILTER_MAX, TAG_LEVELS, TAG_MATCHES, TAG_NAME_MAX_LENGTH, TAG_SLUG_MAX_LENGTH, TAG_SLUG_PATTERN } from '../utils/tags'
 import { TEXT_TRACK_LABEL_MAX_LENGTH } from '../utils/text-tracks'
 import { PRESET_NAME_PATTERN, TRANSFORM_FORMATS, TRANSFORM_SEGMENT_MAX_LENGTH } from '../utils/transforms'
+import { UPLOAD_STATUSES } from '../utils/uploads'
 import { API_PROCESSING_STATUSES, RENDITION_NAMES, VIDEO_JOB_ERROR_CODES } from '../utils/video-processing'
 import { isValidFolderName } from './folders'
 import { focalPointSchema } from './media'
+import { uploadFileSchema } from './uploads'
 
 /**
  * Contrat de l'API publique v1 : paramètres acceptés (validation stricte, erreurs 400
@@ -232,6 +234,35 @@ export const apiMediaUploadFieldsSchema = z.strictObject({
     `Source reference of an imported media item (${SOURCE_REF_MAX_LENGTH} characters at most): former path, former URL or id in the system of origin. An upload whose reference already exists among the active media of the project is refused (\`SOURCE_REF_EXISTS\`, with \`mediaId\`): running an import again creates no duplicate. The video of such an upload is processed after regular uploads. Secret key or personal token only (\`CREDENTIAL_NOT_ALLOWED\` otherwise).`,
   )),
 })
+
+/**
+ * Ouverture d'un envoi reprenable (`POST …/uploads`) : fichier annoncé, puis mêmes champs que l'envoi en une requête.
+ * `mediaId` : remplacement du fichier d'un média, dont les autres champs ne changent pas.
+ */
+export const apiUploadCreateSchema = z.strictObject({
+  filename: uploadFileSchema.shape.filename.meta(doc('Nom du fichier (affichage et téléchargement).', 'File name (display and download).')),
+  size: uploadFileSchema.shape.size.meta(doc('Taille exacte du fichier, en octets.', 'Exact size of the file, in bytes.')),
+  checksum: uploadFileSchema.shape.checksum.meta(doc(
+    'Empreinte SHA-256 du fichier, en hexadécimal : vérifiée avant de créer le média (`CHECKSUM_MISMATCH`).',
+    'SHA-256 checksum of the file, in hexadecimal: verified before the media item is created (`CHECKSUM_MISMATCH`).',
+  )),
+  mediaId: z.string().regex(ID_PATTERN).optional().meta(doc(
+    'Média dont le fichier est remplacé (portée `media:write`) ; sans lui, un nouveau média est créé (portée `media:upload`). Seuls `filename`, `size` et `checksum` l\'accompagnent.',
+    'Media item whose file is replaced (`media:write` scope); without it, a new media item is created (`media:upload` scope). Only `filename`, `size` and `checksum` go with it.',
+  )),
+  ...writableFields,
+  tags: z.array(apiTagSlugSchema).max(MEDIA_TAG_LIMIT).transform(slugs => [...new Set(slugs)]).optional().meta(doc(
+    `Étiquettes du nouveau média : slugs (${MEDIA_TAG_LIMIT} au plus), globales ou du projet.`,
+    `Tags of the new media item: slugs (${MEDIA_TAG_LIMIT} at most), global or of the project.`,
+  )),
+  sourceRef: apiMediaUploadFieldsSchema.shape.sourceRef,
+}).superRefine((body, ctx) => {
+  if (body.mediaId === undefined) return
+  for (const key of ['title', 'altText', 'visibility', 'folderId', 'tags', 'sourceRef'] as const) {
+    if (body[key] !== undefined) ctx.addIssue({ code: 'custom', path: [key], message: 'Not allowed with mediaId: replacing a file keeps the other fields.' })
+  }
+})
+export type ApiUploadCreate = z.output<typeof apiUploadCreateSchema>
 
 /**
  * PATCH d'un média : champs absents inchangés, `null` ou texte vide efface le titre / le texte
@@ -705,10 +736,34 @@ export const apiUploadRulesSchema = z.object({
     'Envois encore permis par un jeton délégué limité en nombre de fichiers (`maxFiles`) ; `null` : pas de limite de nombre.',
     'Uploads still allowed by a delegated token limited in number of files (`maxFiles`); `null`: no count limit.',
   )),
+  resumable: z.object({
+    chunkSize: z.number().int().meta(doc('Taille maximale d\'un morceau, en octets.', 'Maximum size of a piece, in bytes.')),
+  }).meta(doc(
+    'Envois reprenables (`POST …/uploads`) : à préférer pour un fichier plus grand que `chunkSize`. Absent d\'un serveur antérieur à la 0.7.0.',
+    'Resumable uploads (`POST …/uploads`): preferable for a file larger than `chunkSize`. Missing from a server older than 0.7.0.',
+  )),
   visibility: z.enum(API_VISIBILITIES).nullable().meta(doc('Visibilité imposée aux médias envoyés (jeton délégué).', 'Visibility enforced on uploaded media (delegated token).')),
   folderId: z.string().nullable().meta(doc('Dossier imposé aux médias envoyés (jeton délégué).', 'Folder enforced on uploaded media (delegated token).')),
 })
 export type ApiUploadRules = z.input<typeof apiUploadRulesSchema>
+
+/** Envoi reprenable (`GET …/uploads/{uploadId}`). */
+export const apiUploadSessionSchema = z.object({
+  id: z.string(),
+  status: z.enum(UPLOAD_STATUSES).meta(doc(
+    '`receiving` : octets attendus à partir de `offset` (ou fichier complet dont la fin est à relancer par un `PATCH` vide) ; `completing` : média en cours de création ; `completed` : voir `mediaId` ; `failed` : voir `error`.',
+    '`receiving`: bytes expected from `offset` (or a complete file whose completion must be run again by an empty `PATCH`); `completing`: media item being created; `completed`: see `mediaId`; `failed`: see `error`.',
+  )),
+  filename: z.string(),
+  size: z.number().int().meta(doc('Taille annoncée, en octets.', 'Announced size, in bytes.')),
+  offset: z.number().int().meta(doc('Octets reçus : où reprendre l\'envoi.', 'Received bytes: where to resume the upload.')),
+  chunkSize: z.number().int().meta(doc('Taille maximale d\'un morceau, en octets.', 'Maximum size of a piece, in bytes.')),
+  mediaId: z.string().nullable().meta(doc('Média créé, ou média remplacé ; `null` tant qu\'un nouveau média n\'existe pas.', 'Media item created, or replaced; `null` until a new media item exists.')),
+  error: z.enum(Object.keys(API_ERRORS) as [string, ...string[]]).nullable().meta(doc('Code du refus définitif (`failed`) : un nouvel envoi est nécessaire.', 'Code of the final refusal (`failed`): a new upload is needed.')),
+  createdAt: isoDate,
+  expiresAt: isoDate.meta(doc('Envoi oublié à cette date : 24 h après la dernière donnée reçue, ou après la fin.', 'The upload is forgotten at this time: 24 h after the last received data, or after its end.')),
+})
+export type ApiUploadSession = z.input<typeof apiUploadSessionSchema>
 
 export const apiMeSchema = z.object({
   credential: z.object({
@@ -804,4 +859,5 @@ export const apiProblemSchema = z.object({
   timeout: z.number().int().optional().meta(doc('Délai sans donnée reçue, en secondes, après lequel l\'envoi a été arrêté (UPLOAD_TIMEOUT).', 'Time without data received, in seconds, after which the upload was stopped (UPLOAD_TIMEOUT).')),
   tags: z.array(z.string()).optional().meta(doc('Étiquettes inconnues de ce projet (TAG_NOT_FOUND).', 'Tags unknown in this project (TAG_NOT_FOUND).')),
   mediaId: z.string().optional().meta(doc('Média du projet qui porte déjà cette référence d\'origine (SOURCE_REF_EXISTS).', 'Media item of the project that already carries this source reference (SOURCE_REF_EXISTS).')),
+  offset: z.number().int().optional().meta(doc('Octets déjà reçus : où reprendre l\'envoi (UPLOAD_OFFSET_MISMATCH).', 'Bytes already received: where to resume the upload (UPLOAD_OFFSET_MISMATCH).')),
 })

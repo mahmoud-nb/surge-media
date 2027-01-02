@@ -9,6 +9,7 @@ import { type FolderReach, reachableFolderId } from '../access/reach'
 import { uploadRules, uploadTypeRules } from '../media/limits'
 import type { MediaProvenance, UploadOptions } from '../media/service'
 import { type ReceivedUpload, receiveUpload } from '../media/upload'
+import { useUploadSessionSettings } from '../uploads/settings'
 import { videoProcessingActive } from '../video-processing/status'
 import { type ApiPrincipal, requireUploadAllowance } from './context'
 import { apiBaseUrl, apiProblem } from './problem'
@@ -108,6 +109,7 @@ export async function apiUploadRules(principal: ApiPrincipal): Promise<ApiUpload
   return {
     types: uploadTypeRules(rules),
     remaining: grant ? await remainingDelegatedUploads(grant) : null,
+    resumable: { chunkSize: useUploadSessionSettings().chunkSize },
     visibility: grant?.upload?.visibility ?? null,
     folderId: grant?.upload?.folderId ?? null,
   }

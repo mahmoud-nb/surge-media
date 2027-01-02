@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomInt } from 'node:crypto'
 
 /**
  * Clés de stockage, toujours générées par le serveur :
@@ -55,4 +55,15 @@ export function renditionKey(mediaId: string, name: string, extension: string): 
  */
 export function streamPrefix(mediaId: string): string {
   return `${variantPrefix(mediaId)}hls-${randomBytes(12).toString('base64url')}/`
+}
+
+const ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789'
+
+/**
+ * Identifiant d'un média choisi avant sa création (envoi reprenable, ER12) : même forme que ceux de la base (« c »
+ * puis 24 lettres minuscules ou chiffres, 124 bits aléatoires), pour qu'une fin d'envoi rejouée retrouve le média
+ * déjà créé au lieu d'en créer un second.
+ */
+export function newMediaId(): string {
+  return `c${Array.from({ length: 24 }, () => ID_ALPHABET[randomInt(ID_ALPHABET.length)]).join('')}`
 }

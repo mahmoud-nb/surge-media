@@ -278,6 +278,8 @@ export interface UploadRules {
   types: UploadTypeRule[]
   /** Envois encore permis par un jeton délégué limité (`maxFiles`) ; null : pas de limite de nombre. */
   remaining: number | null
+  /** Envois reprenables : taille maximale d'un morceau, en octets (absent d'un serveur antérieur à la 0.7.0). */
+  resumable: { chunkSize: number }
   /** Visibilité imposée par le jeton délégué. */
   visibility: MediaVisibility | null
   /** Dossier imposé par le jeton délégué. */

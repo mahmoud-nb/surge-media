@@ -61,6 +61,12 @@ async function createStorage(config: MediaStorageConfig): Promise<MediaStorage> 
   }
 }
 
+/** Dossier local supplémentaire (morceaux des envois reprenables, NUXT_MEDIA_UPLOAD_STAGING_ROOT) : même pilote, autre racine. */
+export async function createLocalStorage(root: string): Promise<MediaStorage> {
+  const s3 = { bucket: '', region: '', endpoint: '', accessKeyId: '', secretAccessKey: '', forcePathStyle: false }
+  return tracedStorage(await createStorage({ driver: 'local', root, prefix: '', s3 }))
+}
+
 let storage: Promise<MediaStorage> | undefined
 
 /** Stockage des médias configuré (runtimeConfig.media.storage), créé au premier appel. */

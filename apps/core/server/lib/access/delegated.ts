@@ -180,9 +180,14 @@ export async function remainingDelegatedUploads(grant: DelegatedGrant): Promise<
 
 export async function releaseDelegatedUpload(grant: DelegatedGrant): Promise<void> {
   if (grant.upload?.maxFiles === undefined) return
+  await releaseDelegatedUse(grant.jti)
+}
+
+/** Rend un envoi réservé, d'après l'identifiant du jeton seul (envoi reprenable) ; sans effet sans compteur. */
+export async function releaseDelegatedUse(jti: string): Promise<void> {
   try {
     const prisma = await usePrisma()
-    await prisma.delegatedTokenUsage.updateMany({ where: { jti: grant.jti, uploads: { gt: 0 } }, data: { uploads: { decrement: 1 } } })
+    await prisma.delegatedTokenUsage.updateMany({ where: { jti, uploads: { gt: 0 } }, data: { uploads: { decrement: 1 } } })
   }
   catch (error) {
     log.error('delegated_token.quota.failed', {}, error)

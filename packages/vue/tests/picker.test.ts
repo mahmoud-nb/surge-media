@@ -22,6 +22,7 @@ const RULES: UploadRules = {
     { mimeType: 'video/mp4', extension: 'mp4', kind: 'video', maxSize: 5000, converted: false },
   ],
   remaining: null,
+  resumable: { chunkSize: 16 * 1024 * 1024 },
   visibility: null,
   folderId: null,
 }

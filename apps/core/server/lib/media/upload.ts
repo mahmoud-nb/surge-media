@@ -47,7 +47,7 @@ export function sanitizeFilename(name: string): string {
 }
 
 /** Dossier temporaire d'un fichier reçu ; `cleanup` ne lève jamais. */
-async function temporaryDirectory(): Promise<{ directory: string, cleanup: () => Promise<void> }> {
+export async function temporaryDirectory(): Promise<{ directory: string, cleanup: () => Promise<void> }> {
   const directory = await mkdtemp(join(tmpdir(), 'surge-media-upload-'))
   // Ne fait jamais échouer la requête : un fichier temporaire resté en place (verrou passager
   // sous Windows) est seulement signalé ; le système nettoie son dossier temporaire.
@@ -83,11 +83,26 @@ export async function temporaryCopy(source: Readable, filename: string): Promise
 }
 
 /**
+ * Décision sur les premiers octets d'un fichier (`SNIFF_HEADER_BYTES` au plus, moins si le fichier est plus court ;
+ * pure, sans lecture) : limite de taille du genre reconnu, ou l'erreur à rendre aussitôt. Partagée par l'envoi en une
+ * requête et par le premier morceau d'un envoi reprenable.
+ */
+export function uploadSizeLimit(header: Buffer, rules: UploadRules): number | Error {
+  const mimeType = detectMimeType(header.subarray(0, SNIFF_HEADER_BYTES))
+  const candidates = mimeType ? possibleMimeTypes(mimeType).filter(type => rules.acceptedTypes.includes(type)) : []
+  if (candidates.length === 0) return mediaError(415, 'UNSUPPORTED_TYPE', { accepted: [...rules.acceptedTypes] })
+  const expected = rules.expectedKind
+  const sameKind = expected ? candidates.filter(type => mediaKindForMime(type) === expected) : candidates
+  if (sameKind.length === 0) return mediaError(422, 'KIND_MISMATCH')
+  return Math.max(...sameKind.map(type => rules.maxSizeFor(type)))
+}
+
+/**
  * Lit la suite d'un corps refusé sans l'écrire : la réponse part aussitôt et la connexion reste
  * utilisable (une connexion fermée avec des données non lues est souvent vue par le client comme une
  * erreur réseau, sans la réponse). Coupée au-delà de `maxBytes` ou après 60 s sans donnée.
  */
-function drainRequest(request: IncomingMessage, maxBytes: number): void {
+export function drainRequest(request: IncomingMessage, maxBytes: number): void {
   // Corps déjà entièrement reçu (fichier refusé plus court que l'en-tête examiné) : rien à attendre. Un
   // minuteur armé ici ne serait jamais arrêté et couperait plus tard la connexion, réutilisée entre-temps.
   if (request.complete || request.readableEnded) {
@@ -221,16 +236,10 @@ async function receive(event: H3Event, rules: UploadRules): Promise<ReceivedUplo
         const header: Buffer[] = []
         let headerLength = 0
         const decide = (): Error | null => {
-          const mimeType = detectMimeType(Buffer.concat(header).subarray(0, SNIFF_HEADER_BYTES))
+          const decision = uploadSizeLimit(Buffer.concat(header), rules)
           header.length = 0
-          const candidates = mimeType ? possibleMimeTypes(mimeType).filter(type => rules.acceptedTypes.includes(type)) : []
-          if (candidates.length === 0) {
-            return mediaError(415, 'UNSUPPORTED_TYPE', { accepted: [...rules.acceptedTypes] })
-          }
-          const expected = rules.expectedKind
-          const sameKind = expected ? candidates.filter(type => mediaKindForMime(type) === expected) : candidates
-          if (sameKind.length === 0) return mediaError(422, 'KIND_MISMATCH')
-          limit = Math.max(...sameKind.map(type => rules.maxSizeFor(type)))
+          if (decision instanceof Error) return decision
+          limit = decision
           return null
         }
         const meter = new Transform({

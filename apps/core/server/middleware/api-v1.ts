@@ -25,8 +25,8 @@ const PUBLIC_PATHS = new Set(['/api/v1/openapi.json', '/api/v1/errors'])
 /** Signal des composants (AN-3) : `POST /api/v1/projects/:projectId/events`. */
 const SIGNAL_PATH = /^\/api\/v1\/projects\/[^/]+\/events\/?$/
 const ALLOW_METHODS = 'GET, HEAD, POST, PATCH, PUT, DELETE'
-const ALLOW_HEADERS = 'Authorization, Content-Type, If-None-Match'
-const EXPOSE_HEADERS = 'ETag, Location, RateLimit, RateLimit-Policy, Retry-After, X-Request-Id'
+const ALLOW_HEADERS = 'Authorization, Content-Type, If-None-Match, Upload-Complete, Upload-Offset'
+const EXPOSE_HEADERS = 'ETag, Location, RateLimit, RateLimit-Policy, Retry-After, Upload-Complete, Upload-Limit, Upload-Offset, X-Request-Id'
 
 /** Identifiant de projet de l'URL, ou null s'il est mal encodé (`%`) : aucun projet, traité comme un inconnu. */
 function decodeProjectId(value: string): string | null {

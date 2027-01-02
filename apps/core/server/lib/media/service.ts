@@ -163,6 +163,8 @@ export interface UploadOptions {
 export interface CreateMediaOptions extends UploadOptions {
   /** Étiquettes déjà vérifiées (`resolveTags`), posées avant la notification des webhooks. */
   tagIds?: readonly string[]
+  /** Identifiant réservé (`newMediaId`, envoi reprenable) : une seconde création lève une violation d'unicité. */
+  id?: string
 }
 
 /** Auteur d'une création (webhooks, `data.actor`) d'après sa provenance : identifiant d'API, sinon compte. */
@@ -671,6 +673,7 @@ export async function createMedia(
   const analyzed = await analyzeUpload(upload, options)
   const storage = await useMediaStorage()
   const stored = await storeOriginal(upload, analyzed)
+  let recorded = false
   try {
     const prisma = await usePrisma()
     const title = input.title ?? null
@@ -679,6 +682,7 @@ export async function createMedia(
     const processing = await processesFile(data)
     const created = await prisma.media.create({
       data: {
+        ...(options.id ? { id: options.id } : {}),
         ...data,
         ...mediaSearchColumns({ originalName: upload.filename, title, altText }),
         projectId: projectIdOf(space),
@@ -695,6 +699,7 @@ export async function createMedia(
       },
       include: MEDIA_INCLUDE,
     })
+    recorded = true
     // Pochette d'un son (A1-2) : affiche du nouveau média, sans nouvelle version (aucun dérivé n'existe).
     const covered = Boolean(stored.cover && await attachCover(created, stored.cover))
     const tagIds = options.tagIds ?? []
@@ -707,7 +712,8 @@ export async function createMedia(
     return result
   }
   catch (error) {
-    await storage.delete(stored.key)
+    // Média déjà enregistré (panne sur ses étiquettes, ses événements) : il garde son fichier.
+    if (!recorded) await storage.delete(stored.key)
     throw error
   }
 }

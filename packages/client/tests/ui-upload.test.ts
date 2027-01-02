@@ -35,6 +35,7 @@ const rules: UploadRules = {
     { mimeType: 'video/mp2t', extension: 'ts', kind: 'video', maxSize: 5000, converted: true },
   ],
   remaining: null,
+  resumable: { chunkSize: 16 * 1024 * 1024 },
   visibility: null,
   folderId: null,
 }

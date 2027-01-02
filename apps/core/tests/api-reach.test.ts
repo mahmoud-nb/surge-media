@@ -205,6 +205,11 @@ const CLASSIFIED: Record<string, 'media' | 'folders' | 'tags' | 'refused' | stri
   'projects/[projectId]/media/[mediaId]/tracks/index.post': 'media',
   'projects/[projectId]/media/[mediaId]/tracks/[trackId].patch': 'media',
   'projects/[projectId]/media/[mediaId]/tracks/[trackId].delete': 'media',
+  'projects/[projectId]/uploads/index.post': 'media',
+  'projects/[projectId]/uploads/[uploadId].get': 'envoi de l\'appelant seulement, dossier contrôlé à l\'ouverture',
+  'projects/[projectId]/uploads/[uploadId].head': 'envoi de l\'appelant seulement, dossier contrôlé à l\'ouverture',
+  'projects/[projectId]/uploads/[uploadId].patch': 'envoi de l\'appelant seulement, dossier contrôlé à l\'ouverture',
+  'projects/[projectId]/uploads/[uploadId].delete': 'envoi de l\'appelant seulement, dossier contrôlé à l\'ouverture',
 }
 
 const API_DIR = fileURLToPath(new URL('../server/api/v1', import.meta.url))
