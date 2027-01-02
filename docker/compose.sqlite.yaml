@@ -20,6 +20,8 @@ services:
       NUXT_BOOTSTRAP_ADMIN_PASSWORD: ${NUXT_BOOTSTRAP_ADMIN_PASSWORD:-}
       # Traitement des vidéos par ffmpeg (image complète, pas « -slim ») : off | embedded
       NUXT_VIDEO_PROCESSING: ${NUXT_VIDEO_PROCESSING:-off}
+      # Authentification unique (setup.md, § 7.18) : secret client, si vous ne le voulez pas en base. Facultatif.
+      NUXT_SSO_CLIENT_SECRET: ${NUXT_SSO_CLIENT_SECRET:-}
       # Supervision (setup.md, § 14) : journaux « json », traces OpenTelemetry « on » et adresse du collecteur.
       NUXT_LOG_FORMAT: ${NUXT_LOG_FORMAT:-text}
       NUXT_TRACING_ENABLED: ${NUXT_TRACING_ENABLED:-off}

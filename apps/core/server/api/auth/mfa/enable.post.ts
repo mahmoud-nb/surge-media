@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
   await clearMfaSetup(event)
   if (fromLogin) {
     await clearMfaChallenge(event)
-    await startSession(event, user)
+    await startPasswordSession(event, user)
   }
   event.context.authUser = user
   await recordAudit(event, { action: 'user.mfa_enabled', targetType: 'user', targetId: user.id, data: { label: user.email } })

@@ -90,9 +90,10 @@ In every case, outputs are capped (4,096 px by default), images are never upscal
 
 - Passwords hashed with **argon2id**; sessions stored server-side and revocable by an administrator.
 - **Two-factor authentication (TOTP)**: each account turns it on from **My account** with any authenticator app and receives ten single-use recovery codes. Administrators can require it for administrators or for everyone (**Settings › Security**). Secrets are encrypted in the database; every change is recorded in the audit log and reported to the account holder by email. The server operator can reset it from the command line (`surge-media user mfa-reset`).
-- **Sudo mode**: sensitive actions ask for the password again (valid for 10 minutes), such as creating a secret key or a personal token, changing project members, changing a user's role or status, issuing a password link, or deleting an account or a project. Users can mark a device as trusted.
+- **[Single sign-on](../single-sign-on/)** (Business plan and above): your teams sign in with their company account through OpenID Connect. Passwords can then be reserved for emergency accounts.
+- **Sudo mode**: sensitive actions ask for the password again (valid for 10 minutes), such as creating a secret key or a personal token, changing project members, changing a user's role or status, issuing a password link, or deleting an account or a project. People who sign in without a password confirm at their identity provider. Users can mark a device as trusted.
 - Login and password confirmation are rate-limited, even when many attempts arrive at once; repeated failures lock further attempts temporarily.
-- Invitations and password resets use single-use, expiring links.
+- Invitations and password resets use single-use, expiring links. If the last administrator forgets their password, the server operator creates a link with `surge-media user password-link`.
 
 ## Audit log
 
@@ -105,6 +106,10 @@ Administrators get a searchable **audit log** of sensitive actions (project and 
 - Request bodies are size- and time-limited; uploads that stall without sending data are cut off.
 - Behind a reverse proxy, `NUXT_TRUST_PROXY` makes limits and logs use the real client IP.
 
+## Database connection
+
+SurgeMedia can require an encrypted connection (TLS) to PostgreSQL, MySQL and MariaDB. It then checks the certificate and the host name of the database, and refuses to connect rather than send anything in clear text. Private certificate authorities are supported. It is up to you to turn it on, in `DATABASE_URL`: see the [installation guide](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#81-encrypted-connection-tls).
+
 ## Supply chain
 
 - Dependencies are audited on every change, every Monday and before every release. The Docker image is scanned for known vulnerabilities before it is published, and a high or critical issue in what is shipped blocks the release, unless a written, time-limited exception explains why it does not apply.
@@ -113,5 +118,6 @@ Administrators get a searchable **audit log** of sensitive actions (project and 
 
 ## Related
 
+- [Single sign-on (SSO)](../single-sign-on/)
 - [Roles and responsibilities](../roles/)
 - [Architecture & APIs](../architecture/)

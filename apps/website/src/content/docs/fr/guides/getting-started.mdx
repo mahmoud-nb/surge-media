@@ -129,6 +129,7 @@ La page **Documentation de l’API** de l’administration génère ce fichier `
 ## Passer en production
 
 - **Votre domaine et TLS** : placez SurgeMedia derrière votre mandataire inverse (Nginx, Caddy, Traefik…) sur un domaine comme `media.votre-entreprise.fr`, et renseignez-le dans `NUXT_SITE_URL`. Derrière un mandataire, réglez `NUXT_TRUST_PROXY` pour que les limites de débit et le journal d’audit voient les vraies adresses IP des clients.
+- **Connexion chiffrée à la base** : si la base est sur un autre réseau ou gérée par un fournisseur, terminez `DATABASE_URL` par `?sslmode=verify-full` (PostgreSQL) ou `?ssl=true` (MySQL, MariaDB). Le [guide d’installation](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#81-encrypted-connection-tls) (en anglais) traite les autorités de certification privées et l’option à ajouter jusqu’à la version 0.6.0.
 - **Un CDN devant `/m/`** (facultatif) : les médias publics sont servis avec des en-têtes de cache immuables.
 - **Sauvegardes** : sauvegardez ensemble la base de données et le stockage des médias (avec Docker, le volume `/app/data` contient les deux pour SQLite et le stockage local).
 - **Mises à jour** : `npm install @surge-media/core@latest` puis `npx surge-media db migrate`, ou récupérez la nouvelle image Docker (les migrations s’exécutent alors au démarrage).

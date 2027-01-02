@@ -45,6 +45,8 @@ export const updateUserSchema = z.object({
   name: userNameSchema,
   role: roleSchema,
   isActive: z.boolean(),
+  /** Compte de secours : garde la connexion par mot de passe quand elle est réservée à ces comptes (SSO). */
+  emergencyLogin: z.boolean(),
 }).partial()
 export type UpdateUserInput = z.input<typeof updateUserSchema>
 

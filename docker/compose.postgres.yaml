@@ -16,6 +16,8 @@ x-surge-media: &surge-media
     NUXT_BOOTSTRAP_ADMIN_PASSWORD: ${NUXT_BOOTSTRAP_ADMIN_PASSWORD:-}
     # Vidéos traitées par le service « worker » ; les deux services reçoivent les mêmes variables.
     NUXT_VIDEO_PROCESSING: external
+    # Authentification unique (setup.md, § 7.18) : secret client, si vous ne le voulez pas en base. Facultatif.
+    NUXT_SSO_CLIENT_SECRET: ${NUXT_SSO_CLIENT_SECRET:-}
     # Supervision (setup.md, § 14) : journaux « json », traces OpenTelemetry « on » et adresse du collecteur.
     NUXT_LOG_FORMAT: ${NUXT_LOG_FORMAT:-text}
     NUXT_TRACING_ENABLED: ${NUXT_TRACING_ENABLED:-off}

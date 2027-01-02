@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { cancel, confirm, intro, isCancel, log, outro } from '@clack/prompts'
+import { cancel, intro, log, outro } from '@clack/prompts'
 import { ANALYTICS_TABLES, parseDayIso, purgeBounds } from '../shared/utils/analytics'
 import type { CliContext } from './database'
 import { openInstanceSqlClient } from './lib/instance-sql'
+import { confirmed } from './lib/prompt'
 import type { SqlClient } from './lib/sql-client'
 
 /**
@@ -46,13 +47,7 @@ export async function runStatsPurge(ctx: CliContext, args: { before?: string, al
     }
 
     log.info(args.all ? t('statsPurge.summaryAll', { count }) : t('statsPurge.summaryBefore', { count, before: args.before!.trim() }))
-    if (!args.yes) {
-      const confirmed = await confirm({ message: t('statsPurge.confirm'), initialValue: false })
-      if (isCancel(confirmed) || !confirmed) {
-        cancel(t('cancelled'))
-        return
-      }
-    }
+    if (!args.yes && !await confirmed(ctx, t('statsPurge.confirm'))) return
 
     let deleted = 0
     const now = new Date()

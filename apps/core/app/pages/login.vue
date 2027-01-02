@@ -3,9 +3,12 @@
  * Connexion en étapes : mot de passe, puis, si le compte a la double authentification, code de
  * l'application ou code de secours ; si la politique l'exige d'un compte qui ne l'a pas, configuration
  * de l'application et codes de secours avant d'entrer (server/utils/mfa.ts). Le focus va au titre de
- * chaque nouvelle étape. En mode démo, les comptes de démonstration sont affichés sous le formulaire, avec un
- * bouton qui le remplit.
+ * chaque nouvelle étape. Fournisseur d'identité (SSO) en service : son bouton d'abord, puis le mot de passe, replié
+ * s'il est réservé aux comptes de secours ; un parcours refusé y revient avec `?sso=<code>`, et la déconnexion d'une
+ * session ouverte par le fournisseur avec `?signedOut=sso` (la sienne reste ouverte). En mode démo, les comptes de
+ * démonstration sont affichés sous le formulaire, avec un bouton qui le remplit.
  */
+import { LogIn } from '@lucide/vue'
 import { loginSchema, type LoginInput } from '#shared/schemas/auth'
 import { normalizeTotpCode } from '#shared/utils/mfa'
 
@@ -30,6 +33,39 @@ const serverError = ref<string>()
 const submitting = ref(false)
 const demo = useDemoInfo()
 
+// ─── Fournisseur d'identité (SSO) ────────────────────────────────────────────
+
+const { data: sso } = await useFetch('/api/auth/sso')
+const { resultCode, resultMessage } = useSso()
+const emergencyOnly = computed(() => sso.value?.passwordLogin === 'emergency')
+const passwordOpen = ref(!emergencyOnly.value)
+
+/** Départ chez le fournisseur ; `switchAccount` : sans reprendre le compte déjà ouvert chez lui. */
+function ssoStart(switchAccount = false): string {
+  const redirect = safeAdminRedirect(route.query.redirect)
+  const query = new URLSearchParams({ ...(redirect === '/admin' ? {} : { redirect }), ...(switchAccount ? { switchAccount: 'true' } : {}) }).toString()
+  return `/api/auth/sso/start${query && `?${query}`}`
+}
+
+const ssoError = computed(() => {
+  const code = resultCode()
+  if (!code) return null
+  // Mot de passe réservé aux comptes de secours : « connectez-vous avec votre mot de passe » serait un conseil inutile.
+  if (code === 'link_required' && emergencyOnly.value) return t('sso.login.linkRestricted', { name: sso.value?.name ?? t('sso.provider') })
+  return resultMessage(code, sso.value?.name)
+})
+
+// Message déjà dans la page au chargement : le focus le fait lire, et montre où on en est.
+onMounted(() => {
+  if (ssoError.value) document.getElementById('login-sso-error')?.focus()
+})
+
+async function togglePassword() {
+  passwordOpen.value = !passwordOpen.value
+  await nextTick()
+  if (passwordOpen.value) document.getElementById(FIELD_IDS.email)?.focus()
+}
+
 /** Mode démo : remplit le formulaire avec un compte de démonstration, puis place le focus sur « Se connecter ». */
 function fillDemoAccount(account: { email: string, password: string }) {
   form.email = account.email
@@ -44,6 +80,7 @@ function fillDemoAccount(account: { email: string, password: string }) {
 const notice = computed(() => {
   if (route.query.passwordSet === '1') return { variant: 'success' as const, message: t('login.notices.passwordSet') }
   if (route.query.expired === '1') return { variant: 'info' as const, message: t('login.notices.expired') }
+  if (route.query.signedOut === 'sso' && sso.value?.active) return { variant: 'info' as const, message: t('sso.login.signedOut', { name: sso.value.name }) }
   return null
 })
 
@@ -187,11 +224,40 @@ function onEnabled(result: { recoveryCodes: string[] }) {
           <UiAlert v-if="serverError" variant="error" live="assertive" class="mt-6">
             {{ serverError }}
           </UiAlert>
+          <UiAlert v-else-if="ssoError" id="login-sso-error" tabindex="-1" variant="error" class="mt-6 outline-none">
+            {{ ssoError }}
+          </UiAlert>
           <UiAlert v-else-if="notice" :variant="notice.variant" live="polite" class="mt-6">
             {{ notice.message }}
           </UiAlert>
 
-          <form class="mt-6 grid gap-5" novalidate @submit.prevent="onSubmit">
+          <div v-if="sso?.active" class="mt-6 grid gap-5">
+            <div class="grid gap-2">
+              <UiButton :to="ssoStart()" external size="lg" class="h-auto min-h-12 w-full py-2 text-center whitespace-normal">
+                <LogIn aria-hidden="true" />
+                {{ t('sso.login.button', { name: sso.name }) }}
+              </UiButton>
+              <UiButton :to="ssoStart(true)" external variant="ghost" size="sm" class="h-auto min-h-8 justify-self-center py-1 text-center whitespace-normal">
+                {{ t('sso.login.switchAccount', { name: sso.name }) }}
+              </UiButton>
+            </div>
+            <UiButton
+              v-if="emergencyOnly"
+              variant="ghost"
+              size="sm"
+              class="h-auto min-h-8 justify-self-center py-1 whitespace-normal"
+              :aria-expanded="passwordOpen"
+              aria-controls="login-form"
+              @click="togglePassword"
+            >
+              {{ t('sso.login.emergency') }}
+            </UiButton>
+            <p v-else class="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+              {{ t('sso.login.or') }}
+            </p>
+          </div>
+
+          <form v-show="passwordOpen" id="login-form" class="grid gap-5" :class="sso?.active ? 'mt-5' : 'mt-6'" novalidate @submit.prevent="onSubmit">
             <p class="text-sm text-muted-foreground">
               {{ t('form.requiredNote') }}
             </p>
@@ -220,7 +286,7 @@ function onEnabled(result: { recoveryCodes: string[] }) {
               />
             </UiFormField>
 
-            <UiButton id="login-submit" type="submit" size="lg" class="mt-1 w-full" :loading="submitting">
+            <UiButton id="login-submit" type="submit" size="lg" :variant="sso?.active ? 'outline' : 'primary'" class="mt-1 w-full" :loading="submitting">
               {{ t('login.submit') }}
             </UiButton>
             <p class="sr-only" role="status">
@@ -229,7 +295,7 @@ function onEnabled(result: { recoveryCodes: string[] }) {
           </form>
 
           <p class="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
-            {{ t('login.noAccount') }}
+            {{ emergencyOnly ? t('sso.login.noAccount') : t('login.noAccount') }}
           </p>
         </template>
 

@@ -5,6 +5,7 @@
  * globaux (utilisables dans tous les projets) et bornes du serveur (variables d'environnement).
  * Section « Traitement des vidéos et des sons » (phase D3, audio A2) : état en lecture seule (variables NUXT_VIDEO_*
  * et NUXT_AUDIO_RENDITION), processus de travail, tâches, et « Traiter les médias existants ».
+ * Section « Authentification unique (SSO) » (ancre #sso, liens du tableau de bord) : fournisseur d'identité, essai, activation.
  * Section « Statistiques » (ancre #analytics) : réglages et effacement des statistiques de diffusion.
  * Section « Licence » (ancre #license, liens du tableau de bord) : licence commerciale et identifiant
  * de l'installation.
@@ -41,6 +42,18 @@ useSeoMeta({ title: () => t('settings.meta.title') })
         </p>
       </div>
       <AdminSecuritySettings />
+    </section>
+
+    <section id="sso" aria-labelledby="settings-sso-title" class="mt-12 grid scroll-mt-6 gap-4">
+      <div class="grid max-w-3xl gap-1">
+        <h2 id="settings-sso-title" class="text-xl font-semibold text-foreground">
+          {{ t('sso.settings.title') }}
+        </h2>
+        <p class="text-sm text-muted-foreground">
+          {{ t('sso.settings.description') }}
+        </p>
+      </div>
+      <AdminSsoSettings />
     </section>
 
     <section aria-labelledby="settings-video-processing-title" class="mt-12 grid gap-4">

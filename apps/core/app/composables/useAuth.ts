@@ -30,9 +30,9 @@ export function useAuth() {
   }
 
   async function logout(): Promise<void> {
-    await $fetch('/api/auth/logout', { method: 'POST' })
+    const { providerSession } = await $fetch('/api/auth/logout', { method: 'POST' })
     await refreshSession()
-    await navigateTo('/login')
+    await navigateTo({ path: '/login', query: providerSession ? { signedOut: 'sso' } : {} })
   }
 
   return { loggedIn, user, role, permissions, loggedInAt, can, login, logout, refresh: refreshSession }

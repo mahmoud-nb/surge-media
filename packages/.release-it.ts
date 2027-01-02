@@ -126,7 +126,11 @@ export default {
       'pnpm packages:build',
       'node packages/scripts/pack-smoke.mjs',
     ],
-    'after:bump': 'node packages/scripts/set-version.mjs ${version}',
+    'after:bump': [
+      'node packages/scripts/set-version.mjs ${version}',
+      // Sans lui, l'en-tête du CHANGELOG est écrit deux fois sous Windows.
+      'node packages/scripts/changelog-eol.mjs packages/CHANGELOG.md',
+    ],
     'after:release': 'echo "libs-v${version} : publiez la release GitHub pour lancer la publication npm des librairies."',
   },
 } satisfies Config

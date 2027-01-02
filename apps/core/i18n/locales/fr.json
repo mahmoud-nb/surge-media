@@ -1615,7 +1615,19 @@
     "incorrect": "Mot de passe incorrect.",
     "tooManyAttempts": "Trop d'essais. Réessayez dans {minutes} min.",
     "trustDevice": "Faire confiance à cet appareil pendant {days} jour | Faire confiance à cet appareil pendant {days} jours",
-    "trustDeviceHint": "Les actions sensibles ne redemanderont plus votre mot de passe dans ce navigateur. Ne cochez pas cette case sur un ordinateur partagé."
+    "trustDeviceHint": "Les actions sensibles ne redemanderont plus votre mot de passe dans ce navigateur. Ne cochez pas cette case sur un ordinateur partagé.",
+    "sso": {
+      "title": "Confirmez votre identité",
+      "trustDeviceHint": "Les actions sensibles ne demanderont plus de confirmation dans ce navigateur. Ne cochez pas cette case sur un ordinateur partagé.",
+      "description": "Cette action est sensible. Identifiez-vous de nouveau avec {name} pour continuer ; ce ne sera plus demandé pendant 10 minutes.",
+      "impossible": "Cette action est sensible, mais votre compte n'a actuellement aucun moyen de confirmer votre identité : ni mot de passe, ni connexion par le fournisseur. Demandez un lien de mot de passe à un administrateur.",
+      "alternative": "Vous pouvez aussi confirmer sans mot de passe :",
+      "confirm": "Confirmer avec {name}",
+      "waiting": "Identifiez-vous dans la fenêtre de {name}. Votre action reprendra d'elle-même.",
+      "reopen": "Rouvrir la fenêtre",
+      "blocked": "Votre navigateur a bloqué la fenêtre.",
+      "openTab": "Continuer dans un nouvel onglet"
+    }
   },
   "scopes": {
     "project": {
@@ -2053,7 +2065,10 @@
         "mfa_disabled": "Double authentification désactivée",
         "mfa_reset": "Double authentification réinitialisée",
         "mfa_recovery_used": "Code de secours utilisé",
-        "mfa_recovery_regenerated": "Codes de secours régénérés"
+        "mfa_recovery_regenerated": "Codes de secours régénérés",
+        "sso_linked": "Compte relié au fournisseur d'identité",
+        "sso_unlinked": "Compte délié du fournisseur d'identité",
+        "emergency_login": "Connexion d'un compte de secours"
       },
       "preset": {
         "created": "Préréglage créé",
@@ -3280,6 +3295,12 @@
         "message": "Message d'essai : les alertes d'exploitation arrivent bien ici."
       }
     },
+    "emergencyLogin": {
+      "subject": "{app} : connexion du compte de secours {account}",
+      "heading": "Compte de secours utilisé",
+      "intro": "Le compte de secours {account} s'est connecté par mot de passe le {date}, alors que la connexion passe normalement par votre fournisseur d'identité.",
+      "next": "Si cette connexion n'était pas prévue, désactivez ce compte sans attendre et consultez le journal d'audit."
+    },
     "credentialExpiring": {
       "subject": "{app} : « {name} » expire bientôt",
       "subjectMany": "{app} : {count} identifiants d'API expirent bientôt",
@@ -3965,6 +3986,332 @@
       "expiring": "Elle expire le {date}.",
       "grace": "Elle a expiré le {date} ; les fonctions payantes restent actives jusqu'au {end}.",
       "expired": "Elle a expiré le {date} ; les fonctions payantes sont désactivées."
+    }
+  },
+  "sso": {
+    "provider": "votre fournisseur d'identité",
+    "login": {
+      "button": "Se connecter avec {name}",
+      "switchAccount": "Utiliser un autre compte {name}",
+      "signedOut": "Votre session SurgeMedia est fermée, mais celle de {name} peut rester ouverte dans ce navigateur. Sur un ordinateur partagé, fermez-la aussi.",
+      "or": "ou avec votre mot de passe",
+      "emergency": "Compte de secours : utiliser un mot de passe",
+      "noAccount": "Pas d'accès ? Adressez-vous à un administrateur de votre organisation.",
+      "linkRestricted": "Un compte existe déjà avec cette adresse, mais il n'est pas relié à {name}. Adressez-vous à un administrateur."
+    },
+    "done": {
+      "title": "Identité confirmée",
+      "failedTitle": "Confirmation impossible",
+      "close": "Vous pouvez fermer cette fenêtre et revenir à SurgeMedia : votre action reprend.",
+      "failedClose": "Fermez cette fenêtre, puis réessayez depuis SurgeMedia."
+    },
+    "results": {
+      "confirmed": "Votre identité est confirmée.",
+      "linked": "Votre compte est relié. Vous pouvez maintenant vous connecter avec {name}.",
+      "tested": "Essai terminé.",
+      "unavailable": "La connexion avec {name} n'est pas disponible. Utilisez votre mot de passe, ou prévenez un administrateur.",
+      "expired": "La connexion a pris trop de temps, ou a commencé dans un autre navigateur. Recommencez.",
+      "denied": "Connexion annulée, ou refusée par {name}. Si vous n'avez rien annulé, demandez l'accès à votre service informatique.",
+      "provider_error": "Aucune réponse valable de {name}. Réessayez dans un instant ; si cela continue, prévenez un administrateur.",
+      "rate_limited": "Trop de tentatives. Réessayez dans quelques minutes.",
+      "domain_refused": "Votre adresse e-mail n'appartient pas à un domaine autorisé. Vérifiez que vous utilisez votre compte professionnel.",
+      "email_unverified": "Votre adresse e-mail manque ou n'est pas certifiée par {name} : la connexion est refusée. Adressez-vous à votre service informatique.",
+      "no_account": "Aucun compte SurgeMedia ne correspond à votre identité. Demandez une invitation à un administrateur.",
+      "link_required": "Un compte existe déjà avec cette adresse. Connectez-vous avec votre mot de passe, puis reliez-le depuis « Mon compte ».",
+      "account_inactive": "Ce compte est désactivé. Adressez-vous à un administrateur.",
+      "no_role": "Aucun de vos groupes ne donne accès à SurgeMedia. Adressez-vous à un administrateur.",
+      "identity_taken": "Impossible de relier : cette identité sert déjà à un autre compte, ou votre compte est déjà relié à une autre.",
+      "identity_mismatch": "L'identité utilisée n'est pas celle qui est reliée à votre compte. Recommencez avec la bonne.",
+      "reauth_unproven": "La nouvelle identification n'est pas prouvée par {name}. Réessayez ; si cela continue, prévenez un administrateur.",
+      "signed_out": "Votre session a pris fin. Reconnectez-vous, puis recommencez."
+    },
+    "unavailable": {
+      "demo": "En démo, la connexion par un fournisseur d'identité est coupée.",
+      "not_configured": "Aucun fournisseur d'identité n'est enregistré.",
+      "site_url": "L'adresse publique de cette installation (NUXT_SITE_URL) n'est pas configurée : le fournisseur ne saurait pas où renvoyer les utilisateurs.",
+      "license": "Aucune licence en vigueur ne couvre cette fonction, et l'usage déclaré n'est pas « Évaluation ».",
+      "secret_missing": "Le secret client n'est pas renseigné.",
+      "secret_unreadable": "Le secret client enregistré est illisible : la clé de chiffrement (NUXT_MFA_ENCRYPTION_KEY) manque ou a changé. Saisissez-le de nouveau.",
+      "disabled": "La connexion par le fournisseur d'identité n'est pas activée."
+    },
+    "errors": {
+      "SSO_UNAVAILABLE": "La connexion par le fournisseur d'identité n'est pas disponible.",
+      "SSO_ENCRYPTION_KEY_MISSING": "La clé de chiffrement NUXT_MFA_ENCRYPTION_KEY n'est pas configurée : le secret client ne peut pas être enregistré ici. Configurez-la, ou fournissez le secret par NUXT_SSO_CLIENT_SECRET.",
+      "SSO_ISSUER_INSECURE": "L'adresse du fournisseur doit commencer par https://. http:// n'est accepté que pour un essai entièrement local.",
+      "SSO_PROVIDER_UNREACHABLE": "Le fournisseur d'identité est injoignable.",
+      "SSO_TEST_REQUIRED": "Un essai réussi est exigé. Si la connexion est déjà activée, arrêtez-la d'abord : enregistrez, essayez, puis réactivez.",
+      "SSO_SELF_NOT_LINKED": "Reliez d'abord votre propre compte depuis « Mon compte » : sinon, vous ne pourriez plus vous connecter.",
+      "SSO_EMERGENCY_REQUIRED": "Il faut au moins un compte de secours : un administrateur actif, avec un mot de passe et la double authentification. Il se choisit dans la fiche du compte.",
+      "SSO_EMERGENCY_LAST": "Impossible : ce compte est le dernier compte de secours.",
+      "SSO_ALREADY_LINKED": "Ce compte est déjà relié.",
+      "SSO_NOT_LINKED": "Ce compte n'est pas relié.",
+      "SSO_ONLY_METHOD": "Impossible de délier : c'est le seul moyen de connexion de ce compte.",
+      "SSO_ROLE_MANAGED": "Le rôle de ce compte vient du fournisseur d'identité : il se change chez lui.",
+      "SSO_PASSWORD_RESTRICTED": "La connexion par mot de passe est réservée aux comptes de secours : un lien de mot de passe ne servirait à rien.",
+      "SSO_INVITATION_UNREACHABLE": "Cette personne ne pourrait pas se connecter : adresse hors des domaines autorisés, ou rôle Administrateur."
+    },
+    "failures": {
+      "unreachable": "Le fournisseur n'a pas répondu. Vérifiez son adresse, le réseau et son certificat.",
+      "discovery_invalid": "L'adresse ne mène pas à un fournisseur OpenID Connect valide. Copiez l'adresse « issuer » exacte, sans rien ajouter.",
+      "access_denied": "La connexion a été annulée, ou le fournisseur refuse cette personne. Vérifiez qu'elle a accès à l'application chez lui.",
+      "authorization_error": "Le fournisseur a refusé la demande. Vérifiez l'adresse de retour déclarée et les portées.",
+      "client_refused": "L'identifiant client ou le secret client est refusé.",
+      "code_refused": "Le fournisseur a refusé le code de connexion. Vérifiez l'adresse de retour, puis réessayez.",
+      "token_rejected": "Le jeton reçu n'est pas valable. Réessayez une fois ; si cela continue, vérifiez l'adresse du fournisseur, l'identifiant client et l'heure des deux serveurs.",
+      "userinfo_failed": "Le fournisseur n'a pas donné les informations de la personne."
+    },
+    "refusals": {
+      "hosted_domain": "elle n'appartient pas à une organisation Google autorisée",
+      "domain": "son adresse n'est pas dans un domaine autorisé",
+      "email_missing": "le fournisseur n'a pas transmis d'adresse e-mail",
+      "email_unverified": "son adresse n'est pas certifiée par le fournisseur",
+      "account_inactive": "son compte SurgeMedia est désactivé",
+      "admin_account": "un compte administrateur existe avec cette adresse, et doit être relié par son titulaire depuis « Mon compte »",
+      "other_identity": "le compte de cette adresse est relié à une autre identité, qu'un administrateur doit d'abord délier",
+      "no_account": "aucun compte n'a cette adresse, et la création automatique est arrêtée",
+      "create_group": "aucun de ses groupes ne permet la création d'un compte",
+      "groups_missing": "le fournisseur n'a pas transmis ses groupes",
+      "groups_overage": "elle a trop de groupes : le fournisseur ne les a pas transmis. Utilisez des rôles d'application, ou limitez les groupes envoyés",
+      "role_unmatched": "aucun de ses groupes ne correspond à un rôle"
+    },
+    "validation": {
+      "issuer": "Saisissez une adresse complète, qui commence par https://, sans paramètre.",
+      "sharedTenant": "Cette adresse est ouverte à toutes les organisations de Microsoft. Utilisez celle de votre locataire : https://login.microsoftonline.com/VOTRE-LOCATAIRE/v2.0.",
+      "scope": "Une portée ne contient ni espace ni guillemet.",
+      "offline": "« offline_access » n'est pas acceptée : SurgeMedia ne garde aucun jeton du fournisseur.",
+      "domain": "Saisissez des domaines comme exemple.fr, sans « www » ni adresse complète.",
+      "googleDomain": "Avec Google, indiquez au moins un domaine : sinon, tout compte Google pourrait entrer.",
+      "groupsClaim": "Indiquez où lire les groupes, par exemple groups.",
+      "roleMapping": "Ajoutez au moins une correspondance entre un groupe et un rôle.",
+      "createCondition": "Limitez la création automatique : indiquez un domaine autorisé, un groupe, ou des rôles donnés par le fournisseur."
+    },
+    "settings": {
+      "title": "Authentification unique (SSO)",
+      "description": "Vos utilisateurs se connectent à l'administration avec leur compte d'entreprise (OpenID Connect) : Microsoft Entra ID, Google Workspace, Okta, Keycloak…",
+      "loadError": "Impossible de charger ces réglages.",
+      "state": {
+        "title": "État de la connexion",
+        "active": "Active",
+        "broken": "Hors service",
+        "off": "Arrêtée",
+        "none": "Non réglée",
+        "activeText": "La page de connexion propose {name}.",
+        "password": {
+          "all": "Le mot de passe reste possible pour tous les comptes.",
+          "emergency": "Le mot de passe est réservé aux comptes de secours."
+        },
+        "brokenTitle": "La connexion par le fournisseur d'identité ne fonctionne plus",
+        "brokenText": "En attendant, le mot de passe est accepté pour tous les comptes.",
+        "offText": "Les réglages sont enregistrés. Faites un essai, puis activez la connexion.",
+        "noneText": "Déclarez SurgeMedia chez votre fournisseur avec l'adresse de retour ci-dessous, puis remplissez les réglages.",
+        "linked": "Comptes reliés",
+        "linkedCount": "Aucun compte | {count} compte | {count} comptes",
+        "tested": "Dernier essai réussi",
+        "neverTested": "Aucun pour ces réglages"
+      },
+      "evaluationTitle": "Authentification unique en évaluation",
+      "evaluation": "Elle fonctionne sans licence parce que l'usage déclaré est « Évaluation ». Une licence Business est nécessaire en production.",
+      "licenseTitle": "Une licence est nécessaire pour activer cette fonction",
+      "license": "Elle fait partie de l'offre Business. Pour l'essayer gratuitement et sans clé, déclarez l'usage « Évaluation ».",
+      "licenseLink": "Licence et usage déclaré",
+      "otherHostTitle": "Vous n'êtes pas à l'adresse publique de SurgeMedia",
+      "otherHost": "Vous utilisez {here}, mais le fournisseur renverra vers {site} (NUXT_SITE_URL). Ouvrez SurgeMedia à cette adresse pour faire l'essai.",
+      "redirectUri": "Adresse de retour à déclarer chez le fournisseur",
+      "redirectUriHint": "Application web « confidentielle », avec un secret client. Certains fournisseurs disent « redirect URI » ou « callback URL ».",
+      "providerTitle": "Fournisseur d'identité",
+      "name": "Nom affiché",
+      "nameHint": "Sur le bouton « Se connecter avec… ». Par exemple : Microsoft, ou le nom de votre entreprise.",
+      "issuer": "Adresse du fournisseur (issuer)",
+      "issuerHint": "Par exemple https://login.microsoftonline.com/VOTRE-LOCATAIRE/v2.0, https://accounts.google.com ou https://keycloak.exemple.fr/realms/entreprise.",
+      "clientId": "Identifiant client",
+      "clientIdHint": "Donné par le fournisseur à la création de l'application (« client ID »).",
+      "clientSecret": "Secret client",
+      "clientSecretHint": "Enregistré chiffré, et jamais réaffiché. Il faut le saisir de nouveau si l'adresse ou l'identifiant client change.",
+      "clientSecretKept": "Un secret est enregistré. Laissez vide pour le garder.",
+      "secretFromEnv": "Le secret client vient de la variable NUXT_SSO_CLIENT_SECRET du serveur.",
+      "secretExpiresAt": "Fin du secret client",
+      "secretExpiresAtHint": "Facultatif. Rappel au tableau de bord {days} jours avant : un secret échu bloque toutes les connexions par le fournisseur.",
+      "scopes": "Portées supplémentaires",
+      "scopesHint": "Facultatif, séparées par des espaces. openid, email et profile sont toujours demandées. Exemple : groups (Okta).",
+      "accountsTitle": "Comptes",
+      "accountsText": "Une personne déjà reliée retrouve toujours son compte. Ces réglages décident de la première connexion.",
+      "domains": "Domaines autorisés",
+      "domainsHint": "Un par ligne, par exemple exemple.fr. Un compte existant est relié par son adresse e-mail seulement si elle est dans un de ces domaines. Les administrateurs relient eux-mêmes leur compte.",
+      "trustEmails": "Les adresses de ce fournisseur sont sûres",
+      "trustEmailsHint": "À activer seulement s'il ne certifie pas les adresses (Entra ID, par exemple) et si personne ne peut y modifier la sienne.",
+      "autoCreate": "Créer les comptes automatiquement",
+      "autoCreateHint": "À la première connexion, sans invitation. Le nouveau compte est Éditeur, sauf si le fournisseur donne les rôles.",
+      "createGroups": "Groupes admis à la création",
+      "createGroupsHint": "Facultatif, un par ligne. Seuls les membres d'un de ces groupes peuvent alors obtenir un compte.",
+      "rolesTitle": "Rôles",
+      "roleModes": {
+        "legend": "Qui donne le rôle ?",
+        "manual": {
+          "label": "Vous, dans SurgeMedia",
+          "description": "Le rôle se règle dans la fiche de chaque compte."
+        },
+        "claim": {
+          "label": "Le fournisseur d'identité",
+          "description": "Le rôle suit les groupes, relus à chaque connexion. Sans groupe reconnu, la connexion est refusée."
+        }
+      },
+      "groupsClaim": "Où lire les groupes",
+      "groupsClaimHint": "Nom de la donnée (« claim ») qui les contient : groups le plus souvent, roles (rôles d'application Entra ID), ou realm_access.roles (Keycloak).",
+      "mapping": {
+        "legend": "Correspondance des rôles",
+        "hint": "Valeur envoyée par le fournisseur : nom du groupe, ou son identifiant avec Entra ID. Si plusieurs lignes correspondent, le rôle le plus élevé l'emporte.",
+        "value": "Groupe",
+        "role": "Rôle",
+        "row": "ligne {number}",
+        "add": "Ajouter une correspondance",
+        "remove": "Retirer la correspondance : {value}"
+      },
+      "securityTitle": "Actions sensibles et mot de passe",
+      "reauth": {
+        "legend": "Actions sensibles",
+        "hint": "Sans mot de passe, une personne confirme les actions sensibles (clés secrètes, rôles, membres…) chez le fournisseur.",
+        "login": {
+          "label": "Nouvelle identification exigée",
+          "description": "Recommandé. Le fournisseur doit prouver que la personne vient de s'identifier."
+        },
+        "round_trip": {
+          "label": "Un nouveau passage suffit",
+          "description": "Pour les fournisseurs qui ne savent pas le prouver, comme Google. Une session déjà ouverte chez lui suffit alors : moins sûr si un ordinateur reste déverrouillé."
+        },
+        "google": "Google ne sait pas imposer une nouvelle identification : les actions sensibles seraient toujours refusées. Choisissez « Un nouveau passage suffit »."
+      },
+      "passwordLogin": {
+        "legend": "Connexion par mot de passe",
+        "all": {
+          "label": "Tous les comptes",
+          "description": "Le mot de passe et le fournisseur sont proposés."
+        },
+        "emergency": {
+          "label": "Comptes de secours seulement",
+          "description": "Les autres passent toujours par le fournisseur. Si la fonction ne peut plus servir, le mot de passe revient pour tous."
+        }
+      },
+      "requirements": {
+        "title": "Avant de réserver le mot de passe aux comptes de secours :",
+        "done": "Fait :",
+        "missing": "À faire :",
+        "selfLinked": "votre propre compte est relié (« Mon compte »)",
+        "emergency": "un compte de secours est prêt : administrateur, avec un mot de passe et la double authentification (réglage dans la fiche du compte)",
+        "unlinkedAdmins": "{count} administrateur n'est pas encore relié : il ne pourrait plus se connecter. | {count} administrateurs ne sont pas encore reliés : ils ne pourraient plus se connecter."
+      },
+      "saved": "Réglages enregistrés.",
+      "savedToTest": "Réglages enregistrés. Faites maintenant un essai, plus bas.",
+      "testTitle": "Essai et activation",
+      "testText": "L'essai vous envoie chez le fournisseur, puis montre ce qu'il a répondu. Il ne crée aucun compte et n'ouvre aucune session. Un essai réussi est exigé avant l'activation.",
+      "dirty": "Des changements ne sont pas enregistrés : enregistrez-les pour continuer.",
+      "test": "Essayer la connexion",
+      "testAgain": "Refaire un essai",
+      "enable": "Activer la connexion",
+      "enabled": "La page de connexion propose maintenant {name}.",
+      "disable": "Arrêter la connexion",
+      "disableTitle": "Arrêter la connexion par le fournisseur d'identité ?",
+      "disableText": "Personne ne pourra plus se connecter avec {name}. Le mot de passe sera accepté pour tous les comptes. Les réglages et les comptes reliés sont gardés.",
+      "disabled": "La connexion avec {name} est arrêtée. Le mot de passe est accepté pour tous les comptes.",
+      "withoutPassword": "{count} compte n'a pas de mot de passe : il lui faudra un lien, à générer dans sa fiche. | {count} comptes n'ont pas de mot de passe : il leur faudra un lien, à générer dans leur fiche.",
+      "remove": "Effacer les réglages",
+      "removeTitle": "Effacer ces réglages ?",
+      "removeText": "Les réglages et le secret client sont effacés, et la connexion par mot de passe revient pour tous. Les comptes restent reliés : ils serviront si vous enregistrez de nouveau le même fournisseur.",
+      "removed": "Réglages effacés."
+    },
+    "test": {
+      "at": "Essai du {date}.",
+      "failed": "L'essai a échoué",
+      "succeeded": "L'essai a réussi",
+      "succeededText": "Le fournisseur a répondu et sa réponse est valable : vous pouvez activer la connexion.",
+      "outcomeTitle": "Si cette personne se connectait maintenant",
+      "outcomes": {
+        "sign-in": "Elle retrouverait le compte {account}, avec le rôle {role}.",
+        "link": "Le compte {account} serait relié, avec le rôle {role}.",
+        "create": "Le compte {account} serait créé, avec le rôle {role}.",
+        "refuse": "Connexion refusée : {reason}."
+      },
+      "warningsTitle": "À vérifier",
+      "warnings": {
+        "roleKept": "Le rôle donné par le fournisseur ne serait pas appliqué : il retirerait le dernier administrateur ou le dernier compte de secours.",
+        "emailUntrusted": "Le fournisseur ne certifie pas l'adresse e-mail : aucun compte ne sera relié ni créé par adresse, sauf si vous activez « Les adresses de ce fournisseur sont sûres ».",
+        "emailMissing": "Aucune adresse e-mail reçue : aucun compte ne sera relié ni créé par adresse.",
+        "noAuthTime": "Le fournisseur ne dit pas quand la personne s'est identifiée : les actions sensibles pourraient être refusées. Essayez-en une ; si elle est refusée, choisissez « Un nouveau passage suffit ».",
+        "groupsMissing": "Aucune donnée « {claim} » reçue : les groupes ne peuvent pas être lus. Ajoutez-les au jeton d'identité chez le fournisseur."
+      },
+      "claims": "Données reçues",
+      "claimsHint": "Visibles par vous seul, effacées au bout d'une heure.",
+      "claimName": "Nom",
+      "claimValue": "Valeur"
+    },
+    "account": {
+      "title": "Authentification unique (SSO)",
+      "description": "Connectez-vous avec {name}, sans mot de passe SurgeMedia.",
+      "on": "Compte relié",
+      "off": "Compte non relié",
+      "since": "Relié le {date}.",
+      "otherEmail": "Adresse connue de {name} : {email}.",
+      "inactive": "Cette connexion n'est pas en service actuellement.",
+      "onlyMethod": "Votre compte ne peut pas être délié : ce serait perdre votre seul moyen de connexion.",
+      "link": "Relier à {name}",
+      "unlink": "Délier",
+      "unlinkTitle": "Délier votre compte ?",
+      "unlinkText": "Vous ne pourrez plus vous connecter avec {name}, seulement avec votre mot de passe. Vos sessions ouvertes restent.",
+      "unlinked": "Votre compte est délié.",
+      "mfaNote": "Votre compte se connecte sans mot de passe : le second facteur est géré par votre fournisseur d'identité."
+    },
+    "users": {
+      "label": "Authentification unique",
+      "linkedOn": "Relié le {date}",
+      "notLinked": "Non relié",
+      "noPassword": "Aucun (connexion par le fournisseur)",
+      "unlink": "Délier du fournisseur d'identité",
+      "unlinkTitle": "Délier ce compte ?",
+      "unlinkText": "{email} ne sera plus reconnu par {name}, et les sessions ouvertes par ce moyen seront fermées. À faire si la personne est partie, si son adresse a été réattribuée ou si son compte a été recréé chez le fournisseur.",
+      "unlinked": "Compte délié. Les sessions ouvertes par le fournisseur sont fermées.",
+      "roleManaged": "Le rôle est donné par {name}, à chaque connexion : il se change chez lui.",
+      "passwordRestricted": "La connexion par mot de passe est réservée aux comptes de secours : cette personne se connecte avec {name}.",
+      "emergency": "Compte de secours",
+      "emergencyHint": "Garde la connexion par mot de passe quand elle est réservée aux comptes de secours. Donnez-lui un mot de passe long et la double authentification : chacune de ses connexions est alors signalée aux administrateurs.",
+      "created": "Le compte {email} a été créé. Aucun lien à transmettre : la personne se connecte avec {name}, depuis la page de connexion.",
+      "createDescription": "Créez le compte : la personne le retrouvera à sa première connexion.",
+      "invitationNote": "Aucun lien ne sera généré : la personne se connecte avec {name}, depuis la page de connexion. Son adresse doit être dans un domaine autorisé.",
+      "adminUnreachable": "Un administrateur ne peut pas être relié automatiquement. Invitez la personne avec un autre rôle, puis changez-le après sa première connexion.",
+      "domainUnreachable": "Cette adresse n'est pas dans un domaine autorisé : la personne ne pourrait pas se connecter."
+    },
+    "dashboard": {
+      "link": "Réglages de l'authentification unique",
+      "secretTitle": "Secret client du fournisseur d'identité",
+      "secretExpiring": "Il expire aujourd'hui : renouvelez-le chez le fournisseur, sinon toutes les connexions par ce moyen s'arrêteront. | Il expire dans {count} jour : renouvelez-le chez le fournisseur, sinon toutes les connexions par ce moyen s'arrêteront. | Il expire dans {count} jours : renouvelez-le chez le fournisseur, sinon toutes les connexions par ce moyen s'arrêteront.",
+      "secretExpired": "La date de fin est passée. Enregistrez le nouveau secret, et sa date."
+    },
+    "audit": {
+      "section": "Authentification unique",
+      "enabled": "Authentification unique activée",
+      "disabled": "Authentification unique arrêtée",
+      "removed": "Réglages de l'authentification unique effacés",
+      "passwordLogin": "Mot de passe : {value}",
+      "byProvider": "Par le fournisseur d'identité",
+      "bySelf": "Par le titulaire du compte",
+      "byAdmin": "Par un administrateur",
+      "byEmail": "Par l'adresse e-mail, à la connexion",
+      "emergencyOn": "Compte de secours",
+      "emergencyOff": "N'est plus compte de secours",
+      "fields": {
+        "name": "nom affiché",
+        "issuer": "adresse du fournisseur",
+        "clientId": "identifiant client",
+        "clientSecret": "secret client",
+        "secretExpiresAt": "fin du secret",
+        "scopes": "portées",
+        "domains": "domaines",
+        "trustEmails": "adresses sûres",
+        "autoCreate": "création automatique",
+        "groupsClaim": "lecture des groupes",
+        "createGroups": "groupes admis",
+        "roleMode": "origine du rôle",
+        "roleMapping": "correspondance des rôles",
+        "reauth": "actions sensibles"
+      }
     }
   }
 }

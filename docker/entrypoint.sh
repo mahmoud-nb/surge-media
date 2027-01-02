@@ -53,7 +53,7 @@ complain() { localized "$1" "$2" | log_lines error container.failed '[surge-medi
 load_file_variables() {
   for name in DATABASE_URL NUXT_APP_SECRET NUXT_SESSION_PASSWORD NUXT_MEDIA_SIGNING_SECRET NUXT_MEDIA_PREVIOUS_SIGNING_SECRET \
     NUXT_MEDIA_STORAGE_S3_ACCESS_KEY_ID NUXT_MEDIA_STORAGE_S3_SECRET_ACCESS_KEY NUXT_SMTP_PASSWORD \
-    NUXT_BOOTSTRAP_ADMIN_PASSWORD NUXT_MFA_ENCRYPTION_KEY NUXT_LICENSE_KEY NUXT_METRICS_TOKEN \
+    NUXT_BOOTSTRAP_ADMIN_PASSWORD NUXT_MFA_ENCRYPTION_KEY NUXT_SSO_CLIENT_SECRET NUXT_LICENSE_KEY NUXT_METRICS_TOKEN \
     OTEL_EXPORTER_OTLP_HEADERS NUXT_ALERTS_WEBHOOK_SECRET; do
     eval "file=\${${name}_FILE:-}"
     [ -n "$file" ] || continue
@@ -167,6 +167,11 @@ migrate() {
       continue
     fi
     printf '%s\n' "$output" | log_lines error container.migration
+    # Mêmes textes dans cli/database.ts (DATABASE_TLS_ERROR).
+    if printf '%s' "$output" | grep -qE 'P1011|Client asked for SSL|insecure transport'; then
+      complain "Connexion chiffrée (TLS) à la base refusée : certificat non reconnu, nom d'hôte différent, ou TLS absent de la base ou de DATABASE_URL (setup.md, § 8.1)." \
+        "Encrypted (TLS) connection to the database refused: unknown certificate, different host name, or TLS missing from the database or from DATABASE_URL (setup.md, § 8.1)."
+    fi
     complain "Échec des migrations." "Migrations failed."
     exit 1
   done

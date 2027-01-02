@@ -5,6 +5,34 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 [Semantic Versioning](https://semver.org); entries are generated from
 [Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
 
+## [0.6.1](https://github.com/mahmoud-nb/surge-media/compare/v0.6.0...v0.6.1) (2027-01-02)
+
+### Bug Fixes
+
+* **core:** Encrypt migrations like the server and reconnect to MySQL 8 after a restart ([#159](https://github.com/mahmoud-nb/surge-media/issues/159)) ([ca694e0](https://github.com/mahmoud-nb/surge-media/commit/ca694e09321fcecc525395e59da50ff3416e36bb))
+
+## [0.6.0](https://github.com/mahmoud-nb/surge-media/compare/v0.5.0...v0.6.0) (2027-01-01)
+
+### Features
+
+* **core:** Add a way to change accounts with single sign-on ([#143](https://github.com/mahmoud-nb/surge-media/issues/143)) ([f63abb8](https://github.com/mahmoud-nb/surge-media/commit/f63abb8b1b4f5990c8862b261a06e6ee71c57490))
+* **core:** Add single sign-on with OpenID Connect, server part ([#140](https://github.com/mahmoud-nb/surge-media/issues/140)) ([468841d](https://github.com/mahmoud-nb/surge-media/commit/468841daa8e5f1c4f648f4f06a059059817a0367))
+* **core:** Add the single sign-on recovery commands and the documentation ([#142](https://github.com/mahmoud-nb/surge-media/issues/142)) ([f292358](https://github.com/mahmoud-nb/surge-media/commit/f2923583cdbb74e0fbbb26802000ae38c18f444f)), references [#140](https://github.com/mahmoud-nb/surge-media/issues/140) [#141](https://github.com/mahmoud-nb/surge-media/issues/141) [#140](https://github.com/mahmoud-nb/surge-media/issues/140)
+* **core:** Add the single sign-on screens ([#141](https://github.com/mahmoud-nb/surge-media/issues/141)) ([1dc8b74](https://github.com/mahmoud-nb/surge-media/commit/1dc8b74434d66976d76bb8784ccc207f5cb9ba13)), references [#140](https://github.com/mahmoud-nb/surge-media/issues/140)
+* **core:** Trust the 2027 license signing key ([#156](https://github.com/mahmoud-nb/surge-media/issues/156)) ([9becbf7](https://github.com/mahmoud-nb/surge-media/commit/9becbf75cf0991e526f4e25352815d3aea11c580))
+
+### Bug Fixes
+
+* **core:** Exit with code 1 when a confirmation gets no answer ([#155](https://github.com/mahmoud-nb/surge-media/issues/155)) ([a44c062](https://github.com/mahmoud-nb/surge-media/commit/a44c062283ec0cdb50f81a2a3f9cc738ce8e4970))
+* **core:** Show the version in the footer and silence an i18n warning ([#138](https://github.com/mahmoud-nb/surge-media/issues/138)) ([b301e82](https://github.com/mahmoud-nb/surge-media/commit/b301e82d13ebbcc1eae9a1fb31946b575f338172))
+
+### Build and Distribution
+
+* **deps:** bump node from `8307900` to `fc3d17e` ([#145](https://github.com/mahmoud-nb/surge-media/issues/145)) ([fe6bc11](https://github.com/mahmoud-nb/surge-media/commit/fe6bc117f641d693752dd1cd1790f4ba0f9f42d7))
+* **deps:** bump the minor-updates group across 1 directory with 4 updates ([#151](https://github.com/mahmoud-nb/surge-media/issues/151)) ([ac3d20d](https://github.com/mahmoud-nb/surge-media/commit/ac3d20d23893719b46419a501140f34e79b39354))
+* **deps:** bump the minor-updates group across 3 directories with 6 updates ([#147](https://github.com/mahmoud-nb/surge-media/issues/147)) ([6bc2b49](https://github.com/mahmoud-nb/surge-media/commit/6bc2b49c7ba0bb22d4a4bdeff8a4f484dbb8ecd3))
+* **deps:** bump the patch-updates group across 1 directory with 11 updates ([#149](https://github.com/mahmoud-nb/surge-media/issues/149)) ([ad8ca0a](https://github.com/mahmoud-nb/surge-media/commit/ad8ca0a49ba805e8b2f130f82296d22a8621e0f9))
+
 ## [0.5.0](https://github.com/mahmoud-nb/surge-media/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 ### Features

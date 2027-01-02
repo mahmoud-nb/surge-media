@@ -3,6 +3,7 @@
  * Invitation d'un compte (users:invite). Administrateur : tout rôle, projets facultatifs.
  * Gestionnaire : développeur ou éditeur, rattaché à au moins un des projets dont il gère les
  * membres. Rattacher à des projets = ajouter des membres : confirmation du mot de passe.
+ * Mot de passe réservé aux comptes de secours (SSO) : pas de lien, la personne se connecte par le fournisseur.
  */
 import { ArrowLeft } from '@lucide/vue'
 import { createUserSchema, NAME_MAX_LENGTH } from '#shared/schemas/users'
@@ -14,6 +15,8 @@ const { $api } = useNuxtApp()
 const { user: currentUser, can } = useAuth()
 const flash = useFlash()
 const reauth = useReauth()
+const { data: sso } = await useApiFetch('/api/auth/sso')
+const ssoOnly = computed(() => sso.value?.passwordLogin === 'emergency')
 
 /** Administrateur : gestion complète des comptes ; sinon gestionnaire (invitations seulement). */
 const isAdmin = computed(() => can('users:manage'))
@@ -82,8 +85,10 @@ async function onSubmit() {
     const { user, invitation } = input.projectIds?.length ? await reauth.run(create) : await create()
     flash.set({
       variant: 'success',
-      message: t(isAdmin.value ? 'users.create.success' : 'users.create.inviteSuccess', { email: user.email }),
-      payload: { invitation: { ...invitation, email: user.email } },
+      message: invitation
+        ? t(isAdmin.value ? 'users.create.success' : 'users.create.inviteSuccess', { email: user.email })
+        : t('sso.users.created', { email: user.email, name: sso.value?.name ?? t('sso.provider') }),
+      payload: invitation ? { invitation: { ...invitation, email: user.email } } : undefined,
     })
     await navigateTo(`/admin/users/${user.id}`)
   }
@@ -91,6 +96,7 @@ async function onSubmit() {
     if (isReauthCancelled(error)) return
     const { code } = apiError(error)
     if (code === 'EMAIL_TAKEN') setError('email', 'validation.emailTaken')
+    else if (code === 'SSO_INVITATION_UNREACHABLE') setError(input.role === 'ADMIN' ? 'role' : 'email', input.role === 'ADMIN' ? 'sso.users.adminUnreachable' : 'sso.users.domainUnreachable')
     else if (code === 'ROLE_NOT_INVITABLE') setError('role', 'validation.roleNotInvitable')
     else if (code === 'PROJECTS_REQUIRED') setError('projectIds', 'validation.projectsRequired')
     else if (code === 'PROJECT_UNAVAILABLE') {
@@ -115,7 +121,7 @@ async function onSubmit() {
     </NuxtLink>
     <AdminPageHeader
       :title="isAdmin ? t('users.create.title') : t('users.create.inviteTitle')"
-      :description="isAdmin ? t('users.create.description') : t('users.create.inviteDescription')"
+      :description="ssoOnly ? t('sso.users.createDescription') : isAdmin ? t('users.create.description') : t('users.create.inviteDescription')"
     />
 
     <UiAlert v-if="serverError" variant="error" live="assertive" class="mb-6">
@@ -194,7 +200,7 @@ async function onSubmit() {
       </template>
 
       <UiAlert variant="info">
-        {{ t('users.create.invitationNote') }}
+        {{ ssoOnly ? t('sso.users.invitationNote', { name: sso?.name ?? t('sso.provider') }) : t('users.create.invitationNote') }}
       </UiAlert>
 
       <div class="flex flex-wrap justify-end gap-3">

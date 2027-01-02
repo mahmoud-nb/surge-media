@@ -18,6 +18,7 @@ import { readEnvFile, renameLegacySecretsInFile, updateEnvFile } from './lib/env
 import { generateClients, providerSchemaFile } from './lib/generate'
 import { sqliteDriverError } from './lib/native'
 import { runPrisma } from './lib/prisma'
+import { answerTo, confirmed, NO_ANSWER, stopUnanswered } from './lib/prompt'
 import { checkPort, findFreePort, listenHost, parsePort } from './lib/port'
 import { ENV_EXAMPLE_FILE, ENV_FILE, SCHEMA_FILE, type CoreLocation } from './lib/project'
 import { writeSchemaProvider } from './lib/schema'
@@ -43,6 +44,9 @@ interface DatabaseTarget {
 type MigrationMode = 'deploy' | 'reset' | 'skip'
 
 const DATABASE_ENV_KEYS = ['DATABASE_PROVIDER', 'DATABASE_URL'] as const
+
+/** Refus du moteur de migration liés au TLS ; mêmes textes dans docker/entrypoint.sh. */
+const DATABASE_TLS_ERROR = /P1011|Client asked for SSL|insecure transport/
 
 /**
  * Secrets aléatoires ajoutés au .env s'ils sont absents : secret racine de l'application (NUXT_APP_SECRET : sessions
@@ -74,7 +78,7 @@ export async function runInit(ctx: CliContext, args: TargetArgs & { skipMigrate?
   showSummary(ctx, target, siteUrl, port)
 
   if (!args.yes) {
-    const apply = unwrap(ctx, await confirm({ message: t('confirm.apply'), initialValue: true }))
+    const apply = await ask(ctx, confirm({ message: t('confirm.apply'), initialValue: true }))
     if (!apply) return abort(ctx)
   }
 
@@ -116,10 +120,7 @@ export async function runReset(ctx: CliContext, args: TargetArgs): Promise<void>
   showSummary(ctx, target)
   log.warn(t('warn.reset', { url: maskUrl(target.url) }))
 
-  if (!args.yes) {
-    const confirmed = unwrap(ctx, await confirm({ message: t('confirm.reset'), initialValue: false }))
-    if (!confirmed) return abort(ctx)
-  }
+  if (!args.yes && !await confirmed(ctx, t('confirm.reset'))) return
 
   await applyTarget(ctx, target, 'reset')
   if (current.provider !== target.provider) note(t('note.providerChanged'))
@@ -158,7 +159,7 @@ async function resolveTarget(
     provider = current.provider ?? DEFAULT_DATABASE_PROVIDER
   }
   else {
-    provider = unwrap(ctx, await select<DatabaseProvider>({
+    provider = await ask(ctx, select<DatabaseProvider>({
       message: t('prompt.provider'),
       initialValue: current.provider ?? DEFAULT_DATABASE_PROVIDER,
       options: DATABASE_PROVIDERS.map(value => ({
@@ -182,12 +183,12 @@ async function resolveTarget(
     url = defaultUrl
   }
   else {
-    url = unwrap(ctx, await text({
+    url = (await ask(ctx, text({
       message: t('prompt.url'),
       placeholder: DATABASE_URL_EXAMPLES[provider],
       initialValue: defaultUrl,
       validate: value => validateUrl(ctx, provider, value),
-    })).trim()
+    }))).trim()
   }
 
   const error = validateUrl(ctx, provider, url)
@@ -235,11 +236,11 @@ async function resolvePort(ctx: CliContext, args: { port?: string, yes?: boolean
     }
     port = args.yes
       ? proposed
-      : Number(unwrap(ctx, await text({
+      : Number((await ask(ctx, text({
           message: t('prompt.port'),
           initialValue: String(proposed),
           validate: input => parsePort(input) ? undefined : t('error.invalidPort', { value: input ?? '' }),
-        })).trim())
+        }))).trim())
   }
   const state = await checkPort(port, host)
   if (state === 'busy') log.warn(t('warn.portBusy', { port }))
@@ -264,12 +265,12 @@ async function resolveSiteUrl(ctx: CliContext, args: { siteUrl?: string, yes?: b
   if (args.siteUrl) value = args.siteUrl.trim()
   else if (args.yes) value = current
   else {
-    value = unwrap(ctx, await text({
+    value = (await ask(ctx, text({
       message: ctx.t('prompt.siteUrl'),
       placeholder: 'https://media.example.com',
       initialValue: current,
       validate: input => validateSiteUrl(ctx, input),
-    })).trim()
+    }))).trim()
   }
   const error = validateSiteUrl(ctx, value)
   if (error) fail(error)
@@ -401,6 +402,7 @@ async function prismaStep(
   if (code !== 0) {
     progress.error(ctx.t('error.command', { command: `prisma ${args.join(' ')}` }))
     log.message(output.trim())
+    if (DATABASE_TLS_ERROR.test(output)) log.warn(ctx.t('error.databaseTls'))
     process.exit(1)
   }
   progress.stop(done)
@@ -431,7 +433,10 @@ export function maskUrl(url: string): string {
   }
 }
 
-function unwrap<T>(ctx: CliContext, value: T): Exclude<T, symbol> {
+/** Réponse à une question posée avant toute écriture ; sans réponse, code 1 (cli/lib/prompt.ts). */
+async function ask<T>(ctx: CliContext, question: Promise<T>): Promise<Exclude<T, symbol>> {
+  const value = await answerTo(question)
+  if (value === NO_ANSWER) stopUnanswered(ctx)
   if (isCancel(value)) {
     abort(ctx)
     process.exit(0)

@@ -12,6 +12,7 @@ import {
 } from '../shared/utils/license'
 import type { CliContext } from './database'
 import { openInstanceSqlClient } from './lib/instance-sql'
+import { answerTo, NO_ANSWER } from './lib/prompt'
 import type { SqlClient } from './lib/sql-client'
 
 /**
@@ -30,7 +31,7 @@ export function parseUsageArg(ctx: CliContext, value: string | undefined): { usa
 
 /**
  * Étape de `init`, après les migrations : `--usage` l'écrit ; en mode interactif, rappel des conditions puis
- * question (« Plus tard » ou Ctrl+C : rien d'écrit) ; `--yes` sans `--usage` ou `--skip-migrate` : rien.
+ * question (« Plus tard », Ctrl+C ou aucune réponse : rien d'écrit) ; `--yes` sans `--usage` ou `--skip-migrate` : rien.
  */
 export async function initUsageStep(ctx: CliContext, args: { usage?: LicenseUsage, yes?: boolean, skipMigrate?: boolean }): Promise<void> {
   const { t } = ctx
@@ -53,15 +54,16 @@ export async function initUsageStep(ctx: CliContext, args: { usage?: LicenseUsag
     let usage = args.usage
     if (!usage) {
       note(t('usage.terms', { email: LICENSING_EMAIL }), t('usage.termsTitle'))
-      const answer = await select<LicenseUsage | 'later'>({
+      const answer = await answerTo(select<LicenseUsage | 'later'>({
         message: t('usage.prompt'),
         options: [
           ...LICENSE_USAGES.map(value => ({ value, label: t(`usage.option.${value}`) })),
           { value: 'later' as const, label: t('usage.option.later') },
         ],
         initialValue: current?.usage ?? 'later',
-      })
-      if (isCancel(answer) || answer === 'later') {
+      }))
+      // Sans réponse : comme « Plus tard ». La base est déjà prête, et la question revient dans les réglages.
+      if (answer === NO_ANSWER || isCancel(answer) || answer === 'later') {
         log.info(t('usage.later'))
         return
       }

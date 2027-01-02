@@ -47,6 +47,11 @@ export default defineNuxtConfig({
     mfa: {
       encryptionKey: '',
     },
+    // Connexion par un fournisseur d'identité (SSO, OpenID Connect), réglée dans Réglages : secret client gardé hors de
+    // la base ; il l'emporte sur celui saisi dans l'interface (server/utils/sso.ts) — NUXT_SSO_CLIENT_SECRET
+    sso: {
+      clientSecret: '',
+    },
     // Licence commerciale (fonctions payantes) : l'emporte sur celle installée depuis Réglages › Licence,
     // qui passe alors en lecture seule (server/utils/license.ts) — NUXT_LICENSE_KEY
     license: {
@@ -234,6 +239,7 @@ export default defineNuxtConfig({
     // Pages contenant des données personnelles : ni cache partagé, ni indexation.
     '/admin/**': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
     '/login': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
+    '/sso/**': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
     '/password/**': { headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' } },
     // API de l'administration : comptes, clés, journal… Jamais gardés par un navigateur ou un CDN réglé pour tout
     // mettre en cache ; une route peut encore choisir le sien (aperçu d'une transformation : privé, 5 minutes).
