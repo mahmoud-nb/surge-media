@@ -106,6 +106,10 @@ Les administrateurs disposent d’un **journal d’audit** filtrable des actions
 - Les corps de requête sont limités en taille et en durée ; les envois bloqués sans donnée sont interrompus.
 - Derrière un mandataire inverse, `NUXT_TRUST_PROXY` permet aux limites et aux journaux d’utiliser la vraie adresse IP du client.
 
+## Connexion à la base de données
+
+SurgeMedia peut exiger une connexion chiffrée (TLS) à PostgreSQL, MySQL et MariaDB. Il contrôle alors le certificat et le nom d’hôte de la base, et refuse de se connecter plutôt que d’envoyer quoi que ce soit en clair. Les autorités de certification privées sont prises en charge. C’est à vous de l’activer, dans `DATABASE_URL` : voir le [guide d’installation](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#81-encrypted-connection-tls) (en anglais).
+
 ## Chaîne d’approvisionnement
 
 - Les dépendances sont auditées à chaque modification, chaque lundi et avant chaque version, et l’image Docker est analysée avant d’être publiée : une faille de gravité élevée ou critique dans ce qui est livré bloque la publication, sauf exception écrite et limitée dans le temps qui explique pourquoi elle ne s’applique pas.

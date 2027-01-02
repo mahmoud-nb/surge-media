@@ -106,6 +106,10 @@ Administrators get a searchable **audit log** of sensitive actions (project and 
 - Request bodies are size- and time-limited; uploads that stall without sending data are cut off.
 - Behind a reverse proxy, `NUXT_TRUST_PROXY` makes limits and logs use the real client IP.
 
+## Database connection
+
+SurgeMedia can require an encrypted connection (TLS) to PostgreSQL, MySQL and MariaDB. It then checks the certificate and the host name of the database, and refuses to connect rather than send anything in clear text. Private certificate authorities are supported. It is up to you to turn it on, in `DATABASE_URL`: see the [installation guide](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#81-encrypted-connection-tls).
+
 ## Supply chain
 
 - Dependencies are audited on every change, every Monday and before every release. The Docker image is scanned for known vulnerabilities before it is published, and a high or critical issue in what is shipped blocks the release, unless a written, time-limited exception explains why it does not apply.

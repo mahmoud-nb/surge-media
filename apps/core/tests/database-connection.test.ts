@@ -3,7 +3,7 @@ import { createServer, type AddressInfo, type Server, type Socket } from 'node:n
 import { dirname } from 'node:path'
 import { PrismaMariaDb } from '@prisma/adapter-mariadb'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MYSQL_SESSION_SQL, mysqlConnectionUrl } from '#shared/database'
+import { MYSQL_SESSION_SQL, migrationConnection, mysqlConnectionUrl } from '#shared/database'
 import { openSqlClient } from '../cli/lib/sql-client'
 
 /**
@@ -15,8 +15,7 @@ describe('mysqlConnectionUrl', () => {
   const init = `initSql=${encodeURIComponent(MYSQL_SESSION_SQL)}`
 
   it('ajoute initSql sans toucher au reste de l’URL', () => {
-    expect(mysqlConnectionUrl('mysql://surge:p%40ss%2F@db:3306/media')).toBe(`mysql://surge:p%40ss%2F@db:3306/media?${init}`)
-    const url = 'mysql://surge:p%2Bw@db/media?allowPublicKeyRetrieval=true&ssl=true&connectionLimit=25'
+    const url = 'mysql://surge:p%2Bw%40@db/media?allowPublicKeyRetrieval=true&ssl=true&connectionLimit=25'
     expect(mysqlConnectionUrl(url)).toBe(`${url}&${init}`)
   })
 
@@ -25,9 +24,70 @@ describe('mysqlConnectionUrl', () => {
     expect(mysqlConnectionUrl(url)).toBe(url)
   })
 
+  it('sans TLS, laisse le pilote demander la clé RSA de MySQL 8', () => {
+    const key = 'allowPublicKeyRetrieval=true'
+    expect(mysqlConnectionUrl('mysql://surge:p%40ss%2F@db:3306/media')).toBe(`mysql://surge:p%40ss%2F@db:3306/media?${key}&${init}`)
+    expect(mysqlConnectionUrl('mysql://surge@db/media?ssl=false')).toBe(`mysql://surge@db/media?ssl=false&${key}&${init}`)
+    expect(mysqlConnectionUrl('mysql://surge@db/media?initSql=SELECT%091')).toBe(`mysql://surge@db/media?initSql=SELECT%091&${key}`)
+    // Choix de l'exploitant gardé ; inutile en TLS, où le mot de passe passe par le canal chiffré.
+    expect(mysqlConnectionUrl('mysql://surge@db/media?allowPublicKeyRetrieval=false')).toBe(`mysql://surge@db/media?allowPublicKeyRetrieval=false&${init}`)
+    expect(mysqlConnectionUrl('mysql://surge@db/media?ssl=true')).toBe(`mysql://surge@db/media?ssl=true&${init}`)
+  })
+
   it('n’exécute la variable que sur MariaDB 11.6.2 et plus, sans espace dans la requête', () => {
     expect(MYSQL_SESSION_SQL).toMatch(/^SET\t@surge_media=NULL\t\/\*M!110602,SESSION\tinnodb_snapshot_isolation=OFF\*\/$/)
     expect(MYSQL_SESSION_SQL).not.toContain(' ')
+  })
+})
+
+describe('migrationConnection : même TLS que le serveur', () => {
+  const pg = 'postgresql://surge:p%40ss%2F@db:5432/media'
+  const mysql = 'mysql://surge:p%40ss%2F@db:3306/media'
+  const engine = (url: string, env = {}) => migrationConnection(url.startsWith('mysql') ? 'mysql' : 'postgresql', url, env)
+
+  it('ne change rien sans TLS demandé', () => {
+    for (const url of [pg, `${pg}?connection_limit=5`, `${pg}?sslmode=disable`, `${pg}?ssl=false`, mysql, `${mysql}?ssl=false`, `${mysql}?sslaccept=strict`]) {
+      expect(engine(url, { NODE_EXTRA_CA_CERTS: '/ca.pem' })).toEqual({ url })
+    }
+    expect(migrationConnection('sqlite', 'file:./data/a.db?ssl=true', {})).toEqual({ url: 'file:./data/a.db?ssl=true' })
+  })
+
+  it.each([
+    // Le pilote pg contrôle le certificat pour tous ces modes : jamais moins pour les migrations.
+    [`${pg}?sslmode=verify-full`, `${pg}?sslmode=require&sslaccept=strict`],
+    [`${pg}?sslmode=require`, `${pg}?sslmode=require&sslaccept=strict`],
+    [`${pg}?sslmode=prefer`, `${pg}?sslmode=require&sslaccept=strict`],
+    [`${pg}?sslmode=verify-ca`, `${pg}?sslmode=require&sslaccept=strict`],
+    [`${pg}?ssl=true`, `${pg}?ssl=true&sslmode=require&sslaccept=strict`],
+    [`${pg}?sslnegotiation=direct`, `${pg}?sslnegotiation=direct&sslmode=require&sslaccept=strict`],
+    [`${pg}?sslmode=verify-full&schema=media`, `${pg}?sslmode=require&schema=media&sslaccept=strict`],
+    // Contrôle écarté par l'exploitant : chiffré, sans plus.
+    [`${pg}?sslmode=no-verify`, `${pg}?sslmode=require&sslaccept=accept_invalid_certs`],
+    [`${pg}?sslmode=require&uselibpqcompat=true`, `${pg}?sslmode=require&uselibpqcompat=true&sslaccept=accept_invalid_certs`],
+    [`${pg}?sslmode=verify-full&uselibpqcompat=true`, `${pg}?sslmode=require&uselibpqcompat=true&sslaccept=strict`],
+    [`${pg}?sslmode=require&sslaccept=accept_invalid_certs`, `${pg}?sslmode=require&sslaccept=accept_invalid_certs`],
+    [`${mysql}?ssl=true`, `${mysql}?ssl=true&sslaccept=strict`],
+    [`${mysql}?ssl=true&sslaccept=accept_invalid_certs`, `${mysql}?ssl=true&sslaccept=accept_invalid_certs`],
+  ])('%s', (url, expected) => {
+    expect(engine(url)).toEqual({ url: expected })
+  })
+
+  it('donne au moteur l’autorité que le serveur utilise', () => {
+    const ca = (query: string, env: Record<string, string>) => engine(`${pg}?${query}`, env).caFile
+    expect(ca('sslmode=verify-full', { NODE_EXTRA_CA_CERTS: '/extra.pem' })).toBe('/extra.pem')
+    expect(ca('sslmode=verify-full', { NODE_EXTRA_CA_CERTS: '/extra.pem', SSL_CERT_FILE: '/openssl.pem' })).toBe('/openssl.pem')
+    expect(ca('sslmode=verify-full&sslrootcert=/root.pem', { NODE_EXTRA_CA_CERTS: '/extra.pem', SSL_CERT_FILE: '/openssl.pem' })).toBe('/root.pem')
+    expect(engine(`${mysql}?ssl=true`, { NODE_EXTRA_CA_CERTS: '/extra.pem' }).caFile).toBe('/extra.pem')
+  })
+
+  // pg 9 annonce que `require` et `verify-ca` cesseront de contrôler le certificat : à traiter avant cette mise à jour.
+  it('le pilote pg contrôle bien le certificat pour ces modes', () => {
+    const adapter = createRequire(createRequire(import.meta.url).resolve('@prisma/adapter-pg'))
+    const { parse } = createRequire(adapter.resolve('pg'))('pg-connection-string') as { parse: (url: string) => { ssl?: { rejectUnauthorized?: boolean, checkServerIdentity?: unknown } } }
+    for (const mode of ['prefer', 'require', 'verify-ca', 'verify-full']) {
+      expect(parse(`${pg}?sslmode=${mode}`).ssl, mode).toEqual({})
+    }
+    expect(parse(`${pg}?sslmode=no-verify`).ssl).toEqual({ rejectUnauthorized: false })
   })
 })
 

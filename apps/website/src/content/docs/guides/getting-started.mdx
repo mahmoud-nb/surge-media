@@ -129,6 +129,7 @@ The admin's **API documentation** page generates this `.env` snippet for your pr
 ## Going to production
 
 - **Your domain and TLS**: put SurgeMedia behind your reverse proxy (Nginx, Caddy, Traefik…) on a domain such as `media.your-company.com`, and set `NUXT_SITE_URL` to it. Behind a proxy, set `NUXT_TRUST_PROXY` so rate limits and audit logs see real client IPs.
+- **Encrypted database connection**: if the database is on another network or managed by a provider, end `DATABASE_URL` with `?sslmode=verify-full` (PostgreSQL) or `?ssl=true` (MySQL, MariaDB). The [installation guide](https://github.com/mahmoud-nb/surge-media/blob/main/setup.md#81-encrypted-connection-tls) covers private certificate authorities and the extra option needed up to version 0.6.0.
 - **A CDN in front of `/m/`** (optional): public media are served with immutable cache headers.
 - **Backups**: back up the database and the media storage together (with Docker, the `/app/data` volume holds both for SQLite and local storage).
 - **Updates**: `npm install @surge-media/core@latest` then `npx surge-media db migrate`, or pull the new Docker image (migrations run at startup).

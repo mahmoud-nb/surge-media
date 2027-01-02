@@ -137,7 +137,7 @@ Add any other variable from § 7 to the `environment` section of the services. I
 server and the worker share the same variables and the same data volume.
 
 **MySQL or MariaDB:** replace the `postgres` service with, for instance, `mariadb:11`, and set
-`DATABASE_URL=mysql://user:password@mariadb:3306/surge_media`.
+`DATABASE_URL=mysql://user:password@mariadb:3306/surge_media`. With `mysql:8` up to SurgeMedia 0.6.0, see also § 8.2.
 
 ### 4.4 Image commands
 
@@ -336,7 +336,7 @@ over `.env`.
 | Variable | Default | Role |
 | --- | --- | --- |
 | `DATABASE_PROVIDER` | `sqlite` | `sqlite`, `postgresql` or `mysql` (MySQL and MariaDB). In the Docker image, inferred from `DATABASE_URL` when missing |
-| `DATABASE_URL` | `file:./data/surge-media.db` | Connection URL; a relative SQLite path is resolved from the installation directory. Special characters of a password must be URL-encoded (`@` → `%40`) |
+| `DATABASE_URL` | `file:./data/surge-media.db` | Connection URL; a relative SQLite path is resolved from the installation directory. Special characters of a password must be URL-encoded (`@` → `%40`). Encrypted connection: § 8.1 |
 
 ### 7.3 Sessions and secrets
 
@@ -940,6 +940,58 @@ Disabling a person at the provider stops their next sign-in, but SurgeMedia is n
   not transferred, and there is no migration tool between providers yet. Choose PostgreSQL or MySQL from the
   start if you expect to grow.
 
+### 8.1 Encrypted connection (TLS)
+
+By default, SurgeMedia talks to PostgreSQL or MySQL without requiring encryption. This is fine when both run on the
+same machine or the same private Docker network. Ask for TLS as soon as the connection crosses a network you do
+not control, or when the database is a managed service:
+
+| Database | Add to `DATABASE_URL` |
+| --- | --- |
+| PostgreSQL | `?sslmode=verify-full` |
+| MySQL, MariaDB | `?ssl=true` |
+
+The server, the workers, the commands and the migrations then encrypt the connection, and check the certificate of the
+database and its host name. If the check fails, or if the database does not offer TLS, they refuse to connect: nothing is
+sent in clear text.
+
+**Up to 0.6.0, also add `&sslaccept=strict`** (`?sslmode=verify-full&sslaccept=strict`, `?ssl=true&sslaccept=strict`).
+Without it, migrations do not follow the same rule: with MySQL and MariaDB they run in clear text, and with
+PostgreSQL they accept any certificate. Later versions no longer need it; leaving it does no harm.
+
+**Private certificate authority** (internal database, or a managed service that gives you a `ca.pem` file): give the
+file to SurgeMedia, with an absolute path.
+
+```yaml
+    environment:
+      DATABASE_URL: postgresql://user:password@db.example.internal:5432/surge_media?sslmode=verify-full
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+    volumes:
+      - ./ca.pem:/certs/ca.pem:ro
+```
+
+- With the npm package, set `NODE_EXTRA_CA_CERTS` in the environment of the service (systemd, PM2) and of the terminal
+  where you run `surge-media`. Node.js reads it when it starts: in `.env`, it has no effect.
+- Up to 0.6.0, set `SSL_CERT_FILE` to the same file as well, for the migrations.
+- On Windows and macOS, migrations use the certificates of the system: add the authority there too.
+- The host name in `DATABASE_URL` must be one of those in the certificate. An IP address only works if the certificate
+  contains it.
+
+**Certificate that cannot be checked** (for instance the one MySQL or MariaDB generates on its own): have the database use
+a certificate signed by an authority you control. With MariaDB 11.4 or later, the SurgeMedia server accepts the generated
+certificate, because it authenticates it with the password of the account, but migrations refuse it. To let them skip the
+check, add `&sslaccept=accept_invalid_certs`: migrations stay encrypted, but would not detect a server that impersonates
+the database.
+
+To check the result, ask the database: `SELECT ssl, count(*) FROM pg_stat_ssl GROUP BY ssl;` on PostgreSQL, or make TLS
+mandatory for the account (`hostssl` in `pg_hba.conf`; `ALTER USER … REQUIRE SSL;` on MySQL and MariaDB).
+
+### 8.2 MySQL 8 without TLS, up to 0.6.0
+
+Add `?allowPublicKeyRetrieval=true` to `DATABASE_URL`. Without it, SurgeMedia starts normally, but can no longer sign in to
+MySQL after a restart of the database, and answers `503` until it is restarted itself. Later versions handle this on
+their own. MariaDB and encrypted connections are not concerned.
+
 ## 9. Media storage
 
 ```dotenv
@@ -1251,7 +1303,8 @@ Traefik also appends `X-Forwarded-For` by default; raise its timeouts and body s
 - [ ] `NUXT_APP_SECRET`, `NUXT_MEDIA_SIGNING_SECRET` and `NUXT_MFA_ENCRYPTION_KEY` stored safely, identical
       on every process, and included in backups.
 - [ ] Upload size and timeouts aligned between SurgeMedia and the proxy (§ 11.1); enough space in `TMPDIR`.
-- [ ] Database: PostgreSQL or MySQL if more than one process or sustained traffic (§ 13).
+- [ ] Database: PostgreSQL or MySQL if more than one process or sustained traffic (§ 13); encrypted connection if it
+      leaves the machine or your private network (§ 8.1).
 - [ ] Backups of the database, the media storage and the secrets, with a restore test (§ 15).
 - [ ] `/api/health` monitored; logs collected; `/metrics` scraped with alerts, or an equivalent supervision (§ 14.1).
 - [ ] Traces, if enabled: sent over HTTPS or an internal network, and their recipient covered by your privacy records
@@ -1722,6 +1775,9 @@ writes nothing (except `--out`) and sends nothing: review the report, then attac
 | "database is locked" during a migration | SQLite held by the running server: stop it while migrating (the Docker `server` command migrates on its own) |
 | Docker: "cannot write /app/data/secrets" | Host directory not owned by uid 1000: `chown -R 1000:1000 <directory>`, or provide both secrets |
 | Docker: container stops after "database unreachable (20/20)" | `DATABASE_URL` wrong (service name, port, password not URL-encoded) or network not shared |
+| Migration refused: `P1011`, "Error opening a TLS connection" or "Client asked for SSL" | The certificate of the database is not recognized, its host name is not the one in `DATABASE_URL`, or the database does not offer TLS (§ 8.1) |
+| After updating from 0.6.0, migrations refused with MariaDB 11.4 or later and `?ssl=true` | They used to run in clear text and now check the certificate: give the authority, or see "Certificate that cannot be checked" (§ 8.1) |
+| `503` after a restart of MySQL 8, "RSA public key is not available client side" in the log | Up to 0.6.0, without TLS: § 8.2 |
 | Links to media built with `http://localhost` | `NUXT_SITE_URL` (or `NUXT_MEDIA_PUBLIC_URL`) missing or wrong |
 | Audit log or rate limits see the proxy address (`172.x`, `10.x`) | Proxy on a public address not listed in `NUXT_TRUST_PROXY`, or proxy not appending `X-Forwarded-For` |
 | 413 on uploads | Proxy body limit below the upload limit (`client_max_body_size`) |

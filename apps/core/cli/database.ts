@@ -45,6 +45,9 @@ type MigrationMode = 'deploy' | 'reset' | 'skip'
 
 const DATABASE_ENV_KEYS = ['DATABASE_PROVIDER', 'DATABASE_URL'] as const
 
+/** Refus du moteur de migration liés au TLS ; mêmes textes dans docker/entrypoint.sh. */
+const DATABASE_TLS_ERROR = /P1011|Client asked for SSL|insecure transport/
+
 /**
  * Secrets aléatoires ajoutés au .env s'ils sont absents : secret racine de l'application (NUXT_APP_SECRET : sessions
  * de nuxt-auth-utils, cookies de la double authentification), liens signés des médias,
@@ -399,6 +402,7 @@ async function prismaStep(
   if (code !== 0) {
     progress.error(ctx.t('error.command', { command: `prisma ${args.join(' ')}` }))
     log.message(output.trim())
+    if (DATABASE_TLS_ERROR.test(output)) log.warn(ctx.t('error.databaseTls'))
     process.exit(1)
   }
   progress.stop(done)

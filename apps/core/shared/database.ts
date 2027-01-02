@@ -89,11 +89,63 @@ export function sqliteFilePath(url: string): string {
 export const MYSQL_SESSION_SQL = 'SET\t@surge_media=NULL\t/*M!110602,SESSION\tinnodb_snapshot_isolation=OFF*/'
 
 /**
- * URL de connexion MySQL/MariaDB pour le pilote mariadb (serveur et CLI) : MYSQL_SESSION_SQL y est ajouté par
- * l'option initSql, exécutée à l'ouverture de chaque connexion du pool ; les autres paramètres restent tels quels.
- * Un initSql déjà présent dans l'URL est gardé : à lui de couper l'option si besoin.
+ * URL de connexion MySQL/MariaDB pour le pilote mariadb (serveur et CLI). Deux options y sont ajoutées, sauf si l'URL
+ * les donne déjà ; les autres paramètres restent tels quels.
+ *   - initSql=MYSQL_SESSION_SQL, exécutée à l'ouverture de chaque connexion du pool.
+ *   - allowPublicKeyRetrieval=true, sans TLS seulement : MySQL 8 chiffre alors le mot de passe avec sa clé RSA, que le
+ *     pilote refuse par défaut de demander. Le moteur de migration la demande toujours, et MySQL garde ensuite le compte
+ *     en mémoire : la connexion marchait donc au démarrage, puis plus jamais après un redémarrage de MySQL
+ *     (ER_CANNOT_RETRIEVE_RSA_KEY) jusqu'à celui de SurgeMedia.
  */
 export function mysqlConnectionUrl(url: string): string {
-  if (/[?&]initSql=/.test(url)) return url
-  return `${url}${url.includes('?') ? '&' : '?'}initSql=${encodeURIComponent(MYSQL_SESSION_SQL)}`
+  const params = connectionParams(url)
+  const added: string[] = []
+  if (!params.has('ssl', 'true') && !params.has('allowPublicKeyRetrieval')) added.push('allowPublicKeyRetrieval=true')
+  if (!params.has('initSql')) added.push(`initSql=${encodeURIComponent(MYSQL_SESSION_SQL)}`)
+  return added.length === 0 ? url : `${url}${url.includes('?') ? '&' : '?'}${added.join('&')}`
+}
+
+// ─── TLS des migrations ──────────────────────────────────────────────────────
+
+/** Paramètres de l'URL, sans toucher au reste (un mot de passe peut contenir des caractères que URL réécrirait). */
+function connectionParams(url: string): URLSearchParams {
+  return new URLSearchParams(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '')
+}
+
+/**
+ * Contrôle du certificat fait par le pilote du serveur pour ces paramètres, dans les mots du moteur de migration
+ * (`sslaccept`) ; null : l'URL ne demande pas de TLS. Règles de pg-connection-string et du pilote mariadb.
+ */
+function requestedTls(provider: DatabaseProvider, params: URLSearchParams): 'strict' | 'accept_invalid_certs' | null {
+  if (provider === 'sqlite') return null
+  if (provider === 'mysql') return params.has('ssl', 'true') ? 'strict' : null
+
+  const mode = params.get('sslmode')
+  const asked = mode || params.has('ssl', 'true') || params.has('ssl', '1') || params.has('sslnegotiation', 'direct')
+    || ['sslrootcert', 'sslcert', 'sslkey'].some(name => params.get(name))
+  if (!asked || mode === 'disable') return null
+  if (mode === 'no-verify') return 'accept_invalid_certs'
+  // Règles de libpq, sur demande : seul verify-full contrôle aussi le nom d'hôte, ce que `strict` exige.
+  if (params.has('uselibpqcompat', 'true') && mode && mode !== 'verify-full') return 'accept_invalid_certs'
+  return 'strict'
+}
+
+/**
+ * URL et fichier d'autorité pour le moteur de migration de Prisma (prisma.config.ts) : la même exigence de TLS que le
+ * serveur. Le moteur a ses propres paramètres et ignore en silence ceux du pilote : avec `ssl=true` (MySQL, MariaDB), il
+ * passait en clair ; avec `sslmode=verify-full` (PostgreSQL), il acceptait tout certificat, et même une base sans TLS.
+ * Un `sslaccept` déjà présent est gardé. Sans TLS demandé, rien ne change.
+ */
+export function migrationConnection(provider: DatabaseProvider, url: string, env: Record<string, string | undefined> = process.env): {
+  url: string
+  /** Valeur de SSL_CERT_FILE : le moteur (OpenSSL) ne lit ni NODE_EXTRA_CA_CERTS, ni `sslrootcert`. */
+  caFile?: string
+} {
+  const params = connectionParams(url)
+  const tls = requestedTls(provider, params)
+  if (!tls) return { url }
+  if (provider === 'postgresql') params.set('sslmode', 'require')
+  if (!params.has('sslaccept')) params.set('sslaccept', tls)
+  const caFile = params.get('sslrootcert') || env.SSL_CERT_FILE || env.NODE_EXTRA_CA_CERTS
+  return { url: `${url.split('?')[0]}?${params}`, ...(caFile ? { caFile } : {}) }
 }

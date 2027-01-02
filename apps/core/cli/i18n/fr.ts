@@ -192,6 +192,7 @@ export const fr = {
   'error.urlMissingNonInteractive': '--url est obligatoire pour {provider} en mode non interactif.',
   'error.notConfigured': 'Base de données non configurée : lancez d\'abord « surge-media init ».',
   'error.command': 'Échec de « {command} »',
+  'error.databaseTls': 'Connexion chiffrée (TLS) à la base refusée : certificat non reconnu, nom d\'hôte différent, ou TLS absent de la base ou de DATABASE_URL (setup.md, § 8.1).',
   'error.buildMissing': 'Serveur construit introuvable ({path}) : lancez d\'abord « pnpm build ».',
   'error.invalidPort': 'Port « {value} » invalide (entier de 1 à 65535).',
   'error.portBusy': 'Le port {port} est déjà utilisé (autre application, ou SurgeMedia déjà lancé). Libérez-le, ou choisissez un autre port avec --port ou la variable {variable} du fichier .env.',
