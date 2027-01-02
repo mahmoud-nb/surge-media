@@ -27,13 +27,6 @@ All notable changes to SurgeMedia — the `@surge-media/core` npm package and th
 * **deps:** bump the minor-updates group across 3 directories with 6 updates ([#147](https://github.com/mahmoud-nb/surge-media/issues/147)) ([6bc2b49](https://github.com/mahmoud-nb/surge-media/commit/6bc2b49c7ba0bb22d4a4bdeff8a4f484dbb8ecd3))
 * **deps:** bump the patch-updates group across 1 directory with 11 updates ([#149](https://github.com/mahmoud-nb/surge-media/issues/149)) ([ad8ca0a](https://github.com/mahmoud-nb/surge-media/commit/ad8ca0a49ba805e8b2f130f82296d22a8621e0f9))
 
-# Changelog
-
-All notable changes to SurgeMedia — the `@surge-media/core` npm package and the
-`ghcr.io/mahmoud-nb/surge-media` Docker images — are documented in this file. Versions follow
-[Semantic Versioning](https://semver.org); entries are generated from
-[Conventional Commits](https://www.conventionalcommits.org) by `pnpm release`.
-
 ## [0.5.0](https://github.com/mahmoud-nb/surge-media/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 ### Features
